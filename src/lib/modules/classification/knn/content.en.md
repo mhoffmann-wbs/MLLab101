@@ -11,7 +11,7 @@ with the most votes wins.
 
 Here, each bird has a wing length and a beak length, so it is a point on a map, and "close" means a short straight-line
 distance on that map. Both features are on similar scales here. That matters, because a feature with big numbers would
-dominate the distance (the chapter on feature scaling comes back to this).
+dominate the distance. The second example, **Wing & weight**, shows what goes wrong then.
 
 In the **You** mode you are the algorithm. A new bird (the circle with the question mark) appears. Look at the birds
 around it, decide on a species and press its button. Only then are its **k** nearest neighbours revealed: the lines run
@@ -34,8 +34,30 @@ itself). **Sweep k** steps through all values.
 - Set k to an even number and look for a tie in the vote. Which species does the algorithm choose?
 - In **Algorithm**, sweep k. Which values give the smoothest boundaries, and where does the accuracy curve flatten out?
 - Set k = 25. Which small group of birds gets swallowed by its bigger neighbours?
+- Switch to **Wing & weight** and play the nine birds with **raw** features. Can you beat the algorithm? Look at the shape of the dashed neighbourhood.
+- Still on raw features, drag the new bird sideways (only the wing length changes). How long do the neighbours stay the same? Then drag it up and down.
+- In **Algorithm**, compare raw and standardised. Which way do the region boundaries run in the raw version, and why?
 
 </TryThis>
+
+## When the units decide
+
+In **Wing & weight** the birds are described by wing length in centimetres and body weight in grams. Wing length
+separates finches from thrushes, and weight separates starlings from the other two. You see both at a glance, because the
+chart stretches each axis to the same width. The distance formula does not: a difference of 1 g counts exactly as much as
+1 cm. Weight spreads over about 150 g, wing length over about 9 cm, so the distance is almost only the weight difference.
+The neighbourhood becomes a flat band, and a light thrush finds its neighbours among the finches of the same weight. With
+**raw** features the boundaries run nearly horizontally, and leave-one-out accuracy at k = 5 drops to about 65 %.
+
+**Standardised** features fix this. Each feature has its mean subtracted and is divided by its standard deviation s,
+so both are measured in standard deviations:
+
+<Formula tex={String.raw`d(\mathbf{x}, \mathbf{x}') = \sqrt{\left(\frac{w - w'}{s_w}\right)^2 + \left(\frac{g - g'}{s_g}\right)^2}`} />
+
+Now 1 cm of wing counts about as much as 14 g of weight, the neighbourhood in the chart is roughly round again, and
+accuracy climbs to about 96 %. In scikit-learn this is `make_pipeline(StandardScaler(), KNeighborsClassifier())`. The
+pipeline fits the scaler on the training rows only, so in leave-one-out the scaler never sees the bird that is left
+out.
 
 ## Distance and vote
 

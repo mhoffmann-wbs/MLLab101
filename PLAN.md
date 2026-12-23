@@ -228,6 +228,11 @@ move here.
       logistic regression: Newton fit, centred like sklearn, gradient-descent path; fixtures for C = ∞, 1, 0.05). In
       the You mode you drag one centre per class: z_k = s·(c_k·x − ‖c_k‖²/2) gives nearest-centre regions and covers
       every linear softmax model. Readout table of the centred scores; softmax formula and glossary link
+- [x] _K-nearest neighbours:_ "Wing & weight" (`weighedBirds`: wing in cm, weight in g, weight spreads about 14×
+      as much). Raw/standardised switch; on raw units the neighbourhood is a flat band and the regions horizontal
+      stripes, leave-one-out at k = 5 is 65 % raw vs 96 % standardised (scaler refitted per fold, like a pipeline;
+      `knnLeaveOneOut(..., { scaled })`, fixtures `knnUnits`). Raw k-NN misses 3 of the 9 new birds, so you can beat
+      it; the scoreboard then says so
 
 ## Additional examples (backlog)
 
@@ -241,7 +246,7 @@ move here.
 - _Ridge & Lasso:_ Elastic Net (a third penalty in the five-feature example).
 
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
-- _K-nearest neighbours:_ unscaled features (one in grams, one in cm) so the vote is dominated by one axis; distance-weighted votes.
+- _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a diagonal boundary that needs a staircase of axis-aligned splits; a regression tree on 1-D data.
 - _Random forest & boosting:_ boosting for regression on a 1-D curve, where residuals are plain vertical bars.
 - _Support vector machine:_ the RBF kernel on the moons (γ and C), as a bridge to the hyperparameter-search module.

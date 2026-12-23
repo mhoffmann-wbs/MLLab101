@@ -824,6 +824,30 @@ fixtures["features"] = {
     "selection": {"X": Xf.tolist(), "y": yf.tolist(), "masks": sfs_masks, "cvAll": float(cv_all), "cv024": float(cv_024)},
 }
 
+# k-NN with features in very different units (cm and g), raw and inside a StandardScaler pipeline.
+# Own generator, appended last, so the random draws above stay unchanged.
+from sklearn.model_selection import LeaveOneOut as _LOO, cross_val_score as _cvs
+from sklearn.neighbors import KNeighborsClassifier as _KNN
+from sklearn.pipeline import make_pipeline as _pipe
+urng = np.random.default_rng(97)
+_centres = [(9, 70), (13, 125), (14.5, 72)]
+Xu = np.vstack([np.column_stack([np.round(urng.normal(w, 1.1, 18), 1), np.round(urng.normal(g, 22, 18))])
+                for w, g in _centres])
+yu = np.repeat([0, 1, 2], 18)
+qu = np.column_stack([np.round(urng.uniform(7, 16, 6), 1), np.round(urng.uniform(40, 160, 6))])
+knn_units = {"X": Xu.tolist(), "y": yu.tolist(), "queries": qu.tolist(), "cases": []}
+for k in [1, 5, 15]:
+    raw = _KNN(n_neighbors=k)
+    scaled = _pipe(StandardScaler(), _KNN(n_neighbors=k)).fit(Xu, yu)
+    knn_units["cases"].append({
+        "k": k,
+        "looRaw": float(_cvs(raw, Xu, yu, cv=_LOO()).mean()),
+        "looScaled": float(_cvs(_pipe(StandardScaler(), _KNN(n_neighbors=k)), Xu, yu, cv=_LOO()).mean()),
+        "predRaw": raw.fit(Xu, yu).predict(qu).tolist(),
+        "predScaled": scaled.predict(qu).tolist(),
+    })
+fixtures["knnUnits"] = knn_units
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

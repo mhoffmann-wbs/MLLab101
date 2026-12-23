@@ -11,7 +11,8 @@ Vögel, die ihm am nächsten liegen, und lässt sie **abstimmen**. Die Art mit d
 
 Jeder Vogel hat hier eine Flügellänge und eine Schnabellänge, ist also ein Punkt auf einer Karte, und „nah“ heißt kurzer
 geradliniger Abstand auf dieser Karte. Beide Merkmale haben hier ähnliche Größenordnungen. Das ist wichtig, denn ein
-Merkmal mit großen Zahlen würde den Abstand dominieren (das Kapitel zur Skalierung von Merkmalen greift das wieder auf).
+Merkmal mit großen Zahlen würde den Abstand dominieren. Das zweite Beispiel, **Flügel & Gewicht**, zeigt, was dann
+schiefgeht.
 
 Im Modus **Du** bist du der Algorithmus. Ein neuer Vogel (der Kreis mit dem Fragezeichen) erscheint. Sieh dir die Vögel in
 seiner Umgebung an, entscheide dich für eine Art und drück ihren Knopf. Erst dann werden seine **k** nächsten Nachbarn
@@ -34,8 +35,31 @@ eingeordnet wird (Leave-one-out, ein Vogel stimmt also nie für sich selbst). **
 - Stell k auf eine gerade Zahl und such nach einem Gleichstand bei der Abstimmung. Für welche Art entscheidet sich der Algorithmus?
 - Lass in **Algorithmus** k durchlaufen. Bei welchen Werten sind die Grenzen am glattesten, und wo flacht die Kurve ab?
 - Stell k = 25 ein. Welche kleine Gruppe von Vögeln wird von ihren größeren Nachbarn verschluckt?
+- Wechsle zu **Flügel & Gewicht** und spiel die neun Vögel mit **rohen** Merkmalen. Schlägst du den Algorithmus? Sieh dir die Form der gestrichelten Nachbarschaft an.
+- Zieh den neuen Vogel, weiter mit rohen Merkmalen, zur Seite (nur die Flügellänge ändert sich). Wie lange bleiben die Nachbarn gleich? Zieh ihn dann nach oben und unten.
+- Vergleiche in **Algorithmus** roh und standardisiert. In welche Richtung verlaufen die Grenzen in der rohen Variante, und warum?
 
 </TryThis>
+
+## Wenn die Einheiten entscheiden
+
+In **Flügel & Gewicht** werden die Vögel durch die Flügellänge in Zentimetern und das Körpergewicht in Gramm beschrieben.
+Die Flügellänge trennt Finken von Drosseln, das Gewicht trennt Stare von den beiden anderen. Du siehst beides auf einen
+Blick, weil das Diagramm jede Achse auf dieselbe Breite streckt. Die Abstandsformel tut das nicht: 1 g Unterschied zählt
+genau so viel wie 1 cm. Das Gewicht streut über etwa 150 g, die Flügellänge über etwa 9 cm, also ist der Abstand fast
+nur der Gewichtsunterschied. Die Nachbarschaft wird zu einem flachen Band, und eine leichte Drossel findet ihre Nachbarn
+unter den gleich schweren Finken. Mit **rohen** Merkmalen verlaufen die Grenzen fast waagerecht, und die
+Leave-one-out-Trefferquote fällt bei k = 5 auf etwa 65 %.
+
+**Standardisierte** Merkmale beheben das. Von jedem Merkmal wird sein Mittelwert abgezogen, und es wird durch seine
+Standardabweichung s geteilt, sodass beide in Standardabweichungen gemessen werden:
+
+<Formula tex={String.raw`d(\mathbf{x}, \mathbf{x}') = \sqrt{\left(\frac{w - w'}{s_w}\right)^2 + \left(\frac{g - g'}{s_g}\right)^2}`} />
+
+Jetzt zählt 1 cm Flügel etwa so viel wie 14 g Gewicht, die Nachbarschaft ist im Diagramm wieder ungefähr rund, und die
+Trefferquote steigt auf etwa 96 %. In scikit-learn ist das `make_pipeline(StandardScaler(), KNeighborsClassifier())`.
+Die Pipeline passt den Scaler nur an die Trainingszeilen an, beim Leave-one-out sieht er den herausgelassenen Vogel also
+nie.
 
 ## Abstand und Abstimmung
 

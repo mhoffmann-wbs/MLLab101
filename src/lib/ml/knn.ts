@@ -1,4 +1,5 @@
 import type { Matrix } from './linalg.ts';
+import { standardize } from './linear.ts';
 import { argmax } from './metrics.ts';
 
 /**
@@ -76,10 +77,26 @@ export function knnPredict(
  * Accuracy of each training point predicted from all the *other* points (leave-one-out).
  * Scoring the training points with themselves included would make k = 1 look perfect.
  */
-export function knnLeaveOneOut(X: Matrix, y: ArrayLike<number>, k: number, nClasses: number) {
+export function knnLeaveOneOut(
+	X: Matrix,
+	y: ArrayLike<number>,
+	k: number,
+	nClasses: number,
+	{ scaled = false }: { scaled?: boolean } = {}
+) {
 	let hits = 0;
 	for (let i = 0; i < X.length; i++) {
-		if (argmax(knnVotes(X, y, X[i], k, nClasses, i)) === y[i]) hits++;
+		if (!scaled) {
+			if (argmax(knnVotes(X, y, X[i], k, nClasses, i)) === y[i]) hits++;
+			continue;
+		}
+		// make_pipeline(StandardScaler(), KNeighborsClassifier()): the scaler is refitted on the
+		// n − 1 training rows of each fold, and the left-out row is scaled with their statistics.
+		const rest = X.filter((_, j) => j !== i);
+		const restY = Array.from(y).filter((_, j) => j !== i);
+		const fit = standardize(rest);
+		const q = standardize([X[i]], fit).Z[0];
+		if (argmax(knnVotes(fit.Z, restY, q, k, nClasses)) === y[i]) hits++;
 	}
 	return hits / X.length;
 }

@@ -3,7 +3,18 @@
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { knnLeaveOneOut, knnPredict, knnProba, knnVotes, neighbors } from '#lib/ml/knn.ts';
 	import { pointsToXY } from '#lib/ml/metrics.ts';
-	import { BEAK_DOMAIN, BIRD_CLASSES, WING_DOMAIN, birds, newBirds } from '#lib/data/birds.ts';
+	import { standardize } from '#lib/ml/linear.ts';
+	import {
+		BEAK_DOMAIN,
+		BIRD_CLASSES,
+		WEIGHT_DOMAIN,
+		WEIGHT_WING_DOMAIN,
+		WING_DOMAIN,
+		birds,
+		newBirds,
+		newWeighedBirds,
+		weighedBirds
+	} from '#lib/data/birds.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -61,7 +72,28 @@
 			looNow: 'At k = {k}, {pct} of the birds are classified correctly from all the others.',
 			bestK: 'Best in this range: k = {k} ({pct}).',
 			regionNote:
-				'Small k: the boundary follows every single bird. Large k: it smooths out and small groups vanish.'
+				'Small k: the boundary follows every single bird. Large k: it smooths out and small groups vanish.',
+			exBeak: 'Wing & beak',
+			exWeight: 'Wing & weight',
+			scenarioBeak:
+				'54 birds of three species: wing length (cm) and beak length (mm), similar ranges.',
+			scenarioWeight:
+				'The same species, now with wing length (cm) and body weight (g). Weight spans about 150 g, wing length only about 9 cm.',
+			weight: 'Weight (g)',
+			chartW:
+				'Scatter plot of wing length against body weight for three bird species, with a new bird to classify and its nearest neighbours.',
+			chartRegionW:
+				'Scatter plot of wing length against body weight for three bird species with the decision regions of the nearest-neighbour vote.',
+			dragW: 'New bird at wing {x} cm, weight {y} g',
+			features: 'Features',
+			raw: 'raw (cm, g)',
+			scaled: 'standardised',
+			rawNote:
+				'Raw units: 1 g counts as much as 1 cm, so the neighbourhood is a flat band. The neighbours have about the right weight, whatever their wing length.',
+			scaledNote:
+				'Standardised: each feature is divided by its standard deviation, so 1 cm of wing counts as much as about {g} g of weight.',
+			compare: 'Raw: {raw}, standardised: {scaled} (dashed: the other one).',
+			beat: 'You beat the algorithm!'
 		},
 		de: {
 			k: 'k (abstimmende Nachbarn)',
@@ -99,7 +131,28 @@
 			looNow: 'Bei k = {k} werden {pct} der Vögel anhand aller anderen richtig eingeordnet.',
 			bestK: 'Bestes k in diesem Bereich: k = {k} ({pct}).',
 			regionNote:
-				'Kleines k: Die Grenze folgt jedem einzelnen Vogel. Großes k: Sie glättet sich, und kleine Gruppen verschwinden.'
+				'Kleines k: Die Grenze folgt jedem einzelnen Vogel. Großes k: Sie glättet sich, und kleine Gruppen verschwinden.',
+			exBeak: 'Flügel & Schnabel',
+			exWeight: 'Flügel & Gewicht',
+			scenarioBeak:
+				'54 Vögel dreier Arten: Flügellänge (cm) und Schnabellänge (mm), ähnliche Wertebereiche.',
+			scenarioWeight:
+				'Dieselben Arten, jetzt mit Flügellänge (cm) und Körpergewicht (g). Das Gewicht streut über etwa 150 g, die Flügellänge nur über etwa 9 cm.',
+			weight: 'Gewicht (g)',
+			chartW:
+				'Streudiagramm von Flügellänge gegen Körpergewicht für drei Vogelarten, mit einem neuen Vogel und seinen nächsten Nachbarn.',
+			chartRegionW:
+				'Streudiagramm von Flügellänge gegen Körpergewicht für drei Vogelarten mit den Entscheidungsgebieten der Nachbarschaftsabstimmung.',
+			dragW: 'Neuer Vogel bei Flügel {x} cm, Gewicht {y} g',
+			features: 'Merkmale',
+			raw: 'roh (cm, g)',
+			scaled: 'standardisiert',
+			rawNote:
+				'Rohe Einheiten: 1 g zählt so viel wie 1 cm, die Nachbarschaft ist also ein flaches Band. Die Nachbarn haben ungefähr das richtige Gewicht, egal welche Flügellänge.',
+			scaledNote:
+				'Standardisiert: Jedes Merkmal wird durch seine Standardabweichung geteilt, 1 cm Flügel zählt also so viel wie etwa {g} g Gewicht.',
+			compare: 'Roh: {raw}, standardisiert: {scaled} (gestrichelt: die andere Variante).',
+			beat: 'Du hast den Algorithmus geschlagen!'
 		}
 	};
 
@@ -110,22 +163,61 @@
 	const names = $derived(BIRD_CLASSES.map((c) => c[lang]));
 	const pct = (v: number) => `${fmt(lang, v * 100, 0)} %`;
 
-	const train = birds();
-	const { X, y } = pointsToXY(train);
-	const tests = newBirds();
-	const N_TESTS = tests.length;
+	type Example = 'beak' | 'weight';
+	type Scaling = 'raw' | 'scaled';
 
-	/** Leave-one-out accuracy for every k, computed once. */
-	const loo = Array.from({ length: K_MAX }, (_, i) => knnLeaveOneOut(X, y, i + 1, N_CLASSES));
-	const bestIdx = loo.reduce((b, v, i) => (v > loo[b] + 1e-12 ? i : b), 0);
+	/** Leave-one-out accuracy for every k (a fresh StandardScaler per fold when scaled). */
+	const looCurve = (Xr: number[][], yr: number[], scaled: boolean) =>
+		Array.from({ length: K_MAX }, (_, i) => knnLeaveOneOut(Xr, yr, i + 1, N_CLASSES, { scaled }));
+	function dataset(
+		train: ReturnType<typeof birds>,
+		tests: ReturnType<typeof birds>,
+		both: boolean
+	) {
+		const { X, y } = pointsToXY(train);
+		return {
+			train,
+			tests,
+			X,
+			y,
+			stats: standardize(X),
+			loo: { raw: looCurve(X, y, false), scaled: both ? looCurve(X, y, true) : [] }
+		};
+	}
+	const sets = {
+		beak: dataset(birds(), newBirds(), false),
+		weight: dataset(weighedBirds(), newWeighedBirds(), true)
+	};
+	const N_TESTS = sets.beak.tests.length;
+
+	let example = $state<Example>('beak');
+	let scaling = $state<Scaling>('raw');
+	const ds = $derived(sets[example]);
+	const train = $derived(ds.train);
+	const tests = $derived(ds.tests);
+	const y = $derived(ds.y);
+	const isScaled = $derived(example === 'weight' && scaling === 'scaled');
+	/** The training rows in the space the distance is measured in. */
+	const X = $derived(isScaled ? ds.stats.Z : ds.X);
+	/** A point in data units → the distance space. */
+	const toSpace = (p: [number, number]): number[] =>
+		isScaled ? standardize([p], ds.stats).Z[0] : p;
+	const unitX = $derived(isScaled ? ds.stats.sd[0] : 1);
+	const unitY = $derived(isScaled ? ds.stats.sd[1] : 1);
+	const loo = $derived(isScaled ? ds.loo.scaled : ds.loo.raw);
+	const looOther = $derived(example === 'weight' ? (isScaled ? ds.loo.raw : ds.loo.scaled) : null);
+	const bestIdx = $derived(loo.reduce((b, v, i) => (v > loo[b] + 1e-12 ? i : b), 0));
+	const looMin = $derived(
+		Math.min(0.5, Math.floor(Math.min(...loo, ...(looOther ?? [])) * 10) / 10)
+	);
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let k = $state(START_K);
 	let round = $state(0);
 	let finished = $state(false);
 	let guesses = $state<(number | null)[]>(Array(N_TESTS).fill(null));
-	let qx = $state(tests[0].x1);
-	let qy = $state(tests[0].x2);
+	let qx = $state(sets.beak.tests[0].x1);
+	let qy = $state(sets.beak.tests[0].x2);
 
 	const stepper = new Stepper({ interval: 220 });
 	let sweeping = $state(false);
@@ -137,7 +229,7 @@
 	const current = $derived(tests[round]);
 	const guess = $derived(guesses[round]);
 	const revealed = $derived(guess !== null);
-	const query = $derived<[number, number]>([qx, qy]);
+	const query = $derived(toSpace([qx, qy]));
 	const nbs = $derived(neighbors(X, query, k));
 	const votes = $derived(knnVotes(X, y, query, k, N_CLASSES));
 	const vote = $derived(knnPredict(X, y, query, k, N_CLASSES));
@@ -149,10 +241,10 @@
 	const yourHits = $derived(played.filter((i) => guesses[i] === tests[i].label).length);
 	const algHits = $derived(
 		played.filter(
-			(i) => knnPredict(X, y, [tests[i].x1, tests[i].x2], k, N_CLASSES) === tests[i].label
+			(i) => knnPredict(X, y, toSpace([tests[i].x1, tests[i].x2]), k, N_CLASSES) === tests[i].label
 		).length
 	);
-	const algAtStart = $derived(knnPredict(X, y, [current.x1, current.x2], k, N_CLASSES));
+	const algAtStart = $derived(knnPredict(X, y, toSpace([current.x1, current.x2]), k, N_CLASSES));
 
 	function place(i: number) {
 		qx = tests[i].x1;
@@ -181,6 +273,15 @@
 		k = START_K;
 		restart();
 	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		scaling = 'raw';
+		stepper.pause();
+		stepper.load(0, { play: false });
+		sweeping = false;
+		restart();
+	}
 	function setMode(m: 'manual' | 'model') {
 		if (m !== 'model') {
 			stepper.pause();
@@ -195,9 +296,19 @@
 		stepper.load(K_MAX);
 	}
 	const setQuery = (pts: Point[]) => {
-		qx = Number(pts[0].x.toFixed(2));
-		qy = Number(pts[0].y.toFixed(2));
+		qx = Number(pts[0].x.toFixed(example === 'weight' ? 1 : 2));
+		qy = Number(pts[0].y.toFixed(example === 'weight' ? 0 : 2));
 	};
+	const xDomain = $derived(example === 'weight' ? WEIGHT_WING_DOMAIN : WING_DOMAIN);
+	const yDomain = $derived(example === 'weight' ? WEIGHT_DOMAIN : BEAK_DOMAIN);
+	const exampleOptions = $derived([
+		{ value: 'beak' as const, label: L.exBeak },
+		{ value: 'weight' as const, label: L.exWeight }
+	]);
+	const scalingOptions = $derived([
+		{ value: 'raw' as const, label: L.raw },
+		{ value: 'scaled' as const, label: L.scaled }
+	]);
 
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.8, 300), 460)));
@@ -214,7 +325,7 @@
 		}))
 	]);
 	const fmtNum = (v: number) => v.toLocaleString(lang);
-	const proba = (a: number, b: number) => knnProba(X, y, [a, b], k, N_CLASSES);
+	const proba = (a: number, b: number) => knnProba(X, y, toSpace([a, b]), k, N_CLASSES);
 </script>
 
 {#snippet mark(c: number, cx: number, cy: number, ring: boolean)}
@@ -242,9 +353,30 @@
 {/snippet}
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">
+			{example === 'weight' ? L.scenarioWeight : L.scenarioBeak}
+		</p>
+	</div>
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
+		{#if example === 'weight'}
+			<div class="field">
+				<span class="label">{L.features}</span>
+				<SegmentedControl label={L.features} options={scalingOptions} bind:value={scaling} />
+			</div>
+		{/if}
 	</div>
 
 	<div class="controls">
@@ -264,10 +396,19 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={mode === 'model' ? L.chartRegion : L.chart} height={chartHeight}>
+			<Chart
+				label={example === 'weight'
+					? mode === 'model'
+						? L.chartRegionW
+						: L.chartW
+					: mode === 'model'
+						? L.chartRegion
+						: L.chart}
+				height={chartHeight}
+			>
 				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(WING_DOMAIN).range([0, innerWidth])}
-					{@const yS = scaleLinear().domain(BEAK_DOMAIN).range([innerHeight, 0])}
+					{@const x = scaleLinear().domain(xDomain).range([0, innerWidth])}
+					{@const yS = scaleLinear().domain(yDomain).range([innerHeight, 0])}
 					{#if mode === 'model'}
 						<DecisionRegion
 							probabilities={proba}
@@ -278,17 +419,26 @@
 							cells={40}
 						/>
 					{/if}
-					<AxisY scale={yS} {innerWidth} label={L.beak} grid={mode === 'manual'} format={fmtNum} />
+					<AxisY
+						scale={yS}
+						{innerWidth}
+						label={example === 'weight' ? L.weight : L.beak}
+						grid={mode === 'manual'}
+						format={fmtNum}
+					/>
 					<AxisX scale={x} {innerHeight} label={L.wing} ticks={6} format={fmtNum} />
 
 					{#if mode === 'manual' && revealed && !finished}
-						<ellipse
-							class="reach"
-							cx={x(qx)}
-							cy={yS(qy)}
-							rx={Math.abs(x(radius) - x(0))}
-							ry={Math.abs(yS(radius) - yS(0))}
-						/>
+						<!-- A nested svg clips the neighbourhood to the plot (it is very wide on raw units). -->
+						<svg width={innerWidth} height={innerHeight} class="clip">
+							<ellipse
+								class="reach"
+								cx={x(qx)}
+								cy={yS(qy)}
+								rx={Math.abs(x(radius * unitX) - x(0))}
+								ry={Math.abs(yS(radius * unitY) - yS(0))}
+							/>
+						</svg>
 						{#each nbs as n (n.index)}
 							<line
 								class="link"
@@ -318,10 +468,13 @@
 								{innerWidth}
 								{innerHeight}
 								stepX={0.1}
-								stepY={0.1}
+								stepY={example === 'weight' ? 1 : 0.1}
 								radius={8}
 								color="var(--ink)"
-								describe={(p) => fill(L.drag, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
+								describe={(p) =>
+									example === 'weight'
+										? fill(L.dragW, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 0) })
+										: fill(L.drag, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
 							/>
 						{:else}
 							<g role="img" aria-label={L.unknown}>
@@ -333,6 +486,13 @@
 				{/snippet}
 			</Chart>
 			<Legend items={legendItems} />
+			{#if example === 'weight'}
+				<p class="hint">
+					{isScaled
+						? fill(L.scaledNote, { g: fmt(lang, ds.stats.sd[1] / ds.stats.sd[0], 0) })
+						: L.rawNote}
+				</p>
+			{/if}
 			{#if mode === 'manual'}
 				<p class="hint">
 					{#if finished}{L.done}{:else if revealed}{L.hint}{:else}{L.ask}{/if}
@@ -408,6 +568,7 @@
 						bestLabel={t(lang, 'fit.model')}
 						higherIsBetter
 						tolerance={0}
+						matchedText={yourHits > algHits ? L.beat : undefined}
 						format={pct}
 					/>
 				{/if}
@@ -417,13 +578,30 @@
 					<p class="eq tabular">k = {k}: {pct(loo[k - 1])}</p>
 					<p class="note">{fill(L.looNow, { k, pct: pct(loo[k - 1]) })}</p>
 					<p class="note">{fill(L.bestK, { k: bestIdx + 1, pct: pct(loo[bestIdx]) })}</p>
+					{#if example === 'weight'}
+						<p class="note">
+							{fill(L.compare, {
+								raw: pct(ds.loo.raw[k - 1]),
+								scaled: pct(ds.loo.scaled[k - 1])
+							})}
+						</p>
+					{/if}
 				</div>
 				<Chart label={L.looChart} height={170} margin={{ top: 8, right: 10, bottom: 34, left: 44 }}>
 					{#snippet children({ innerWidth, innerHeight })}
 						{@const sx = scaleLinear().domain([1, K_MAX]).range([0, innerWidth])}
-						{@const sy = scaleLinear().domain([0.5, 1]).range([innerHeight, 0])}
+						{@const sy = scaleLinear().domain([looMin, 1]).range([innerHeight, 0])}
 						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => pct(v)} />
 						<AxisX scale={sx} {innerHeight} ticks={5} label={L.kAxis} />
+						{#if looOther}
+							<Line
+								points={looOther.map((v, i) => ({ x: i + 1, y: v }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--ink-2)"
+								dashed
+							/>
+						{/if}
 						<Line
 							points={loo.map((v, i) => ({ x: i + 1, y: v }))}
 							xScale={sx}
@@ -442,8 +620,10 @@
 
 <PythonPanel
 	code={python({
+		example,
+		scaled: isScaled,
 		wing: train.map((p) => p.x1),
-		beak: train.map((p) => p.x2),
+		second: train.map((p) => p.x2),
 		species: train.map((p) => p.label),
 		names: BIRD_CLASSES.map((c) => c.en),
 		k,
@@ -456,6 +636,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;
@@ -508,6 +697,9 @@
 	.qmark {
 		fill: var(--ink);
 		font: 700 12px var(--font);
+	}
+	.clip {
+		overflow: hidden;
 	}
 	.reach {
 		fill: color-mix(in srgb, var(--ink) 6%, transparent);

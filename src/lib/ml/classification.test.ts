@@ -9,6 +9,7 @@ import {
 	forestPredict,
 	forestProba
 } from './ensemble.ts';
+import { standardize } from './linear.ts';
 import { knnLeaveOneOut, knnPredict, knnProba, neighbors } from './knn.ts';
 import {
 	fitLogistic,
@@ -118,6 +119,23 @@ describe('k-nearest neighbours vs. scikit-learn', () => {
 				);
 				expect(knnPredict(c.X, c.y, q, f.k, 3)).toBe(f.pred[i]);
 				closeAll(knnProba(c.X, c.y, q, f.k, 3), f.proba[i], 1e-15, 1e-15);
+			});
+		});
+	});
+	describe('features in different units (cm and g)', () => {
+		const u = fx.knnUnits;
+		const stats = standardize(u.X);
+		u.cases.forEach((c) => {
+			it(`k = ${c.k}: leave-one-out raw and with a StandardScaler refitted per fold`, () => {
+				expect(knnLeaveOneOut(u.X, u.y, c.k, 3)).toBeCloseTo(c.looRaw, 12);
+				expect(knnLeaveOneOut(u.X, u.y, c.k, 3, { scaled: true })).toBeCloseTo(c.looScaled, 12);
+			});
+			it(`k = ${c.k}: predictions raw and standardised`, () => {
+				u.queries.forEach((q, i) => {
+					expect(knnPredict(u.X, u.y, q, c.k, 3)).toBe(c.predRaw[i]);
+					const z = standardize([q], stats).Z[0];
+					expect(knnPredict(stats.Z, u.y, z, c.k, 3)).toBe(c.predScaled[i]);
+				});
 			});
 		});
 	});
