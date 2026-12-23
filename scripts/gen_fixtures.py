@@ -233,6 +233,109 @@ nb["gaussian"] = {"X": X3.tolist(), "y": y3.tolist(), "means": m.theta_.tolist()
                   "queries": queries.tolist(), "proba": m.predict_proba(queries).tolist()}
 fixtures["nb"] = nb
 
+
+# --- Model evaluation (own generator, so the sections above keep their numbers) ---
+erng = np.random.default_rng(4041)
+from sklearn.metrics import (
+    average_precision_score,
+    f1_score,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+)
+from sklearn.model_selection import GridSearchCV, KFold, StratifiedKFold, cross_val_score, learning_curve
+from sklearn.pipeline import make_pipeline
+
+# Threshold metrics, ROC and precision-recall curves (scores with ties)
+y_cls = np.r_[np.zeros(30, int), np.ones(12, int)]
+scores = np.round(np.r_[erng.beta(2, 5, 30), erng.beta(5, 2, 12)], 1)
+order = erng.permutation(len(y_cls))
+y_cls, scores = y_cls[order], scores[order]
+thresholds = {}
+for th in [0.0, 0.25, 0.5, 0.7, 1.01]:
+    pred = (scores >= th).astype(int)
+    thresholds[str(th)] = {
+        "precision": float(precision_score(y_cls, pred, zero_division=0)),
+        "recall": float(recall_score(y_cls, pred)),
+        "f1": float(f1_score(y_cls, pred, zero_division=0)),
+    }
+inf_str = lambda v: ["Infinity" if np.isinf(t) else float(t) for t in v]
+roc_all = roc_curve(y_cls, scores, drop_intermediate=False)
+roc_drop = roc_curve(y_cls, scores)
+pr = precision_recall_curve(y_cls, scores)
+fixtures["evaluation"] = {
+    "y": y_cls.tolist(),
+    "scores": scores.tolist(),
+    "thresholds": thresholds,
+    "roc": {"fpr": roc_all[0].tolist(), "tpr": roc_all[1].tolist(), "thresholds": inf_str(roc_all[2])},
+    "rocDropped": {"fpr": roc_drop[0].tolist(), "tpr": roc_drop[1].tolist(), "thresholds": inf_str(roc_drop[2])},
+    "pr": {"precision": pr[0].tolist(), "recall": pr[1].tolist(), "thresholds": pr[2].tolist()},
+    "auc": float(roc_auc_score(y_cls, scores)),
+    "averagePrecision": float(average_precision_score(y_cls, scores)),
+}
+
+# Folds: KFold and StratifiedKFold without shuffling (uneven sizes, unsorted labels)
+y_strat = erng.choice([0, 1, 2], size=23, p=[0.5, 0.3, 0.2])
+fixtures["folds"] = {
+    "n": 23,
+    "kfold": {str(k): [t.tolist() for _, t in KFold(k).split(np.zeros(23))] for k in [2, 5, 23]},
+    "y": y_strat.tolist(),
+    "stratified": {str(k): [t.tolist() for _, t in StratifiedKFold(k).split(np.zeros(23), y_strat)] for k in [2, 3, 5]},
+}
+
+# Cross-validation and learning curve of polynomial regression
+truth_fn = lambda v: 4.2 + 2.25 * v**2
+u_cv = np.round(erng.uniform(-1, 1, 30), 2)
+y_cv = np.round(truth_fn(u_cv) + erng.normal(0, 0.35, 30), 2)
+cv = {"u": u_cv.tolist(), "y": y_cv.tolist(), "degrees": []}
+for degree in [1, 2, 5]:
+    model = make_pipeline(PolynomialFeatures(degree, include_bias=False), LinearRegression())
+    s = cross_val_score(model, u_cv.reshape(-1, 1), y_cv, cv=KFold(5), scoring="neg_mean_squared_error")
+    sizes, tr, te = learning_curve(model, u_cv.reshape(-1, 1), y_cv, cv=KFold(5), train_sizes=[8, 14, 24],
+                                   scoring="neg_mean_squared_error", shuffle=False)
+    cv["degrees"].append({"degree": degree, "foldMse": (-s).tolist(), "sizes": sizes.tolist(),
+                          "trainMse": (-tr).tolist(), "testMse": (-te).tolist()})
+fixtures["cv"] = cv
+
+# Bias-variance decomposition over resampled training sets
+grid = np.linspace(-1, 1, 21)
+samples = []
+for _ in range(15):
+    u_s = np.round(erng.uniform(-1, 1, 12), 2)
+    samples.append({"u": u_s.tolist(), "y": np.round(truth_fn(u_s) + erng.normal(0, 0.35, 12), 2).tolist()})
+bv = {"grid": grid.tolist(), "truth": truth_fn(grid).tolist(), "noiseSd": 0.35, "samples": samples, "degrees": []}
+for degree in [0, 1, 2, 6]:
+    preds = []
+    for smp in samples:
+        uu = np.array(smp["u"]).reshape(-1, 1)
+        if degree == 0:
+            preds.append(np.full(grid.size, np.mean(smp["y"])))
+            continue
+        model = make_pipeline(PolynomialFeatures(degree, include_bias=False), LinearRegression()).fit(uu, smp["y"])
+        preds.append(model.predict(grid.reshape(-1, 1)))
+    preds = np.array(preds)
+    mean_pred = preds.mean(axis=0)
+    bv["degrees"].append({"degree": degree, "meanPred": mean_pred.tolist(),
+                          "bias2": float(np.mean((mean_pred - truth_fn(grid)) ** 2)),
+                          "variance": float(np.mean(preds.var(axis=0)))})
+fixtures["biasVariance"] = bv
+
+# Grid search over (C, gamma) of an RBF SVM, stratified 5-fold
+from sklearn.datasets import make_moons
+Xm, ym = make_moons(60, noise=0.3, random_state=7)
+Xm = np.round(Xm, 2)
+param_grid = {"C": [0.1, 1.0, 10.0], "gamma": [0.1, 1.0, 10.0]}
+gs = GridSearchCV(SVC(kernel="rbf", tol=1e-10), param_grid, cv=StratifiedKFold(5)).fit(Xm, ym)
+fixtures["gridSearch"] = {
+    "X": Xm.tolist(), "y": ym.tolist(),
+    "params": [{"C": p["C"], "gamma": p["gamma"]} for p in gs.cv_results_["params"]],
+    "mean": gs.cv_results_["mean_test_score"].tolist(),
+    "std": gs.cv_results_["std_test_score"].tolist(),
+    "best": int(gs.best_index_),
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

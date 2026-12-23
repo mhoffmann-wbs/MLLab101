@@ -1,4 +1,4 @@
-import { createRng } from '#lib/ml/rng.ts';
+import { createRng, type Rng } from '#lib/ml/rng.ts';
 import type { LabeledPoint } from '#lib/ml/types.ts';
 
 const round = (v: number, digits = 2) => Number(v.toFixed(digits));
@@ -128,6 +128,23 @@ export const CONSUMPTION_DOMAIN: [number, number] = [3, 10];
 /** Polynomial modules work on u = (speed − 80) / 50, which maps the speed range to [−1, 1]. */
 export const speedToU = (speed: number) => (speed - 80) / 50;
 
+/** The true consumption curve (litres per 100 km) behind the fuel datasets. */
+export const fuelTruth = (speed: number) => 4.2 + 0.0009 * (speed - 65) ** 2;
+/** Standard deviation of the noise around `fuelTruth`. */
+export const FUEL_NOISE_SD = 0.35;
+
+function fuelPoint(rng: Rng) {
+	const speed = Math.round(SPEED_DOMAIN[0] + rng.next() * (SPEED_DOMAIN[1] - SPEED_DOMAIN[0]));
+	const consumption = round(fuelTruth(speed) + rng.normal(0, FUEL_NOISE_SD));
+	return { speed, consumption };
+}
+
+/** A fresh training sample of n cars from the same curve (one seed per resample). */
+export function fuelSample(seed: number, n = 15): { speed: number; consumption: number }[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => fuelPoint(rng));
+}
+
 /**
  * A car's fuel consumption against speed: high in slow traffic, lowest around 65 km/h, rising
  * again with air drag. True curve 4.2 + 0.0009 · (speed − 65)², noise sd 0.35.
@@ -135,11 +152,7 @@ export const speedToU = (speed: number) => (speed - 80) / 50;
  */
 export function fuelConsumption(seed = 5, n = 30): FuelPoint[] {
 	const rng = createRng(seed);
-	const pts = Array.from({ length: n }, () => {
-		const speed = Math.round(SPEED_DOMAIN[0] + rng.next() * (SPEED_DOMAIN[1] - SPEED_DOMAIN[0]));
-		const consumption = round(4.2 + 0.0009 * (speed - 65) ** 2 + rng.normal(0, 0.35));
-		return { speed, consumption };
-	});
+	const pts = Array.from({ length: n }, () => fuelPoint(rng));
 	const order = Array.from({ length: n }, (_, i) => i);
 	for (let i = n - 1; i > 0; i--) {
 		const j = Math.floor(rng.next() * (i + 1));
