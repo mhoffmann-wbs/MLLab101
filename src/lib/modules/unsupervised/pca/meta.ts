@@ -7,5 +7,5 @@ export default {
 		en: 'Principal component analysis: rotate an axis through body sizes to catch as much variance as you can, then watch PCA find the best direction and compress handwritten digits.',
 		de: 'Hauptkomponentenanalyse (PCA): Dreh eine Achse durch Körpergrößen, um möglichst viel Varianz einzufangen, und sieh dann, wie PCA die beste Richtung findet und handgeschriebene Ziffern komprimiert.'
 	},
-	related: ['regression/multiple-regression', 'unsupervised/k-means']
+	related: ['regression/multiple-regression', 'unsupervised/k-means', 'features/feature-selection']
 } satisfies ModuleMetaInput;

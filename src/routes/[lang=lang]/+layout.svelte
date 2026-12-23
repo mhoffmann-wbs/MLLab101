@@ -4,7 +4,7 @@
 	import { langs, langNames, t } from '#lib/i18n/index.ts';
 	import { chapters } from '#lib/modules/chapters.ts';
 	import { modulesOf } from '#lib/modules/registry.ts';
-	import { chapterHref, homeHref, moduleHref, switchLangHref } from '#lib/paths.ts';
+	import { chapterHref, glossaryHref, homeHref, moduleHref, switchLangHref } from '#lib/paths.ts';
 	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -107,6 +107,15 @@
 					</li>
 				{/each}
 			</ol>
+		</nav>
+		<nav class="extra" aria-label={t(lang, 'nav.glossary')}>
+			<a
+				class="chapter-link"
+				href={glossaryHref(lang)}
+				aria-current={isCurrent(glossaryHref(lang)) ? 'page' : undefined}
+			>
+				{t(lang, 'nav.glossary')}
+			</a>
 		</nav>
 	</aside>
 
@@ -311,5 +320,10 @@
 		aside.open {
 			display: block;
 		}
+	}
+	.extra {
+		margin-top: 1rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--border);
 	}
 </style>

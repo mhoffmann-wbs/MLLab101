@@ -6,5 +6,6 @@ export default {
 	summary: {
 		en: 'Name a new bird by counting its closest neighbours yourself, then let the algorithm vote and see how the choice of k bends the decision regions.',
 		de: 'Bestimme einen neuen Vogel, indem du seine nächsten Nachbarn selbst abzählst, und sieh dann, wie der Algorithmus abstimmt und wie k die Entscheidungsgebiete verformt.'
-	}
+	},
+	related: ['features/feature-scaling', 'evaluation/cross-validation', 'unsupervised/k-means']
 } satisfies ModuleMetaInput;

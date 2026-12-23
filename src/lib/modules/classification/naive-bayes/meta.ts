@@ -6,5 +6,10 @@ export default {
 	summary: {
 		en: 'Multiply the per-word probabilities yourself to decide whether a message is spam, then watch the table being counted and smoothed.',
 		de: 'Multipliziere die Wortwahrscheinlichkeiten selbst, um zu entscheiden, ob eine Nachricht Spam ist, und sieh dann zu, wie die Tabelle gezählt und geglättet wird.'
-	}
+	},
+	related: [
+		'classification/logistic-regression',
+		'unsupervised/gaussian-mixture',
+		'evaluation/threshold'
+	]
 } satisfies ModuleMetaInput;

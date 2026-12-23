@@ -5,7 +5,8 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { chapters } from '#lib/modules/chapters.ts';
 	import { modulesOf } from '#lib/modules/registry.ts';
-	import { chapterHref } from '#lib/paths.ts';
+	import { learningPaths, pathModules } from '#lib/modules/learningPaths.ts';
+	import { chapterHref, glossaryHref, moduleHref } from '#lib/paths.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -21,6 +22,7 @@
 <section class="hero">
 	<h1>{t(lang, 'site.tagline')}</h1>
 	<p>{t(lang, 'site.intro')}</p>
+	<p class="glossary-link"><a href={glossaryHref(lang)}>{t(lang, 'home.glossary')} →</a></p>
 </section>
 
 <ol class="tile-grid">
@@ -44,6 +46,26 @@
 	{/each}
 </ol>
 
+<section class="paths" aria-labelledby="paths-title">
+	<h2 id="paths-title" class="paths-title">{t(lang, 'home.paths')}</h2>
+	<p class="paths-intro">{t(lang, 'home.pathsIntro')}</p>
+	<ul class="path-grid">
+		{#each learningPaths as p (p.id)}
+			{@const mods = pathModules(p)}
+			<li class="path panel">
+				<h3>{p.title[lang]}</h3>
+				<p class="summary">{p.summary[lang]}</p>
+				<ol class="steps">
+					{#each mods as m (m.chapter + '/' + m.slug)}
+						<li><a href={moduleHref(lang, m.chapter, m.slug)}>{m.title[lang]}</a></li>
+					{/each}
+				</ol>
+				<p class="count">{t(lang, 'chapter.count', { n: mods.length })}</p>
+			</li>
+		{/each}
+	</ul>
+</section>
+
 <style>
 	.hero {
 		max-width: var(--content-width);
@@ -57,6 +79,75 @@
 		font-size: 1.15rem;
 		color: var(--ink-2);
 		margin: 0;
+	}
+	.glossary-link {
+		margin: 1.5rem 0 0;
+	}
+	.paths {
+		margin-top: 3.5rem;
+	}
+	.paths-title {
+		font-size: 1.6rem;
+		margin: 0 0 0.5rem;
+	}
+	.paths-intro {
+		max-width: var(--content-width);
+		color: var(--ink-2);
+		margin: 0 0 1.5rem;
+	}
+	.path-grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+		gap: 1rem;
+	}
+	.path {
+		display: flex;
+		flex-direction: column;
+		padding: 1.1rem 1.25rem;
+	}
+	.path h3 {
+		font-size: 1.1rem;
+		margin: 0 0 0.35rem;
+	}
+	.summary {
+		color: var(--ink-2);
+		font-size: 0.95rem;
+		margin: 0 0 0.75rem;
+	}
+	.steps {
+		counter-reset: step;
+		list-style: none;
+		margin: 0 0 0.75rem;
+		padding: 0;
+		display: grid;
+		gap: 0.3rem;
+	}
+	.steps li {
+		counter-increment: step;
+		display: flex;
+		gap: 0.6rem;
+		align-items: baseline;
+	}
+	.steps li::before {
+		content: counter(step);
+		flex: none;
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: 50%;
+		border: 1px solid var(--border);
+		display: inline-grid;
+		place-items: center;
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--ink-2);
+	}
+	.count {
+		margin: auto 0 0;
+		font-size: 0.85rem;
+		color: var(--ink-2);
 	}
 	.num {
 		font-size: 0.85rem;

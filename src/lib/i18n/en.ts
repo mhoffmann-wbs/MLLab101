@@ -3,6 +3,21 @@ export default {
 	'site.tagline': 'Machine learning you can do by hand',
 	'site.intro':
 		'Every model here starts with you: drag the line, ask the tree its questions, place the centroids, tune the weights. Then let the algorithm try and compare your score with its score.',
+	'nav.glossary': 'Glossary',
+	'glossary.title': 'Glossary',
+	'glossary.intro':
+		'Short definitions of the key terms used across the modules, with links to where each one is explained.',
+	'glossary.search': 'Search terms',
+	'glossary.index': 'Jump to letter',
+	'glossary.explained': 'Explained in',
+	'glossary.see': 'See also',
+	'glossary.matches': '{n} terms shown',
+	'glossary.matchesOne': '1 term shown',
+	'glossary.none': 'No terms match your search.',
+	'home.glossary': 'Look up a term in the glossary',
+	'home.paths': 'Learning paths',
+	'home.pathsIntro':
+		'Not sure where to start? Each path is a short route through the modules, in an order that builds up step by step.',
 	'nav.home': 'Home',
 	'nav.menu': 'Menu',
 	'nav.chapters': 'Chapters',

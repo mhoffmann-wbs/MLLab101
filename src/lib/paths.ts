@@ -12,6 +12,10 @@ export function chapterHref(lang: Lang, chapter: string): string {
 	return resolve('/[lang=lang]/[chapter]', { lang, chapter }) + '/';
 }
 
+export function glossaryHref(lang: Lang): string {
+	return resolve('/[lang=lang]/glossary', { lang }) + '/';
+}
+
 export function moduleHref(lang: Lang, chapter: string, module: string): string {
 	return resolve('/[lang=lang]/[chapter]/[module]', { lang, chapter, module }) + '/';
 }

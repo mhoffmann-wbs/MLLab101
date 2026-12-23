@@ -1,0 +1,1349 @@
+import type { Localized } from '#lib/i18n/langs.ts';
+import { getModule } from '#lib/modules/registry.ts';
+
+export interface GlossaryTerm {
+	/** Stable kebab-case id; used as the anchor (`/glossary/#p-value`). */
+	id: string;
+	term: Localized;
+	definition: Localized;
+	/** Modules that explain the term, as 'chapter/slug' (1–3). */
+	modules: string[];
+	/** Ids of related terms. */
+	see?: string[];
+}
+
+export const terms: GlossaryTerm[] = [
+	// Features
+	{
+		id: 'feature',
+		term: { en: 'Feature', de: 'Feature (Merkmal)' },
+		definition: {
+			en: 'One input column of the data, such as the size of an apartment. The model turns the features of a row into a prediction.',
+			de: 'Eine Eingabespalte der Daten, zum Beispiel die Größe einer Wohnung. Das Modell macht aus den Features einer Zeile eine Vorhersage.'
+		},
+		modules: ['regression/multiple-regression', 'features/feature-selection'],
+		see: ['target', 'feature-selection']
+	},
+	{
+		id: 'target',
+		term: { en: 'Target', de: 'Zielvariable (Target)' },
+		definition: {
+			en: 'The value the model should predict, such as the rent. In supervised learning every training row comes with its target.',
+			de: 'Der Wert, den das Modell vorhersagen soll, etwa die Miete. Beim überwachten Lernen hat jede Trainingszeile ihre Zielvariable.'
+		},
+		modules: ['regression/linear-regression', 'features/data-leakage'],
+		see: ['feature', 'data-leakage']
+	},
+	{
+		id: 'train-test-split',
+		term: { en: 'Training and test set', de: 'Trainings- und Testdaten' },
+		definition: {
+			en: 'The training set is what the model learns from. The test set is held back and used once at the end to score the model on data it has never seen.',
+			de: 'Die Trainingsdaten sind das, woraus das Modell lernt. Die Testdaten werden zurückgehalten und erst am Ende einmal genutzt, um das Modell auf nie gesehenen Daten zu bewerten.'
+		},
+		modules: ['evaluation/cross-validation', 'features/feature-selection'],
+		see: ['validation-set', 'data-leakage', 'cross-validation']
+	},
+	{
+		id: 'validation-set',
+		term: { en: 'Validation set', de: 'Validierungsdaten' },
+		definition: {
+			en: 'A part of the training data that is not used for fitting but for comparing models or settings. It keeps the test set untouched until the end.',
+			de: 'Ein Teil der Trainingsdaten, der nicht zum Anpassen dient, sondern um Modelle oder Einstellungen zu vergleichen. So bleibt der Testdatensatz bis zum Schluss unberührt.'
+		},
+		modules: ['evaluation/cross-validation', 'evaluation/hyperparameter-search'],
+		see: ['train-test-split', 'hyperparameter']
+	},
+	{
+		id: 'standardisation',
+		term: { en: 'Standardisation', de: 'Standardisierung' },
+		definition: {
+			en: 'Rescaling a feature to mean 0 and standard deviation 1, so that features in different units count comparably. Compute the mean and spread on the training data only.',
+			de: 'Das Umskalieren eines Features auf Mittelwert 0 und Standardabweichung 1, damit Features in verschiedenen Einheiten vergleichbar zählen. Mittelwert und Streuung werden nur aus den Trainingsdaten berechnet.'
+		},
+		modules: ['features/feature-scaling'],
+		see: ['min-max-scaling', 'knn', 'gradient-descent']
+	},
+	{
+		id: 'min-max-scaling',
+		term: { en: 'Min-max scaling', de: 'Min-Max-Skalierung' },
+		definition: {
+			en: 'Rescaling a feature linearly so that its smallest training value becomes 0 and its largest becomes 1. One extreme value squeezes all the others together.',
+			de: 'Das lineare Umskalieren eines Features, sodass der kleinste Trainingswert 0 und der größte 1 wird. Ein einziger Extremwert drückt alle anderen Werte zusammen.'
+		},
+		modules: ['features/feature-scaling'],
+		see: ['standardisation']
+	},
+	{
+		id: 'ordinal-encoding',
+		term: { en: 'Ordinal encoding', de: 'Ordinale Kodierung (Ordinal Encoding)' },
+		definition: {
+			en: 'Replacing each category by an integer code. A linear model then treats the codes as a scale with equal steps, which is only right if the categories really have that order.',
+			de: 'Jede Kategorie wird durch eine ganze Zahl ersetzt. Ein lineares Modell behandelt die Codes dann wie eine Skala mit gleichen Abständen, was nur stimmt, wenn die Kategorien wirklich diese Ordnung haben.'
+		},
+		modules: ['features/encoding'],
+		see: ['one-hot-encoding']
+	},
+	{
+		id: 'one-hot-encoding',
+		term: { en: 'One-hot encoding', de: 'One-Hot-Kodierung (One-Hot Encoding)' },
+		definition: {
+			en: 'Turning a category into one 0/1 column per value. The model can then learn a separate shift for every category, with no order implied.',
+			de: 'Eine Kategorie wird in je eine 0/1-Spalte pro Wert umgewandelt. Das Modell kann so für jede Kategorie eine eigene Verschiebung lernen, ohne dass eine Reihenfolge unterstellt wird.'
+		},
+		modules: ['features/encoding'],
+		see: ['ordinal-encoding', 'dummy-variable-trap']
+	},
+	{
+		id: 'dummy-variable-trap',
+		term: { en: 'Dummy variable trap', de: 'Dummy-Variablen-Falle (Dummy Variable Trap)' },
+		definition: {
+			en: 'With an intercept, the one-hot columns of a feature add up to the constant column, so the weights are no longer unique. Dropping one category removes the redundancy.',
+			de: 'Mit Achsenabschnitt ergeben die One-Hot-Spalten eines Features zusammen die konstante Spalte, die Gewichte sind dann nicht mehr eindeutig. Lässt du eine Kategorie weg, verschwindet die Redundanz.'
+		},
+		modules: ['features/encoding'],
+		see: ['one-hot-encoding', 'multicollinearity']
+	},
+	{
+		id: 'interaction-feature',
+		term: { en: 'Interaction feature', de: 'Interaktionsfeature (Interaction Feature)' },
+		definition: {
+			en: 'A new column made by multiplying two features, such as time times weekend. It lets the effect of one feature depend on the value of the other.',
+			de: 'Eine neue Spalte, die durch Multiplikation zweier Features entsteht, etwa Zeit mal Wochenende. So kann der Effekt des einen Features vom Wert des anderen abhängen.'
+		},
+		modules: ['features/polynomial-features'],
+		see: ['polynomial-features']
+	},
+	{
+		id: 'polynomial-features',
+		term: { en: 'Polynomial features', de: 'Polynomiale Features (Polynomial Features)' },
+		definition: {
+			en: 'Powers of a feature (x², x³, …) added as extra columns. A linear model on these columns draws a curve in the original feature.',
+			de: 'Potenzen eines Features (x², x³, …) als zusätzliche Spalten. Ein lineares Modell auf diesen Spalten zeichnet eine Kurve über dem ursprünglichen Feature.'
+		},
+		modules: ['features/polynomial-features', 'regression/polynomial-regression'],
+		see: ['interaction-feature', 'overfitting']
+	},
+	{
+		id: 'feature-selection',
+		term: { en: 'Feature selection', de: 'Feature-Auswahl (Feature Selection)' },
+		definition: {
+			en: 'Choosing which columns the model may use. Fewer, useful features often generalise better than all of them.',
+			de: 'Die Wahl, welche Spalten das Modell nutzen darf. Wenige nützliche Features verallgemeinern oft besser als alle zusammen.'
+		},
+		modules: ['features/feature-selection', 'regression/ridge-lasso'],
+		see: ['forward-selection', 'lasso', 'overfitting']
+	},
+	{
+		id: 'forward-selection',
+		term: { en: 'Forward selection', de: 'Vorwärtsselektion (Forward Selection)' },
+		definition: {
+			en: 'Start with no features and add, one step at a time, the column that improves the cross-validation score most. Stop when nothing helps any more.',
+			de: 'Beginne ohne Features und füge Schritt für Schritt die Spalte hinzu, die den Kreuzvalidierungs-Score am meisten verbessert. Stoppe, wenn nichts mehr hilft.'
+		},
+		modules: ['features/feature-selection'],
+		see: ['feature-selection', 'cross-validation']
+	},
+	{
+		id: 'data-leakage',
+		term: { en: 'Data leakage', de: 'Data Leakage (Datenleck)' },
+		definition: {
+			en: 'Information in the training data that will not exist at prediction time, such as a column recorded after the outcome. Scores on the past look great and collapse in real use.',
+			de: 'Information in den Trainingsdaten, die zum Vorhersagezeitpunkt nicht vorliegt, etwa eine Spalte, die erst nach dem Ergebnis erfasst wird. Auf der Vergangenheit sehen die Scores hervorragend aus, im echten Einsatz brechen sie ein.'
+		},
+		modules: ['features/data-leakage', 'time-series/lag-features'],
+		see: ['train-test-split', 'backtest']
+	},
+
+	// Regression
+	{
+		id: 'loss-function',
+		term: { en: 'Loss function', de: 'Verlustfunktion (Loss)' },
+		definition: {
+			en: 'A number that says how wrong the model’s predictions are for given parameters. Fitting means finding the parameters with the lowest loss.',
+			de: 'Eine Zahl, die angibt, wie falsch die Vorhersagen des Modells bei gegebenen Parametern sind. Anpassen heißt, die Parameter mit dem kleinsten Verlust zu finden.'
+		},
+		modules: ['regression/linear-regression', 'regression/loss-surface'],
+		see: ['mse', 'log-loss', 'gradient-descent']
+	},
+	{
+		id: 'mse',
+		term: { en: 'Mean squared error (MSE)', de: 'Mittlerer quadratischer Fehler (MSE)' },
+		definition: {
+			en: 'The average of the squared residuals. Squaring punishes large misses much more than small ones.',
+			de: 'Der Mittelwert der quadrierten Residuen. Das Quadrieren bestraft große Abweichungen viel stärker als kleine.'
+		},
+		modules: ['regression/linear-regression', 'regression/loss-surface'],
+		see: ['rmse', 'mae', 'residual']
+	},
+	{
+		id: 'rmse',
+		term: {
+			en: 'Root mean squared error (RMSE)',
+			de: 'Wurzel des mittleren quadratischen Fehlers (RMSE)'
+		},
+		definition: {
+			en: 'The square root of the MSE. It is in the unit of the target, so it reads as a typical size of the error.',
+			de: 'Die Quadratwurzel des MSE. Sie hat die Einheit der Zielvariable und lässt sich daher als typische Fehlergröße lesen.'
+		},
+		modules: ['regression/linear-regression', 'regression/multiple-regression'],
+		see: ['mse', 'mae']
+	},
+	{
+		id: 'mae',
+		term: { en: 'Mean absolute error (MAE)', de: 'Mittlerer absoluter Fehler (MAE)' },
+		definition: {
+			en: 'The average of the absolute residuals. It treats all misses in proportion to their size and is less swayed by outliers than the MSE.',
+			de: 'Der Mittelwert der absoluten Residuen. Alle Abweichungen zählen proportional zu ihrer Größe, Ausreißer wirken weniger stark als beim MSE.'
+		},
+		modules: ['time-series/baselines', 'time-series/exponential-smoothing'],
+		see: ['mse', 'rmse', 'mase']
+	},
+	{
+		id: 'r-squared',
+		term: { en: 'R² (coefficient of determination)', de: 'R² (Bestimmtheitsmaß)' },
+		definition: {
+			en: 'The share of the target’s variance that the model explains. 1 is a perfect fit, 0 is no better than always predicting the mean, and it can be negative on new data.',
+			de: 'Der Anteil der Varianz der Zielvariable, den das Modell erklärt. 1 ist eine perfekte Anpassung, 0 nicht besser als immer den Mittelwert vorherzusagen, auf neuen Daten kann der Wert negativ sein.'
+		},
+		modules: [
+			'regression/linear-regression',
+			'regression/multiple-regression',
+			'regression/polynomial-regression'
+		],
+		see: ['mse', 'residual']
+	},
+	{
+		id: 'residual',
+		term: { en: 'Residual', de: 'Residuum (Residual)' },
+		definition: {
+			en: 'The difference between an observed value and the model’s prediction for it. The residuals show what the model has not captured.',
+			de: 'Die Differenz zwischen einem beobachteten Wert und der Vorhersage des Modells dafür. Die Residuen zeigen, was das Modell nicht erfasst hat.'
+		},
+		modules: ['regression/linear-regression', 'time-series/decomposition'],
+		see: ['mse', 'ordinary-least-squares']
+	},
+	{
+		id: 'coefficient',
+		term: { en: 'Coefficient', de: 'Koeffizient' },
+		definition: {
+			en: 'The number that multiplies a feature in a linear model. It says how much the prediction changes when that feature rises by one unit and the others stay fixed.',
+			de: 'Die Zahl, mit der ein Feature in einem linearen Modell multipliziert wird. Sie gibt an, wie stark sich die Vorhersage ändert, wenn das Feature um eine Einheit steigt und die anderen gleich bleiben.'
+		},
+		modules: ['regression/multiple-regression', 'regression/ridge-lasso'],
+		see: ['weight', 'ordinary-least-squares']
+	},
+	{
+		id: 'gradient-descent',
+		term: { en: 'Gradient descent', de: 'Gradientenabstieg (Gradient Descent)' },
+		definition: {
+			en: 'Repeatedly step the parameters in the direction that lowers the loss fastest, which is against the gradient. It is how most models without a closed form are fitted.',
+			de: 'Die Parameter werden immer wieder in die Richtung bewegt, in der der Verlust am schnellsten sinkt, also entgegen dem Gradienten. So werden die meisten Modelle ohne geschlossene Lösung angepasst.'
+		},
+		modules: [
+			'regression/loss-surface',
+			'regression/linear-regression',
+			'neural-networks/optimizers'
+		],
+		see: ['learning-rate', 'loss-function', 'local-minimum']
+	},
+	{
+		id: 'learning-rate',
+		term: { en: 'Learning rate', de: 'Lernrate (Learning Rate)' },
+		definition: {
+			en: 'The step size of gradient descent. Too small and it crawls, too large and it overshoots and may diverge.',
+			de: 'Die Schrittweite des Gradientenabstiegs. Ist sie zu klein, kriecht das Verfahren, ist sie zu groß, schießt es über das Ziel hinaus und kann divergieren.'
+		},
+		modules: ['regression/loss-surface', 'neural-networks/optimizers'],
+		see: ['gradient-descent', 'standardisation']
+	},
+	{
+		id: 'ordinary-least-squares',
+		term: { en: 'Ordinary least squares (OLS)', de: 'Methode der kleinsten Quadrate (OLS)' },
+		definition: {
+			en: 'Fitting a linear model by minimising the sum of squared residuals. It has a closed-form solution, so no iteration is needed.',
+			de: 'Das Anpassen eines linearen Modells durch Minimieren der Summe der quadrierten Residuen. Es gibt eine geschlossene Lösung, Iteration ist nicht nötig.'
+		},
+		modules: ['regression/linear-regression', 'regression/multiple-regression'],
+		see: ['mse', 'residual', 'gradient-descent']
+	},
+	{
+		id: 'loss-surface',
+		term: { en: 'Loss surface', de: 'Verlustlandschaft (Loss Surface)' },
+		definition: {
+			en: 'The loss drawn as a height over the model’s parameters. Gradient descent is a walk downhill on this landscape.',
+			de: 'Der Verlust als Höhe über den Parametern des Modells aufgetragen. Gradientenabstieg ist ein Weg bergab auf dieser Landschaft.'
+		},
+		modules: ['regression/loss-surface'],
+		see: ['gradient-descent', 'local-minimum']
+	},
+	{
+		id: 'multicollinearity',
+		term: { en: 'Multicollinearity', de: 'Multikollinearität' },
+		definition: {
+			en: 'Two or more features that are strongly correlated with each other. Their individual coefficients become unstable and hard to interpret, even if predictions stay fine.',
+			de: 'Zwei oder mehr Features, die stark miteinander korrelieren. Ihre einzelnen Koeffizienten werden instabil und schwer zu deuten, auch wenn die Vorhersagen gut bleiben.'
+		},
+		modules: ['regression/multiple-regression', 'regression/ridge-lasso'],
+		see: ['coefficient', 'ridge', 'dummy-variable-trap']
+	},
+	{
+		id: 'regularisation',
+		term: { en: 'Regularisation', de: 'Regularisierung' },
+		definition: {
+			en: 'A penalty on large weights added to the loss, so the model stays simpler. It trades a little training error for less overfitting.',
+			de: 'Ein Strafterm für große Gewichte, der zum Verlust addiert wird und das Modell einfacher hält. Er tauscht etwas Trainingsfehler gegen weniger Überanpassung.'
+		},
+		modules: ['regression/ridge-lasso'],
+		see: ['ridge', 'lasso', 'overfitting']
+	},
+	{
+		id: 'ridge',
+		term: { en: 'Ridge regression', de: 'Ridge-Regression' },
+		definition: {
+			en: 'Linear regression with a penalty on the sum of squared weights (L2). It shrinks all weights towards zero but rarely sets one exactly to zero.',
+			de: 'Lineare Regression mit einem Strafterm auf die Summe der quadrierten Gewichte (L2). Alle Gewichte schrumpfen Richtung null, werden aber selten exakt null.'
+		},
+		modules: ['regression/ridge-lasso'],
+		see: ['lasso', 'regularisation', 'multicollinearity']
+	},
+	{
+		id: 'lasso',
+		term: { en: 'Lasso regression', de: 'Lasso-Regression' },
+		definition: {
+			en: 'Linear regression with a penalty on the sum of absolute weights (L1). It can set weights exactly to zero, so it also selects features.',
+			de: 'Lineare Regression mit einem Strafterm auf die Summe der Beträge der Gewichte (L1). Sie kann Gewichte exakt auf null setzen und wählt so auch Features aus.'
+		},
+		modules: ['regression/ridge-lasso'],
+		see: ['ridge', 'regularisation', 'feature-selection']
+	},
+	{
+		id: 'overfitting',
+		term: { en: 'Overfitting', de: 'Überanpassung (Overfitting)' },
+		definition: {
+			en: 'A model that has learned the noise of its training data along with the pattern. Its training error is low, but it does worse on new data.',
+			de: 'Ein Modell, das mit dem Muster auch das Rauschen seiner Trainingsdaten gelernt hat. Sein Trainingsfehler ist klein, auf neuen Daten schneidet es aber schlechter ab.'
+		},
+		modules: ['regression/polynomial-regression', 'evaluation/bias-variance'],
+		see: ['underfitting', 'regularisation', 'cross-validation']
+	},
+	{
+		id: 'underfitting',
+		term: { en: 'Underfitting', de: 'Unteranpassung (Underfitting)' },
+		definition: {
+			en: 'A model that is too simple to capture the pattern, so its error is high on the training data and on new data alike.',
+			de: 'Ein Modell, das zu einfach ist, um das Muster zu erfassen. Sein Fehler ist auf den Trainingsdaten wie auf neuen Daten hoch.'
+		},
+		modules: ['regression/polynomial-regression', 'evaluation/bias-variance'],
+		see: ['overfitting', 'bias-error']
+	},
+
+	// Classification
+	{
+		id: 'logistic-regression',
+		term: { en: 'Logistic regression', de: 'Logistische Regression' },
+		definition: {
+			en: 'A classifier that passes a linear score through the sigmoid to get a probability for a class. Despite the name, it is used for classification, not for predicting numbers.',
+			de: 'Ein Klassifikator, der einen linearen Score durch die Sigmoid-Funktion schickt und so eine Wahrscheinlichkeit für eine Klasse erhält. Trotz des Namens dient er der Klassifikation, nicht der Vorhersage von Zahlen.'
+		},
+		modules: ['classification/logistic-regression'],
+		see: ['sigmoid', 'log-loss', 'decision-boundary']
+	},
+	{
+		id: 'sigmoid',
+		term: { en: 'Sigmoid function', de: 'Sigmoid-Funktion' },
+		definition: {
+			en: 'An S-shaped function that squeezes any number into the range between 0 and 1. It turns a linear score into a probability.',
+			de: 'Eine S-förmige Funktion, die jede Zahl in den Bereich zwischen 0 und 1 presst. Sie macht aus einem linearen Score eine Wahrscheinlichkeit.'
+		},
+		modules: ['classification/logistic-regression', 'neural-networks/activations-xor'],
+		see: ['logistic-regression', 'activation-function', 'softmax']
+	},
+	{
+		id: 'log-loss',
+		term: { en: 'Log loss (cross-entropy)', de: 'Log-Loss (Kreuzentropie)' },
+		definition: {
+			en: 'The loss for predicted probabilities: it is small when the model gave a high probability to what happened, and grows steeply for confident wrong answers.',
+			de: 'Der Verlust für vorhergesagte Wahrscheinlichkeiten: Er ist klein, wenn das Modell dem tatsächlichen Ergebnis eine hohe Wahrscheinlichkeit gab, und wächst steil bei selbstsicheren Fehlern.'
+		},
+		modules: ['classification/logistic-regression', 'neural-networks/mlp-digits'],
+		see: ['logistic-regression', 'loss-function', 'softmax']
+	},
+	{
+		id: 'decision-boundary',
+		term: { en: 'Decision boundary', de: 'Entscheidungsgrenze (Decision Boundary)' },
+		definition: {
+			en: 'The line or surface in feature space where the predicted class changes. Different models draw it differently: straight, stepwise or curved.',
+			de: 'Die Linie oder Fläche im Merkmalsraum, an der die vorhergesagte Klasse wechselt. Verschiedene Modelle zeichnen sie unterschiedlich: gerade, stufig oder gekrümmt.'
+		},
+		modules: [
+			'classification/logistic-regression',
+			'classification/knn',
+			'neural-networks/activations-xor'
+		],
+		see: ['logistic-regression', 'knn', 'svm-margin']
+	},
+	{
+		id: 'knn',
+		term: { en: 'k-nearest neighbours (k-NN)', de: 'k-nächste Nachbarn (k-NN)' },
+		definition: {
+			en: 'Predict a new point from its k closest training points: the majority class, or the average for numbers. A small k gives a ragged boundary, a large k a smooth one.',
+			de: 'Sage einen neuen Punkt anhand seiner k nächsten Trainingspunkte vorher: die Mehrheitsklasse oder bei Zahlen den Mittelwert. Ein kleines k ergibt eine zerklüftete Grenze, ein großes k eine glatte.'
+		},
+		modules: ['classification/knn', 'features/feature-scaling'],
+		see: ['decision-boundary', 'standardisation']
+	},
+	{
+		id: 'decision-tree',
+		term: { en: 'Decision tree', de: 'Entscheidungsbaum (Decision Tree)' },
+		definition: {
+			en: 'A model built from a cascade of yes/no questions about single features. Each leaf gives the prediction for the rows that end up there.',
+			de: 'Ein Modell aus einer Kaskade von Ja/Nein-Fragen zu einzelnen Features. Jedes Blatt liefert die Vorhersage für die Zeilen, die dort landen.'
+		},
+		modules: ['classification/decision-tree', 'classification/forest-boosting'],
+		see: ['gini-impurity', 'information-gain', 'random-forest']
+	},
+	{
+		id: 'gini-impurity',
+		term: { en: 'Gini impurity', de: 'Gini-Unreinheit (Gini Impurity)' },
+		definition: {
+			en: 'How mixed the classes in a node are: 0 when all rows share one class, largest when the classes are evenly mixed. A tree picks the split that lowers it most.',
+			de: 'Wie gemischt die Klassen in einem Knoten sind: 0, wenn alle Zeilen zur selben Klasse gehören, am größten bei gleichmäßiger Mischung. Der Baum wählt den Split, der sie am stärksten senkt.'
+		},
+		modules: ['classification/decision-tree'],
+		see: ['entropy', 'information-gain', 'decision-tree']
+	},
+	{
+		id: 'entropy',
+		term: { en: 'Entropy', de: 'Entropie (Entropy)' },
+		definition: {
+			en: 'Another measure of how mixed the classes in a node are, based on the surprise of drawing a random row’s class. It is 0 for a pure node.',
+			de: 'Ein weiteres Maß dafür, wie gemischt die Klassen in einem Knoten sind, basierend auf der Überraschung beim Ziehen der Klasse einer zufälligen Zeile. Für einen reinen Knoten ist sie 0.'
+		},
+		modules: ['classification/decision-tree'],
+		see: ['gini-impurity', 'information-gain']
+	},
+	{
+		id: 'information-gain',
+		term: { en: 'Information gain', de: 'Informationsgewinn (Information Gain)' },
+		definition: {
+			en: 'The drop in impurity from a split: the parent node’s impurity minus the size-weighted impurity of its children. The best split has the largest gain.',
+			de: 'Der Rückgang der Unreinheit durch einen Split: Unreinheit des Elternknotens minus die nach Größe gewichtete Unreinheit der Kinder. Der beste Split hat den größten Gewinn.'
+		},
+		modules: ['classification/decision-tree'],
+		see: ['gini-impurity', 'entropy']
+	},
+	{
+		id: 'bootstrap',
+		term: { en: 'Bootstrap sample', de: 'Bootstrap-Stichprobe (Bootstrap Sample)' },
+		definition: {
+			en: 'A random sample drawn from the training rows with replacement, as large as the original. Some rows appear several times, others not at all.',
+			de: 'Eine Zufallsstichprobe aus den Trainingszeilen mit Zurücklegen, so groß wie das Original. Manche Zeilen kommen mehrfach vor, andere gar nicht.'
+		},
+		modules: ['classification/forest-boosting'],
+		see: ['bagging', 'random-forest']
+	},
+	{
+		id: 'bagging',
+		term: { en: 'Bagging', de: 'Bagging' },
+		definition: {
+			en: 'Train many models, each on its own bootstrap sample, and average their predictions or let them vote. It reduces variance.',
+			de: 'Trainiere viele Modelle, jedes auf einer eigenen Bootstrap-Stichprobe, und mittle ihre Vorhersagen oder lass sie abstimmen. Das senkt die Varianz.'
+		},
+		modules: ['classification/forest-boosting'],
+		see: ['bootstrap', 'random-forest', 'variance-model']
+	},
+	{
+		id: 'random-forest',
+		term: { en: 'Random forest', de: 'Random Forest' },
+		definition: {
+			en: 'Many deep decision trees, each grown on a bootstrap sample and with random feature choices at each split, whose votes are combined. Single trees overfit, their average much less.',
+			de: 'Viele tiefe Entscheidungsbäume, jeder auf einer Bootstrap-Stichprobe und mit zufälliger Feature-Auswahl bei jedem Split gewachsen, deren Stimmen zusammengeführt werden. Einzelne Bäume überanpassen, ihr Durchschnitt viel weniger.'
+		},
+		modules: ['classification/forest-boosting'],
+		see: ['bagging', 'decision-tree', 'boosting']
+	},
+	{
+		id: 'boosting',
+		term: { en: 'Boosting', de: 'Boosting' },
+		definition: {
+			en: 'Add small, simple models one after another, each one focusing on what the previous ones still get wrong. Together they form a strong model.',
+			de: 'Kleine, einfache Modelle werden nacheinander hinzugefügt, jedes konzentriert sich auf das, was die vorherigen noch falsch machen. Zusammen ergeben sie ein starkes Modell.'
+		},
+		modules: ['classification/forest-boosting'],
+		see: ['random-forest', 'decision-tree', 'learning-rate']
+	},
+	{
+		id: 'support-vector',
+		term: { en: 'Support vector', de: 'Stützvektor (Support Vector)' },
+		definition: {
+			en: 'A training point on or inside the margin. Only these points decide where the boundary of a support vector machine lies; the others could be removed without changing it.',
+			de: 'Ein Trainingspunkt auf oder innerhalb des Rands. Nur diese Punkte bestimmen, wo die Grenze einer Support Vector Machine liegt; die übrigen könnten entfallen, ohne sie zu ändern.'
+		},
+		modules: ['classification/svm'],
+		see: ['svm-margin', 'svm-c']
+	},
+	{
+		id: 'svm-margin',
+		term: { en: 'Margin', de: 'Rand (Margin)' },
+		definition: {
+			en: 'The width of the empty street between the decision boundary and the closest points of each class. A support vector machine looks for the widest one.',
+			de: 'Die Breite der leeren Straße zwischen der Entscheidungsgrenze und den nächsten Punkten jeder Klasse. Eine Support Vector Machine sucht die breiteste.'
+		},
+		modules: ['classification/svm'],
+		see: ['support-vector', 'svm-c', 'decision-boundary']
+	},
+	{
+		id: 'kernel-trick',
+		term: { en: 'Kernel (SVM)', de: 'Kernel (SVM)' },
+		definition: {
+			en: 'A function that measures similarity between points and lets a support vector machine draw curved boundaries, as if it had added many new features, without computing them.',
+			de: 'Eine Funktion, die die Ähnlichkeit zwischen Punkten misst und einer Support Vector Machine gekrümmte Grenzen erlaubt, als hätte sie viele neue Features hinzugefügt, ohne sie auszurechnen.'
+		},
+		modules: ['classification/svm'],
+		see: ['svm-gamma', 'svm-margin']
+	},
+	{
+		id: 'svm-c',
+		term: { en: 'C (SVM)', de: 'C (SVM)' },
+		definition: {
+			en: 'The hyperparameter that sets how costly a margin violation is. A small C allows a wide street with some mistakes, a large C insists on classifying every point right.',
+			de: 'Der Hyperparameter, der festlegt, wie teuer eine Verletzung des Rands ist. Ein kleines C erlaubt eine breite Straße mit einigen Fehlern, ein großes C besteht darauf, jeden Punkt richtig zu klassifizieren.'
+		},
+		modules: ['classification/svm', 'evaluation/hyperparameter-search'],
+		see: ['svm-margin', 'svm-gamma', 'hyperparameter']
+	},
+	{
+		id: 'svm-gamma',
+		term: { en: 'Gamma (γ)', de: 'Gamma (γ)' },
+		definition: {
+			en: 'The hyperparameter of the RBF kernel that sets how far a single point’s influence reaches. A large gamma gives tight, wiggly boundaries around single points.',
+			de: 'Der Hyperparameter des RBF-Kernels, der festlegt, wie weit der Einfluss eines einzelnen Punkts reicht. Ein großes Gamma ergibt enge, wellige Grenzen um einzelne Punkte.'
+		},
+		modules: ['evaluation/hyperparameter-search', 'classification/svm'],
+		see: ['svm-c', 'kernel-trick', 'overfitting']
+	},
+	{
+		id: 'naive-bayes',
+		term: { en: 'Naive Bayes', de: 'Naive Bayes' },
+		definition: {
+			en: 'A classifier that combines the prior of each class with per-feature probabilities, naively assuming the features are independent given the class. Fast and surprisingly good for text.',
+			de: 'Ein Klassifikator, der die A-priori-Wahrscheinlichkeit jeder Klasse mit Wahrscheinlichkeiten pro Feature verbindet und dabei naiv annimmt, dass die Features bei gegebener Klasse unabhängig sind. Schnell und für Text erstaunlich gut.'
+		},
+		modules: ['classification/naive-bayes'],
+		see: ['laplace-smoothing']
+	},
+	{
+		id: 'laplace-smoothing',
+		term: { en: 'Laplace smoothing', de: 'Laplace-Glättung (Laplace Smoothing)' },
+		definition: {
+			en: 'Add a small count to every word in every class so that no probability is exactly zero. Otherwise one unseen word would wipe out the whole product.',
+			de: 'Zu jedem Wort in jeder Klasse wird eine kleine Zahl addiert, sodass keine Wahrscheinlichkeit exakt null ist. Sonst würde ein einziges ungesehenes Wort das ganze Produkt auslöschen.'
+		},
+		modules: ['classification/naive-bayes'],
+		see: ['naive-bayes']
+	},
+
+	// Evaluation
+	{
+		id: 'confusion-matrix',
+		term: { en: 'Confusion matrix', de: 'Konfusionsmatrix (Confusion Matrix)' },
+		definition: {
+			en: 'A table that counts predictions against reality: true positives, false positives, false negatives and true negatives. All the usual classification scores are computed from it.',
+			de: 'Eine Tabelle, die Vorhersagen und Wirklichkeit gegenüberstellt: richtig positive, falsch positive, falsch negative und richtig negative. Alle üblichen Klassifikationsmaße lassen sich daraus berechnen.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['precision', 'recall', 'accuracy']
+	},
+	{
+		id: 'accuracy',
+		term: { en: 'Accuracy', de: 'Genauigkeit (Accuracy)' },
+		definition: {
+			en: 'The share of all predictions that are correct. It misleads when one class is rare: always saying “no” can score 99%.',
+			de: 'Der Anteil aller Vorhersagen, die richtig sind. Sie täuscht, wenn eine Klasse selten ist: Immer „nein“ zu sagen kann 99 % erreichen.'
+		},
+		modules: ['evaluation/threshold', 'neural-networks/mlp-digits'],
+		see: ['confusion-matrix', 'precision', 'recall']
+	},
+	{
+		id: 'precision',
+		term: { en: 'Precision', de: 'Präzision (Precision)' },
+		definition: {
+			en: 'Of everything the model flagged as positive, the share that really is positive. It falls when the model raises too many false alarms.',
+			de: 'Von allem, was das Modell als positiv markiert hat, der Anteil, der wirklich positiv ist. Sie sinkt, wenn das Modell zu viele Fehlalarme auslöst.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['recall', 'f1-score', 'threshold']
+	},
+	{
+		id: 'recall',
+		term: { en: 'Recall (sensitivity)', de: 'Trefferquote (Recall, Sensitivität)' },
+		definition: {
+			en: 'Of everything that really is positive, the share the model found. It falls when the model misses real cases.',
+			de: 'Von allem, was wirklich positiv ist, der Anteil, den das Modell gefunden hat. Sie sinkt, wenn das Modell echte Fälle übersieht.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['precision', 'f1-score', 'roc-curve']
+	},
+	{
+		id: 'f1-score',
+		term: { en: 'F1 score', de: 'F1-Score' },
+		definition: {
+			en: 'The harmonic mean of precision and recall. It is high only when both are high, so one cannot hide behind the other.',
+			de: 'Das harmonische Mittel aus Präzision und Trefferquote. Er ist nur hoch, wenn beide hoch sind, sodass sich keine hinter der anderen verstecken kann.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['precision', 'recall']
+	},
+	{
+		id: 'threshold',
+		term: { en: 'Decision threshold', de: 'Schwellenwert (Threshold)' },
+		definition: {
+			en: 'The score or probability above which the model says “positive”. Moving it trades false alarms against missed cases without retraining the model.',
+			de: 'Der Score oder die Wahrscheinlichkeit, ab der das Modell „positiv“ sagt. Wer ihn verschiebt, tauscht Fehlalarme gegen übersehene Fälle, ohne das Modell neu zu trainieren.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['precision', 'recall', 'roc-curve']
+	},
+	{
+		id: 'roc-curve',
+		term: { en: 'ROC curve', de: 'ROC-Kurve' },
+		definition: {
+			en: 'A curve of the true-positive rate against the false-positive rate for every possible threshold. The closer it hugs the top-left corner, the better the model separates the classes.',
+			de: 'Eine Kurve der Richtig-positiv-Rate gegen die Falsch-positiv-Rate für jeden möglichen Schwellenwert. Je näher sie an der linken oberen Ecke verläuft, desto besser trennt das Modell die Klassen.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['auc', 'threshold', 'recall']
+	},
+	{
+		id: 'auc',
+		term: { en: 'Area under the curve (AUC)', de: 'Fläche unter der Kurve (AUC)' },
+		definition: {
+			en: 'The area under the ROC curve. It equals the chance that a random positive row gets a higher score than a random negative one: 1 is perfect, 0.5 is guessing.',
+			de: 'Die Fläche unter der ROC-Kurve. Sie entspricht der Wahrscheinlichkeit, dass eine zufällige positive Zeile einen höheren Score erhält als eine zufällige negative: 1 ist perfekt, 0,5 ist Raten.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['roc-curve']
+	},
+	{
+		id: 'cross-validation',
+		term: { en: 'Cross-validation', de: 'Kreuzvalidierung' },
+		definition: {
+			en: 'Split the training data into k folds, fit on k − 1 of them and score on the remaining one, k times over. The mean score estimates how the model does on data it has not seen.',
+			de: 'Teile die Trainingsdaten in k Teile (Folds), passe das Modell auf k − 1 davon an und bewerte es auf dem übrigen, k-mal. Der mittlere Score schätzt, wie gut das Modell auf ungesehenen Daten ist.'
+		},
+		modules: ['evaluation/cross-validation', 'features/feature-selection'],
+		see: ['overfitting', 'stratified-k-fold', 'time-series-split']
+	},
+	{
+		id: 'stratified-k-fold',
+		term: {
+			en: 'Stratified k-fold',
+			de: 'Stratifizierte k-fache Kreuzvalidierung (Stratified k-Fold)'
+		},
+		definition: {
+			en: 'Cross-validation in which every fold keeps the same class proportions as the whole data. This matters when one class is rare.',
+			de: 'Kreuzvalidierung, bei der jeder Fold dieselben Klassenanteile hat wie die gesamten Daten. Das ist wichtig, wenn eine Klasse selten ist.'
+		},
+		modules: ['evaluation/hyperparameter-search'],
+		see: ['cross-validation']
+	},
+	{
+		id: 'learning-curve',
+		term: { en: 'Learning curve', de: 'Lernkurve (Learning Curve)' },
+		definition: {
+			en: 'Training and validation error plotted against the amount of training data. A big gap that stays open points to overfitting, two high curves close together to underfitting.',
+			de: 'Trainings- und Validierungsfehler aufgetragen über der Menge an Trainingsdaten. Eine große, bleibende Lücke deutet auf Überanpassung, zwei hohe, eng beieinander liegende Kurven auf Unteranpassung.'
+		},
+		modules: ['evaluation/bias-variance'],
+		see: ['overfitting', 'underfitting']
+	},
+	{
+		id: 'hyperparameter',
+		term: { en: 'Hyperparameter', de: 'Hyperparameter' },
+		definition: {
+			en: 'A setting you choose before training, such as k, the tree depth or C. Unlike the weights, the fit does not learn it; you compare values with cross-validation.',
+			de: 'Eine Einstellung, die du vor dem Training wählst, etwa k, die Baumtiefe oder C. Anders als die Gewichte wird sie nicht beim Anpassen gelernt; du vergleichst Werte per Kreuzvalidierung.'
+		},
+		modules: ['evaluation/hyperparameter-search'],
+		see: ['grid-search', 'cross-validation']
+	},
+	{
+		id: 'grid-search',
+		term: { en: 'Grid search', de: 'Rastersuche (Grid Search)' },
+		definition: {
+			en: 'Try every combination from a grid of hyperparameter values, score each by cross-validation and keep the best. It is thorough, but the cost multiplies with every added hyperparameter.',
+			de: 'Probiere jede Kombination aus einem Raster von Hyperparameterwerten aus, bewerte sie per Kreuzvalidierung und behalte die beste. Das ist gründlich, doch der Aufwand vervielfacht sich mit jedem weiteren Hyperparameter.'
+		},
+		modules: ['evaluation/hyperparameter-search'],
+		see: ['hyperparameter', 'cross-validation']
+	},
+	{
+		id: 'bias-error',
+		term: { en: 'Bias (systematic error)', de: 'Bias (systematischer Fehler)' },
+		definition: {
+			en: 'The error that remains even when you average over many training sets, because the model is too simple for the true pattern. Not to be confused with a neuron’s bias term.',
+			de: 'Der Fehler, der auch nach Mittelung über viele Trainingsdatensätze bleibt, weil das Modell für das wahre Muster zu einfach ist. Nicht zu verwechseln mit dem Bias-Term eines Neurons.'
+		},
+		modules: ['evaluation/bias-variance'],
+		see: ['variance-model', 'underfitting', 'bias-neuron']
+	},
+	{
+		id: 'variance-model',
+		term: { en: 'Variance (of a model)', de: 'Varianz (eines Modells)' },
+		definition: {
+			en: 'How much a model’s predictions change when it is trained on a different sample of the data. Flexible models have high variance.',
+			de: 'Wie stark sich die Vorhersagen eines Modells ändern, wenn es auf einer anderen Stichprobe der Daten trainiert wird. Flexible Modelle haben eine hohe Varianz.'
+		},
+		modules: ['evaluation/bias-variance'],
+		see: ['bias-error', 'overfitting', 'bagging']
+	},
+	{
+		id: 'bias-variance-tradeoff',
+		term: {
+			en: 'Bias–variance trade-off',
+			de: 'Bias-Varianz-Kompromiss (Bias-Variance Trade-off)'
+		},
+		definition: {
+			en: 'The expected error splits into bias squared, variance and noise. A more flexible model lowers bias but raises variance, so the best model sits in between.',
+			de: 'Der erwartete Fehler setzt sich aus Bias zum Quadrat, Varianz und Rauschen zusammen. Ein flexibleres Modell senkt den Bias, erhöht aber die Varianz, das beste Modell liegt dazwischen.'
+		},
+		modules: ['evaluation/bias-variance'],
+		see: ['bias-error', 'variance-model', 'irreducible-error']
+	},
+	{
+		id: 'irreducible-error',
+		term: { en: 'Irreducible error (noise)', de: 'Nicht reduzierbarer Fehler (Rauschen)' },
+		definition: {
+			en: 'The part of the error that comes from randomness in the data itself. No model, however good, can get below it.',
+			de: 'Der Teil des Fehlers, der aus dem Zufall in den Daten selbst stammt. Kein Modell kann, so gut es auch ist, darunter kommen.'
+		},
+		modules: ['evaluation/bias-variance'],
+		see: ['bias-variance-tradeoff']
+	},
+
+	// Unsupervised learning
+	{
+		id: 'unsupervised-learning',
+		term: { en: 'Unsupervised learning', de: 'Unüberwachtes Lernen (Unsupervised Learning)' },
+		definition: {
+			en: 'Finding structure in data that has no target column, such as groups or the directions of greatest spread. There is no right answer to check against.',
+			de: 'Das Finden von Struktur in Daten ohne Zielspalte, etwa Gruppen oder die Richtungen größter Streuung. Es gibt keine richtige Antwort, gegen die man prüfen könnte.'
+		},
+		modules: ['unsupervised/k-means', 'unsupervised/pca'],
+		see: ['clustering', 'pca']
+	},
+	{
+		id: 'clustering',
+		term: { en: 'Clustering', de: 'Clustering' },
+		definition: {
+			en: 'Grouping rows so that those in the same group are similar and those in different groups are not. The groups are not given in advance.',
+			de: 'Das Gruppieren von Zeilen, sodass Zeilen in derselben Gruppe ähnlich sind und solche in verschiedenen Gruppen nicht. Die Gruppen sind nicht vorgegeben.'
+		},
+		modules: ['unsupervised/k-means', 'unsupervised/dbscan', 'unsupervised/hierarchical'],
+		see: ['k-means', 'dbscan', 'hierarchical-clustering']
+	},
+	{
+		id: 'k-means',
+		term: { en: 'K-Means', de: 'K-Means' },
+		definition: {
+			en: 'A clustering method that alternates between assigning each point to its nearest centroid and moving each centroid to the mean of its points, until nothing changes.',
+			de: 'Ein Clustering-Verfahren, das abwechselnd jeden Punkt dem nächsten Zentroiden zuordnet und jeden Zentroiden auf den Mittelwert seiner Punkte setzt, bis sich nichts mehr ändert.'
+		},
+		modules: ['unsupervised/k-means'],
+		see: ['centroid', 'inertia', 'elbow-method']
+	},
+	{
+		id: 'centroid',
+		term: { en: 'Centroid', de: 'Zentroid (Centroid)' },
+		definition: {
+			en: 'The centre of a cluster, the mean of all its points. K-Means describes each cluster by its centroid.',
+			de: 'Der Mittelpunkt eines Clusters, also der Mittelwert all seiner Punkte. K-Means beschreibt jeden Cluster durch seinen Zentroiden.'
+		},
+		modules: ['unsupervised/k-means'],
+		see: ['k-means', 'inertia']
+	},
+	{
+		id: 'inertia',
+		term: { en: 'Inertia', de: 'Inertia (Trägheit)' },
+		definition: {
+			en: 'The sum of squared distances from each point to its centroid. K-Means tries to make it small, but it always falls as k grows, so it cannot pick k alone.',
+			de: 'Die Summe der quadrierten Abstände jedes Punkts zu seinem Zentroiden. K-Means will sie klein machen, doch sie sinkt mit wachsendem k immer, sie allein kann also k nicht wählen.'
+		},
+		modules: ['unsupervised/k-means'],
+		see: ['elbow-method', 'centroid']
+	},
+	{
+		id: 'elbow-method',
+		term: { en: 'Elbow method', de: 'Ellenbogenmethode (Elbow Method)' },
+		definition: {
+			en: 'Plot the inertia against k and look for the bend where adding another cluster stops paying off. It is a hint, and the bend is often not sharp.',
+			de: 'Trage die Inertia über k auf und suche den Knick, ab dem ein weiterer Cluster sich nicht mehr lohnt. Das ist ein Hinweis, und der Knick ist oft nicht scharf.'
+		},
+		modules: ['unsupervised/k-means'],
+		see: ['inertia', 'silhouette']
+	},
+	{
+		id: 'silhouette',
+		term: { en: 'Silhouette score', de: 'Silhouettenkoeffizient (Silhouette Score)' },
+		definition: {
+			en: 'For each point, how much closer it is to its own cluster than to the nearest other one, averaged over all points. It runs from −1 to 1; higher means better separated clusters.',
+			de: 'Für jeden Punkt, wie viel näher er seinem eigenen Cluster ist als dem nächsten anderen, gemittelt über alle Punkte. Er reicht von −1 bis 1; höher heißt besser getrennte Cluster.'
+		},
+		modules: ['unsupervised/k-means', 'unsupervised/hierarchical'],
+		see: ['elbow-method', 'clustering']
+	},
+	{
+		id: 'dbscan',
+		term: { en: 'DBSCAN', de: 'DBSCAN' },
+		definition: {
+			en: 'A clustering method that grows clusters through dense regions: points within a radius of each other join up. It finds curved clusters and labels sparse points as noise.',
+			de: 'Ein Clustering-Verfahren, das Cluster durch dichte Bereiche wachsen lässt: Punkte innerhalb eines Radius zueinander schließen sich an. Es findet gekrümmte Cluster und markiert dünn besiedelte Punkte als Rauschen.'
+		},
+		modules: ['unsupervised/dbscan'],
+		see: ['core-point', 'k-means']
+	},
+	{
+		id: 'core-point',
+		term: { en: 'Core point', de: 'Kernpunkt (Core Point)' },
+		definition: {
+			en: 'In DBSCAN, a point with at least the minimum number of neighbours within the radius. Core points spread a cluster; points reached from a core point but not dense themselves sit on its border.',
+			de: 'In DBSCAN ein Punkt, der innerhalb des Radius mindestens die Mindestanzahl an Nachbarn hat. Kernpunkte breiten einen Cluster aus; Punkte, die von einem Kernpunkt erreicht werden, selbst aber nicht dicht sind, liegen am Rand.'
+		},
+		modules: ['unsupervised/dbscan'],
+		see: ['dbscan']
+	},
+	{
+		id: 'hierarchical-clustering',
+		term: { en: 'Hierarchical clustering', de: 'Hierarchisches Clustering' },
+		definition: {
+			en: 'Start with every point as its own cluster and repeatedly merge the two closest ones. The whole merging history is kept, so you can choose the number of groups afterwards.',
+			de: 'Beginne mit jedem Punkt als eigenem Cluster und verschmilz immer die beiden nächsten. Die gesamte Verschmelzungsgeschichte bleibt erhalten, sodass du die Anzahl der Gruppen erst danach wählen kannst.'
+		},
+		modules: ['unsupervised/hierarchical'],
+		see: ['linkage', 'dendrogram']
+	},
+	{
+		id: 'linkage',
+		term: { en: 'Linkage', de: 'Linkage (Verknüpfung)' },
+		definition: {
+			en: 'The rule for the distance between two clusters, such as the closest pair (single), the farthest pair (complete), the average (average) or the variance increase (Ward).',
+			de: 'Die Regel für den Abstand zwischen zwei Clustern, zum Beispiel das nächste Paar (Single), das entfernteste Paar (Complete), der Durchschnitt (Average) oder der Varianzzuwachs (Ward).'
+		},
+		modules: ['unsupervised/hierarchical'],
+		see: ['hierarchical-clustering', 'dendrogram']
+	},
+	{
+		id: 'dendrogram',
+		term: { en: 'Dendrogram', de: 'Dendrogramm' },
+		definition: {
+			en: 'A tree diagram of the merges in hierarchical clustering. The height of each join is the distance at which it happened; cutting at one height gives the clusters.',
+			de: 'Ein Baumdiagramm der Verschmelzungen beim hierarchischen Clustering. Die Höhe jeder Verbindung ist der Abstand, bei dem sie stattfand; ein Schnitt auf einer Höhe liefert die Cluster.'
+		},
+		modules: ['unsupervised/hierarchical'],
+		see: ['hierarchical-clustering', 'linkage']
+	},
+	{
+		id: 'gaussian-mixture',
+		term: { en: 'Gaussian mixture model', de: 'Gaußsches Mischmodell (Gaussian Mixture)' },
+		definition: {
+			en: 'A model that describes the data as a blend of several bell-shaped clusters, each with its own centre, spread and tilt. Every point gets a probability of belonging to each cluster.',
+			de: 'Ein Modell, das die Daten als Mischung mehrerer glockenförmiger Cluster beschreibt, jeder mit eigenem Zentrum, eigener Streuung und Neigung. Jeder Punkt erhält eine Wahrscheinlichkeit für jeden Cluster.'
+		},
+		modules: ['unsupervised/gaussian-mixture'],
+		see: ['em-algorithm', 'k-means', 'aic-bic']
+	},
+	{
+		id: 'em-algorithm',
+		term: { en: 'EM algorithm', de: 'EM-Algorithmus' },
+		definition: {
+			en: 'Expectation–maximisation alternates two steps: estimate how much each point belongs to each cluster, then refit the clusters with those weights. It repeats until the fit stops improving.',
+			de: 'Expectation-Maximization wechselt zwei Schritte: schätzen, wie stark jeder Punkt zu jedem Cluster gehört, dann die Cluster mit diesen Gewichten neu anpassen. Das wiederholt sich, bis sich die Anpassung nicht mehr verbessert.'
+		},
+		modules: ['unsupervised/gaussian-mixture'],
+		see: ['gaussian-mixture', 'k-means']
+	},
+	{
+		id: 'pca',
+		term: { en: 'Principal component analysis (PCA)', de: 'Hauptkomponentenanalyse (PCA)' },
+		definition: {
+			en: 'Rotate the data to new axes, ordered by how much variance each captures. Keeping only the first few axes compresses the data with as little loss as possible.',
+			de: 'Die Daten werden auf neue Achsen gedreht, geordnet danach, wie viel Varianz jede erfasst. Wer nur die ersten Achsen behält, komprimiert die Daten mit möglichst geringem Verlust.'
+		},
+		modules: ['unsupervised/pca'],
+		see: ['principal-component', 'explained-variance']
+	},
+	{
+		id: 'principal-component',
+		term: { en: 'Principal component', de: 'Hauptkomponente (Principal Component)' },
+		definition: {
+			en: 'One of the new axes found by PCA. The first points in the direction of greatest variance, each next one is perpendicular to the earlier ones.',
+			de: 'Eine der neuen Achsen, die PCA findet. Die erste zeigt in die Richtung der größten Varianz, jede weitere steht senkrecht auf den früheren.'
+		},
+		modules: ['unsupervised/pca'],
+		see: ['pca', 'explained-variance']
+	},
+	{
+		id: 'explained-variance',
+		term: { en: 'Explained variance', de: 'Erklärte Varianz (Explained Variance)' },
+		definition: {
+			en: 'The share of the data’s total variance that a principal component, or a set of them, captures. It tells you how many components you need to keep.',
+			de: 'Der Anteil der Gesamtvarianz der Daten, den eine Hauptkomponente oder mehrere zusammen erfassen. Er sagt dir, wie viele Komponenten du behalten musst.'
+		},
+		modules: ['unsupervised/pca'],
+		see: ['pca', 'principal-component']
+	},
+
+	// Time series
+	{
+		id: 'time-series',
+		term: { en: 'Time series', de: 'Zeitreihe (Time Series)' },
+		definition: {
+			en: 'Values recorded in time order, such as daily rentals. The order matters: neighbouring values are related, and the model must never see the future.',
+			de: 'Werte in zeitlicher Reihenfolge, etwa tägliche Ausleihen. Die Reihenfolge zählt: Benachbarte Werte hängen zusammen, und das Modell darf die Zukunft nie sehen.'
+		},
+		modules: ['time-series/decomposition', 'time-series/baselines'],
+		see: ['trend', 'seasonality', 'time-series-split']
+	},
+	{
+		id: 'trend',
+		term: { en: 'Trend', de: 'Trend' },
+		definition: {
+			en: 'The slow, long-term direction of a series, such as rentals growing year after year.',
+			de: 'Die langsame, langfristige Richtung einer Zeitreihe, etwa Ausleihen, die Jahr für Jahr wachsen.'
+		},
+		modules: ['time-series/decomposition', 'time-series/prophet'],
+		see: ['seasonality', 'decomposition', 'changepoint']
+	},
+	{
+		id: 'seasonality',
+		term: { en: 'Seasonality', de: 'Saisonalität (Seasonality)' },
+		definition: {
+			en: 'A pattern that repeats with a fixed period, such as a yearly cycle or a weekly one with quiet Sundays.',
+			de: 'Ein Muster, das sich mit fester Periode wiederholt, etwa ein Jahreszyklus oder ein Wochenzyklus mit ruhigen Sonntagen.'
+		},
+		modules: ['time-series/decomposition', 'time-series/prophet'],
+		see: ['trend', 'decomposition', 'fourier-terms']
+	},
+	{
+		id: 'decomposition',
+		term: { en: 'Decomposition', de: 'Zerlegung (Decomposition)' },
+		definition: {
+			en: 'Splitting a series into trend, seasonal part and residual. Additively they are summed, multiplicatively they are multiplied, which suits seasons that grow with the level.',
+			de: 'Das Aufteilen einer Zeitreihe in Trend, saisonalen Anteil und Rest. Additiv werden sie summiert, multiplikativ multipliziert, was zu Saisonmustern passt, die mit dem Niveau wachsen.'
+		},
+		modules: ['time-series/decomposition'],
+		see: ['trend', 'seasonality', 'residual']
+	},
+	{
+		id: 'naive-forecast',
+		term: { en: 'Naive and seasonal naive forecast', de: 'Naive und saisonal-naive Prognose' },
+		definition: {
+			en: 'Naive: tomorrow equals today. Seasonal naive: tomorrow equals the same day one period ago. They are simple baselines that any real model has to beat.',
+			de: 'Naiv: Morgen ist wie heute. Saisonal-naiv: Morgen ist wie derselbe Tag eine Periode zuvor. Das sind einfache Vergleichswerte, die jedes echte Modell schlagen muss.'
+		},
+		modules: ['time-series/baselines'],
+		see: ['mase', 'seasonality']
+	},
+	{
+		id: 'mase',
+		term: {
+			en: 'Mean absolute scaled error (MASE)',
+			de: 'Mittlerer absoluter skalierter Fehler (MASE)'
+		},
+		definition: {
+			en: 'The forecast error divided by the error of the naive forecast. Below 1 beats the naive rule, above 1 does worse; it also compares across series of different scale.',
+			de: 'Der Prognosefehler geteilt durch den Fehler der naiven Prognose. Unter 1 schlägt das die naive Regel, über 1 ist es schlechter; außerdem lassen sich Reihen mit unterschiedlichem Maßstab vergleichen.'
+		},
+		modules: ['time-series/baselines', 'time-series/exponential-smoothing'],
+		see: ['naive-forecast', 'mae']
+	},
+	{
+		id: 'exponential-smoothing',
+		term: { en: 'Exponential smoothing', de: 'Exponentielle Glättung (Exponential Smoothing)' },
+		definition: {
+			en: 'A forecast that is a weighted average of the past in which older values count exponentially less. A smoothing weight sets how quickly the past is forgotten.',
+			de: 'Eine Prognose als gewichteter Durchschnitt der Vergangenheit, in dem ältere Werte exponentiell weniger zählen. Ein Glättungsgewicht bestimmt, wie schnell die Vergangenheit vergessen wird.'
+		},
+		modules: ['time-series/exponential-smoothing'],
+		see: ['holt-winters', 'naive-forecast']
+	},
+	{
+		id: 'holt-winters',
+		term: { en: 'Holt–Winters', de: 'Holt-Winters' },
+		definition: {
+			en: 'Exponential smoothing extended with a trend and a seasonal part, each with its own smoothing weight. It updates level, trend and season with every new value.',
+			de: 'Exponentielle Glättung, erweitert um einen Trend und einen saisonalen Anteil, jeweils mit eigenem Glättungsgewicht. Bei jedem neuen Wert werden Niveau, Trend und Saison aktualisiert.'
+		},
+		modules: ['time-series/exponential-smoothing'],
+		see: ['exponential-smoothing', 'trend', 'seasonality']
+	},
+	{
+		id: 'stationarity',
+		term: { en: 'Stationarity', de: 'Stationarität (Stationarity)' },
+		definition: {
+			en: 'A series is stationary when its mean, spread and autocorrelation do not change over time. A series with a trend is not, which is why ARIMA differences it first.',
+			de: 'Eine Zeitreihe ist stationär, wenn sich Mittelwert, Streuung und Autokorrelation im Zeitverlauf nicht ändern. Eine Reihe mit Trend ist es nicht, weshalb ARIMA sie zuerst differenziert.'
+		},
+		modules: ['time-series/arima'],
+		see: ['differencing', 'arima']
+	},
+	{
+		id: 'differencing',
+		term: { en: 'Differencing', de: 'Differenzenbildung (Differencing)' },
+		definition: {
+			en: 'Replacing each value by its change from the previous one. It removes a trend or a wandering level and often makes a series stationary.',
+			de: 'Jeder Wert wird durch seine Änderung gegenüber dem vorherigen ersetzt. Das entfernt einen Trend oder ein wanderndes Niveau und macht eine Reihe oft stationär.'
+		},
+		modules: ['time-series/arima'],
+		see: ['stationarity', 'arima']
+	},
+	{
+		id: 'acf',
+		term: { en: 'Autocorrelation (ACF)', de: 'Autokorrelation (ACF)' },
+		definition: {
+			en: 'The correlation of a series with itself shifted by a number of steps (the lag). The ACF chart shows it for every lag and reveals memory and seasons.',
+			de: 'Die Korrelation einer Zeitreihe mit sich selbst, um eine Anzahl Schritte (den Lag) verschoben. Das ACF-Diagramm zeigt sie für jeden Lag und macht Gedächtnis und Saisonen sichtbar.'
+		},
+		modules: ['time-series/arima'],
+		see: ['pacf', 'arima', 'lag-feature']
+	},
+	{
+		id: 'pacf',
+		term: { en: 'Partial autocorrelation (PACF)', de: 'Partielle Autokorrelation (PACF)' },
+		definition: {
+			en: 'The correlation at a lag that remains after removing the effect of the shorter lags in between. It helps to read off the AR order of an ARIMA model.',
+			de: 'Die Korrelation bei einem Lag, die übrig bleibt, nachdem der Einfluss der dazwischenliegenden kürzeren Lags herausgerechnet wurde. Sie hilft, die AR-Ordnung eines ARIMA-Modells abzulesen.'
+		},
+		modules: ['time-series/arima'],
+		see: ['acf', 'arima']
+	},
+	{
+		id: 'arima',
+		term: { en: 'ARIMA', de: 'ARIMA' },
+		definition: {
+			en: 'A model that predicts a differenced series from its own past values (AR) and past errors (MA). Its three orders p, d and q set how many of each and how often to difference.',
+			de: 'Ein Modell, das eine differenzierte Zeitreihe aus ihren eigenen vergangenen Werten (AR) und vergangenen Fehlern (MA) vorhersagt. Die drei Ordnungen p, d und q legen fest, wie viele davon genutzt und wie oft differenziert wird.'
+		},
+		modules: ['time-series/arima'],
+		see: ['differencing', 'acf', 'pacf', 'aic-bic']
+	},
+	{
+		id: 'aic-bic',
+		term: { en: 'AIC and BIC', de: 'AIC und BIC' },
+		definition: {
+			en: 'Scores that reward a good fit but charge a penalty for every extra parameter; lower is better. BIC penalises complexity harder than AIC. They compare models of different size, such as ARIMA orders or the number of mixture components.',
+			de: 'Kennzahlen, die eine gute Anpassung belohnen, aber jeden zusätzlichen Parameter bestrafen; kleiner ist besser. BIC bestraft Komplexität stärker als AIC. Sie vergleichen Modelle unterschiedlicher Größe, etwa ARIMA-Ordnungen oder die Zahl der Mischkomponenten.'
+		},
+		modules: ['time-series/arima', 'unsupervised/gaussian-mixture'],
+		see: ['arima', 'gaussian-mixture', 'overfitting']
+	},
+	{
+		id: 'changepoint',
+		term: { en: 'Changepoint', de: 'Changepoint (Trendbruch)' },
+		definition: {
+			en: 'A moment at which the slope of the trend is allowed to change. With a few changepoints, the trend becomes a bendable line made of connected pieces.',
+			de: 'Ein Zeitpunkt, an dem sich die Steigung des Trends ändern darf. Mit einigen Changepoints wird der Trend zu einer biegsamen Linie aus verbundenen Stücken.'
+		},
+		modules: ['time-series/prophet'],
+		see: ['trend', 'fourier-terms']
+	},
+	{
+		id: 'fourier-terms',
+		term: { en: 'Fourier terms', de: 'Fourier-Terme' },
+		definition: {
+			en: 'Pairs of sine and cosine waves with the season’s period and its multiples. Added as columns, they let a linear model draw a smooth seasonal curve; more terms allow sharper shapes.',
+			de: 'Paare aus Sinus- und Kosinuswellen mit der Periode der Saison und ihren Vielfachen. Als Spalten hinzugefügt, lassen sie ein lineares Modell eine glatte Saisonkurve zeichnen; mehr Terme erlauben schärfere Formen.'
+		},
+		modules: ['time-series/prophet'],
+		see: ['seasonality', 'changepoint']
+	},
+	{
+		id: 'lag-feature',
+		term: { en: 'Lag feature', de: 'Lag-Feature' },
+		definition: {
+			en: 'A column holding the value of the series a number of steps earlier, such as yesterday or a week ago. It turns forecasting into an ordinary regression problem.',
+			de: 'Eine Spalte mit dem Wert der Zeitreihe, der eine Anzahl Schritte zurückliegt, etwa gestern oder vor einer Woche. Sie macht die Prognose zu einem gewöhnlichen Regressionsproblem.'
+		},
+		modules: ['time-series/lag-features'],
+		see: ['rolling-mean', 'recursive-forecast', 'acf']
+	},
+	{
+		id: 'rolling-mean',
+		term: { en: 'Rolling mean', de: 'Gleitender Mittelwert (Rolling Mean)' },
+		definition: {
+			en: 'The average of the last few values, recomputed at every step. As a feature, it must only use values from before the day being predicted.',
+			de: 'Der Durchschnitt der letzten paar Werte, bei jedem Schritt neu berechnet. Als Feature darf er nur Werte aus der Zeit vor dem vorhergesagten Tag nutzen.'
+		},
+		modules: ['time-series/lag-features', 'time-series/decomposition'],
+		see: ['lag-feature', 'data-leakage']
+	},
+	{
+		id: 'recursive-forecast',
+		term: { en: 'Recursive forecast', de: 'Rekursive Prognose (Recursive Forecast)' },
+		definition: {
+			en: 'Forecasting several steps ahead by predicting one step and feeding that prediction back in as the next lag. Errors can pile up the further out you go.',
+			de: 'Mehrere Schritte vorauszusagen, indem man einen Schritt vorhersagt und diese Vorhersage als nächsten Lag wieder einspeist. Fehler können sich aufschaukeln, je weiter man vorausschaut.'
+		},
+		modules: ['time-series/lag-features'],
+		see: ['lag-feature', 'backtest']
+	},
+	{
+		id: 'backtest',
+		term: { en: 'Backtest', de: 'Backtest' },
+		definition: {
+			en: 'Pretend to be at a past date, forecast what came next and compare it with what really happened. A leaky feature can make a backtest look far better than real use.',
+			de: 'So tun, als stünde man an einem früheren Datum, die Folgezeit vorhersagen und mit dem vergleichen, was wirklich geschah. Ein Feature mit Datenleck kann einen Backtest weit besser aussehen lassen als den echten Einsatz.'
+		},
+		modules: ['time-series/lag-features', 'time-series/cross-validation'],
+		see: ['time-series-split', 'data-leakage']
+	},
+	{
+		id: 'time-series-split',
+		term: { en: 'Time series split', de: 'Zeitreihen-Split (Time Series Split)' },
+		definition: {
+			en: 'Cross-validation in which every fold trains on the past and tests on the period right after it. Shuffled folds would let the model train on the future.',
+			de: 'Kreuzvalidierung, bei der jeder Fold auf der Vergangenheit trainiert und auf dem direkt folgenden Zeitraum testet. Gemischte Folds würden das Modell auf der Zukunft trainieren lassen.'
+		},
+		modules: ['time-series/cross-validation'],
+		see: ['cross-validation', 'backtest']
+	},
+
+	// Neural networks
+	{
+		id: 'perceptron',
+		term: { en: 'Perceptron', de: 'Perzeptron (Perceptron)' },
+		definition: {
+			en: 'A single artificial neuron that outputs one class if its weighted sum is above zero and the other if not. The perceptron rule nudges the weights after every misclassified sample.',
+			de: 'Ein einzelnes künstliches Neuron, das eine Klasse ausgibt, wenn seine gewichtete Summe über null liegt, sonst die andere. Die Perzeptron-Regel verschiebt die Gewichte nach jeder falsch klassifizierten Probe.'
+		},
+		modules: ['neural-networks/perceptron'],
+		see: ['neuron', 'weight', 'xor-problem']
+	},
+	{
+		id: 'neuron',
+		term: { en: 'Neuron (unit)', de: 'Neuron (Unit)' },
+		definition: {
+			en: 'The building block of a neural network: it computes a weighted sum of its inputs, adds a bias and passes the result through an activation function.',
+			de: 'Der Baustein eines neuronalen Netzes: Es berechnet eine gewichtete Summe seiner Eingaben, addiert einen Bias und schickt das Ergebnis durch eine Aktivierungsfunktion.'
+		},
+		modules: ['neural-networks/perceptron', 'neural-networks/activations-xor'],
+		see: ['weight', 'bias-neuron', 'activation-function']
+	},
+	{
+		id: 'weight',
+		term: { en: 'Weight', de: 'Gewicht (Weight)' },
+		definition: {
+			en: 'A number on a connection that scales the signal passing through it. The weights are what a network learns.',
+			de: 'Eine Zahl an einer Verbindung, die das durchlaufende Signal skaliert. Die Gewichte sind das, was ein Netz lernt.'
+		},
+		modules: ['neural-networks/perceptron', 'neural-networks/backpropagation'],
+		see: ['neuron', 'bias-neuron', 'coefficient']
+	},
+	{
+		id: 'bias-neuron',
+		term: { en: 'Bias term (of a neuron)', de: 'Bias-Term (eines Neurons)' },
+		definition: {
+			en: 'A number added to a neuron’s weighted sum that shifts where it switches on. It plays the role of the intercept. Not to be confused with the bias in the bias–variance trade-off.',
+			de: 'Eine Zahl, die zur gewichteten Summe eines Neurons addiert wird und verschiebt, wo es anspringt. Sie spielt die Rolle des Achsenabschnitts. Nicht zu verwechseln mit dem Bias im Bias-Varianz-Kompromiss.'
+		},
+		modules: ['neural-networks/perceptron', 'neural-networks/activations-xor'],
+		see: ['neuron', 'weight', 'bias-error']
+	},
+	{
+		id: 'activation-function',
+		term: { en: 'Activation function', de: 'Aktivierungsfunktion (Activation Function)' },
+		definition: {
+			en: 'The non-linear function a neuron applies to its weighted sum. Without it, stacked layers would collapse into a single linear model.',
+			de: 'Die nichtlineare Funktion, die ein Neuron auf seine gewichtete Summe anwendet. Ohne sie fielen gestapelte Schichten zu einem einzigen linearen Modell zusammen.'
+		},
+		modules: ['neural-networks/activations-xor'],
+		see: ['relu', 'sigmoid', 'hidden-layer']
+	},
+	{
+		id: 'relu',
+		term: { en: 'ReLU', de: 'ReLU' },
+		definition: {
+			en: 'The activation “rectified linear unit”: it outputs 0 for negative inputs and the input itself otherwise. Simple, fast and the default in most hidden layers.',
+			de: 'Die Aktivierung „Rectified Linear Unit“: Sie gibt für negative Eingaben 0 aus, sonst die Eingabe selbst. Einfach, schnell und der Standard in den meisten versteckten Schichten.'
+		},
+		modules: ['neural-networks/activations-xor', 'neural-networks/mlp-digits'],
+		see: ['activation-function', 'sigmoid']
+	},
+	{
+		id: 'xor-problem',
+		term: { en: 'XOR problem', de: 'XOR-Problem' },
+		definition: {
+			en: 'Two classes arranged so that no single straight line separates them, as with “exactly one switch is on”. One neuron cannot solve it, a hidden layer can.',
+			de: 'Zwei Klassen, die so liegen, dass keine einzelne Gerade sie trennt, wie bei „genau ein Schalter ist an“. Ein Neuron kann es nicht lösen, eine versteckte Schicht schon.'
+		},
+		modules: ['neural-networks/activations-xor'],
+		see: ['perceptron', 'hidden-layer']
+	},
+	{
+		id: 'hidden-layer',
+		term: { en: 'Hidden layer', de: 'Versteckte Schicht (Hidden Layer)' },
+		definition: {
+			en: 'A layer of neurons between the input and the output. It learns intermediate features that the next layer combines into the answer.',
+			de: 'Eine Schicht von Neuronen zwischen Eingabe und Ausgabe. Sie lernt Zwischen-Features, die die nächste Schicht zur Antwort kombiniert.'
+		},
+		modules: ['neural-networks/activations-xor', 'neural-networks/mlp-digits'],
+		see: ['mlp', 'activation-function', 'xor-problem']
+	},
+	{
+		id: 'mlp',
+		term: { en: 'Multilayer perceptron (MLP)', de: 'Mehrschichtiges Perzeptron (MLP)' },
+		definition: {
+			en: 'A neural network of fully connected layers: every neuron receives all outputs of the layer before. It is the basic feed-forward network.',
+			de: 'Ein neuronales Netz aus vollständig verbundenen Schichten: Jedes Neuron erhält alle Ausgaben der vorherigen Schicht. Es ist das grundlegende Feed-Forward-Netz.'
+		},
+		modules: ['neural-networks/mlp-digits', 'neural-networks/activations-xor'],
+		see: ['hidden-layer', 'backpropagation', 'softmax']
+	},
+	{
+		id: 'backpropagation',
+		term: { en: 'Backpropagation', de: 'Backpropagation' },
+		definition: {
+			en: 'The way a network gets the gradient of the loss for all its weights at once: one forward pass computes the output, one backward pass hands the error back layer by layer.',
+			de: 'So erhält ein Netz den Gradienten des Verlusts für alle seine Gewichte auf einmal: Ein Vorwärtsdurchlauf berechnet die Ausgabe, ein Rückwärtsdurchlauf gibt den Fehler Schicht für Schicht zurück.'
+		},
+		modules: ['neural-networks/backpropagation'],
+		see: ['chain-rule', 'gradient-descent']
+	},
+	{
+		id: 'chain-rule',
+		term: { en: 'Chain rule', de: 'Kettenregel (Chain Rule)' },
+		definition: {
+			en: 'The rule from calculus that the derivative of a chain of functions is the product of the derivatives of its links. Backpropagation is the chain rule applied layer by layer.',
+			de: 'Die Regel aus der Analysis, dass die Ableitung einer Verkettung von Funktionen das Produkt der Ableitungen ihrer Glieder ist. Backpropagation ist die Kettenregel, Schicht für Schicht angewendet.'
+		},
+		modules: ['neural-networks/backpropagation'],
+		see: ['backpropagation', 'gradient-descent']
+	},
+	{
+		id: 'epoch',
+		term: { en: 'Epoch', de: 'Epoche (Epoch)' },
+		definition: {
+			en: 'One full pass of the training algorithm over all training rows. Networks usually need many epochs.',
+			de: 'Ein vollständiger Durchlauf des Trainingsverfahrens über alle Trainingszeilen. Netze brauchen meist viele Epochen.'
+		},
+		modules: ['neural-networks/mlp-digits', 'neural-networks/perceptron'],
+		see: ['minibatch', 'gradient-descent']
+	},
+	{
+		id: 'minibatch',
+		term: { en: 'Minibatch', de: 'Minibatch' },
+		definition: {
+			en: 'A small random subset of the training rows used for one gradient step. The gradient is noisier than with all rows, but each step is much cheaper (stochastic gradient descent).',
+			de: 'Eine kleine zufällige Teilmenge der Trainingszeilen für einen Gradientenschritt. Der Gradient ist verrauschter als mit allen Zeilen, aber jeder Schritt viel billiger (stochastischer Gradientenabstieg).'
+		},
+		modules: ['neural-networks/mlp-digits', 'neural-networks/optimizers'],
+		see: ['epoch', 'gradient-descent']
+	},
+	{
+		id: 'softmax',
+		term: { en: 'Softmax', de: 'Softmax' },
+		definition: {
+			en: 'A function that turns a list of scores into probabilities that are positive and add up to 1. It is the usual output layer for more than two classes.',
+			de: 'Eine Funktion, die eine Liste von Scores in Wahrscheinlichkeiten umwandelt, die positiv sind und sich zu 1 addieren. Sie ist die übliche Ausgabeschicht bei mehr als zwei Klassen.'
+		},
+		modules: ['neural-networks/mlp-digits'],
+		see: ['sigmoid', 'log-loss', 'mlp']
+	},
+	{
+		id: 'convolution',
+		term: { en: 'Convolution', de: 'Faltung (Convolution)' },
+		definition: {
+			en: 'Sliding a small grid of weights over an image and, at each position, multiplying and summing the pixels under it. The same weights are reused everywhere, so a pattern is found wherever it sits.',
+			de: 'Ein kleines Gewichtsgitter wird über ein Bild geschoben und an jeder Position werden die Pixel darunter multipliziert und summiert. Dieselben Gewichte gelten überall, ein Muster wird also gefunden, wo auch immer es liegt.'
+		},
+		modules: ['neural-networks/convolution'],
+		see: ['kernel-filter', 'feature-map', 'pooling']
+	},
+	{
+		id: 'kernel-filter',
+		term: { en: 'Convolution kernel (filter)', de: 'Faltungskern (Filter)' },
+		definition: {
+			en: 'The small grid of weights used in a convolution, such as 3×3. Its values decide which pattern it responds to: an edge, a corner, a blur.',
+			de: 'Das kleine Gewichtsgitter einer Faltung, etwa 3×3. Seine Werte bestimmen, auf welches Muster es anspricht: eine Kante, eine Ecke, eine Unschärfe.'
+		},
+		modules: ['neural-networks/convolution'],
+		see: ['convolution', 'feature-map']
+	},
+	{
+		id: 'feature-map',
+		term: { en: 'Feature map', de: 'Feature Map (Merkmalskarte)' },
+		definition: {
+			en: 'The output image of a convolution: it is bright where the kernel’s pattern appears in the input and dark where it does not.',
+			de: 'Das Ausgabebild einer Faltung: Es ist hell, wo das Muster des Kerns in der Eingabe vorkommt, und dunkel, wo nicht.'
+		},
+		modules: ['neural-networks/convolution'],
+		see: ['convolution', 'kernel-filter', 'pooling']
+	},
+	{
+		id: 'pooling',
+		term: { en: 'Pooling', de: 'Pooling' },
+		definition: {
+			en: 'Shrinking a feature map by keeping, for example, the maximum of each small block. It makes the result smaller and less sensitive to the exact position of a pattern.',
+			de: 'Das Verkleinern einer Feature Map, indem man etwa das Maximum jedes kleinen Blocks behält. Das Ergebnis wird kleiner und weniger empfindlich gegenüber der genauen Lage eines Musters.'
+		},
+		modules: ['neural-networks/convolution'],
+		see: ['feature-map', 'convolution']
+	},
+	{
+		id: 'momentum',
+		term: { en: 'Momentum', de: 'Momentum' },
+		definition: {
+			en: 'An optimiser trick that keeps part of the previous step, like a rolling ball. It smooths out zig-zags and speeds up along a steady slope.',
+			de: 'Ein Optimierer-Kniff, der einen Teil des vorherigen Schritts beibehält, wie eine rollende Kugel. Er glättet Zickzack-Bewegungen und beschleunigt an einem gleichmäßigen Hang.'
+		},
+		modules: ['neural-networks/optimizers'],
+		see: ['gradient-descent', 'adam']
+	},
+	{
+		id: 'adam',
+		term: { en: 'Adam', de: 'Adam' },
+		definition: {
+			en: 'An optimiser that combines momentum with a separate step size for every weight, scaled by how large its recent gradients were. It often works well with little tuning.',
+			de: 'Ein Optimierer, der Momentum mit einer eigenen Schrittweite für jedes Gewicht verbindet, skaliert danach, wie groß seine jüngsten Gradienten waren. Er funktioniert oft mit wenig Feinabstimmung gut.'
+		},
+		modules: ['neural-networks/optimizers', 'neural-networks/mlp-digits'],
+		see: ['momentum', 'learning-rate', 'gradient-descent']
+	},
+	{
+		id: 'local-minimum',
+		term: { en: 'Local minimum', de: 'Lokales Minimum (Local Minimum)' },
+		definition: {
+			en: 'A point on the loss surface that is lower than everything around it but not the lowest overall. Gradient descent can get stuck there; convex losses, like the one in linear regression, have none.',
+			de: 'Ein Punkt der Verlustlandschaft, der tiefer liegt als alles um ihn herum, aber nicht am tiefsten insgesamt. Der Gradientenabstieg kann dort hängen bleiben; konvexe Verluste wie bei der linearen Regression haben keines.'
+		},
+		modules: ['neural-networks/optimizers', 'regression/loss-surface'],
+		see: ['gradient-descent', 'loss-surface', 'momentum']
+	}
+];
+
+// Fail the build early on broken references, like registry.ts does for `related`.
+const ids = new Set<string>();
+for (const t of terms) {
+	if (ids.has(t.id)) throw new Error(`Glossary: duplicate term id "${t.id}"`);
+	ids.add(t.id);
+}
+for (const t of terms) {
+	if (t.modules.length < 1 || t.modules.length > 3) {
+		throw new Error(`Glossary term "${t.id}" must list 1–3 modules`);
+	}
+	for (const m of t.modules) {
+		const [chapter, slug] = m.split('/');
+		if (!getModule(chapter, slug)) {
+			throw new Error(`Glossary term "${t.id}" lists unknown module "${m}"`);
+		}
+	}
+	for (const s of t.see ?? []) {
+		if (!ids.has(s)) throw new Error(`Glossary term "${t.id}" lists unknown see-also term "${s}"`);
+		if (s === t.id) throw new Error(`Glossary term "${t.id}" lists itself as see-also`);
+	}
+}
+
+export function getTerm(id: string): GlossaryTerm | undefined {
+	return terms.find((t) => t.id === id);
+}

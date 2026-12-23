@@ -5,6 +5,21 @@ export default {
 	'site.tagline': 'Machine Learning zum Selbermachen',
 	'site.intro':
 		'Jedes Modell beginnt hier mit dir: Zieh die Gerade, stell dem Baum seine Fragen, setz die Zentren, stimm die Gewichte ab. Dann darf der Algorithmus ran, und du vergleichst deinen Score mit seinem.',
+	'nav.glossary': 'Glossar',
+	'glossary.title': 'Glossar',
+	'glossary.intro':
+		'Kurze Definitionen der wichtigsten Begriffe aus den Modulen, mit Links dorthin, wo sie erklärt werden.',
+	'glossary.search': 'Begriffe durchsuchen',
+	'glossary.index': 'Zum Buchstaben springen',
+	'glossary.explained': 'Erklärt in',
+	'glossary.see': 'Siehe auch',
+	'glossary.matches': '{n} Begriffe angezeigt',
+	'glossary.matchesOne': '1 Begriff angezeigt',
+	'glossary.none': 'Kein Begriff passt zu deiner Suche.',
+	'home.glossary': 'Einen Begriff im Glossar nachschlagen',
+	'home.paths': 'Lernpfade',
+	'home.pathsIntro':
+		'Du weißt nicht, wo du anfangen sollst? Jeder Pfad ist ein kurzer Weg durch die Module, in einer Reihenfolge, die Schritt für Schritt aufbaut.',
 	'nav.home': 'Start',
 	'nav.menu': 'Menü',
 	'nav.chapters': 'Kapitel',
