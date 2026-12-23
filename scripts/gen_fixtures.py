@@ -336,6 +336,97 @@ fixtures["gridSearch"] = {
     "best": int(gs.best_index_),
 }
 
+# --- Unsupervised learning ------------------------------------------------------
+import warnings
+
+from scipy.cluster.hierarchy import dendrogram, fcluster, linkage
+from sklearn.cluster import DBSCAN, KMeans
+from sklearn.decomposition import PCA
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.metrics import silhouette_score
+from sklearn.mixture import GaussianMixture
+from sklearn.neighbors import NearestNeighbors
+
+urng = np.random.default_rng(55)
+
+# K-Means: Lloyd from a fixed (poor) start, run to strict convergence; elbow with k-means++ restarts
+Xk = np.round(np.vstack([c + urng.normal(0, 1.0, (15, 2)) for c in [[2, 2], [7, 3], [4, 7]]]), 2)
+km_init = np.array([[0.0, 0.0], [1.0, 8.0], [9.0, 9.0]])
+km = KMeans(3, init=km_init, n_init=1, algorithm="lloyd", tol=0, max_iter=300).fit(Xk)
+fixtures["kmeans"] = {
+    "X": Xk.tolist(),
+    "init": km_init.tolist(),
+    "centroids": km.cluster_centers_.tolist(),
+    "labels": km.labels_.tolist(),
+    "inertia": float(km.inertia_),
+    "elbow": [float(KMeans(k, n_init=20, random_state=0).fit(Xk).inertia_) for k in range(1, 7)],
+    "silhouette": float(silhouette_score(Xk, km.labels_)),
+}
+
+# DBSCAN on two moons with scattered noise; k-distance as in NearestNeighbors (the point itself counts)
+from sklearn.datasets import make_moons as _moons
+Xd, _ = _moons(50, noise=0.06, random_state=3)
+Xd = np.round(np.vstack([Xd, urng.uniform([-1.2, -0.8], [2.2, 1.3], (8, 2))]), 2)
+db_cases = []
+for eps, ms in [(0.15, 3), (0.2, 5), (0.3, 4), (0.5, 10)]:
+    db = DBSCAN(eps=eps, min_samples=ms).fit(Xd)
+    db_cases.append({"eps": eps, "minSamples": ms, "labels": db.labels_.tolist(),
+                     "core": db.core_sample_indices_.tolist()})
+fixtures["dbscan"] = {
+    "X": Xd.tolist(),
+    "cases": db_cases,
+    "kDistance": {str(k): NearestNeighbors(n_neighbors=k).fit(Xd).kneighbors(Xd)[0][:, -1].tolist() for k in [2, 4]},
+}
+
+# Hierarchical clustering (scipy linkage; unrounded points avoid tied distances)
+Xh = urng.uniform(0, 10, (14, 2))
+hier = {"X": Xh.tolist(), "methods": {}}
+for method in ["single", "complete", "average", "ward"]:
+    Z = linkage(Xh, method)
+    hier["methods"][method] = {
+        "Z": Z.tolist(),
+        "leaves": dendrogram(Z, no_plot=True)["leaves"],
+        "maxclust": {str(k): fcluster(Z, k, "maxclust").tolist() for k in [2, 3, 5]},
+    }
+fixtures["hierarchical"] = hier
+
+# Gaussian mixture, full covariances, EM from a fixed start for a fixed number of iterations
+def _cloud(mean, cov, n):
+    return urng.multivariate_normal(mean, cov, n)
+Xg = np.round(np.vstack([
+    _cloud([2, 3], [[1.2, 0.9], [0.9, 1.0]], 35),
+    _cloud([6, 6], [[0.4, 0.0], [0.0, 1.5]], 30),
+    _cloud([7, 2], [[1.0, -0.5], [-0.5, 0.6]], 25),
+]), 2)
+g_init = {"weights": [1 / 3, 1 / 3, 1 / 3], "means": [[3.0, 5.0], [5.0, 5.0], [6.0, 3.0]],
+          "covs": [np.eye(2).tolist()] * 3}
+gmm = {"X": Xg.tolist(), "init": g_init, "runs": []}
+for iters in [1, 3, 25]:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        g = GaussianMixture(3, covariance_type="full", tol=0, max_iter=iters, weights_init=g_init["weights"],
+                            means_init=g_init["means"], precisions_init=[np.linalg.inv(c) for c in g_init["covs"]]).fit(Xg)
+    gmm["runs"].append({"iterations": iters, "weights": g.weights_.tolist(), "means": g.means_.tolist(),
+                        "covs": g.covariances_.tolist(), "score": float(g.score(Xg)),
+                        "proba": g.predict_proba(Xg[:5]).tolist()})
+fixtures["gmm"] = gmm
+
+# PCA: 2-D correlated points, and 6-D data reconstructed from k components
+X2 = np.round(urng.multivariate_normal([170, 172], [[60, 55], [55, 64]], 40), 1)
+X6 = urng.normal(0, 1, (30, 3)) @ urng.normal(0, 1, (3, 6)) + urng.normal(0, 0.2, (30, 6))
+pca_cases = []
+for Xp in [X2, X6]:
+    p_all = PCA().fit(Xp)
+    rec = {}
+    for k in range(1, Xp.shape[1] + 1):
+        pk = PCA(k).fit(Xp)
+        rec[str(k)] = float(np.mean((pk.inverse_transform(pk.transform(Xp)) - Xp) ** 2))
+    pca_cases.append({"X": Xp.tolist(), "mean": p_all.mean_.tolist(), "components": p_all.components_.tolist(),
+                      "explainedVariance": p_all.explained_variance_.tolist(),
+                      "ratio": p_all.explained_variance_ratio_.tolist(),
+                      "scores": p_all.transform(Xp)[:5].tolist(), "reconstructionMse": rec})
+fixtures["pca"] = pca_cases
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

@@ -62,6 +62,9 @@
 	import DecisionRegion from '#lib/viz/DecisionRegion.svelte';
 	import LossSurface from '#lib/viz/LossSurface.svelte';
 	import TreeDiagram from '#lib/viz/TreeDiagram.svelte';
+	import Dendrogram from '#lib/viz/Dendrogram.svelte';
+	import { linkage } from '#lib/ml/hierarchical.ts';
+	import { villages } from '#lib/data/clusters.ts';
 	import { growTree } from '#lib/ml/tree.ts';
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
@@ -100,6 +103,13 @@
 		moonPts.map((p) => p.label),
 		{ maxDepth: 2 }
 	);
+
+	// Dendrogram demo: average linkage of the villages, draggable cut.
+	const villageMerges = linkage(
+		villages.map((v) => [v.x, v.y]),
+		'average'
+	);
+	let villageCut = $state(2.5);
 
 	// LossSurface + PlayControls demo: MSE of the apartment line, gradient descent from a pick.
 	const apt = apartments();
@@ -322,6 +332,41 @@
 			classColors={['var(--series-1)', 'var(--series-2)']}
 			label="Decision tree demo"
 		/>
+	</section>
+
+	<section class="panel">
+		<h2>Dendrogram (average linkage, drag the cut)</h2>
+		<Chart
+			label="Dendrogram demo"
+			height={240}
+			margin={{ top: 12, right: 16, bottom: 36, left: 44 }}
+		>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear()
+					.domain([-0.5, villages.length - 0.5])
+					.range([0, innerWidth])}
+				{@const y = scaleLinear().domain([0, 6]).range([innerHeight, 0])}
+				<AxisY scale={y} {innerWidth} label="distance" />
+				<Dendrogram
+					merges={villageMerges}
+					n={villages.length}
+					xScale={x}
+					yScale={y}
+					{innerWidth}
+					{innerHeight}
+					leafLabels={villages.map((v) => v.name)}
+					colors={[
+						'var(--series-1)',
+						'var(--series-2)',
+						'var(--series-3)',
+						'var(--series-4)',
+						'var(--series-5)'
+					]}
+					cut={villageCut}
+					oncut={(h) => (villageCut = h)}
+				/>
+			{/snippet}
+		</Chart>
 	</section>
 
 	<section class="panel">

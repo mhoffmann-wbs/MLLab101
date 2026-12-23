@@ -1,0 +1,124 @@
+import { createRng } from '#lib/ml/rng.ts';
+import { blobs, moons } from './synthetic.ts';
+
+/** Datasets for the unsupervised chapter. No labels are shown to you; they only exist to build the data. */
+
+const round = (v: number, digits = 2) => Number(v.toFixed(digits));
+
+export interface Point2 {
+	x: number;
+	y: number;
+}
+
+/**
+ * K-Means: delivery stops in a town (km east, km north). Three neighbourhoods of different
+ * size; you place the depots (centroids).
+ */
+export const deliveryStops: Point2[] = blobs(51, {
+	centers: [
+		[2.5, 7],
+		[7, 7.5],
+		[5, 2.5]
+	],
+	n: 18,
+	sd: [0.9, 1.1, 1.0]
+}).map((p) => ({ x: p.x1, y: p.x2 }));
+
+export const STOP_BOUNDS: [[number, number], [number, number]] = [
+	[0, 10],
+	[0, 10]
+];
+
+/**
+ * DBSCAN: GPS fixes of walkers on two curved paths in a park (km), plus stray fixes scattered
+ * over the park. K-Means cuts the curves apart; density-based clustering follows them.
+ */
+export const pathFixes: Point2[] = (() => {
+	const rng = createRng(61);
+	const curves = moons(63, { n: 50, noise: 0.04 }).map((p) => ({ x: p.x1, y: p.x2 }));
+	const strays: Point2[] = [];
+	while (strays.length < 12) {
+		const s = { x: round(-1.3 + rng.next() * 3.6), y: round(-0.9 + rng.next() * 2.3) };
+		// Strays lie off the paths: at least 0.3 km from every fix on a path.
+		if (curves.every((c) => Math.hypot(c.x - s.x, c.y - s.y) >= 0.3)) strays.push(s);
+	}
+	return [...curves, ...strays];
+})();
+
+export const PATH_BOUNDS: [[number, number], [number, number]] = [
+	[-1.5, 2.5],
+	[-1, 1.5]
+];
+
+/**
+ * Hierarchical clustering: twelve villages on a map (km), named A–L. Two valleys with a few
+ * villages each and one village on its own; small enough to merge by hand.
+ */
+export const villages: (Point2 & { name: string })[] = [
+	[1.2, 7.8],
+	[2.0, 8.6],
+	[1.6, 6.9],
+	[3.1, 7.4],
+	[6.8, 8.2],
+	[7.9, 8.9],
+	[7.4, 7.1],
+	[5.0, 2.4],
+	[6.1, 1.6],
+	[5.6, 3.3],
+	[7.2, 2.9],
+	[1.8, 2.0]
+].map(([x, y], i) => ({ x, y, name: String.fromCharCode(65 + i) }));
+
+export const VILLAGE_BOUNDS: [[number, number], [number, number]] = [
+	[0, 10],
+	[0, 10]
+];
+
+/**
+ * Gaussian mixture: length (cm) and weight (dag, 10 g) of fish of three species caught in a lake.
+ * Within a species, longer fish are heavier, so each cloud is a tilted ellipse; two of them
+ * overlap.
+ */
+export const fishCatch: Point2[] = (() => {
+	const rng = createRng(71);
+	const species: { mean: [number, number]; sd: [number, number]; rho: number; n: number }[] = [
+		{ mean: [22, 15], sd: [2.2, 2.6], rho: 0.85, n: 30 },
+		{ mean: [30, 26], sd: [2.4, 3.2], rho: 0.8, n: 30 },
+		{ mean: [37, 18], sd: [2.0, 2.0], rho: 0.5, n: 20 }
+	];
+	return species.flatMap(({ mean, sd, rho, n }) =>
+		Array.from({ length: n }, () => {
+			const a = rng.normal();
+			const b = rng.normal();
+			return {
+				x: round(mean[0] + sd[0] * a, 1),
+				y: round(mean[1] + sd[1] * (rho * a + Math.sqrt(1 - rho * rho) * b), 1)
+			};
+		})
+	);
+})();
+
+export const FISH_BOUNDS: [[number, number], [number, number]] = [
+	[14, 44],
+	[5, 38]
+];
+
+/**
+ * PCA: height and arm span (cm) of 40 adults. The two are strongly correlated, so one direction
+ * (overall size) carries most of the variance.
+ */
+export const bodySizes: Point2[] = (() => {
+	const rng = createRng(81);
+	return Array.from({ length: 40 }, () => {
+		const size = rng.normal(0, 8);
+		return {
+			x: round(172 + size + rng.normal(0, 2.2), 1),
+			y: round(173 + 1.05 * size + rng.normal(0, 2.6), 1)
+		};
+	});
+})();
+
+export const BODY_BOUNDS: [[number, number], [number, number]] = [
+	[145, 200],
+	[145, 200]
+];

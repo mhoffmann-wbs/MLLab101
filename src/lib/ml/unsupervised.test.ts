@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
+import {
+	covEllipse,
+	ellipseCov,
+	emPath,
+	fitGmm,
+	gmm,
+	meanLogLikelihood,
+	responsibilities,
+	type Mixture
+} from './gmm.ts';
+import {
+	clusterDistance,
+	cutAtHeight,
+	cutTree,
+	dendrogramLayout,
+	linkage,
+	type Linkage
+} from './hierarchical.ts';
+import {
+	assignLabels,
+	elbowCurve,
+	fitKMeans,
+	inertia,
+	kmeans,
+	kmeansPath,
+	lloyd,
+	silhouette
+} from './kmeans.ts';
+import { fitPca, pcaTransform, projectedVariance, reconstructionMse } from './pca.ts';
+import { expectClose, fx } from './testing.ts';
+
+const closeAll = (a: number[], b: number[], rel = 1e-9, abs = 1e-12) => {
+	expect(a.length).toBe(b.length);
+	a.forEach((v, i) => expectClose(v, b[i], rel, abs));
+};
+/** Labels renumbered by first appearance, so partitions compare regardless of numbering. */
+const canonical = (labels: number[]) => {
+	const ids = new Map<number, number>();
+	return labels.map((l) => (ids.has(l) ? ids.get(l)! : (ids.set(l, ids.size), ids.size - 1)));
+};
+
+describe('k-means', () => {
+	const { X, init } = fx.kmeans;
+
+	it("Lloyd's algorithm from a fixed start matches sklearn", () => {
+		const fit = lloyd(X, init);
+		fit.centroids.forEach((c, k) => closeAll(c, fx.kmeans.centroids[k], 1e-12));
+		expect(fit.labels).toEqual(fx.kmeans.labels);
+		expectClose(inertia(X, fit.centroids), fx.kmeans.inertia, 1e-12);
+	});
+
+	it('the path alternates assign and update and ends on a stable assignment', () => {
+		const path = kmeansPath(X, init);
+		expect(path[0].phase).toBe('init');
+		expect(path[0].labels.every((l) => l === -1)).toBe(true);
+		path.slice(1).forEach((s, i) => expect(s.phase).toBe(i % 2 === 0 ? 'assign' : 'update'));
+		const last = path.at(-1)!;
+		expect(last.phase).toBe('assign');
+		expect(last.labels).toEqual(path.at(-3)!.labels);
+		expect(assignLabels(X, last.centroids)).toEqual(last.labels);
+		// Inertia never rises between update steps
+		const scores = path.filter((s) => s.phase === 'update').map((s) => inertia(X, s.centroids));
+		scores.slice(1).forEach((v, i) => expect(v).toBeLessThanOrEqual(scores[i] + 1e-12));
+		expect(kmeans.path({ X, k: 3 }, init)).toHaveLength(path.length);
+	});
+
+	it('inertia with hand-made labels scores that assignment, not the nearest centroid', () => {
+		const labels = X.map(() => 0);
+		expect(inertia(X, init, labels)).toBeGreaterThan(inertia(X, init));
+	});
+
+	it('k-means++ restarts reach the elbow inertias of sklearn', () => {
+		// Up to k = 4 the optimum is clear-cut; beyond, restarts land in different local optima
+		// (on this data sklearn's 20 restarts are not optimal either).
+		const ours = elbowCurve(X, 6, { seed: 0, nInit: 50 });
+		ours.slice(0, 4).forEach((v, i) => expectClose(v, fx.kmeans.elbow[i], 1e-9));
+		ours.slice(4).forEach((v, i) => expect(v).toBeLessThanOrEqual(fx.kmeans.elbow[i + 4] * 1.02));
+		expectClose(kmeans.loss(fitKMeans(X, 3).centroids, { X, k: 3 }), fx.kmeans.elbow[2], 1e-9);
+	});
+
+	it('silhouette matches silhouette_score', () => {
+		expectClose(silhouette(X, fx.kmeans.labels), fx.kmeans.silhouette, 1e-12);
+	});
+});
+
+describe('DBSCAN', () => {
+	const { X } = fx.dbscan;
+
+	it('labels and core points match sklearn', () => {
+		for (const c of fx.dbscan.cases) {
+			const r = dbscan(X, c.eps, c.minSamples);
+			expect(r.labels).toEqual(c.labels);
+			const core = r.kinds.flatMap((k, i) => (k === 'core' ? [i] : []));
+			expect(core).toEqual(c.core);
+			r.kinds.forEach((k, i) => expect(k === 'noise').toBe(r.labels[i] === -1));
+		}
+	});
+
+	it('every point is labelled exactly once by the events', () => {
+		const ev = dbscanEvents(X, 0.3, 4);
+		expect(ev.map((e) => e.index).sort((a, b) => a - b)).toEqual(X.map((_, i) => i));
+	});
+
+	it('k-distances match NearestNeighbors', () => {
+		for (const [k, want] of Object.entries(fx.dbscan.kDistance))
+			closeAll(kDistances(X, Number(k)), want, 1e-12);
+	});
+});
+
+describe('hierarchical clustering', () => {
+	const { X } = fx.hierarchical;
+	const n = X.length;
+
+	for (const [method, want] of Object.entries(fx.hierarchical.methods)) {
+		it(`${method} linkage matches scipy`, () => {
+			const merges = linkage(X, method as Linkage);
+			merges.forEach((m, i) => {
+				const [a, b, d, size] = want.Z[i];
+				expect([m.a, m.b, m.size]).toEqual([a, b, size]);
+				expectClose(m.distance, d, 1e-12);
+			});
+			expect(dendrogramLayout(merges, n).leaves).toEqual(want.leaves);
+			for (const [k, labels] of Object.entries(want.maxclust))
+				expect(cutTree(merges, n, Number(k))).toEqual(canonical(labels));
+		});
+	}
+
+	it('a partial merge list lays out as a forest ordered by first point', () => {
+		const merges = linkage(X, 'average').slice(0, 5);
+		const { leaves, nodes } = dendrogramLayout(merges, n);
+		expect([...leaves].sort((a, b) => a - b)).toEqual(X.map((_, i) => i));
+		merges.forEach((m, i) => expect(nodes[n + i].height).toBe(m.distance));
+		expect(leaves[0]).toBe(0);
+	});
+
+	it('cutting at a height keeps the merges at or below it', () => {
+		const merges = linkage(X, 'average');
+		const h = (merges[9].distance + merges[10].distance) / 2;
+		expect(cutAtHeight(merges, n, h)).toEqual(cutTree(merges, n, n - 10));
+		expect(new Set(cutAtHeight(merges, n, 0)).size).toBe(n);
+	});
+
+	it('ward distance is the increase in within-cluster sum of squares', () => {
+		const sse = (idx: number[]) => {
+			const c = [0, 1].map((j) => idx.reduce((s, i) => s + X[i][j], 0) / idx.length);
+			return idx.reduce((s, i) => s + (X[i][0] - c[0]) ** 2 + (X[i][1] - c[1]) ** 2, 0);
+		};
+		const A = [0, 3, 5];
+		const B = [1, 7];
+		const d = clusterDistance(X, A, B, 'ward');
+		expectClose(d ** 2 / 2, sse([...A, ...B]) - sse(A) - sse(B), 1e-12);
+	});
+});
+
+describe('Gaussian mixture', () => {
+	const { X, init } = fx.gmm;
+	const start: Mixture = init.weights.map((w, k) => ({
+		weight: w,
+		mean: init.means[k],
+		cov: init.covs[k]
+	}));
+
+	it('EM from a fixed start matches sklearn after 1, 3 and 25 iterations', () => {
+		for (const run of fx.gmm.runs) {
+			const mix = emPath(X, start, { maxIter: run.iterations, tol: -1 })[run.iterations];
+			mix.forEach((g, k) => {
+				expectClose(g.weight, run.weights[k], 1e-9);
+				closeAll(g.mean, run.means[k], 1e-9);
+				g.cov.forEach((row, a) => closeAll(row, run.covs[k][a], 1e-8));
+			});
+			expectClose(meanLogLikelihood(X, mix), run.score, 1e-10);
+			responsibilities(X.slice(0, 5), mix).forEach((r, i) =>
+				closeAll(r, run.proba[i], 1e-8, 1e-12)
+			);
+		}
+	});
+
+	it('the log-likelihood never falls along the EM path', () => {
+		const ll = emPath(X, start, { maxIter: 40, tol: -1 }).map((m) => meanLogLikelihood(X, m));
+		ll.slice(1).forEach((v, i) => expect(v).toBeGreaterThanOrEqual(ll[i] - 1e-12));
+	});
+
+	it('the fit from a k-means start is at least as good as the sklearn run', () => {
+		const fit = fitGmm(X, 3);
+		expect(-gmm.loss(fit, { X, k: 3 })).toBeGreaterThan(fx.gmm.runs[2].score - 1e-3);
+	});
+
+	it('ellipse axes and covariance convert both ways', () => {
+		const cov = [
+			[1.2, 0.9],
+			[0.9, 1.0]
+		];
+		const e = covEllipse(cov);
+		expect(e.rx).toBeGreaterThanOrEqual(e.ry);
+		ellipseCov(e.rx, e.ry, e.angle).forEach((row, a) => closeAll(row, cov[a], 1e-12));
+	});
+});
+
+describe('PCA', () => {
+	for (const [i, c] of fx.pca.entries()) {
+		it(`components, variances and reconstruction match sklearn (case ${i})`, () => {
+			const m = fitPca(c.X);
+			closeAll(m.mean, c.mean, 1e-12);
+			closeAll(m.explainedVariance, c.explainedVariance, 1e-9, 1e-12);
+			closeAll(m.explainedVarianceRatio, c.ratio, 1e-9, 1e-12);
+			// Components of near-zero variance are ill-determined; compare the well-separated ones.
+			const sure = c.ratio.filter((r) => r > 0.01).length;
+			m.components.slice(0, sure).forEach((v, k) => closeAll(v, c.components[k], 1e-8));
+			pcaTransform(m, c.X.slice(0, 5), sure).forEach((z, r) =>
+				closeAll(z, c.scores[r].slice(0, sure), 1e-8, 1e-10)
+			);
+			for (const [k, want] of Object.entries(c.reconstructionMse))
+				expectClose(reconstructionMse(m, c.X, Number(k)), want, 1e-7, 1e-14);
+		});
+	}
+
+	it('the projected variance peaks along the first component', () => {
+		const X = fx.pca[0].X;
+		const m = fitPca(X);
+		const best = Math.atan2(m.components[0][1], m.components[0][0]);
+		expectClose(projectedVariance(X, best), m.explainedVariance[0], 1e-10);
+		for (const d of [-0.3, 0.1, 1])
+			expect(projectedVariance(X, best + d)).toBeLessThan(m.explainedVariance[0]);
+	});
+});

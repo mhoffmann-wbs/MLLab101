@@ -145,6 +145,16 @@ Each phase ends with a deployable state.
 
 ### Phase 5 – Unsupervised learning
 
+- [x] Engine: `kmeans.ts` (Lloyd path, greedy k-means++, restarts, elbow, silhouette), `dbscan.ts` (core/border/noise, expansion events, k-distances), `hierarchical.ts` (single/complete/average/Ward linkage, cuts, dendrogram layout incl. partial merges), `gmm.ts` (full-covariance EM, ellipse ↔ covariance), `pca.ts` (Jacobi eigen-decomposition, transform, reconstruction); tested against scikit-learn/scipy
+- [x] Viz: `Dendrogram` (scipy leaf order, colours below a draggable cut), in `/dev/viz`
+- [x] Datasets (`clusters.ts`): `deliveryStops`, `pathFixes`, `villages`, `fishCatch`, `bodySizes`
+- [ ] Module _K-Means_
+- [ ] Module _DBSCAN_
+- [ ] Module _Hierarchical clustering_
+- [ ] Module _Gaussian mixtures_
+- [ ] Module _PCA_
+- K-Means beyond k = 4 on the fixture data has several local optima (sklearn's 20 restarts are not optimal either), so the elbow test matches exactly only up to k = 4.
+
 ### Phase 6 – Time series
 
 ### Phase 7 – Neural networks (own MLP/autograd engine first, tested against sklearn `MLPClassifier`/hand-computed gradients)
