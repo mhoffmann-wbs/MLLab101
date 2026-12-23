@@ -1,0 +1,67 @@
+export interface Params {
+	size: number[];
+	distance: number[];
+	rent: number[];
+	/** Your factor: 1 km counts as s m². */
+	s: number;
+	/** Index of the query flat. */
+	query: number;
+}
+
+export const python = ({ size, distance, rent, s, query }: Params) => `import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import LeaveOneOut, cross_val_predict
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
+# The 40 flats shown above: size (m²), distance to the centre (km), rent (€)
+size = [${size.join(', ')}]
+distance = [${distance.join(', ')}]
+rent = [${rent.join(', ')}]
+X = np.column_stack([size, distance])
+y = np.array(rent)
+
+def loo_rmse(model, X):
+    """Each flat is predicted from the other 39 (leave-one-out)."""
+    pred = cross_val_predict(model, X, y, cv=LeaveOneOut())
+    return np.sqrt(np.mean((pred - y) ** 2))
+
+knn = KNeighborsRegressor(n_neighbors=5)
+
+# Your choice: 1 km counts as s m², i.e. multiply the distance column by s
+s = ${s}
+print(f"your s = {s:g}:        {loo_rmse(knn, X * [1, s]):.1f} €")
+print(f"distance in km:       {loo_rmse(knn, X):.1f} €")
+print(f"distance in metres:   {loo_rmse(knn, X * [1, 1000]):.1f} €")
+# The scalers here are fitted on all 40 flats, as in the chart above
+print(f"StandardScaler:       {loo_rmse(knn, StandardScaler().fit_transform(X)):.1f} €")
+print(f"MinMaxScaler:         {loo_rmse(knn, MinMaxScaler().fit_transform(X)):.1f} €")
+# Strictly, the scaler belongs inside the pipeline so that each fold fits it on its own training rows
+print(f"StandardScaler (pipeline): {loo_rmse(make_pipeline(StandardScaler(), knn), X):.1f} €")
+
+# StandardScaler is the same as one particular s: the ratio of the standard deviations
+print(f"sd(size) / sd(distance) = {X[:, 0].std() / X[:, 1].std():.2f}")
+
+# The flat you clicked: its 5 nearest neighbours under your s
+i = ${query}
+scaled = X * [1, s]
+model = knn.fit(np.delete(scaled, i, axis=0), np.delete(y, i))
+dist, idx = model.kneighbors(scaled[[i]])
+idx = np.where(idx[0] >= i, idx[0] + 1, idx[0])  # indices in the full table
+print(f"flat {i}: {size[i]} m², {distance[i]} km, rent {rent[i]} €")
+print("neighbours:", idx.tolist(), "rents:", y[idx].tolist())
+print(f"prediction: {y[idx].mean():.0f} €")
+
+# Gradient descent needs scaled features too: the largest stable learning rate
+# is 2 / (largest eigenvalue of the Hessian (2/n) A'A), with A = [1, features]
+def max_lr(F):
+    A = np.column_stack([np.ones(len(F)), F])
+    return 2 / np.linalg.eigvalsh(2 / len(F) * A.T @ A).max()
+
+Z = StandardScaler().fit_transform(X)
+print(f"max stable learning rate, raw:          {max_lr(X):.2e}")
+print(f"max stable learning rate, standardised: {max_lr(Z):.2f}")
+ols = LinearRegression().fit(X, y)
+print("OLS:", ols.coef_.round(2), round(ols.intercept_, 1))
+`;
