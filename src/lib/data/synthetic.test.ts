@@ -71,4 +71,23 @@ describe('phone charging', () => {
 			expect(p.charge).toBeLessThan(CHARGE_DOMAIN[1]);
 		}
 	});
+	it('dayTemperatures: covers the day without gaps, sorted by hour, around the true curve', async () => {
+		const { dayTemperatures, tempsTrain, tempsTest, tempTruth, HOUR_DOMAIN, TEMP_DOMAIN } =
+			await import('./synthetic.ts');
+		expect(dayTemperatures(61)).toEqual(tempsTrain);
+		expect(tempsTrain).toHaveLength(30);
+		expect(tempsTest).toHaveLength(40);
+		for (const pts of [tempsTrain, tempsTest]) {
+			const hours = [HOUR_DOMAIN[0], ...pts.map((p) => p.hour), HOUR_DOMAIN[1]];
+			for (let i = 1; i < hours.length; i++) {
+				expect(hours[i]).toBeGreaterThan(hours[i - 1]);
+				expect(hours[i] - hours[i - 1]).toBeLessThan(1.5);
+			}
+			for (const p of pts) {
+				expect(p.temp).toBeGreaterThan(TEMP_DOMAIN[0]);
+				expect(p.temp).toBeLessThan(TEMP_DOMAIN[1]);
+				expect(Math.abs(p.temp - tempTruth(p.hour))).toBeLessThan(4);
+			}
+		}
+	});
 });

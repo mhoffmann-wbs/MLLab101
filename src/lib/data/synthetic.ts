@@ -201,3 +201,32 @@ export function phoneCharging(seed = 21, n = 30): ChargePoint[] {
 	const isTest = new Set(order.filter((_, k) => k % 2 === 1));
 	return pts.map((p, i) => ({ ...p, set: isTest.has(i) ? 'test' : 'train' }));
 }
+
+export const HOUR_DOMAIN: [number, number] = [0, 24];
+export const TEMP_DOMAIN: [number, number] = [0, 24];
+/** The true temperature (°C) behind `dayTemperatures`: coldest at 3 am, warmest at 3 pm. */
+export const tempTruth = (hour: number) => 12 + 7 * Math.sin((2 * Math.PI * (hour - 9)) / 24);
+export const TEMP_NOISE_SD = 1.2;
+
+export interface TempPoint {
+	/** Time of day in hours, one decimal. */
+	hour: number;
+	/** Temperature in °C, one decimal. */
+	temp: number;
+}
+
+/**
+ * Temperature readings over one day (true curve 12 + 7 · sin(2π(h − 9)/24), noise sd 1.2), one at a
+ * random time in each of `n` equal slots of the day, so the readings cover it without gaps. A smooth
+ * 1-D curve for regression trees: every stump adds one step to the fit.
+ */
+export function dayTemperatures(seed = 61, n = 30): TempPoint[] {
+	const rng = createRng(seed);
+	const slot = HOUR_DOMAIN[1] / n;
+	return Array.from({ length: n }, (_, i) => {
+		const hour = round(slot * (i + 0.1 + 0.8 * rng.next()), 1);
+		return { hour, temp: round(tempTruth(hour) + rng.normal(0, TEMP_NOISE_SD), 1) };
+	});
+}
+export const tempsTrain = dayTemperatures(61, 30);
+export const tempsTest = dayTemperatures(161, 40);

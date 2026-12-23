@@ -104,6 +104,14 @@ export function forestPredict(forest: Forest, row: ArrayLike<number>, nTrees?: n
 	return argmax(forestProba(forest, row, nTrees));
 }
 
+/** Regression forest (criterion 'squared_error'): the mean of the trees' leaf means. */
+export function forestRegress(forest: Forest, row: ArrayLike<number>, nTrees?: number): number {
+	const trees = forest.trees.slice(0, nTrees ?? forest.trees.length);
+	let s = 0;
+	for (const t of trees) s += leafOf(t, row).value[0];
+	return s / trees.length;
+}
+
 // --- Gradient boosting --------------------------------------------------------
 
 export type BoostLoss = 'squared_error' | 'log_loss';

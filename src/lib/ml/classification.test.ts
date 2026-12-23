@@ -7,7 +7,8 @@ import {
 	fitBoosting,
 	fitForest,
 	forestPredict,
-	forestProba
+	forestProba,
+	forestRegress
 } from './ensemble.ts';
 import { standardize } from './linear.ts';
 import { knnLeaveOneOut, knnPredict, knnProba, neighbors } from './knn.ts';
@@ -309,6 +310,28 @@ describe('random forest', () => {
 		expect(f.trees[0]).toEqual(tree);
 		expect(f.trees[1]).toEqual(tree);
 	});
+	it('regression forest: without bootstrap it is the regression tree (sklearn fixture)', () => {
+		const r = fx.tree.regression;
+		const X = r.x.map((v) => [v]);
+		const f = fitForest(X, r.y, {
+			criterion: 'squared_error',
+			nTrees: 3,
+			bootstrap: false,
+			maxDepth: 3
+		});
+		const tree = growTree(X, r.y, { criterion: 'squared_error', maxDepth: 3 });
+		X.forEach((row) => expectClose(forestRegress(f, row), treePredict(tree, row, true), 1e-12));
+		expect(f.trees[0].value[0]).toBeCloseTo(r.value[0], 9);
+	});
+	it('regression forest: the prediction is the mean of the trees', () => {
+		const r = fx.tree.regression;
+		const X = r.x.map((v) => [v]);
+		const f = fitForest(X, r.y, { criterion: 'squared_error', nTrees: 4, seed: 2 });
+		const row = [4.2];
+		const mean = f.trees.reduce((s, t) => s + treePredict(t, row, true), 0) / f.trees.length;
+		expectClose(forestRegress(f, row), mean, 1e-12);
+		expectClose(forestRegress(f, row, 1), treePredict(f.trees[0], row, true), 1e-12);
+	});
 });
 
 describe('support vector machines vs. scikit-learn', () => {
@@ -378,5 +401,34 @@ describe('naive Bayes vs. scikit-learn', () => {
 		m.means.forEach((row, k) => closeAll(row, g.means[k], 1e-12, 1e-14));
 		m.variances.forEach((row, k) => closeAll(row, g.variances[k], 1e-9, 1e-14));
 		g.queries.forEach((q, i) => closeAll(gaussianProba(m, q), g.proba[i], 1e-9, 1e-12));
+	});
+});
+
+describe('boosting and forest on the day temperatures (numbers quoted in the module text)', async () => {
+	const { tempsTrain, tempsTest } = await import('#lib/data/synthetic.ts');
+	const X = tempsTrain.map((p) => [p.hour]);
+	const y = tempsTrain.map((p) => p.temp);
+	const Xt = tempsTest.map((p) => [p.hour]);
+	const yt = tempsTest.map((p) => p.temp);
+	const mse = (f: (r: number[]) => number, A: number[][], b: number[]) =>
+		A.reduce((s, r, i) => s + (b[i] - f(r)) ** 2, 0) / A.length;
+	it('boosting at η = 0.3: lowest test error after 36 stumps, then it rises', () => {
+		const b = fitBoosting(X, y, { loss: 'squared_error', nStages: 50, learningRate: 0.3 });
+		expect(boostLoss(b, X, y, 0)).toBeCloseTo(27.07, 2);
+		expect(boostLoss(b, X, y)).toBeCloseTo(0.84, 2);
+		expect(boostLoss(b, Xt, yt)).toBeCloseTo(1.79, 2);
+		const test = Array.from({ length: 51 }, (_, s) => boostLoss(b, Xt, yt, s));
+		const best = test.indexOf(Math.min(...test));
+		expect(best).toBe(36);
+		expect(test[best]).toBeCloseTo(1.57, 2);
+	});
+	it('one deep tree vs. a forest of 25 (seed 3), full depth and depth 3', () => {
+		const tree = growTree(X, y, { criterion: 'squared_error' });
+		expect(mse((r) => treePredict(tree, r, true), X, y)).toBe(0);
+		expect(mse((r) => treePredict(tree, r, true), Xt, yt)).toBeCloseTo(3.01, 2);
+		const full = fitForest(X, y, { criterion: 'squared_error', nTrees: 50, seed: 3 });
+		expect(mse((r) => forestRegress(full, r, 25), Xt, yt)).toBeCloseTo(2.12, 2);
+		const d3 = fitForest(X, y, { criterion: 'squared_error', nTrees: 50, maxDepth: 3, seed: 3 });
+		expect(mse((r) => forestRegress(d3, r, 25), Xt, yt)).toBeCloseTo(1.49, 2);
 	});
 });

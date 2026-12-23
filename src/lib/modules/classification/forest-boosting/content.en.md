@@ -39,8 +39,25 @@ bootstrap sample: the leaves that were not drawn are faded. Every single tree is
 - In **Forest**, set the number of trees to 1 and compare with the single deep tree. Then raise it step by step. When does the test accuracy stop improving?
 - Limit the depth of the forest to 1 or 2. Does averaging still help when each tree is already simple?
 - Press **New random run** a few times. How much do the individual trees change, and how much does the forest?
+- Switch to **Temperature curve** and add a few stumps with **Use the best stump**. Where does each new step go, and what happens to the bars there? In **Algorithm**, find the stage with the lowest test error for η = 0.3 and for η = 0.5.
+- In the **Forest** part of the temperature curve, limit the depth to 3. Does the test error go up or down, and why?
 
 </TryThis>
+
+## Boosting a curve
+
+Boosting is not only for classes. Switch the example to **Temperature curve**: with the squared error the residual is
+simply y − ŷ, the vertical gap between a reading and the line, and you see it as a bar. A stump cuts the day at one time
+and moves the line on each side by the mean residual there, times η. Every stump adds one step, and the line becomes a
+staircase that climbs towards the readings.
+
+<Formula tex={String.raw`r_i = y_i - F(x_i), \qquad h(x) = \frac{1}{n_\text{leaf}} \sum_{i \in \text{leaf}} r_i`} />
+
+The model starts at the mean temperature (MSE 27.1 °C²). With η = 0.3, fifty stumps bring the training error down to
+0.84 °C², below 1.44 °C², the variance of the noise in the readings: the last stumps follow the noise. The test error is
+lowest after 36 stumps (1.57) and rises to 1.79 by stage 50. In the **Forest** part, one deep tree draws a step through
+every reading (training error 0, test 3.01). Twenty-five averaged trees give a finer, calmer staircase (test 2.12), and
+trees cut off at depth 3 do even better (1.49).
 
 ## Boosting and averaging
 

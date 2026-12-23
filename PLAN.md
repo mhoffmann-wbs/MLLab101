@@ -237,6 +237,11 @@ move here.
       wide, so the true boundary is the diagonal). Dashed diagonal in the plot; full CART builds a staircase of 9 leaves,
       100 % train vs 88.8 % test, and the readout says why. The Python variant adds the column height − width, on which a
       stump gets every test print right. Text gains a section on diagonal boundaries
+- [x] _Random forest & boosting:_ "Temperature curve" (`tempsTrain`/`tempsTest`: 30 + 40 readings over a day, one per
+      48-minute slot, true curve 12 + 7·sin). Squared-error boosting with residuals as vertical bars and the model as a
+      step line (dashed: with the next stump); η = 0.3 has its lowest test MSE after 36 stumps (1.57, 1.79 at 50). The
+      Forest part becomes a regression forest (`forestRegress`): one deep tree tests at 3.01, 25 trees at 2.12, depth 3
+      at 1.49. Python variant with the regressors; text gains a section on boosting a curve
 
 ## Additional examples (backlog)
 
@@ -252,7 +257,6 @@ move here.
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
-- _Random forest & boosting:_ boosting for regression on a 1-D curve, where residuals are plain vertical bars.
 - _Support vector machine:_ the RBF kernel on the moons (γ and C), as a bridge to the hyperparameter-search module.
 - _Naive Bayes:_ Gaussian naive Bayes on 2-D points, with the per-class bell curves drawn on the axes.
 

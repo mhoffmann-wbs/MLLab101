@@ -3,6 +3,7 @@
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { leaves, LENGTH_DOMAIN, WIDTH_DOMAIN } from '#lib/data/classes.ts';
+	import { HOUR_DOMAIN, TEMP_DOMAIN, tempsTest, tempsTrain } from '#lib/data/synthetic.ts';
 	import {
 		addStage,
 		boostLoss,
@@ -12,12 +13,15 @@
 		fitBoosting,
 		fitForest,
 		forestProba,
-		type Booster
+		forestRegress,
+		type Booster,
+		type BoostLoss
 	} from '#lib/ml/ensemble.ts';
 	import { accuracy, pointsToXY } from '#lib/ml/metrics.ts';
 	import {
 		growTree,
 		isLeaf,
+		nodesOf,
 		treePredict,
 		treeProba,
 		type SplitSpec,
@@ -38,7 +42,6 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python, type Stump } from './python.ts';
 
-	const DOMAINS = [LENGTH_DOMAIN, WIDTH_DOMAIN];
 	const STEP = 0.05;
 	const MAX_STUMPS = 30;
 	const ALGO_STAGES = 50;
@@ -53,14 +56,19 @@
 			part: 'Part',
 			boost: 'Boosting',
 			forest: 'Forest',
-			features: ['length', 'width'],
-			units: ['Leaf length (cm)', 'Leaf width (cm)'],
+			exLeaves: 'Leaves',
+			exTemps: 'Temperature curve',
 			legA: 'variety A',
 			legB: 'variety B',
 			legRes: 'ring = residual y − p (bigger ring, bigger mistake)',
-			legTest: 'test leaf',
 			legBag: 'in the sample (bigger = drawn twice or more)',
 			legOob: 'not drawn (faded)',
+			legReading: 'reading',
+			legYours: 'your model',
+			legNext: 'with the next stump',
+			legAlgo: 'boosted model',
+			legBar: 'residual y − ŷ',
+			legTree: 'model',
 			lr: 'Learning rate η',
 			feature: 'Next stump asks about',
 			threshold: 'Threshold',
@@ -68,34 +76,20 @@
 			add: 'Add stump',
 			undo: 'Undo',
 			full: 'full',
-			chart:
-				'Scatter plot of leaf length against leaf width for two plant varieties. The shading shows the probability of variety B from the boosted stumps; rings show how far each leaf is from its label. A dashed line with a round handle marks the stump you are about to add.',
-			chartAlgo:
-				'Scatter plot of leaf length against leaf width for two plant varieties, shaded by the probability of variety B after the current boosting step.',
 			handle: 'Threshold handle: {q}',
-			logLoss: 'Mean log loss',
 			scoreSame: 'sklearn-style boosting with the same number of stumps',
 			acc: 'Accuracy',
 			previewTitle: 'The stump you are about to add',
 			yes: 'yes',
 			no: 'no',
-			leafLine: '{side} ({n} leaves): mean residual {r}, step {s}',
-			after: 'Log loss with this stump: {a} (now {b}).',
-			shading: 'Shading: P(variety B) of your boosted model. White means 50 : 50.',
+			after: '{m} with this stump: {a} (now {b}).',
 			nowAcc: 'Accuracy of your model: {a}.',
 			listTitle: 'Your stumps',
-			listNone: 'No stumps yet: the model is a constant, the overall share of variety B.',
 			stumpLine: '{q}: yes {y}, no {n}',
-			listNote: 'Steps are added to the log-odds of variety B (learning rate included).',
 			cap: 'That is the maximum of {n} stumps.',
-			hintBoost:
-				'Drag the round handle to place the next stump, or pick the feature and threshold with the controls.',
 			stage: 'Stage {i} of {n}',
 			train: 'Train',
 			test: 'Test',
-			lossChart:
-				'Line chart of the mean log loss on the training and on the test leaves after every boosting stage.',
-			lossTitle: 'Log loss after each stage',
 			stageAxis: 'stage',
 			algoNote:
 				'Each stage adds the best stump for the current residuals. The learning rate scales every step.',
@@ -105,36 +99,96 @@
 			oneRandom: '1 random',
 			both: 'both',
 			newRun: 'New random run',
-			showTest: 'Test leaves',
 			on: 'show',
 			off: 'hide',
 			oneTree: 'One deep tree',
 			theForest: 'Forest of {n} trees (average)',
-			chartTree: 'Decision regions of one fully grown tree.',
-			chartForest: 'Decision regions of the averaged forest.',
-			chartSmall: 'Decision regions of tree {i}, grown on its own bootstrap sample.',
 			smallTitle: 'The first trees of the forest, each grown on its own bootstrap sample',
 			treeN: 'Tree {i}',
-			sampleStat: '{k} of {n} leaves drawn',
-			tTrain: 'Train accuracy',
-			tTest: 'Test accuracy',
 			rowTree: 'One deep tree',
 			rowForest: 'Forest',
-			forestNote:
-				'The single tree fits the training leaves perfectly and follows their noise. The trees of the forest each do that too, but on different samples, so their mistakes differ and the average is smoother.'
+			leaves: {
+				scenario:
+					'28 leaves of two plant varieties, measured by length and width (cm), and 100 test leaves.',
+				features: ['length', 'width'],
+				units: ['Leaf length (cm)', 'Leaf width (cm)'],
+				chart:
+					'Scatter plot of leaf length against leaf width for two plant varieties. The shading shows the probability of variety B from the boosted stumps; rings show how far each leaf is from its label. A dashed line with a round handle marks the stump you are about to add.',
+				chartAlgo:
+					'Scatter plot of leaf length against leaf width for two plant varieties, shaded by the probability of variety B after the current boosting step.',
+				metric: 'Mean log loss',
+				metricShort: 'Log loss',
+				leafLine: '{side} ({n} leaves): mean residual {r}, step {s}',
+				shading: 'Shading: P(variety B) of your boosted model. White means 50 : 50.',
+				listNone: 'No stumps yet: the model is a constant, the overall share of variety B.',
+				listNote: 'Steps are added to the log-odds of variety B (learning rate included).',
+				hintBoost:
+					'Drag the round handle to place the next stump, or pick the feature and threshold with the controls.',
+				lossChart:
+					'Line chart of the mean log loss on the training and on the test leaves after every boosting stage.',
+				lossTitle: 'Log loss after each stage',
+				showTest: 'Test leaves',
+				legTest: 'test leaf',
+				chartTree: 'Decision regions of one fully grown tree.',
+				chartForest: 'Decision regions of the averaged forest.',
+				chartSmall: 'Decision regions of tree {i}, grown on its own bootstrap sample.',
+				sampleStat: '{k} of {n} leaves drawn',
+				tTrain: 'Train accuracy',
+				tTest: 'Test accuracy',
+				forestNote:
+					'The single tree fits the training leaves perfectly and follows their noise. The trees of the forest each do that too, but on different samples, so their mistakes differ and the average is smoother.'
+			},
+			temps: {
+				scenario:
+					'30 temperature readings over one day, about one every 48 minutes, and 40 test readings from a day just like it.',
+				features: ['hour'],
+				units: ['Time of day (h)', 'Temperature (°C)'],
+				chart:
+					'Temperature readings over one day. A green step line shows your boosted model, a dashed one the model with the stump you are about to add, and vertical bars the residuals. A dashed vertical line with a round handle marks the threshold of that stump.',
+				chartAlgo:
+					'Temperature readings over one day with the step line of the boosted model after the current stage and vertical bars for the residuals.',
+				metric: 'Mean squared error (°C²)',
+				metricShort: 'MSE',
+				leafLine: '{side} ({n} readings): mean residual {r} °C, step {s} °C',
+				shading:
+					'The bars are the residuals y − ŷ. A stump moves the line by the mean residual on each side, times η.',
+				listNone: 'No stumps yet: the model is a constant, the mean temperature.',
+				listNote: 'Steps are added to the predicted temperature in °C (learning rate included).',
+				hintBoost:
+					'Drag the round handle along the time axis to place the next stump, or use the threshold slider.',
+				lossChart:
+					'Line chart of the mean squared error on the training and on the test readings after every boosting stage.',
+				lossTitle: 'Mean squared error after each stage',
+				showTest: 'Test readings',
+				legTest: 'test reading',
+				chartTree:
+					'Prediction of one fully grown regression tree: a step line through every reading.',
+				chartForest: 'Prediction of the averaged forest.',
+				chartSmall: 'Prediction of tree {i}, grown on its own bootstrap sample.',
+				sampleStat: '{k} of {n} readings drawn',
+				tTrain: 'Train MSE',
+				tTest: 'Test MSE',
+				forestNote:
+					'The single tree hits every training reading and jumps with their noise. The trees of the forest jump too, but at different places, so the average is a smoother staircase.'
+			}
 		},
 		de: {
 			part: 'Teil',
 			boost: 'Boosting',
 			forest: 'Wald',
-			features: ['Länge', 'Breite'],
-			units: ['Blattlänge (cm)', 'Blattbreite (cm)'],
+			exLeaves: 'Blätter',
+			exTemps: 'Temperaturkurve',
 			legA: 'Sorte A',
 			legB: 'Sorte B',
 			legRes: 'Ring = Residuum y − p (größerer Ring, größerer Fehler)',
-			legTest: 'Testblatt',
 			legBag: 'in der Stichprobe (größer = mehrfach gezogen)',
 			legOob: 'nicht gezogen (blass)',
+			legReading: 'Messung',
+			legYours: 'dein Modell',
+			legNext: 'mit dem nächsten Stumpf',
+			legAlgo: 'geboostetes Modell',
+			legBar: 'Residuum y − ŷ',
+			legTree: 'Modell',
 			lr: 'Lernrate η',
 			feature: 'Der nächste Stumpf fragt nach',
 			threshold: 'Schwellenwert',
@@ -142,34 +196,20 @@
 			add: 'Stumpf hinzufügen',
 			undo: 'Rückgängig',
 			full: 'voll',
-			chart:
-				'Streudiagramm von Blattlänge gegen Blattbreite für zwei Pflanzensorten. Die Färbung zeigt die Wahrscheinlichkeit für Sorte B nach den geboosteten Stümpfen; Ringe zeigen, wie weit jedes Blatt von seinem Label entfernt ist. Eine gestrichelte Linie mit rundem Griff markiert den Stumpf, den du gleich hinzufügst.',
-			chartAlgo:
-				'Streudiagramm von Blattlänge gegen Blattbreite für zwei Pflanzensorten, eingefärbt nach der Wahrscheinlichkeit für Sorte B nach dem aktuellen Boosting-Schritt.',
 			handle: 'Griff für den Schwellenwert: {q}',
-			logLoss: 'Mittlerer Log-Loss',
 			scoreSame: 'Boosting wie in sklearn mit gleich vielen Stümpfen',
 			acc: 'Genauigkeit',
 			previewTitle: 'Der Stumpf, den du gleich hinzufügst',
 			yes: 'ja',
 			no: 'nein',
-			leafLine: '{side} ({n} Blätter): mittleres Residuum {r}, Schritt {s}',
-			after: 'Log-Loss mit diesem Stumpf: {a} (jetzt {b}).',
-			shading: 'Färbung: P(Sorte B) deines geboosteten Modells. Weiß heißt 50 : 50.',
+			after: '{m} mit diesem Stumpf: {a} (jetzt {b}).',
 			nowAcc: 'Genauigkeit deines Modells: {a}.',
 			listTitle: 'Deine Stümpfe',
-			listNone: 'Noch keine Stümpfe: Das Modell ist eine Konstante, der Gesamtanteil von Sorte B.',
 			stumpLine: '{q}: ja {y}, nein {n}',
-			listNote: 'Die Schritte werden zu den Log-Odds von Sorte B addiert (inklusive Lernrate).',
 			cap: 'Mehr als {n} Stümpfe sind hier nicht möglich.',
-			hintBoost:
-				'Zieh den runden Griff, um den nächsten Stumpf zu setzen, oder wähle Merkmal und Schwellenwert mit den Reglern.',
 			stage: 'Stufe {i} von {n}',
 			train: 'Training',
 			test: 'Test',
-			lossChart:
-				'Liniendiagramm des mittleren Log-Loss auf den Trainings- und den Testblättern nach jeder Boosting-Stufe.',
-			lossTitle: 'Log-Loss nach jeder Stufe',
 			stageAxis: 'Stufe',
 			algoNote:
 				'Jede Stufe fügt den besten Stumpf für die aktuellen Residuen hinzu. Die Lernrate skaliert jeden Schritt.',
@@ -179,25 +219,82 @@
 			oneRandom: '1 zufälliges',
 			both: 'beide',
 			newRun: 'Neuer Zufallslauf',
-			showTest: 'Testblätter',
 			on: 'zeigen',
 			off: 'verbergen',
 			oneTree: 'Ein tiefer Baum',
 			theForest: 'Wald aus {n} Bäumen (Mittel)',
-			chartTree: 'Entscheidungsbereiche eines voll gewachsenen Baums.',
-			chartForest: 'Entscheidungsbereiche des gemittelten Waldes.',
-			chartSmall:
-				'Entscheidungsbereiche von Baum {i}, gewachsen auf seiner eigenen Bootstrap-Stichprobe.',
 			smallTitle:
 				'Die ersten Bäume des Waldes, jeder auf seiner eigenen Bootstrap-Stichprobe gewachsen',
 			treeN: 'Baum {i}',
-			sampleStat: '{k} von {n} Blättern gezogen',
-			tTrain: 'Genauigkeit Training',
-			tTest: 'Genauigkeit Test',
 			rowTree: 'Ein tiefer Baum',
 			rowForest: 'Wald',
-			forestNote:
-				'Der einzelne Baum trifft die Trainingsblätter perfekt und folgt ihrem Rauschen. Das tut jeder Baum des Waldes auch, aber auf anderen Stichproben. Ihre Fehler sind verschieden, und das Mittel ist glatter.'
+			leaves: {
+				scenario:
+					'28 Blätter zweier Pflanzensorten, gemessen nach Länge und Breite (cm), dazu 100 Testblätter.',
+				features: ['Länge', 'Breite'],
+				units: ['Blattlänge (cm)', 'Blattbreite (cm)'],
+				chart:
+					'Streudiagramm von Blattlänge gegen Blattbreite für zwei Pflanzensorten. Die Färbung zeigt die Wahrscheinlichkeit für Sorte B nach den geboosteten Stümpfen; Ringe zeigen, wie weit jedes Blatt von seinem Label entfernt ist. Eine gestrichelte Linie mit rundem Griff markiert den Stumpf, den du gleich hinzufügst.',
+				chartAlgo:
+					'Streudiagramm von Blattlänge gegen Blattbreite für zwei Pflanzensorten, eingefärbt nach der Wahrscheinlichkeit für Sorte B nach dem aktuellen Boosting-Schritt.',
+				metric: 'Mittlerer Log-Loss',
+				metricShort: 'Log-Loss',
+				leafLine: '{side} ({n} Blätter): mittleres Residuum {r}, Schritt {s}',
+				shading: 'Färbung: P(Sorte B) deines geboosteten Modells. Weiß heißt 50 : 50.',
+				listNone:
+					'Noch keine Stümpfe: Das Modell ist eine Konstante, der Gesamtanteil von Sorte B.',
+				listNote: 'Die Schritte werden zu den Log-Odds von Sorte B addiert (inklusive Lernrate).',
+				hintBoost:
+					'Zieh den runden Griff, um den nächsten Stumpf zu setzen, oder wähle Merkmal und Schwellenwert mit den Reglern.',
+				lossChart:
+					'Liniendiagramm des mittleren Log-Loss auf den Trainings- und den Testblättern nach jeder Boosting-Stufe.',
+				lossTitle: 'Log-Loss nach jeder Stufe',
+				showTest: 'Testblätter',
+				legTest: 'Testblatt',
+				chartTree: 'Entscheidungsbereiche eines voll gewachsenen Baums.',
+				chartForest: 'Entscheidungsbereiche des gemittelten Waldes.',
+				chartSmall:
+					'Entscheidungsbereiche von Baum {i}, gewachsen auf seiner eigenen Bootstrap-Stichprobe.',
+				sampleStat: '{k} von {n} Blättern gezogen',
+				tTrain: 'Genauigkeit Training',
+				tTest: 'Genauigkeit Test',
+				forestNote:
+					'Der einzelne Baum trifft die Trainingsblätter perfekt und folgt ihrem Rauschen. Das tut jeder Baum des Waldes auch, aber auf anderen Stichproben. Ihre Fehler sind verschieden, und das Mittel ist glatter.'
+			},
+			temps: {
+				scenario:
+					'30 Temperaturmessungen über einen Tag, etwa alle 48 Minuten eine, dazu 40 Testmessungen von einem ganz ähnlichen Tag.',
+				features: ['Uhrzeit'],
+				units: ['Uhrzeit (h)', 'Temperatur (°C)'],
+				chart:
+					'Temperaturmessungen über einen Tag. Eine grüne Stufenlinie zeigt dein geboostetes Modell, eine gestrichelte das Modell mit dem Stumpf, den du gleich hinzufügst, und senkrechte Balken die Residuen. Eine gestrichelte senkrechte Linie mit rundem Griff markiert den Schwellenwert dieses Stumpfs.',
+				chartAlgo:
+					'Temperaturmessungen über einen Tag mit der Stufenlinie des geboosteten Modells nach der aktuellen Stufe und senkrechten Balken für die Residuen.',
+				metric: 'Mittlerer quadratischer Fehler (°C²)',
+				metricShort: 'MSE',
+				leafLine: '{side} ({n} Messungen): mittleres Residuum {r} °C, Schritt {s} °C',
+				shading:
+					'Die Balken sind die Residuen y − ŷ. Ein Stumpf verschiebt die Linie auf jeder Seite um das mittlere Residuum, mal η.',
+				listNone: 'Noch keine Stümpfe: Das Modell ist eine Konstante, die mittlere Temperatur.',
+				listNote:
+					'Die Schritte werden zur vorhergesagten Temperatur in °C addiert (inklusive Lernrate).',
+				hintBoost:
+					'Zieh den runden Griff entlang der Zeitachse, um den nächsten Stumpf zu setzen, oder nimm den Regler für den Schwellenwert.',
+				lossChart:
+					'Liniendiagramm des mittleren quadratischen Fehlers auf den Trainings- und den Testmessungen nach jeder Boosting-Stufe.',
+				lossTitle: 'Mittlerer quadratischer Fehler nach jeder Stufe',
+				showTest: 'Testmessungen',
+				legTest: 'Testmessung',
+				chartTree:
+					'Vorhersage eines voll gewachsenen Regressionsbaums: eine Stufenlinie durch jede Messung.',
+				chartForest: 'Vorhersage des gemittelten Waldes.',
+				chartSmall: 'Vorhersage von Baum {i}, gewachsen auf seiner eigenen Bootstrap-Stichprobe.',
+				sampleStat: '{k} von {n} Messungen gezogen',
+				tTrain: 'MSE Training',
+				tTest: 'MSE Test',
+				forestNote:
+					'Der einzelne Baum trifft jede Trainingsmessung und springt mit ihrem Rauschen. Die Bäume des Waldes springen auch, aber an anderen Stellen. Das Mittel ist darum eine glattere Treppe.'
+			}
 		}
 	};
 
@@ -206,11 +303,41 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const trainData = leaves();
-	const testData = leaves(77, 100);
-	const { X, y } = pointsToXY(trainData);
-	const { X: Xt, y: yt } = pointsToXY(testData);
-	const n = X.length;
+	// ---- Examples ------------------------------------------------------------------------------
+	type Example = 'leaves' | 'temps';
+	const leafTrain = leaves();
+	const leafTest = leaves(77, 100);
+	const toTemp = (pts: typeof tempsTrain) => ({
+		X: pts.map((p) => [p.hour]),
+		y: pts.map((p) => p.temp)
+	});
+	const sets = {
+		leaves: {
+			train: pointsToXY(leafTrain),
+			test: pointsToXY(leafTest),
+			loss: 'log_loss' as BoostLoss,
+			domains: [LENGTH_DOMAIN, WIDTH_DOMAIN],
+			start: 5
+		},
+		temps: {
+			train: toTemp(tempsTrain),
+			test: toTemp(tempsTest),
+			loss: 'squared_error' as BoostLoss,
+			domains: [HOUR_DOMAIN],
+			start: 12
+		}
+	};
+
+	let example = $state<Example>('leaves');
+	const ds = $derived(sets[example]);
+	const E = $derived(L[example]);
+	const isCurve = $derived(example === 'temps');
+	const X = $derived(ds.train.X);
+	const y = $derived(ds.train.y);
+	const Xt = $derived(ds.test.X);
+	const yt = $derived(ds.test.y);
+	const n = $derived(X.length);
+	const DOMAINS = $derived(ds.domains);
 
 	let part = $state<'boost' | 'forest'>('boost');
 	let mode = $state<'manual' | 'model'>('manual');
@@ -225,7 +352,7 @@
 
 	const snap = (v: number) => Number((Math.round(v / STEP) * STEP).toFixed(2));
 	const yours = $derived.by(() => {
-		let b: Booster = emptyBooster(y, 'log_loss', learningRate);
+		let b: Booster = emptyBooster(y, ds.loss, learningRate);
 		for (const s of specs) b = addStage(b, X, y, { spec: s });
 		return b;
 	});
@@ -237,14 +364,14 @@
 		)
 	);
 	const sameCount = $derived(
-		specs.length ? fitBoosting(X, y, { nStages: specs.length, learningRate }) : null
+		specs.length ? fitBoosting(X, y, { loss: ds.loss, nStages: specs.length, learningRate }) : null
 	);
 	const sameLoss = $derived(sameCount ? boostLoss(sameCount, X, y) : null);
 
 	const draftSpec = $derived<SplitSpec>({ feature: dFeature, threshold: dThr });
+	const withDraft = $derived(addStage(yours, X, y, { spec: draftSpec }));
 	const preview = $derived.by(() => {
-		const b = addStage(yours, X, y, { spec: draftSpec });
-		const tree = b.stages[b.stages.length - 1] as TreeNode;
+		const tree = withDraft.stages[withDraft.stages.length - 1] as TreeNode;
 		const res = boostResiduals(yours, X, y);
 		const side = (leaf: TreeNode, isYes: boolean) => {
 			const idx = X.map((_, i) => i).filter((i) => X[i][dFeature] <= dThr === isYes);
@@ -254,7 +381,7 @@
 		return {
 			yes: side(tree.left as TreeNode, true),
 			no: side(tree.right as TreeNode, false),
-			loss: boostLoss(b, X, y)
+			loss: boostLoss(withDraft, X, y)
 		};
 	});
 
@@ -288,7 +415,7 @@
 	}
 
 	// ---- Boosting: the algorithm ---------------------------------------------------------------
-	const fb = $derived(fitBoosting(X, y, { nStages: ALGO_STAGES, learningRate }));
+	const fb = $derived(fitBoosting(X, y, { loss: ds.loss, nStages: ALGO_STAGES, learningRate }));
 	const trainCurve = $derived(
 		Array.from({ length: ALGO_STAGES + 1 }, (_, s) => boostLoss(fb, X, y, s))
 	);
@@ -306,10 +433,10 @@
 	});
 
 	const showAlgo = $derived(part === 'boost' && mode === 'model');
-	const proba = $derived((row: number[]) =>
+	const predict = $derived((row: number[]) =>
 		showAlgo ? boostPredict(fb, row, stage) : boostPredict(yours, row)
 	);
-	const residuals = $derived(X.map((r, i) => y[i] - proba(r)));
+	const residuals = $derived(X.map((r, i) => y[i] - predict(r)));
 	const algoAcc = $derived(
 		accuracy(
 			y,
@@ -324,30 +451,39 @@
 	let seed = $state(3);
 	let showTest = $state<'on' | 'off'>('off');
 
+	const criterion = $derived(isCurve ? 'squared_error' : 'gini');
 	const forest = $derived(
 		fitForest(X, y, {
+			criterion,
 			nTrees: MAX_TREES,
 			maxDepth: maxDepth >= FULL ? Infinity : maxDepth,
 			maxFeatures: perSplit === 'one' ? 'sqrt' : 'all',
 			seed
 		})
 	);
-	const oneTree = growTree(X, y, { criterion: 'gini', nClasses: 2 });
+	const oneTree = $derived(growTree(X, y, { criterion, nClasses: 2 }));
 	const forestP = (row: number[]) => forestProba(forest, row, nTrees)[1];
-	const forestAcc = (Xs: number[][], ys: number[]) =>
-		accuracy(
-			ys,
-			Xs.map((r) => (forestP(r) >= 0.5 ? 1 : 0))
-		);
-	const treeAcc = (Xs: number[][], ys: number[]) =>
-		accuracy(
-			ys,
-			Xs.map((r) => treePredict(oneTree, r))
-		);
-	const fTrain = $derived(forestAcc(X, y));
-	const fTest = $derived(forestAcc(Xt, yt));
-	const tTrain = treeAcc(X, y);
-	const tTest = treeAcc(Xt, yt);
+	const forestY = (row: number[]) => forestRegress(forest, row, nTrees);
+	const mse = (f: (r: number[]) => number, Xs: number[][], ys: number[]) =>
+		Xs.reduce((s, r, i) => s + (ys[i] - f(r)) ** 2, 0) / Xs.length;
+	const forestScore = (Xs: number[][], ys: number[]) =>
+		isCurve
+			? mse(forestY, Xs, ys)
+			: accuracy(
+					ys,
+					Xs.map((r) => (forestP(r) >= 0.5 ? 1 : 0))
+				);
+	const treeScore = (Xs: number[][], ys: number[]) =>
+		isCurve
+			? mse((r) => treePredict(oneTree, r, true), Xs, ys)
+			: accuracy(
+					ys,
+					Xs.map((r) => treePredict(oneTree, r))
+				);
+	const fTrain = $derived(forestScore(X, y));
+	const fTest = $derived(forestScore(Xt, yt));
+	const tTrain = $derived(treeScore(X, y));
+	const tTest = $derived(treeScore(Xt, yt));
 	const small = $derived(Math.min(SMALL, nTrees));
 	const bagCounts = $derived(
 		Array.from({ length: small }, (_, k) => {
@@ -357,26 +493,63 @@
 		})
 	);
 
-	function reset() {
+	/** Points of a step line for a piecewise-constant 1-D model whose jumps sit at `trees`' thresholds. */
+	function stepLine(trees: TreeNode[], f: (v: number) => number) {
+		const [lo, hi] = HOUR_DOMAIN;
+		const cuts = [
+			...new Set(
+				trees.flatMap((t) =>
+					nodesOf(t)
+						.filter((nd) => !isLeaf(nd))
+						.map((nd) => nd.threshold!)
+				)
+			)
+		]
+			.filter((c) => c > lo && c < hi)
+			.sort((a, b) => a - b);
+		const edges = [lo, ...cuts, hi];
+		const pts: { x: number; y: number }[] = [];
+		for (let i = 0; i < edges.length - 1; i++) {
+			const v = f((edges[i] + edges[i + 1]) / 2);
+			pts.push({ x: edges[i], y: v }, { x: edges[i + 1], y: v });
+		}
+		return pts;
+	}
+
+	function resetBoost() {
 		stepper.pause();
 		specs = [];
-		learningRate = START_LR;
 		dFeature = 0;
-		dThr = 5;
+		dThr = ds.start;
+	}
+	function reset() {
+		resetBoost();
+		learningRate = START_LR;
 		nTrees = 25;
 		maxDepth = FULL;
 		perSplit = 'one';
 		seed = 3;
 	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		resetBoost();
+	}
 
 	// ---- Layout --------------------------------------------------------------------------------
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.75, 300), 440)));
-	const q = (f: number, th: number) => `${L.features[f]} ≤ ${fmt(lang, th, 2)}`;
-	const fmtLoss = (v: number) => fmt(lang, v, 3);
+	const q = (f: number, th: number) =>
+		`${E.features[f]} ≤ ${fmt(lang, th, 2)}${isCurve ? ' h' : ''}`;
+	const fmtLoss = $derived((v: number) => fmt(lang, v, isCurve ? 2 : 3));
 	const pct = (v: number) => `${fmt(lang, v * 100, 1)} %`;
+	const fmtScore = $derived((v: number) => (isCurve ? fmt(lang, v, 2) : pct(v)));
 	const signed = (v: number) => (v < 0 ? '−' : '+') + fmt(lang, Math.abs(v), 2);
 
+	const exampleOptions = $derived([
+		{ value: 'leaves' as const, label: L.exLeaves },
+		{ value: 'temps' as const, label: L.exTemps }
+	]);
 	const partOptions = $derived([
 		{ value: 'boost' as const, label: L.boost },
 		{ value: 'forest' as const, label: L.forest }
@@ -386,8 +559,8 @@
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
 	const featureOptions = $derived([
-		{ value: 0 as const, label: L.features[0] },
-		{ value: 1 as const, label: L.features[1] }
+		{ value: 0 as const, label: E.features[0] },
+		{ value: 1 as const, label: E.features[1] }
 	]);
 	const splitOptions = $derived([
 		{ value: 'one' as const, label: L.oneRandom },
@@ -397,16 +570,42 @@
 		{ value: 'on' as const, label: L.on },
 		{ value: 'off' as const, label: L.off }
 	]);
-	const boostLegend = $derived([
-		{ label: L.legA, color: 'var(--series-1)', kind: 'dot' as const },
-		{ label: L.legB, color: 'var(--series-2)', kind: 'dot' as const },
-		{ label: L.legRes, color: 'var(--ink)', kind: 'dot' as const }
-	]);
+	const boostLegend = $derived(
+		isCurve
+			? [
+					{ label: L.legReading, color: 'var(--series-1)', kind: 'dot' as const },
+					...(showAlgo
+						? [{ label: L.legAlgo, color: 'var(--series-2)' }]
+						: [
+								{ label: L.legYours, color: 'var(--series-3)' },
+								{ label: L.legNext, color: 'var(--series-3)', dashed: true }
+							]),
+					{ label: L.legBar, color: 'var(--ink-2)' }
+				]
+			: [
+					{ label: L.legA, color: 'var(--series-1)', kind: 'dot' as const },
+					{ label: L.legB, color: 'var(--series-2)', kind: 'dot' as const },
+					{ label: L.legRes, color: 'var(--ink)', kind: 'dot' as const }
+				]
+	);
 	const forestLegend = $derived([
-		{ label: L.legA, color: 'var(--series-1)', kind: 'dot' as const },
-		{ label: L.legB, color: 'var(--series-2)', kind: 'dot' as const },
+		...(isCurve
+			? [
+					{ label: L.legReading, color: 'var(--series-1)', kind: 'dot' as const },
+					{ label: L.legTree, color: 'var(--series-2)' }
+				]
+			: [
+					{ label: L.legA, color: 'var(--series-1)', kind: 'dot' as const },
+					{ label: L.legB, color: 'var(--series-2)', kind: 'dot' as const }
+				]),
 		...(showTest === 'on'
-			? [{ label: L.legTest, color: 'var(--ink-2)', kind: 'dot' as const }]
+			? [
+					{
+						label: E.legTest,
+						color: 'var(--ink-2)',
+						kind: (isCurve ? 'ring' : 'dot') as 'ring' | 'dot'
+					}
+				]
 			: [])
 	]);
 	const smallLegend = $derived([
@@ -417,6 +616,17 @@
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{E.scenario}</p>
+	</div>
 	<div class="controls">
 		<div class="field">
 			<span class="label">{L.part}</span>
@@ -441,14 +651,16 @@
 				format={(v) => fmt(lang, v, 2)}
 			/>
 			{#if mode === 'manual'}
-				<div class="field">
-					<span class="label">{L.feature}</span>
-					<SegmentedControl
-						label={L.feature}
-						options={featureOptions}
-						bind:value={() => dFeature, setFeature}
-					/>
-				</div>
+				{#if !isCurve}
+					<div class="field">
+						<span class="label">{L.feature}</span>
+						<SegmentedControl
+							label={L.feature}
+							options={featureOptions}
+							bind:value={() => dFeature, setFeature}
+						/>
+					</div>
+				{/if}
 				<Slider
 					label={L.threshold}
 					bind:value={dThr}
@@ -474,10 +686,14 @@
 
 		<div class="main">
 			<div class="plot" bind:clientWidth={boxWidth}>
-				<Chart label={showAlgo ? L.chartAlgo : L.chart} height={chartHeight}>
+				<Chart label={showAlgo ? E.chartAlgo : E.chart} height={chartHeight}>
 					{#snippet children({ innerWidth, innerHeight })}
-						{@const x = scaleLinear().domain(LENGTH_DOMAIN).range([0, innerWidth])}
-						{@const yS = scaleLinear().domain(WIDTH_DOMAIN).range([innerHeight, 0])}
+						{@const x = scaleLinear()
+							.domain(isCurve ? HOUR_DOMAIN : LENGTH_DOMAIN)
+							.range([0, innerWidth])}
+						{@const yS = scaleLinear()
+							.domain(isCurve ? TEMP_DOMAIN : WIDTH_DOMAIN)
+							.range([innerHeight, 0])}
 						{@const lo = DOMAINS[dFeature][0]}
 						{@const hi = DOMAINS[dFeature][1]}
 						{@const dragTo = (e: PointerEvent, box: DOMRect) => {
@@ -487,38 +703,82 @@
 									: yS.invert(((e.clientY - box.top) / box.height) * innerHeight);
 							dThr = Math.min(hi, Math.max(lo, snap(raw)));
 						}}
-						<DecisionRegion
-							probabilities={(px, py) => probs(proba([px, py]))}
-							xScale={x}
-							yScale={yS}
-							{innerWidth}
-							{innerHeight}
-							cells={48}
-							maxOpacity={0.3}
-						/>
-						<AxisY scale={yS} {innerWidth} label={L.units[1]} grid ticks={5} />
-						<AxisX scale={x} {innerHeight} label={L.units[0]} ticks={6} />
-						<rect class="area" bind:this={plotArea} width={innerWidth} height={innerHeight} />
-						{#each trainData as d, i (i)}
-							<circle
-								class="ring"
-								cx={x(d.x1)}
-								cy={yS(d.x2)}
-								r={4.5 + 9 * Math.abs(residuals[i])}
+						{#if isCurve}
+							<AxisY scale={yS} {innerWidth} label={E.units[1]} grid ticks={6} />
+							<AxisX scale={x} {innerHeight} label={E.units[0]} ticks={8} />
+							<rect class="area" bind:this={plotArea} width={innerWidth} height={innerHeight} />
+							{#each X as row, i (i)}
+								<line
+									class="bar"
+									x1={x(row[0])}
+									x2={x(row[0])}
+									y1={yS(y[i])}
+									y2={yS(y[i] - residuals[i])}
+								/>
+							{/each}
+							{#if showAlgo}
+								<Line
+									points={stepLine(fb.stages.slice(0, stage), (v) => boostPredict(fb, [v], stage))}
+									xScale={x}
+									yScale={yS}
+									color="var(--series-2)"
+									width={2.5}
+								/>
+							{:else}
+								<Line
+									points={stepLine(withDraft.stages, (v) => boostPredict(withDraft, [v]))}
+									xScale={x}
+									yScale={yS}
+									color="var(--series-3)"
+									dashed
+								/>
+								<Line
+									points={stepLine(yours.stages, (v) => boostPredict(yours, [v]))}
+									xScale={x}
+									yScale={yS}
+									color="var(--series-3)"
+									width={2.5}
+								/>
+							{/if}
+							{#each X as row, i (i)}
+								<circle class="pt" cx={x(row[0])} cy={yS(y[i])} r="4.5" fill="var(--series-1)" />
+							{/each}
+						{:else}
+							<DecisionRegion
+								probabilities={(px, py) => probs(predict([px, py]))}
+								xScale={x}
+								yScale={yS}
+								{innerWidth}
+								{innerHeight}
+								cells={48}
+								maxOpacity={0.3}
 							/>
-							<circle
-								class="pt"
-								cx={x(d.x1)}
-								cy={yS(d.x2)}
-								r="4.5"
-								fill={d.label === 1 ? 'var(--series-2)' : 'var(--series-1)'}
-							/>
-						{/each}
+							<AxisY scale={yS} {innerWidth} label={E.units[1]} grid ticks={5} />
+							<AxisX scale={x} {innerHeight} label={E.units[0]} ticks={6} />
+							<rect class="area" bind:this={plotArea} width={innerWidth} height={innerHeight} />
+							{#each leafTrain as d, i (i)}
+								<circle
+									class="ring"
+									cx={x(d.x1)}
+									cy={yS(d.x2)}
+									r={4.5 + 9 * Math.abs(residuals[i])}
+								/>
+								<circle
+									class="pt"
+									cx={x(d.x1)}
+									cy={yS(d.x2)}
+									r="4.5"
+									fill={d.label === 1 ? 'var(--series-2)' : 'var(--series-1)'}
+								/>
+							{/each}
+						{/if}
 						{#if mode === 'manual'}
 							{@const hx = dFeature === 0 ? x(dThr) : innerWidth / 2}
-							{@const hy = dFeature === 0 ? innerHeight / 2 : yS(dThr)}
+							{@const hy =
+								dFeature === 0 ? (isCurve ? innerHeight - 14 : innerHeight / 2) : yS(dThr)}
 							<line
 								class="draft"
+								class:cut={isCurve}
 								x1={dFeature === 0 ? hx : 0}
 								x2={dFeature === 0 ? hx : innerWidth}
 								y1={dFeature === 0 ? 0 : hy}
@@ -566,19 +826,19 @@
 						{/if}
 					{/snippet}
 				</Chart>
-				{#if mode === 'manual'}<p class="hint">{L.hintBoost}</p>{/if}
+				{#if mode === 'manual'}<p class="hint">{E.hintBoost}</p>{/if}
 				<Legend items={boostLegend} />
 			</div>
 
 			<div class="readout">
 				{#if mode === 'manual'}
-					<Scoreboard metric={L.logLoss} yours={yourLoss} best={sameLoss} format={fmtLoss} />
+					<Scoreboard metric={E.metric} yours={yourLoss} best={sameLoss} format={fmtLoss} />
 					{#if specs.length}<p class="note">{L.scoreSame}</p>{/if}
-					<p class="note tabular">{fill(L.nowAcc, { a: pct(yourAcc) })}</p>
+					{#if !isCurve}<p class="note tabular">{fill(L.nowAcc, { a: pct(yourAcc) })}</p>{/if}
 					<p class="note strong">{L.previewTitle}</p>
 					<p class="note tabular strong">{q(dFeature, dThr)}</p>
 					<p class="note tabular">
-						{fill(L.leafLine, {
+						{fill(E.leafLine, {
 							side: L.yes,
 							n: preview.yes.n,
 							r: signed(preview.yes.mean),
@@ -586,7 +846,7 @@
 						})}
 					</p>
 					<p class="note tabular">
-						{fill(L.leafLine, {
+						{fill(E.leafLine, {
 							side: L.no,
 							n: preview.no.n,
 							r: signed(preview.no.mean),
@@ -594,7 +854,11 @@
 						})}
 					</p>
 					<p class="note tabular">
-						{fill(L.after, { a: fmtLoss(preview.loss), b: fmtLoss(yourLoss) })}
+						{fill(L.after, {
+							m: E.metricShort,
+							a: fmtLoss(preview.loss),
+							b: fmtLoss(yourLoss)
+						})}
 					</p>
 					{#if specs.length >= MAX_STUMPS}<p class="note">{fill(L.cap, { n: MAX_STUMPS })}</p>{/if}
 					<p class="note strong">{L.listTitle}</p>
@@ -610,15 +874,15 @@
 								</li>
 							{/each}
 						</ol>
-						<p class="note">{L.listNote}</p>
+						<p class="note">{E.listNote}</p>
 					{:else}
-						<p class="note">{L.listNone}</p>
+						<p class="note">{E.listNone}</p>
 					{/if}
-					<p class="note">{L.shading}</p>
+					<p class="note">{E.shading}</p>
 				{:else}
 					<p class="note strong">{fill(L.stage, { i: stage, n: ALGO_STAGES })}</p>
 					<Scoreboard
-						metric={L.logLoss}
+						metric={E.metric}
 						yoursLabel={`${t(lang, 'fit.current')}: ${L.train}`}
 						yoursColor="var(--series-2)"
 						yours={trainCurve[stage]}
@@ -626,10 +890,11 @@
 						format={fmtLoss}
 					/>
 					<p class="note tabular">
-						{L.test}: {fmtLoss(testCurve[stage])} · {L.acc}: {pct(algoAcc)}
+						{L.test}: {fmtLoss(testCurve[stage])}{#if !isCurve}
+							· {L.acc}: {pct(algoAcc)}{/if}
 					</p>
 					<Chart
-						label={L.lossChart}
+						label={E.lossChart}
 						height={170}
 						margin={{ top: 8, right: 8, bottom: 30, left: 52 }}
 					>
@@ -638,7 +903,12 @@
 							{@const bottom = Math.min(...trainCurve, ...testCurve) * 0.9}
 							{@const sx = scaleLinear().domain([0, ALGO_STAGES]).range([0, innerWidth])}
 							{@const sy = scaleLinear().domain([bottom, top]).range([innerHeight, 0])}
-							<AxisY scale={sy} {innerWidth} ticks={3} format={fmtLoss} />
+							<AxisY
+								scale={sy}
+								{innerWidth}
+								ticks={3}
+								format={isCurve ? (v) => fmt(lang, v, 0) : fmtLoss}
+							/>
 							<AxisX scale={sx} {innerHeight} ticks={5} label={L.stageAxis} />
 							<Line
 								points={trainCurve.slice(0, stage + 1).map((v, i) => ({ x: i, y: v }))}
@@ -661,7 +931,7 @@
 							{ label: L.test, color: 'var(--series-2)', dashed: true }
 						]}
 					/>
-					<p class="note">{L.lossTitle}. {L.algoNote}</p>
+					<p class="note">{E.lossTitle}. {L.algoNote}</p>
 				{/if}
 			</div>
 		</div>
@@ -683,13 +953,15 @@
 				step={1}
 				format={(v) => (v >= FULL ? L.full : String(v))}
 			/>
+			{#if !isCurve}
+				<div class="field">
+					<span class="label">{L.perSplit}</span>
+					<SegmentedControl label={L.perSplit} options={splitOptions} bind:value={perSplit} />
+				</div>
+			{/if}
 			<div class="field">
-				<span class="label">{L.perSplit}</span>
-				<SegmentedControl label={L.perSplit} options={splitOptions} bind:value={perSplit} />
-			</div>
-			<div class="field">
-				<span class="label">{L.showTest}</span>
-				<SegmentedControl label={L.showTest} options={testOptions} bind:value={showTest} />
+				<span class="label">{E.showTest}</span>
+				<SegmentedControl label={E.showTest} options={testOptions} bind:value={showTest} />
 			</div>
 		</div>
 		<div class="buttons">
@@ -703,7 +975,7 @@
 			rr: number,
 			bag?: number[]
 		)}
-			{#each trainData as d, i (i)}
+			{#each leafTrain as d, i (i)}
 				<circle
 					class="pt"
 					cx={x(d.x1)}
@@ -714,7 +986,7 @@
 				/>
 			{/each}
 			{#if !bag && showTest === 'on'}
-				{#each testData as d, i (i)}
+				{#each leafTest as d, i (i)}
 					<circle
 						class="test"
 						cx={x(d.x1)}
@@ -726,52 +998,107 @@
 			{/if}
 		{/snippet}
 
+		{#snippet readings(
+			x: (v: number) => number,
+			yS: (v: number) => number,
+			rr: number,
+			bag?: number[]
+		)}
+			{#if !bag && showTest === 'on'}
+				{#each Xt as row, i (i)}
+					<circle class="test" cx={x(row[0])} cy={yS(yt[i])} r={rr - 1} stroke="var(--ink-2)" />
+				{/each}
+			{/if}
+			{#each X as row, i (i)}
+				<circle
+					class="pt"
+					cx={x(row[0])}
+					cy={yS(y[i])}
+					r={bag ? (bag[i] ? rr + 1.2 * (bag[i] - 1) : rr) : rr}
+					opacity={bag && !bag[i] ? 0.3 : 1}
+					fill="var(--series-1)"
+				/>
+			{/each}
+		{/snippet}
+
+		{#snippet panel(
+			label: string,
+			height: number,
+			margin: { top: number; right: number; bottom: number; left: number },
+			trees: TreeNode[],
+			proba: (row: number[]) => number[],
+			value: (row: number[]) => number,
+			axes: boolean,
+			rr: number,
+			bag?: number[]
+		)}
+			<Chart {label} {height} {margin}>
+				{#snippet children({ innerWidth, innerHeight })}
+					{@const x = scaleLinear()
+						.domain(isCurve ? HOUR_DOMAIN : LENGTH_DOMAIN)
+						.range([0, innerWidth])}
+					{@const yS = scaleLinear()
+						.domain(isCurve ? TEMP_DOMAIN : WIDTH_DOMAIN)
+						.range([innerHeight, 0])}
+					{#if isCurve}
+						{#if axes}
+							<AxisY scale={yS} {innerWidth} label={E.units[1]} ticks={4} />
+							<AxisX scale={x} {innerHeight} label={E.units[0]} ticks={5} />
+						{/if}
+						{@render readings(x, yS, rr, bag)}
+						<Line
+							points={stepLine(trees, (v) => value([v]))}
+							xScale={x}
+							yScale={yS}
+							color="var(--series-2)"
+							width={axes ? 2.5 : 1.75}
+						/>
+					{:else}
+						<DecisionRegion
+							probabilities={(px, py) => proba([px, py])}
+							xScale={x}
+							yScale={yS}
+							{innerWidth}
+							{innerHeight}
+							cells={axes ? 48 : 24}
+							maxOpacity={0.3}
+						/>
+						{#if axes}
+							<AxisY scale={yS} {innerWidth} label={E.units[1]} ticks={4} />
+							<AxisX scale={x} {innerHeight} label={E.units[0]} ticks={5} />
+						{/if}
+						{@render scatter(x, yS, rr, bag)}
+					{/if}
+				{/snippet}
+			</Chart>
+		{/snippet}
+
 		<div class="pair">
 			<div>
 				<h3>{L.oneTree}</h3>
-				<Chart label={L.chartTree} height={280} margin={{ top: 8, right: 8, bottom: 40, left: 46 }}>
-					{#snippet children({ innerWidth, innerHeight })}
-						{@const x = scaleLinear().domain(LENGTH_DOMAIN).range([0, innerWidth])}
-						{@const yS = scaleLinear().domain(WIDTH_DOMAIN).range([innerHeight, 0])}
-						<DecisionRegion
-							probabilities={(px, py) => treeProba(oneTree, [px, py])}
-							xScale={x}
-							yScale={yS}
-							{innerWidth}
-							{innerHeight}
-							cells={48}
-							maxOpacity={0.3}
-						/>
-						<AxisY scale={yS} {innerWidth} label={L.units[1]} ticks={4} />
-						<AxisX scale={x} {innerHeight} label={L.units[0]} ticks={5} />
-						{@render scatter(x, yS, 4)}
-					{/snippet}
-				</Chart>
+				{@render panel(
+					E.chartTree,
+					280,
+					{ top: 8, right: 8, bottom: 40, left: 46 },
+					[oneTree],
+					(r) => treeProba(oneTree, r),
+					(r) => treePredict(oneTree, r, true),
+					true,
+					4
+				)}
 			</div>
 			<div>
 				<h3>{fill(L.theForest, { n: nTrees })}</h3>
-				<Chart
-					label={L.chartForest}
-					height={280}
-					margin={{ top: 8, right: 8, bottom: 40, left: 46 }}
-				>
-					{#snippet children({ innerWidth, innerHeight })}
-						{@const x = scaleLinear().domain(LENGTH_DOMAIN).range([0, innerWidth])}
-						{@const yS = scaleLinear().domain(WIDTH_DOMAIN).range([innerHeight, 0])}
-						<DecisionRegion
-							probabilities={(px, py) => probs(forestP([px, py]))}
-							xScale={x}
-							yScale={yS}
-							{innerWidth}
-							{innerHeight}
-							cells={48}
-							maxOpacity={0.3}
-						/>
-						<AxisY scale={yS} {innerWidth} label={L.units[1]} ticks={4} />
-						<AxisX scale={x} {innerHeight} label={L.units[0]} ticks={5} />
-						{@render scatter(x, yS, 4)}
-					{/snippet}
-				</Chart>
+				{@render panel(
+					E.chartForest,
+					280,
+					{ top: 8, right: 8, bottom: 40, left: 46 },
+					forest.trees.slice(0, nTrees),
+					(r) => probs(forestP(r)),
+					forestY,
+					true,
+					4
+				)}
 			</div>
 		</div>
 		<Legend items={forestLegend} />
@@ -779,49 +1106,45 @@
 		<div class="readout">
 			<table class="tabular">
 				<thead>
-					<tr><th></th><th>{L.tTrain}</th><th>{L.tTest}</th></tr>
+					<tr><th></th><th>{E.tTrain}</th><th>{E.tTest}</th></tr>
 				</thead>
 				<tbody>
-					<tr><th scope="row">{L.rowTree}</th><td>{pct(tTrain)}</td><td>{pct(tTest)}</td></tr>
 					<tr
-						><th scope="row">{L.rowForest} ({nTrees})</th><td>{pct(fTrain)}</td><td>{pct(fTest)}</td
+						><th scope="row">{L.rowTree}</th><td>{fmtScore(tTrain)}</td><td>{fmtScore(tTest)}</td
+						></tr
+					>
+					<tr
+						><th scope="row">{L.rowForest} ({nTrees})</th><td>{fmtScore(fTrain)}</td><td
+							>{fmtScore(fTest)}</td
 						></tr
 					>
 				</tbody>
 			</table>
-			<p class="note">{L.forestNote}</p>
+			<p class="note">{E.forestNote}</p>
 		</div>
 
 		<h3>{L.smallTitle}</h3>
 		<div class="small">
 			{#each bagCounts as bag, k (k)}
+				{@const tree = forest.trees[k] as TreeNode}
 				<div>
 					<p class="note strong">
-						{fill(L.treeN, { i: k + 1 })} · {fill(L.sampleStat, {
+						{fill(L.treeN, { i: k + 1 })} · {fill(E.sampleStat, {
 							k: bag.filter((c) => c > 0).length,
 							n
 						})}
 					</p>
-					<Chart
-						label={fill(L.chartSmall, { i: k + 1 })}
-						height={150}
-						margin={{ top: 4, right: 4, bottom: 4, left: 4 }}
-					>
-						{#snippet children({ innerWidth, innerHeight })}
-							{@const x = scaleLinear().domain(LENGTH_DOMAIN).range([0, innerWidth])}
-							{@const yS = scaleLinear().domain(WIDTH_DOMAIN).range([innerHeight, 0])}
-							<DecisionRegion
-								probabilities={(px, py) => treeProba(forest.trees[k] as TreeNode, [px, py])}
-								xScale={x}
-								yScale={yS}
-								{innerWidth}
-								{innerHeight}
-								cells={24}
-								maxOpacity={0.3}
-							/>
-							{@render scatter(x, yS, 3, bag)}
-						{/snippet}
-					</Chart>
+					{@render panel(
+						fill(E.chartSmall, { i: k + 1 }),
+						150,
+						{ top: 4, right: 4, bottom: 4, left: 4 },
+						[tree],
+						(r) => treeProba(tree, r),
+						(r) => treePredict(tree, r, true),
+						false,
+						3,
+						bag
+					)}
 				</div>
 			{/each}
 		</div>
@@ -831,8 +1154,7 @@
 
 <PythonPanel
 	code={python({
-		train: trainData,
-		test: testData,
+		example,
 		learningRate,
 		stumps,
 		nTrees,
@@ -846,6 +1168,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;
@@ -924,6 +1255,17 @@
 		stroke: var(--series-3);
 		stroke-width: 3;
 		stroke-dasharray: 6 4;
+		pointer-events: none;
+	}
+	.draft.cut {
+		stroke: var(--ink-2);
+		stroke-width: 1.5;
+		stroke-dasharray: 4 4;
+	}
+	.bar {
+		stroke: var(--ink-2);
+		stroke-width: 2;
+		opacity: 0.8;
 		pointer-events: none;
 	}
 	.handle {

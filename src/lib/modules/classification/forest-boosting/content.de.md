@@ -45,8 +45,25 @@ Mittel ist glatt.
 - Setz im **Wald** die Zahl der Bäume auf 1 und vergleiche mit dem einzelnen tiefen Baum. Erhöhe sie dann schrittweise. Ab wann wird die Testgenauigkeit nicht mehr besser?
 - Begrenze die Tiefe des Waldes auf 1 oder 2. Hilft das Mitteln noch, wenn jeder Baum schon einfach ist?
 - Drück ein paar Mal auf **Neuer Zufallslauf**. Wie stark ändern sich die einzelnen Bäume, wie stark der Wald?
+- Wechsle zur **Temperaturkurve** und füge mit **Besten Stumpf nehmen** ein paar Stümpfe hinzu. Wo landet jede neue Stufe, und was passiert dort mit den Balken? Such in **Algorithmus** die Stufe mit dem kleinsten Testfehler, für η = 0,3 und für η = 0,5.
+- Begrenze im **Wald** der Temperaturkurve die Tiefe auf 3. Steigt oder sinkt der Testfehler, und warum?
 
 </TryThis>
+
+## Eine Kurve boosten
+
+Boosting gibt es nicht nur für Klassen. Stell das Beispiel auf **Temperaturkurve**: Beim quadratischen Fehler ist das
+Residuum einfach y − ŷ, der senkrechte Abstand zwischen Messung und Linie, und du siehst es als Balken. Ein Stumpf teilt
+den Tag an einer Uhrzeit und verschiebt die Linie auf jeder Seite um das mittlere Residuum dort, mal η. Jeder Stumpf fügt
+eine Stufe hinzu, und die Linie wird zu einer Treppe, die sich den Messungen nähert.
+
+<Formula tex={String.raw`r_i = y_i - F(x_i), \qquad h(x) = \frac{1}{n_\text{Blatt}} \sum_{i \in \text{Blatt}} r_i`} />
+
+Das Modell startet bei der mittleren Temperatur (MSE 27,1 °C²). Mit η = 0,3 drücken fünfzig Stümpfe den Trainingsfehler
+auf 0,84 °C², unter 1,44 °C², die Varianz des Rauschens in den Messungen: Die letzten Stümpfe folgen dem Rauschen. Der
+Testfehler ist nach 36 Stümpfen am kleinsten (1,57) und steigt bis Stufe 50 auf 1,79. Im Teil **Wald** zieht ein tiefer
+Baum eine Stufe durch jede Messung (Trainingsfehler 0, Test 3,01). Fünfundzwanzig gemittelte Bäume ergeben eine feinere,
+ruhigere Treppe (Test 2,12), und Bäume, die bei Tiefe 3 aufhören, sind noch besser (1,49).
 
 ## Boosting und Mitteln
 
