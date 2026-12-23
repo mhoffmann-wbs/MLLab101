@@ -162,7 +162,7 @@ Each phase ends with a deployable state.
 - [x] Datasets (`series.ts`): `bikeRentals` (monthly, known trend and season), `lakeLevel` (ARIMA(2,1,0)), `zooVisitors` (daily, two changepoints, weekend, holidays); `seasonalSeries` gained changepoints
 - [ ] Module _Decomposition_
 - [x] Module _Baselines_
-- [ ] Module _Exponential smoothing_
+- [x] Module _Exponential smoothing_
 - [ ] Module _ARIMA_
 - [ ] Module _Prophet by hand_
 - [ ] Module _Lag features & ML_
