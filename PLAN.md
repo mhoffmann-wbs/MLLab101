@@ -177,7 +177,7 @@ Each phase ends with a deployable state.
 - [x] Datasets (`neural.ts`): `citrus` (limes vs lemons, separable), `stairwell` (XOR light switches); digits subset already bundled
 - [x] Module _The perceptron_
 - [x] Module _Activations & XOR_ (+ shared `NetworkDiagram` viz)
-- [ ] Module _Backpropagation step by step_
+- [x] Module _Backpropagation step by step_
 - [ ] Module _An MLP on digits_
 - [x] Module _Convolution by hand_
 - [x] Module _Optimisers_

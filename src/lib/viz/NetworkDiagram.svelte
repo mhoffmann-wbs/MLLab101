@@ -28,6 +28,7 @@
 		layers,
 		labels,
 		values,
+		emphasis,
 		showBias = false,
 		selected = null,
 		onselect,
@@ -46,7 +47,12 @@
 		/** Text shown next to each unit, one array per column (inputs first); missing entries are skipped. */
 		labels?: (string | undefined)[][];
 		/** A number written inside each unit, one array per column, e.g. `forward(net, x).a`. */
-		values?: number[][];
+		values?: (number | undefined)[][];
+		/** Draw everything else faded, e.g. to point at the units and weights a step uses. */
+		emphasis?: {
+			edges?: (c: { layer: number; from: number; to: number }) => boolean;
+			nodes?: (c: { layer: number; index: number }) => boolean;
+		};
 		/** Write each non-input unit's bias below it. */
 		showBias?: boolean;
 		selected?: NetworkSelection | null;
@@ -127,6 +133,7 @@
 				<g
 					class="edge"
 					class:sel={isSel}
+					class:dim={!!emphasis && !isSel && !(emphasis.edges?.(e) ?? false)}
 					class:click={!!onselect}
 					role={onselect ? 'button' : undefined}
 					tabindex={onselect ? 0 : undefined}
@@ -171,10 +178,12 @@
 					{@const cx = colX(l)}
 					{@const cy = nodeY(l, i)}
 					{@const txt = labels?.[l]?.[i]}
+					{@const v = values?.[l]?.[i]}
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<g
 						class="node"
 						class:sel={isSel}
+						class:dim={!!emphasis && !isSel && !(emphasis.nodes?.({ layer: l, index: i }) ?? false)}
 						class:click={!!onselect}
 						role={onselect ? 'button' : undefined}
 						tabindex={onselect ? 0 : undefined}
@@ -184,10 +193,8 @@
 						onkeydown={(ev) => act(ev, s)}
 					>
 						<circle {cx} {cy} r={R} />
-						{#if values?.[l]?.[i] !== undefined}
-							<text class="val tabular" x={cx} y={cy + 4} text-anchor="middle"
-								>{format(values[l][i])}</text
-							>
+						{#if v !== undefined}
+							<text class="val tabular" x={cx} y={cy + 4} text-anchor="middle">{format(v)}</text>
 						{/if}
 					</g>
 					{#if txt}
@@ -237,6 +244,10 @@
 		stroke: transparent;
 		stroke-width: 14;
 		pointer-events: stroke;
+	}
+	.edge.dim,
+	.node.dim {
+		opacity: 0.3;
 	}
 	.edge.click,
 	.node.click {
