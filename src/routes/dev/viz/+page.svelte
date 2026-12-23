@@ -19,6 +19,21 @@
 	import DraggableDots from '#lib/viz/DraggableDots.svelte';
 	import DraggablePoints from '#lib/viz/DraggablePoints.svelte';
 
+	const netLayers: Layer[] = [
+		{
+			W: [
+				[6, -4],
+				[6, -4]
+			],
+			b: [-3, 7]
+		},
+		{ W: [[8], [8]], b: [-12] }
+	];
+	let netSel = $state<NetworkSelection | null>(null);
+	const netValues = $derived(
+		forward({ layers: netLayers, activation: 'logistic', output: 'logistic' }, [1, 0]).a
+	);
+
 	const pdf = (x: number) => Math.exp(-(x * x) / 2) / Math.sqrt(2 * Math.PI);
 
 	// Deterministic pseudo-normal data (sum of 6 uniforms from a small LCG).
@@ -62,6 +77,8 @@
 	import DecisionRegion from '#lib/viz/DecisionRegion.svelte';
 	import LossSurface from '#lib/viz/LossSurface.svelte';
 	import TreeDiagram from '#lib/viz/TreeDiagram.svelte';
+	import NetworkDiagram, { type NetworkSelection } from '#lib/viz/NetworkDiagram.svelte';
+	import { forward, type Layer } from '#lib/ml/nn.ts';
 	import Dendrogram from '#lib/viz/Dendrogram.svelte';
 	import { linkage } from '#lib/ml/hierarchical.ts';
 	import { villages } from '#lib/data/clusters.ts';
@@ -398,6 +415,20 @@
 			{/snippet}
 		</Chart>
 		<PlayControls {stepper} />
+	</section>
+
+	<section class="panel">
+		<h2>NetworkDiagram (click or focus a unit or edge; dashed = negative weight)</h2>
+		<NetworkDiagram
+			layers={netLayers}
+			label="A 2-2-1 network with example weights"
+			labels={[['x1', 'x2'], ['h1', 'h2'], ['ŷ']]}
+			columnTitles={['input', 'hidden', 'output']}
+			values={netValues}
+			showBias
+			selected={netSel}
+			onselect={(s) => (netSel = s)}
+		/>
 	</section>
 </main>
 
