@@ -27,6 +27,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import Kernel from './Kernel.svelte';
 
 	const START_HANDLES: Point[] = [
 		{ x: 6.5, y: 8.5 },
@@ -45,6 +46,11 @@
 
 	const text = {
 		en: {
+			exLinear: 'Coffee blends',
+			exKernel: 'Moons (RBF kernel)',
+			scenarioLinear: '40 coffees of two blends, scored for sweetness and bitterness.',
+			scenarioKernel:
+				'Two interleaving half moons that no straight line can separate: 80 training points and 100 test points.',
 			outlier: 'Awkward sample',
 			outOff: 'off',
 			outOn: 'add an outlier',
@@ -81,6 +87,11 @@
 				'The outlier is an espresso sample that tastes like the morning blend. No error-free band exists any more, so C decides how much one violation may cost.'
 		},
 		de: {
+			exLinear: 'Kaffeesorten',
+			exKernel: 'Halbmonde (RBF-Kernel)',
+			scenarioLinear: '40 Kaffees zweier Sorten, bewertet nach Süße und Bitterkeit.',
+			scenarioKernel:
+				'Zwei ineinandergreifende Halbmonde, die keine Gerade trennen kann: 80 Trainingspunkte und 100 Testpunkte.',
 			outlier: 'Schwieriger Messwert',
 			outOff: 'aus',
 			outOn: 'Ausreißer hinzufügen',
@@ -125,6 +136,19 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 	const uid = $props.id();
+
+	let example = $state<'linear' | 'kernel'>('linear');
+	let kernelCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'linear' as const, label: L.exLinear },
+		{ value: 'kernel' as const, label: L.exKernel }
+	]);
+	function setExample(next: 'linear' | 'kernel') {
+		if (next === example) return;
+		example = next;
+		reset();
+		mode = 'manual';
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let outlier = $state<'off' | 'on'>('off');
@@ -315,207 +339,225 @@
 <div class="panel sim">
 	<div class="top">
 		<div class="field">
-			<span class="label">{t(lang, 'fit.mode')}</span>
-			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-		</div>
-		<div class="field">
-			<span class="label">{L.outlier}</span>
-			<SegmentedControl label={L.outlier} options={outlierOptions} bind:value={outlier} />
-		</div>
-	</div>
-
-	{#if mode === 'manual'}
-		<div class="controls">
-			<Slider
-				label={L.width}
-				bind:value={width}
-				min={WIDTH_RANGE[0]}
-				max={WIDTH_RANGE[1]}
-				step={0.05}
-				format={fmt1}
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
 			/>
-			{#if outlier === 'on'}
-				<Slider
-					label={L.c}
-					bind:value={logC}
-					min={LOGC_RANGE[0]}
-					max={LOGC_RANGE[1]}
-					step={0.05}
-					format={(v) => fmtC(10 ** v)}
-				/>
-			{/if}
-			<div class="buttons">
-				<Button onclick={flip}>{L.flip}</Button>
+		</div>
+		<p class="note scenario">{example === 'kernel' ? L.scenarioKernel : L.scenarioLinear}</p>
+	</div>
+	{#if example === 'kernel'}
+		<Kernel bind:code={kernelCode} />
+	{:else}
+		<div class="top">
+			<div class="field">
+				<span class="label">{t(lang, 'fit.mode')}</span>
+				<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+			</div>
+			<div class="field">
+				<span class="label">{L.outlier}</span>
+				<SegmentedControl label={L.outlier} options={outlierOptions} bind:value={outlier} />
 			</div>
 		</div>
-	{:else}
-		<PlayControls {stepper} />
-	{/if}
-	<div class="buttons">
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
 
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(XD).range([0, innerWidth])}
-					{@const yS = scaleLinear().domain(YD).range([innerHeight, 0])}
-					{@const toScreen = (pts: Point[]) =>
-						pts.map((p) => `${x(p.x).toFixed(1)},${yS(p.y).toFixed(1)}`).join(' ')}
-					<clipPath id="svm-clip-{uid}"><rect width={innerWidth} height={innerHeight} /></clipPath>
-					<AxisY scale={yS} {innerWidth} label={L.yAxis} grid ticks={5} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={5} />
-					<g clip-path="url(#svm-clip-{uid})">
-						<polygon
-							class="band"
-							style:fill={stripColor}
-							points={toScreen([...levelLine(shown, -1), ...levelLine(shown, 1).reverse()])}
-						/>
-						<Line
-							points={levelLine(shown, -1)}
-							xScale={x}
-							yScale={yS}
-							color={stripColor}
-							dashed
-							width={1.8}
-						/>
-						<Line
-							points={levelLine(shown, 1)}
-							xScale={x}
-							yScale={yS}
-							color={stripColor}
-							dashed
-							width={1.8}
-						/>
-						<Line
-							points={levelLine(shown, 0)}
-							xScale={x}
-							yScale={yS}
-							color={stripColor}
-							width={2.5}
-						/>
-						{#if showModel}
+		{#if mode === 'manual'}
+			<div class="controls">
+				<Slider
+					label={L.width}
+					bind:value={width}
+					min={WIDTH_RANGE[0]}
+					max={WIDTH_RANGE[1]}
+					step={0.05}
+					format={fmt1}
+				/>
+				{#if outlier === 'on'}
+					<Slider
+						label={L.c}
+						bind:value={logC}
+						min={LOGC_RANGE[0]}
+						max={LOGC_RANGE[1]}
+						step={0.05}
+						format={(v) => fmtC(10 ** v)}
+					/>
+				{/if}
+				<div class="buttons">
+					<Button onclick={flip}>{L.flip}</Button>
+				</div>
+			</div>
+		{:else}
+			<PlayControls {stepper} />
+		{/if}
+		<div class="buttons">
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+		</div>
+
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={L.chart} height={chartHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(XD).range([0, innerWidth])}
+						{@const yS = scaleLinear().domain(YD).range([innerHeight, 0])}
+						{@const toScreen = (pts: Point[]) =>
+							pts.map((p) => `${x(p.x).toFixed(1)},${yS(p.y).toFixed(1)}`).join(' ')}
+						<clipPath id="svm-clip-{uid}"><rect width={innerWidth} height={innerHeight} /></clipPath
+						>
+						<AxisY scale={yS} {innerWidth} label={L.yAxis} grid ticks={5} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={5} />
+						<g clip-path="url(#svm-clip-{uid})">
+							<polygon
+								class="band"
+								style:fill={stripColor}
+								points={toScreen([...levelLine(shown, -1), ...levelLine(shown, 1).reverse()])}
+							/>
 							<Line
-								points={levelLine(yours, 0)}
+								points={levelLine(shown, -1)}
 								xScale={x}
 								yScale={yS}
-								color="var(--series-3)"
+								color={stripColor}
 								dashed
-								width={2}
+								width={1.8}
+							/>
+							<Line
+								points={levelLine(shown, 1)}
+								xScale={x}
+								yScale={yS}
+								color={stripColor}
+								dashed
+								width={1.8}
+							/>
+							<Line
+								points={levelLine(shown, 0)}
+								xScale={x}
+								yScale={yS}
+								color={stripColor}
+								width={2.5}
+							/>
+							{#if showModel}
+								<Line
+									points={levelLine(yours, 0)}
+									xScale={x}
+									yScale={yS}
+									color="var(--series-3)"
+									dashed
+									width={2}
+								/>
+							{/if}
+						</g>
+						{#each data as d, i (i)}
+							{#if margins[i] < 0}
+								<circle class="wrong" cx={x(d.x1)} cy={yS(d.x2)} r="13" />
+							{/if}
+							{#if supportSet.has(i)}
+								<circle class="sv" style:stroke={stripColor} cx={x(d.x1)} cy={yS(d.x2)} r="9" />
+							{/if}
+							{#if d.label === 1}
+								<rect
+									class="pt"
+									x={x(d.x1) - 4.2}
+									y={yS(d.x2) - 4.2}
+									width="8.4"
+									height="8.4"
+									fill="var(--series-2)"
+								/>
+							{:else}
+								<circle class="pt" cx={x(d.x1)} cy={yS(d.x2)} r="4.8" fill="var(--series-1)" />
+							{/if}
+						{/each}
+						{#if mode === 'manual'}
+							<path class="arrow" d={arrowPath(arrow, x, yS)} />
+							<DraggablePoints
+								bind:points={() => handles, setHandles}
+								xScale={x}
+								yScale={yS}
+								{innerWidth}
+								{innerHeight}
+								stepX={0.05}
+								stepY={0.05}
+								radius={8}
+								color="var(--series-3)"
+								describe={(p) => fill(L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
 							/>
 						{/if}
-					</g>
-					{#each data as d, i (i)}
-						{#if margins[i] < 0}
-							<circle class="wrong" cx={x(d.x1)} cy={yS(d.x2)} r="13" />
-						{/if}
-						{#if supportSet.has(i)}
-							<circle class="sv" style:stroke={stripColor} cx={x(d.x1)} cy={yS(d.x2)} r="9" />
-						{/if}
-						{#if d.label === 1}
-							<rect
-								class="pt"
-								x={x(d.x1) - 4.2}
-								y={yS(d.x2) - 4.2}
-								width="8.4"
-								height="8.4"
-								fill="var(--series-2)"
-							/>
-						{:else}
-							<circle class="pt" cx={x(d.x1)} cy={yS(d.x2)} r="4.8" fill="var(--series-1)" />
-						{/if}
-					{/each}
-					{#if mode === 'manual'}
-						<path class="arrow" d={arrowPath(arrow, x, yS)} />
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
-							xScale={x}
-							yScale={yS}
-							{innerWidth}
-							{innerHeight}
-							stepX={0.05}
-							stepY={0.05}
-							radius={8}
-							color="var(--series-3)"
-							describe={(p) => fill(L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
-						/>
-					{/if}
-				{/snippet}
-			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
-			<Legend items={legendItems} />
-			<p class="note">{L.note}</p>
-			{#if outlier === 'on'}<p class="note">{L.outlierNote}</p>{/if}
-		</div>
+					{/snippet}
+				</Chart>
+				{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+				<Legend items={legendItems} />
+				<p class="note">{L.note}</p>
+				{#if outlier === 'on'}<p class="note">{L.outlierNote}</p>{/if}
+			</div>
 
-		<div class="readout">
-			{#if mode === 'manual' && outlier === 'off'}
-				{#if yourValid}
+			<div class="readout">
+				{#if mode === 'manual' && outlier === 'off'}
+					{#if yourValid}
+						<Scoreboard
+							metric={L.marginW}
+							yours={marginWidth(yours)}
+							best={hardWidth}
+							format={fmt1}
+							higherIsBetter
+							tolerance={0.03}
+						/>
+						<p class="note">{L.noViolations}</p>
+					{:else}
+						<p class="note">{L.hasViolations}</p>
+					{/if}
+				{:else}
 					<Scoreboard
-						metric={L.marginW}
-						yours={marginWidth(yours)}
-						best={hardWidth}
-						format={fmt1}
-						higherIsBetter
+						metric={L.objective}
+						yoursLabel={showModel ? t(lang, 'fit.yours') : undefined}
+						yours={yourObj}
+						best={algoObj}
+						format={fmtObj}
 						tolerance={0.03}
 					/>
-					<p class="note">{L.noViolations}</p>
-				{:else}
-					<p class="note">{L.hasViolations}</p>
+					{#if showModel}<p class="note">{fill(L.sweepC, {})}: C = {fmtC(C)}</p>{/if}
 				{/if}
-			{:else}
-				<Scoreboard
-					metric={L.objective}
-					yoursLabel={showModel ? t(lang, 'fit.yours') : undefined}
-					yours={yourObj}
-					best={algoObj}
-					format={fmtObj}
-					tolerance={0.03}
-				/>
-				{#if showModel}<p class="note">{fill(L.sweepC, {})}: C = {fmtC(C)}</p>{/if}
-			{/if}
-			<p class="eq tabular">
-				{fill(L.eq, {
-					b: fmt(lang, shown.intercept, 2),
-					w1: sign(shown.weights[0]),
-					w2: sign(shown.weights[1]),
-					nw: fmt(lang, norm(shown), 2),
-					mw: fmt(lang, marginWidth(shown), 2)
-				})}
-			</p>
-			<p class="note">{fill(L.violations, { n: nViol })}</p>
-			<p class="note">{fill(L.svs, { n: supportSet.size })}</p>
-			{#if nWrong > 0}<p class="note">{fill(L.wrong, { n: nWrong })}</p>{/if}
-			{#if showModel}
-				{@render sweepChart(
-					L.widthChart,
-					sweep.map((s) => marginWidth(s.lin)),
-					Math.ceil(maxW),
-					L.sweepW,
-					(v) => fmt(lang, v, 0)
-				)}
-				{@render sweepChart(
-					L.svChart,
-					sweep.map((s) => s.model.supportIndices.length),
-					Math.ceil(maxN),
-					L.sweepN,
-					(v) => fmt(lang, v, 0)
-				)}
-			{/if}
+				<p class="eq tabular">
+					{fill(L.eq, {
+						b: fmt(lang, shown.intercept, 2),
+						w1: sign(shown.weights[0]),
+						w2: sign(shown.weights[1]),
+						nw: fmt(lang, norm(shown), 2),
+						mw: fmt(lang, marginWidth(shown), 2)
+					})}
+				</p>
+				<p class="note">{fill(L.violations, { n: nViol })}</p>
+				<p class="note">{fill(L.svs, { n: supportSet.size })}</p>
+				{#if nWrong > 0}<p class="note">{fill(L.wrong, { n: nWrong })}</p>{/if}
+				{#if showModel}
+					{@render sweepChart(
+						L.widthChart,
+						sweep.map((s) => marginWidth(s.lin)),
+						Math.ceil(maxW),
+						L.sweepW,
+						(v) => fmt(lang, v, 0)
+					)}
+					{@render sweepChart(
+						L.svChart,
+						sweep.map((s) => s.model.supportIndices.length),
+						Math.ceil(maxN),
+						L.sweepN,
+						(v) => fmt(lang, v, 0)
+					)}
+				{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		points: data,
-		C,
-		w1: yours.weights[0],
-		w2: yours.weights[1],
-		intercept: yours.intercept,
-		outlier: outlier === 'on'
-	})}
+	code={example === 'kernel'
+		? kernelCode
+		: python({
+				points: data,
+				C,
+				w1: yours.weights[0],
+				w2: yours.weights[1],
+				intercept: yours.intercept,
+				outlier: outlier === 'on'
+			})}
 />
 
 <style>
@@ -534,6 +576,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.75rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.field {
 		display: grid;

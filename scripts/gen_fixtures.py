@@ -232,7 +232,8 @@ for C in [0.05, 1.0, 10.0]:
         {"C": C, "weights": m.coef_[0].tolist(), "intercept": float(m.intercept_[0]),
          "support": sorted(m.support_.tolist()), "decision": m.decision_function(X2).tolist()}
     )
-for C, gamma in [(1.0, 0.5), (10.0, 2.0)]:
+# Includes the extremes of the moons example: nearly linear (γ = 0.01) and islands (γ = 100)
+for C, gamma in [(1.0, 0.5), (10.0, 2.0), (0.1, 0.01), (1.0, 100.0), (100.0, 1.0)]:
     m = SVC(kernel="rbf", C=C, gamma=gamma, tol=1e-10).fit(X2, y2)
     svm["rbf"].append({"C": C, "gamma": gamma, "decision": m.decision_function(queries).tolist(),
                        "nSupport": int(m.support_.size)})

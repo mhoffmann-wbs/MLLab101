@@ -242,6 +242,12 @@ move here.
       step line (dashed: with the next stump); η = 0.3 has its lowest test MSE after 36 stumps (1.57, 1.79 at 50). The
       Forest part becomes a regression forest (`forestRegress`): one deep tree tests at 3.01, 25 trees at 2.12, depth 3
       at 1.49. Python variant with the regressors; text gains a section on boosting a curve
+- [x] _Support vector machine:_ "Moons (RBF kernel)" on the hyperparameter-search crescents (80 train, 100 test).
+      Sliders for γ (0.01–100) and C (0.1–100), shaded regions with dashed margin lines f = ±1 and circled support
+      vectors; the scoreboard compares test accuracy with the best γ at your C (flagged as peeking at the test set).
+      Algorithm mode sweeps γ in 25 steps with train/test and support-vector curves. At C = 1: γ = 0.1 → 88/81 %, 42 SVs;
+      γ ≈ 1.5 → 94/89 %, 34 SVs; γ = 100 → 100/79 %, 79 SVs. RBF fixtures gain γ = 0.01, 100 and C = 100 cases; text
+      gains a kernel-trick section
 
 ## Additional examples (backlog)
 
@@ -257,7 +263,6 @@ move here.
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
-- _Support vector machine:_ the RBF kernel on the moons (γ and C), as a bridge to the hyperparameter-search module.
 - _Naive Bayes:_ Gaussian naive Bayes on 2-D points, with the per-class bell curves drawn on the axes.
 
 - _Confusion matrix & threshold:_ unequal costs (a missed defect costs ten false alarms) as a fourth goal; the precision–recall curve next to the ROC curve.
