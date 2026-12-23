@@ -59,6 +59,54 @@
 		{ x: 6, y: 7 },
 		{ x: 8, y: 7.5 }
 	]);
+	import DecisionRegion from '#lib/viz/DecisionRegion.svelte';
+	import LossSurface from '#lib/viz/LossSurface.svelte';
+	import PlayControls from '#lib/ui/PlayControls.svelte';
+	import { Stepper } from '#lib/ui/stepper.svelte.ts';
+	import { blobs, moons } from '#lib/data/synthetic.ts';
+	import { apartments } from '#lib/data/apartments.ts';
+	import { gradientDescent, mse } from '#lib/ml/linreg.ts';
+
+	// DecisionRegion demos: a logistic boundary on two blobs, nearest-centre softmax on three.
+	const two = blobs(3, {
+		centers: [
+			[3, 3],
+			[7, 6]
+		],
+		n: 30,
+		sd: 1.1
+	});
+	let tilt = $state(1);
+	const logistic = (x: number, y: number) => {
+		const p = 1 / (1 + Math.exp(-tilt * (x + y - 9.5)));
+		return [1 - p, p];
+	};
+	const centres: [number, number][] = [
+		[2.5, 7],
+		[7.5, 7],
+		[5, 2.5]
+	];
+	const three = blobs(4, { centers: centres, n: 25, sd: 1 });
+	const softmax = (x: number, y: number) => {
+		const e = centres.map(([cx, cy]) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / 4));
+		const s = e.reduce((a, b) => a + b, 0);
+		return e.map((v) => v / s);
+	};
+	const moonPts = moons(5, { n: 40 });
+
+	// LossSurface + PlayControls demo: MSE of the apartment line, gradient descent from a pick.
+	const apt = apartments();
+	const ax = apt.map((d) => d.size);
+	const ay = apt.map((d) => d.rent);
+	let start = $state({ a: 2, b: 900 });
+	const stepper = new Stepper({ interval: 60 });
+	const gdPath = $derived(
+		gradientDescent(ax, ay, { slope: start.a, intercept: start.b }, { steps: 40 }).map((l) => ({
+			a: l.slope,
+			b: l.intercept
+		}))
+	);
+	$effect(() => () => stepper.pause());
 </script>
 
 <svelte:head><title>Viz gallery (dev)</title></svelte:head>
@@ -212,6 +260,81 @@
 			{/snippet}
 		</Chart>
 		<p class="pts-out">points: {scatter.map((p) => `(${p.x}, ${p.y})`).join(' ')}</p>
+	</section>
+
+	<section class="panel">
+		<h2>DecisionRegion (binary, tilt = {tilt.toFixed(1)})</h2>
+		<NumberInput label="tilt" bind:value={tilt} min={0.1} max={5} step={0.1} />
+		<Chart label="Decision region demo" height={260}>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear().domain([0, 10]).range([0, innerWidth])}
+				{@const y = scaleLinear().domain([0, 10]).range([innerHeight, 0])}
+				<DecisionRegion probabilities={logistic} xScale={x} yScale={y} {innerWidth} {innerHeight} />
+				<AxisX scale={x} {innerHeight} />
+				<AxisY scale={y} {innerWidth} grid={false} />
+				{#each two as p, i (i)}
+					<circle cx={x(p.x1)} cy={y(p.x2)} r="4" fill="var(--series-{p.label + 1})" />
+				{/each}
+			{/snippet}
+		</Chart>
+	</section>
+
+	<section class="panel">
+		<h2>DecisionRegion (three classes) and moons data</h2>
+		<Chart label="Three-class decision region demo" height={260}>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear().domain([0, 10]).range([0, innerWidth])}
+				{@const y = scaleLinear().domain([0, 10]).range([innerHeight, 0])}
+				<DecisionRegion probabilities={softmax} xScale={x} yScale={y} {innerWidth} {innerHeight} />
+				<AxisX scale={x} {innerHeight} />
+				<AxisY scale={y} {innerWidth} grid={false} />
+				{#each three as p, i (i)}
+					<circle cx={x(p.x1)} cy={y(p.x2)} r="4" fill="var(--series-{p.label + 1})" />
+				{/each}
+			{/snippet}
+		</Chart>
+		<Chart label="Moons dataset" height={200}>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear().domain([-1.5, 2.5]).range([0, innerWidth])}
+				{@const y = scaleLinear().domain([-1, 1.5]).range([innerHeight, 0])}
+				<AxisX scale={x} {innerHeight} />
+				<AxisY scale={y} {innerWidth} />
+				{#each moonPts as p, i (i)}
+					<circle cx={x(p.x1)} cy={y(p.x2)} r="3.5" fill="var(--series-{p.label + 1})" />
+				{/each}
+			{/snippet}
+		</Chart>
+	</section>
+
+	<section class="panel">
+		<h2>LossSurface + PlayControls (click to pick a start)</h2>
+		<Chart
+			label="Loss surface demo"
+			height={300}
+			margin={{ top: 16, right: 16, bottom: 44, left: 60 }}
+		>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear().domain([-5, 25]).range([0, innerWidth])}
+				{@const y = scaleLinear().domain([-500, 1500]).range([innerHeight, 0])}
+				<LossSurface
+					loss={(a, b) => mse({ slope: a, intercept: b }, ax, ay)}
+					xScale={x}
+					yScale={y}
+					{innerWidth}
+					{innerHeight}
+					path={gdPath.slice(0, stepper.index + 1)}
+					current={start}
+					onpick={(p) => {
+						start = p;
+						stepper.load(gdPath.length);
+					}}
+					describe={(p) => `slope ${p.a.toFixed(1)}, intercept ${p.b.toFixed(0)}`}
+				/>
+				<AxisX scale={x} {innerHeight} label="slope" />
+				<AxisY scale={y} {innerWidth} label="intercept" grid={false} />
+			{/snippet}
+		</Chart>
+		<PlayControls {stepper} />
 	</section>
 </main>
 

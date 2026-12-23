@@ -19,6 +19,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Scoreboard from '#lib/ui/Scoreboard.svelte';
+	import PlayControls from '#lib/ui/PlayControls.svelte';
+	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
 
@@ -28,7 +30,6 @@
 	/** x positions of the two drag handles on your line. */
 	const HANDLE_X = [40, 110] as const;
 	const STEPS = 40;
-	const FRAME_MS = 70;
 
 	const text = {
 		en: {
@@ -46,7 +47,6 @@
 			legModel: 'algorithm',
 			legSquares: 'squared errors',
 			lr: 'Learning rate',
-			step: 'Step {i} of {n}',
 			loss: 'MSE per step',
 			lossChart: 'Line chart of the mean squared error after each gradient-descent step.',
 			stepAxis: 'step',
@@ -69,7 +69,6 @@
 			legModel: 'Algorithmus',
 			legSquares: 'quadrierte Fehler',
 			lr: 'Lernrate',
-			step: 'Schritt {i} von {n}',
 			loss: 'MSE pro Schritt',
 			lossChart:
 				'Liniendiagramm des mittleren quadratischen Fehlers nach jedem Schritt des Gradientenabstiegs.',
@@ -98,12 +97,11 @@
 	const showSquares = $derived(squares === 'on');
 	let learningRate = $state(0.1);
 	let path = $state<LineParams[]>([]);
-	let stepIndex = $state(0);
-	let timer: ReturnType<typeof setInterval> | undefined;
+	const stepper = new Stepper({ interval: 70 });
 
 	const yours = $derived<LineParams>({ slope, intercept });
 	const yourMse = $derived(mse(yours, xs, ys));
-	const modelLine = $derived(path.length ? path[stepIndex] : null);
+	const modelLine = $derived(path.length ? path[stepper.index] : null);
 	const modelMse = $derived(modelLine ? mse(modelLine, xs, ys) : null);
 	const losses = $derived(path.map((l) => mse(l, xs, ys)));
 
@@ -121,28 +119,19 @@
 		intercept = Number(clamp(a.y - slope * a.x, INTERCEPT_RANGE).toFixed(1));
 	}
 
-	function stop() {
-		clearInterval(timer);
-		timer = undefined;
-	}
-	$effect(() => stop);
+	$effect(() => () => stepper.pause());
 
 	function runFit() {
-		stop();
 		path = gradientDescent(xs, ys, yours, { learningRate, steps: STEPS });
-		stepIndex = 0;
-		timer = setInterval(() => {
-			if (stepIndex >= path.length - 1) stop();
-			else stepIndex++;
-		}, FRAME_MS);
+		stepper.load(path.length);
 	}
 
 	function reset() {
-		stop();
+		stepper.pause();
 		slope = START.slope;
 		intercept = START.intercept;
 		path = [];
-		stepIndex = 0;
+		stepper.load(0, { play: false });
 		learningRate = 0.1;
 	}
 
@@ -244,6 +233,7 @@
 				>
 			</div>
 		</div>
+		<PlayControls {stepper} />
 	{/if}
 	<div class="buttons">
 		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
@@ -314,6 +304,7 @@
 			<Scoreboard
 				metric="MSE"
 				yoursLabel={mode === 'model' && modelLine ? t(lang, 'fit.current') : undefined}
+				yoursColor={mode === 'model' && modelLine ? 'var(--series-2)' : undefined}
 				yours={mode === 'model' && modelMse !== null ? modelMse : yourMse}
 				best={bestMse}
 				format={fmtMse}
@@ -327,7 +318,6 @@
 				})}
 			</p>
 			{#if mode === 'model' && path.length}
-				<p class="note tabular">{fill(L.step, { i: stepIndex, n: path.length - 1 })}</p>
 				<Chart label={L.lossChart} height={150} margin={{ top: 8, right: 8, bottom: 30, left: 64 }}>
 					{#snippet children({ innerWidth, innerHeight })}
 						{@const finite = losses.filter(Number.isFinite)}
@@ -341,7 +331,9 @@
 						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmtMse(v)} />
 						<AxisX scale={sx} {innerHeight} ticks={4} label={L.stepAxis} />
 						<Line
-							points={losses.slice(0, stepIndex + 1).map((v, i) => ({ x: i, y: Math.min(v, 1e7) }))}
+							points={losses
+								.slice(0, stepper.index + 1)
+								.map((v, i) => ({ x: i, y: Math.min(v, 1e7) }))}
 							xScale={sx}
 							yScale={sy}
 							color="var(--series-2)"

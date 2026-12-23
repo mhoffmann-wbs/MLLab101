@@ -46,6 +46,11 @@ export default {
 	'fit.current': 'Algorithmus, aktueller Schritt',
 	'fit.gap': 'Abstand zur Anpassung',
 	'fit.matched': 'Du bist so gut wie der Algorithmus!',
+	'controls.prev': 'Vorheriger Schritt',
+	'controls.next': 'Nächster Schritt',
+	'controls.toStart': 'Zurück zum Anfang',
+	'controls.stepOf': 'Schritt {i} von {n}',
+	'controls.steps': 'Schritt-für-Schritt-Steuerung',
 	'controls.newSeed': 'Neuer Zufallslauf',
 	'notFound.title': 'Seite nicht gefunden',
 	'notFound.back': 'Zurück zur Startseite'

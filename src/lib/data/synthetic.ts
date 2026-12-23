@@ -1,0 +1,116 @@
+import { createRng } from '#lib/ml/rng.ts';
+import type { LabeledPoint } from '#lib/ml/types.ts';
+
+const round = (v: number, digits = 2) => Number(v.toFixed(digits));
+
+/**
+ * Gaussian blobs: `n` points around each centre (label = index of the centre).
+ * Also the clustering dataset: ignore the labels, or use them as the "true" groups.
+ */
+export function blobs(
+	seed: number,
+	{
+		centers = [
+			[2, 2],
+			[6, 6]
+		],
+		n = 40,
+		sd = 1
+	}: { centers?: [number, number][]; n?: number; sd?: number | number[] } = {}
+): LabeledPoint[] {
+	const rng = createRng(seed);
+	return centers.flatMap(([cx, cy], label) => {
+		const s = Array.isArray(sd) ? sd[label] : sd;
+		return Array.from({ length: n }, () => ({
+			x1: round(rng.normal(cx, s)),
+			x2: round(rng.normal(cy, s)),
+			label
+		}));
+	});
+}
+
+/** Two interleaving half circles (label 0 = upper moon, 1 = lower moon), like sklearn's make_moons. */
+export function moons(seed: number, { n = 50, noise = 0.15 } = {}): LabeledPoint[] {
+	const rng = createRng(seed);
+	const pts: LabeledPoint[] = [];
+	for (let i = 0; i < n; i++) {
+		const t = (Math.PI * i) / (n - 1);
+		pts.push({
+			x1: round(Math.cos(t) + rng.normal(0, noise)),
+			x2: round(Math.sin(t) + rng.normal(0, noise)),
+			label: 0
+		});
+		pts.push({
+			x1: round(1 - Math.cos(t) + rng.normal(0, noise)),
+			x2: round(0.5 - Math.sin(t) + rng.normal(0, noise)),
+			label: 1
+		});
+	}
+	return pts;
+}
+
+export interface Holiday {
+	name: { en: string; de: string };
+	/** Month 1–12 and day of month; the effect applies on that date every year. */
+	month: number;
+	day: number;
+	effect: number;
+}
+
+export interface SeriesOptions {
+	start?: string;
+	days?: number;
+	level?: number;
+	/** Change per day. */
+	trend?: number;
+	/** Amplitude of the yearly sine wave (peak in mid-July). */
+	yearly?: number;
+	/** Extra on Saturdays and Sundays. */
+	weekend?: number;
+	holidays?: Holiday[];
+	noise?: number;
+}
+
+export interface SeriesPoint {
+	date: string;
+	y: number;
+}
+
+export const DEFAULT_HOLIDAYS: Holiday[] = [
+	{ name: { en: 'New Year', de: 'Neujahr' }, month: 1, day: 1, effect: -25 },
+	{ name: { en: 'Christmas Eve', de: 'Heiligabend' }, month: 12, day: 24, effect: -30 }
+];
+
+/**
+ * Daily series built from known parts: level + trend + yearly season + weekend effect +
+ * holidays + noise. Because the parts are known, the time-series modules can compare your
+ * hand-built forecast (and the fitted models) with the truth. Dates are UTC ISO dates.
+ */
+export function seasonalSeries(
+	seed: number,
+	{
+		start = '2023-01-01',
+		days = 3 * 365,
+		level = 100,
+		trend = 0.03,
+		yearly = 20,
+		weekend = 12,
+		holidays = DEFAULT_HOLIDAYS,
+		noise = 5
+	}: SeriesOptions = {}
+): SeriesPoint[] {
+	const rng = createRng(seed);
+	const t0 = Date.parse(`${start}T00:00:00Z`);
+	return Array.from({ length: days }, (_, i) => {
+		const d = new Date(t0 + i * 86_400_000);
+		const dayOfYear = (d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000;
+		const dow = d.getUTCDay();
+		let y = level + trend * i;
+		y += yearly * Math.sin((2 * Math.PI * (dayOfYear - 105)) / 365.25); // peak ≈ mid-July
+		if (dow === 0 || dow === 6) y += weekend;
+		for (const h of holidays)
+			if (d.getUTCMonth() + 1 === h.month && d.getUTCDate() === h.day) y += h.effect;
+		y += rng.normal(0, noise);
+		return { date: d.toISOString().slice(0, 10), y: round(y, 1) };
+	});
+}

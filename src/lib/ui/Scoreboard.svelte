@@ -9,6 +9,7 @@
 		metric,
 		yours,
 		yoursLabel,
+		yoursColor = 'var(--series-3)',
 		best,
 		format,
 		higherIsBetter = false,
@@ -19,6 +20,8 @@
 		yours: number;
 		/** Label of the first bar; defaults to "Your model". */
 		yoursLabel?: string;
+		/** Colour of the first bar: series-3 for your model, series-2 while it shows the algorithm. */
+		yoursColor?: string;
 		/** The fitted model's score; null hides its bar (e.g. before the model was fitted). */
 		best: number | null;
 		format: (v: number) => string;
@@ -40,7 +43,11 @@
 	<div class="row">
 		<span>{yoursLabel ?? t(lang, 'fit.yours')}</span><strong>{format(yours)}</strong>
 		<div class="bar">
-			<div class="fill yours" style:width="{(Math.abs(yours) / max) * 100}%"></div>
+			<div
+				class="fill"
+				style:width="{(Math.abs(yours) / max) * 100}%"
+				style:background={yoursColor}
+			></div>
 		</div>
 	</div>
 	{#if best !== null}
@@ -80,9 +87,6 @@
 	}
 	.fill {
 		height: 100%;
-	}
-	.fill.yours {
-		background: var(--series-3);
 	}
 	.fill.best {
 		background: var(--series-2);

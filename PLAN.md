@@ -105,12 +105,13 @@ Each phase ends with a deployable state.
 - [x] Reference module _Linear regression by hand_ (regression chapter), You + Algorithm modes, Python panel
 - [x] GitHub repo `mhoffmann-wbs/MLLab101`, Pages via GitHub Actions: https://mhoffmann-wbs.github.io/MLLab101/
 
-### Phase 1 – ML core and shared viz
+### Phase 1 – ML core and shared viz ✅ (2026-12-23)
 
-- [ ] Common shape for models in `lib/ml` (params type, `predict`, `loss`, `fit`, `steps`); document it in CLAUDE.md
-- [ ] Viz: `DecisionRegion` (class-probability heatmap), `LossSurface` (contour + path), `TreeDiagram`, `NetworkDiagram`, `Dendrogram`
-- [ ] UI: `PlayControls` (play/pause/step/reset/speed) for all step-by-step fits
-- [ ] Dataset generators: 2-class blobs/moons, clusters, seasonal series with holidays, sklearn digits subset
+- [x] Common model shape `ModelSpec` (`loss`, `fit`, optional `path`) in `lib/ml/types.ts`; `linreg` implements it
+- [x] Viz: `DecisionRegion` (class shading + boundary, binary and multi-class), `LossSurface` (log contours, path, pickable marker), grid helpers; all in `/dev/viz`
+- [x] UI: `Stepper` + `PlayControls` (start/prev/play/next, scrubber, reduced motion); linear regression uses them
+- [x] Datasets: `blobs`, `moons`, `seasonalSeries` (known trend/season/weekend/holidays), sklearn digits subset (60 per digit)
+- `TreeDiagram`, `NetworkDiagram` and `Dendrogram` moved to their chapters (Phases 3, 7 and 5): their shape depends on the tree, network and linkage engines.
 
 ### Phase 2 – Regression chapter (rest)
 
@@ -136,6 +137,7 @@ This chapter comes last because its modules reuse models from the other chapters
 ## Additional examples (backlog)
 
 - _Linear regression:_ a second dataset with an outlier (leverage), and a log-target example (prices).
+- _Loss surface:_ show gradient descent on raw vs. standardised parameters. On the raw (slope, intercept) surface the path zig-zags, which makes the case for feature scaling.
 
 ## Later ideas (from the playground's wishlist)
 

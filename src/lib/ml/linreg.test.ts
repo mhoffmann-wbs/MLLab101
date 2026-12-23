@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitOls, gradientDescent, mse, r2 } from './linreg.ts';
+import { fitOls, gradientDescent, linearRegression, mse, r2 } from './linreg.ts';
 import { expectClose, fx } from './testing.ts';
 
 describe('linear regression vs. scikit-learn', () => {
@@ -38,5 +38,13 @@ describe('linear regression vs. scikit-learn', () => {
 
 	it('refuses data without spread in x', () => {
 		expect(() => fitOls([2, 2, 2], [1, 2, 3])).toThrow();
+	});
+
+	it('the ModelSpec wrapper scores and fits like the plain functions', () => {
+		const c = fx.linreg[0];
+		const d = { x: c.x, y: c.y };
+		expectClose(linearRegression.loss(c.manual, d), c.manualMse, 1e-9);
+		expectClose(linearRegression.fit(d).slope, c.slope, 1e-9);
+		expect(linearRegression.path(d, c.manual, { steps: 3 })).toHaveLength(4);
 	});
 });

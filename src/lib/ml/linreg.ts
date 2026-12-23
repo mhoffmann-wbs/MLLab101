@@ -1,3 +1,5 @@
+import type { ModelSpec, XY } from './types.ts';
+
 /**
  * Simple linear regression, y ≈ intercept + slope · x.
  * Manual and fitted lines go through the same `predict`/`mse`, so their scores are comparable.
@@ -87,3 +89,10 @@ export function gradientDescent(
 	}
 	return path;
 }
+
+/** Linear regression in the common model shape: MSE loss, OLS fit, gradient-descent path. */
+export const linearRegression = {
+	loss: (line, d) => mse(line, d.x, d.y),
+	fit: (d) => fitOls(d.x, d.y),
+	path: (d, start, options) => gradientDescent(d.x, d.y, start, options)
+} satisfies ModelSpec<Line, XY, { learningRate?: number; steps?: number }>;
