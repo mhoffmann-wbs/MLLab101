@@ -73,6 +73,62 @@ export function lstsq(A: Matrix, b: ArrayLike<number>): number[] {
 	return w;
 }
 
+/**
+ * Minimum-norm least squares, the solution scipy's `lstsq` (and so sklearn's `LinearRegression`)
+ * returns when columns of A are linearly dependent (e.g. one-hot columns of every category next
+ * to an intercept). Columns that are combinations of earlier ones are found greedily; the
+ * solution on the independent columns is then projected onto the row space of A, which leaves
+ * the predictions unchanged and makes ‖w‖ as small as possible.
+ */
+export function lstsqMinNorm(A: Matrix, b: ArrayLike<number>, rtol = 1e-10): number[] {
+	const p = A[0]?.length ?? 0;
+	const keep: number[] = [];
+	const nulls: number[][] = [];
+	for (let j = 0; j < p; j++) {
+		const col = column(A, j);
+		const norm = Math.sqrt(dot(col, col));
+		if (norm === 0) {
+			nulls.push(Array.from({ length: p }, (_, k) => (k === j ? 1 : 0)));
+			continue;
+		}
+		if (keep.length === 0) {
+			keep.push(j);
+			continue;
+		}
+		const c = lstsq(
+			A.map((row) => keep.map((k) => row[k])),
+			col
+		);
+		let res = 0;
+		for (let i = 0; i < A.length; i++) {
+			let fit = 0;
+			for (let m = 0; m < keep.length; m++) fit += c[m] * A[i][keep[m]];
+			res += (col[i] - fit) ** 2;
+		}
+		if (Math.sqrt(res) <= rtol * norm) {
+			// x_j = Σ c_m x_keep[m]  ⇒  e_j − Σ c_m e_keep[m] lies in the null space of A
+			const v = new Array<number>(p).fill(0);
+			v[j] = 1;
+			keep.forEach((k, m) => (v[k] = -c[m]));
+			nulls.push(v);
+		} else keep.push(j);
+	}
+	const wKeep = lstsq(
+		A.map((row) => keep.map((k) => row[k])),
+		b
+	);
+	const w = new Array<number>(p).fill(0);
+	keep.forEach((k, m) => (w[k] = wKeep[m]));
+	if (nulls.length === 0) return w;
+	// w − N (NᵀN)⁻¹ Nᵀ w: remove the null-space part
+	const NtN = nulls.map((u) => nulls.map((v) => dot(u, v)));
+	const coef = solve(
+		NtN,
+		nulls.map((u) => dot(u, w))
+	);
+	return w.map((v, k) => v - nulls.reduce((s, u, m) => s + coef[m] * u[k], 0));
+}
+
 /** Solve the square system A·x = b by Gaussian elimination with partial pivoting. */
 export function solve(A: Matrix, b: ArrayLike<number>): number[] {
 	const n = A.length;

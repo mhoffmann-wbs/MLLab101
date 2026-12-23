@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+	atCheckout,
+	bikeHours,
+	DISTRICTS,
+	districtFlats,
+	flats,
+	LISTING_FEATURES,
+	listings,
+	newLoans,
+	pastLoans
+} from '#lib/data/features.ts';
+import {
+	cvMse,
+	type Drop,
+	forwardSelection,
+	gradientDescentRaw,
+	knnRegressLoo,
+	maxStableLearningRate,
+	minMaxScale,
+	oneHot,
+	ordinalEncode,
+	polynomialFeatures
+} from './features.ts';
+import { fitLinear } from './linear.ts';
+import { expectClose, fx } from './testing.ts';
+
+const F = fx.features;
+const closeMatrix = (a: number[][], b: number[][], rel = 1e-12, abs = 1e-12) => {
+	expect(a.length).toBe(b.length);
+	a.forEach((row, i) => row.forEach((v, j) => expectClose(v, b[i][j], rel, abs)));
+};
+
+describe('scaling', () => {
+	it('min-max scales like MinMaxScaler, also on new data', () => {
+		const fit = minMaxScale(F.minmax.X);
+		closeMatrix(fit.Z, F.minmax.Z);
+		closeMatrix(minMaxScale(F.minmax.X2, fit).Z, F.minmax.Z2);
+	});
+
+	it('leave-one-out KNN regression matches cross_val_predict', () => {
+		for (const c of F.knnReg.cases) {
+			const { pred } = knnRegressLoo(F.knnReg.X, F.knnReg.y, c.k);
+			pred.forEach((v, i) => expectClose(v, c.pred[i], 1e-12));
+		}
+	});
+
+	it('gradient descent on raw features follows the numpy loop', () => {
+		const [b, ...w] = F.gd.start;
+		for (const c of F.gd.cases) {
+			const path = gradientDescentRaw(
+				F.gd.X,
+				F.gd.y,
+				{ intercept: b, weights: w },
+				{
+					learningRate: c.learningRate,
+					steps: 30
+				}
+			);
+			path.forEach((m, s) => {
+				const ref = c.path[s];
+				[m.intercept, ...m.weights].forEach((v, j) => expectClose(v, ref[j], 1e-9, 1e-9));
+			});
+		}
+	});
+
+	it('finds the largest stable learning rate', () => {
+		expectClose(maxStableLearningRate(F.gd.X), F.gd.maxLearningRate, 1e-8);
+	});
+});
+
+describe('encoding', () => {
+	it('one-hot columns and the linear fit match sklearn, min-norm without drop', () => {
+		for (const c of F.onehot.cases) {
+			const { Z, names } = oneHot(F.onehot.district, F.onehot.categories, c.drop as Drop);
+			expect(names.map((n) => `d_${n}`)).toEqual(c.names);
+			closeMatrix(Z, c.Z);
+			const m = fitLinear(
+				F.onehot.size.map((s: number, i: number) => [s, ...Z[i]]),
+				F.onehot.rent
+			);
+			m.weights.forEach((v, j) => expectClose(v, c.coef[j], 1e-8, 1e-8));
+			expectClose(m.intercept, c.intercept, 1e-9);
+		}
+	});
+
+	it('ordinal codes are looked up per category', () => {
+		expect(ordinalEncode(['b', 'a', 'b'], { a: 0, b: 5 })).toEqual([5, 0, 5]);
+		expect(() => ordinalEncode(['c'], { a: 0 })).toThrow();
+	});
+});
+
+describe('polynomial features', () => {
+	it('match PolynomialFeatures (names, order, values)', () => {
+		for (const c of F.poly.cases) {
+			const r = polynomialFeatures(F.poly.X, c.degree, {
+				interactionOnly: c.interactionOnly,
+				includeBias: c.includeBias,
+				names: ['a', 'b', 'c']
+			});
+			expect(r.names).toEqual(c.names);
+			closeMatrix(r.Z, c.Z);
+		}
+	});
+
+	it('a binary column squared duplicates itself; the fit is still sklearn’s', () => {
+		const pb = F.polyBinary;
+		const r = polynomialFeatures(
+			pb.temp.map((t: number, i: number) => [t, pb.weekend[i]]),
+			2,
+			{ includeBias: false, names: ['t', 'w'] }
+		);
+		expect(r.names).toEqual(pb.names);
+		const m = fitLinear(r.Z, pb.y);
+		m.weights.forEach((v, j) => expectClose(v, pb.coef[j], 1e-7, 1e-7));
+		expectClose(m.intercept, pb.intercept, 1e-8);
+	});
+});
+
+describe('feature selection', () => {
+	it('CV MSE matches cross_val_score', () => {
+		const all = [0, 1, 2, 3, 4, 5];
+		expectClose(cvMse(F.selection.X, F.selection.y, all), F.selection.cvAll, 1e-10);
+		expectClose(cvMse(F.selection.X, F.selection.y, [0, 2, 4]), F.selection.cv024, 1e-10);
+	});
+
+	it('forward selection picks what SequentialFeatureSelector picks', () => {
+		const path = forwardSelection(F.selection.X, F.selection.y);
+		F.selection.masks.forEach((mask: number[], s: number) => {
+			expect([...path[s].selected].sort((a, b) => a - b)).toEqual(mask);
+		});
+	});
+});
+
+describe('chapter datasets', () => {
+	it('are deterministic and sized as documented', () => {
+		expect(flats()).toEqual(flats());
+		expect(flats()).toHaveLength(40);
+		const d = districtFlats();
+		expect(d).toHaveLength(40);
+		for (const c of DISTRICTS) expect(d.filter((r) => r.district === c)).toHaveLength(10);
+		expect(bikeHours()).toHaveLength(60);
+		expect(listings()).toHaveLength(50);
+		expect(pastLoans()).toHaveLength(120);
+	});
+
+	it('scaling changes which flats count as neighbours', () => {
+		const f = flats();
+		const X = f.map((r) => [r.size, r.distance]);
+		const y = f.map((r) => r.rent);
+		const raw = knnRegressLoo(X, y, 5).rmse;
+		const metres = knnRegressLoo(
+			X.map(([s, d]) => [s, d * 1000]),
+			y,
+			5
+		).rmse;
+		const scaled = knnRegressLoo(minMaxScale(X).Z, y, 5).rmse;
+		expect(scaled).toBeLessThan(raw);
+		expect(raw).toBeLessThan(metres);
+	});
+
+	it('forward selection on the listings stops being useful after the five real features', () => {
+		const L = listings().slice(0, 30);
+		const path = forwardSelection(
+			L.map((r) => LISTING_FEATURES.map((k) => r[k])),
+			L.map((r) => r.rent)
+		);
+		const best = path.reduce((b, s, i) => (s.score < path[b].score ? i : b), 0);
+		expect(best).toBe(4);
+		expect(path[4].selected.map((j) => LISTING_FEATURES[j]).sort()).toEqual(
+			['age', 'balcony', 'distance', 'floor', 'size'].sort()
+		);
+	});
+
+	it('reminders exist only for late loans and are unknown at checkout', () => {
+		for (const l of pastLoans()) expect(l.reminders > 0).toBe(l.late === 1);
+		for (const l of newLoans().map(atCheckout)) expect(l.reminders).toBe(0);
+	});
+});

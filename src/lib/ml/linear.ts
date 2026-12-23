@@ -1,4 +1,4 @@
-import { column, dot, lstsq, mean, solve, std, type Matrix } from './linalg.ts';
+import { column, dot, lstsq, lstsqMinNorm, mean, solve, std, type Matrix } from './linalg.ts';
 import type { ModelSpec, XYMatrix } from './types.ts';
 
 /**
@@ -52,10 +52,19 @@ const withIntercept = (w: number[], mx: number[], my: number): LinearModel => ({
 	intercept: my - dot(mx, w)
 });
 
-/** Ordinary least squares with intercept (sklearn `LinearRegression`), solved by QR. */
+/**
+ * Ordinary least squares with intercept (sklearn `LinearRegression`), solved by QR. With linearly
+ * dependent columns it returns sklearn's minimum-norm solution instead of failing.
+ */
 export function fitLinear(X: Matrix, y: ArrayLike<number>): LinearModel {
 	const { mx, my, Xc, yc } = centre(X, y);
-	return withIntercept(lstsq(Xc, yc), mx, my);
+	let w: number[];
+	try {
+		w = lstsq(Xc, yc);
+	} catch {
+		w = lstsqMinNorm(Xc, yc);
+	}
+	return withIntercept(w, mx, my);
 }
 
 /**
@@ -235,5 +244,9 @@ export function standardize(X: Matrix, stats?: { mean: number[]; sd: number[] })
 		mean: Array.from({ length: p }, (_, j) => mean(column(X, j))),
 		sd: Array.from({ length: p }, (_, j) => std(column(X, j)))
 	};
-	return { Z: X.map((row) => row.map((v, j) => (v - s.mean[j]) / s.sd[j])), ...s };
+	return {
+		mean: s.mean,
+		sd: s.sd,
+		Z: X.map((row) => row.map((v, j) => (v - s.mean[j]) / s.sd[j]))
+	};
 }

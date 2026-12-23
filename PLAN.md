@@ -189,6 +189,15 @@ Each phase ends with a deployable state.
 
 This chapter comes last because its modules reuse models from the other chapters.
 
+- [x] Engine: `features.ts` (min-max scaling, KNN regression + leave-one-out, gradient descent on raw features and its largest stable learning rate, one-hot/ordinal encoding, `PolynomialFeatures` with sklearn's column order and names, CV MSE, greedy forward selection = `SequentialFeatureSelector`); `fitLinear` falls back to sklearn's minimum-norm solution for linearly dependent columns (one-hot without drop, binary w² = w); tested against scikit-learn
+- [x] Datasets (`data/features.ts`): `flats` (size and distance move rent equally), `districtFlats` (four districts, premium in no name order), `bikeHours` (square term + weekend interaction), `listings` (5 real, 1 redundant, 3 noise features), `pastLoans`/`newLoans` (reminders exist only after the loan)
+- [ ] Module _Feature scaling_
+- [ ] Module _Encoding categories_
+- [ ] Module _Polynomial & interaction features_
+- [ ] Module _Feature selection_
+- [ ] Module _Data leakage_
+- [ ] `related` links within the chapter and to the modules it reuses; a11y audit at zero in both themes
+
 ### Phase 9 – Polish
 
 - [ ] Glossary (port from StatLab), landing page learning paths, `related` links everywhere

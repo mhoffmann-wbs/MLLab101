@@ -727,6 +727,82 @@ for kname, k in kernels.items():
         conv_cases.append({"kernel": kname, "mode": mode, "map": fm.tolist(), "pooled": pool(relu).tolist()})
 fixtures["conv"] = {"image": img.tolist(), "kernels": kernels, "cases": conv_cases}
 
+# --- Data & features ------------------------------------------------------------
+from sklearn.feature_selection import SequentialFeatureSelector
+from sklearn.model_selection import LeaveOneOut, cross_val_predict
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.preprocessing import MinMaxScaler, OneHotEncoder
+
+frng = np.random.default_rng(88)
+# Min-max scaling, fitted on one set and applied to another
+Xs = np.round(frng.uniform([20, 0.5], [130, 15], (12, 2)), 1)
+Xs2 = np.round(frng.uniform([10, 0], [150, 20], (5, 2)), 1)
+mm = MinMaxScaler().fit(Xs)
+# KNN regression, leave-one-out (continuous features, so no distance ties)
+Xk = frng.uniform(0, 10, (25, 2))
+yk = np.round(3 * Xk[:, 0] - 2 * Xk[:, 1] + frng.normal(0, 1, 25), 3)
+knn_reg = [{"k": k, "pred": cross_val_predict(KNeighborsRegressor(n_neighbors=k), Xk, yk, cv=LeaveOneOut()).tolist()}
+           for k in (1, 3, 5)]
+# Plain gradient descent on raw features (numpy loop; sklearn has no full-batch GD regressor)
+Xg = np.round(frng.uniform([20, 0.5], [130, 15], (15, 2)), 1)
+yg = np.round(300 + 9 * Xg[:, 0] - 60 * Xg[:, 1] + frng.normal(0, 50, 15))
+A = np.column_stack([np.ones(len(Xg)), Xg])
+gd_cases = []
+for lr in (1e-4, 1.5e-4):
+    th = np.array([100.0, 5.0, 0.0])
+    path = [th.tolist()]
+    for _ in range(30):
+        th = th - lr * (-2 / len(Xg)) * A.T @ (yg - A @ th)
+        path.append(th.tolist())
+    gd_cases.append({"learningRate": lr, "path": path})
+max_lr = 2 / np.linalg.eigvalsh(2 / len(Xg) * A.T @ A).max()
+# One-hot encoding: with every category next to the intercept, LinearRegression returns the min-norm fit
+cats = ["Harbour", "Hillside", "Market", "Station"]
+dist_ = frng.choice(cats, 24)
+size_ = np.round(frng.uniform(30, 110, 24))
+prem = {"Harbour": 180, "Hillside": 380, "Market": 0, "Station": -120}
+rent_ = np.round(350 + 10 * size_ + np.array([prem[c] for c in dist_]) + frng.normal(0, 60, 24))
+onehot_cases = []
+for drop in (None, "first"):
+    enc = OneHotEncoder(categories=[cats], drop=drop, sparse_output=False).fit(dist_.reshape(-1, 1))
+    Z = enc.transform(dist_.reshape(-1, 1))
+    lr_ = LinearRegression().fit(np.column_stack([size_, Z]), rent_)
+    onehot_cases.append({"drop": drop or "none", "names": enc.get_feature_names_out(["d"]).tolist(), "Z": Z.tolist(),
+                         "coef": lr_.coef_.tolist(), "intercept": float(lr_.intercept_)})
+# Polynomial features: names and values, and a binary column whose square duplicates it
+Xp3 = np.round(frng.uniform(-2, 2, (4, 3)), 2)
+poly_cases = []
+for deg, io, bias in [(2, False, True), (3, False, False), (3, True, False), (2, True, True)]:
+    pf = PolynomialFeatures(degree=deg, interaction_only=io, include_bias=bias).fit(Xp3)
+    poly_cases.append({"degree": deg, "interactionOnly": io, "includeBias": bias,
+                       "names": pf.get_feature_names_out(["a", "b", "c"]).tolist(), "Z": pf.transform(Xp3).tolist()})
+tb = np.round(frng.uniform(0, 35, 30) * 2) / 2
+wb = (frng.uniform(0, 1, 30) < 0.4).astype(float)
+yb = np.round(30 + 9 * tb - 0.22 * tb**2 + wb * 2.4 * (tb - 10) + frng.normal(0, 10, 30))
+pf2 = PolynomialFeatures(degree=2, include_bias=False)
+Zb = pf2.fit_transform(np.column_stack([tb, wb]))
+lrb = LinearRegression().fit(Zb, yb)
+# Forward selection by 5-fold CV MSE
+Xf = np.round(frng.uniform(0, 10, (30, 6)), 2)
+yf = np.round(5 + 3 * Xf[:, 0] - 2 * Xf[:, 2] + 1.0 * Xf[:, 4] + frng.normal(0, 3, 30), 2)
+sfs_masks = []
+for kk in range(1, 6):
+    sfs = SequentialFeatureSelector(LinearRegression(), n_features_to_select=kk, direction="forward",
+                                    scoring="neg_mean_squared_error", cv=KFold(5)).fit(Xf, yf)
+    sfs_masks.append(np.flatnonzero(sfs.get_support()).tolist())
+cv_all = -cross_val_score(LinearRegression(), Xf, yf, cv=KFold(5), scoring="neg_mean_squared_error").mean()
+cv_024 = -cross_val_score(LinearRegression(), Xf[:, [0, 2, 4]], yf, cv=KFold(5), scoring="neg_mean_squared_error").mean()
+fixtures["features"] = {
+    "minmax": {"X": Xs.tolist(), "Z": mm.transform(Xs).tolist(), "X2": Xs2.tolist(), "Z2": mm.transform(Xs2).tolist()},
+    "knnReg": {"X": Xk.tolist(), "y": yk.tolist(), "cases": knn_reg},
+    "gd": {"X": Xg.tolist(), "y": yg.tolist(), "start": [100.0, 5.0, 0.0], "cases": gd_cases, "maxLearningRate": float(max_lr)},
+    "onehot": {"categories": cats, "district": dist_.tolist(), "size": size_.tolist(), "rent": rent_.tolist(), "cases": onehot_cases},
+    "poly": {"X": Xp3.tolist(), "cases": poly_cases},
+    "polyBinary": {"temp": tb.tolist(), "weekend": wb.tolist(), "y": yb.tolist(), "names": pf2.get_feature_names_out(["t", "w"]).tolist(),
+                   "coef": lrb.coef_.tolist(), "intercept": float(lrb.intercept_)},
+    "selection": {"X": Xf.tolist(), "y": yf.tolist(), "masks": sfs_masks, "cvAll": float(cv_all), "cv024": float(cv_024)},
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

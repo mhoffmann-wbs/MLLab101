@@ -1,0 +1,212 @@
+import { createRng } from '#lib/ml/rng.ts';
+
+/**
+ * Datasets for the Data & features chapter. All are seeded and rounded so that the Python
+ * snippets can list them exactly.
+ */
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const round = (v: number, digits = 0) => Number(v.toFixed(digits));
+
+// --- Feature scaling ----------------------------------------------------------------------
+
+/** A flat: living area in m², distance to the centre in km, monthly rent in €. */
+export interface Flat {
+	size: number;
+	distance: number;
+	rent: number;
+}
+
+/**
+ * Rent = 300 + 9 · size − 60 · distance + noise (sd 70). Size spans about 100 m² and distance
+ * about 15 km, yet both move the rent by about the same amount (≈ 900 €). Size and distance are
+ * drawn independently. Size in whole m², distance to 0.1 km, rent in whole €.
+ */
+export function flats(seed = 31, n = 40): Flat[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => {
+		const size = Math.round(25 + rng.next() * 100);
+		const distance = round(0.5 + rng.next() * 14.5, 1);
+		const rent = Math.round(300 + 9 * size - 60 * distance + rng.normal(0, 70));
+		return { size, distance, rent: clamp(rent, 100, 2000) };
+	});
+}
+
+export const FLAT_SIZE_DOMAIN: [number, number] = [20, 130];
+export const FLAT_DISTANCE_DOMAIN: [number, number] = [0, 16];
+
+// --- Encoding categories ------------------------------------------------------------------
+
+export const DISTRICTS = ['Harbour', 'Hillside', 'Market', 'Station'] as const;
+export type District = (typeof DISTRICTS)[number];
+
+/** Rent premium of each district over Market, in €. No order of the names matches it. */
+export const DISTRICT_PREMIUM: Record<District, number> = {
+	Harbour: 180,
+	Hillside: 380,
+	Market: 0,
+	Station: -120
+};
+
+export interface DistrictFlat {
+	size: number;
+	district: District;
+	rent: number;
+}
+
+/** Rent = 350 + 10 · size + district premium + noise (sd 60); ten flats per district, shuffled. */
+export function districtFlats(seed = 41, perDistrict = 10): DistrictFlat[] {
+	const rng = createRng(seed);
+	const rows: DistrictFlat[] = [];
+	for (const district of DISTRICTS) {
+		for (let i = 0; i < perDistrict; i++) {
+			const size = Math.round(30 + rng.next() * 80);
+			const rent = Math.round(350 + 10 * size + DISTRICT_PREMIUM[district] + rng.normal(0, 60));
+			rows.push({ size, district, rent });
+		}
+	}
+	// Fisher–Yates, so the districts are mixed in the table
+	for (let i = rows.length - 1; i > 0; i--) {
+		const j = Math.floor(rng.next() * (i + 1));
+		[rows[i], rows[j]] = [rows[j], rows[i]];
+	}
+	return rows;
+}
+
+// --- Polynomial and interaction features --------------------------------------------------
+
+/** Bike rentals in one hour at a station, by temperature (°C) and whether it is a weekend day. */
+export interface BikeHour {
+	temp: number;
+	weekend: 0 | 1;
+	rentals: number;
+}
+
+/**
+ * The true curve: rentals rise with temperature and fall again when it gets hot (a square
+ * term), and on weekends they react more strongly to temperature (an interaction):
+ * rentals = 30 + 9·t − 0.22·t² + weekend · 2.4·(t − 10).
+ */
+export const bikeTruth = (temp: number, weekend: number) =>
+	30 + 9 * temp - 0.22 * temp ** 2 + weekend * 2.4 * (temp - 10);
+
+export const BIKE_NOISE_SD = 10;
+export const BIKE_TEMP_DOMAIN: [number, number] = [0, 35];
+
+/** 60 hours: the first 40 are the training set, the last 20 the test set. Temp to 0.5 °C. */
+export function bikeHours(seed = 51, n = 60): BikeHour[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => {
+		const temp = round(Math.round((1 + rng.next() * 33) * 2) / 2, 1);
+		const weekend: 0 | 1 = rng.next() < 0.4 ? 1 : 0;
+		const rentals = Math.round(
+			clamp(bikeTruth(temp, weekend) + rng.normal(0, BIKE_NOISE_SD), 0, 400)
+		);
+		return { temp, weekend, rentals };
+	});
+}
+
+export const BIKE_TRAIN_SIZE = 40;
+
+// --- Feature selection --------------------------------------------------------------------
+
+/** Column names of `listings`, in table order. The last three have nothing to do with rent. */
+export const LISTING_FEATURES = [
+	'size',
+	'distance',
+	'age',
+	'balcony',
+	'floor',
+	'rooms',
+	'photos',
+	'streetLength',
+	'dayListed'
+] as const;
+export type ListingFeature = (typeof LISTING_FEATURES)[number];
+
+export type Listing = Record<ListingFeature, number> & { rent: number };
+
+/**
+ * Flat listings with nine candidate features. Rent = 300 + 10·size − 35·distance − 3·age
+ * + 90·balcony + 8·floor + noise (sd 90). `rooms` follows size closely (redundant); photos,
+ * street-name length and day of the month listed are pure noise. Rows 0–29 are the training
+ * set (selection by CV), rows 30–49 the test set.
+ */
+export function listings(seed = 166, n = 50): Listing[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => {
+		const size = Math.round(30 + rng.next() * 90);
+		const distance = round(0.5 + rng.next() * 12, 1);
+		const age = Math.round(rng.next() * 80);
+		const balcony = rng.next() < 0.5 ? 1 : 0;
+		const floor = Math.floor(rng.next() * 7);
+		const rooms = clamp(Math.round(size / 28 + rng.normal(0, 0.4)), 1, 6);
+		const photos = 3 + Math.floor(rng.next() * 23);
+		const streetLength = 5 + Math.floor(rng.next() * 16);
+		const dayListed = 1 + Math.floor(rng.next() * 28);
+		const rent = Math.round(
+			300 + 10 * size - 35 * distance - 3 * age + 90 * balcony + 8 * floor + rng.normal(0, 90)
+		);
+		return { size, distance, age, balcony, floor, rooms, photos, streetLength, dayListed, rent };
+	});
+}
+
+export const LISTING_TRAIN_SIZE = 30;
+
+// --- Data leakage -------------------------------------------------------------------------
+
+/**
+ * One library loan. Known at checkout: the book's pages, how many earlier loans this member
+ * returned late, whether the loan falls in exam season, and years of membership. Known only
+ * afterwards: the number of reminder letters sent. `late` is the target (returned after the
+ * due date).
+ */
+export interface Loan {
+	pages: number;
+	prevLate: number;
+	examSeason: 0 | 1;
+	memberYears: number;
+	reminders: number;
+	late: 0 | 1;
+}
+
+export const LOAN_FEATURES = [
+	'pages',
+	'prevLate',
+	'examSeason',
+	'memberYears',
+	'reminders'
+] as const;
+export type LoanFeature = (typeof LOAN_FEATURES)[number];
+
+/** Features that exist only after the loan has ended. */
+export const LOAN_FUTURE_FEATURES: readonly LoanFeature[] = ['reminders'];
+
+function loan(rng: ReturnType<typeof createRng>): Loan {
+	const pages = Math.round(80 + rng.next() * 620);
+	const prevLate = Math.min(5, rng.poisson(0.9));
+	const examSeason: 0 | 1 = rng.next() < 0.3 ? 1 : 0;
+	const memberYears = Math.floor(rng.next() * 15);
+	const z = -0.3 + 0.008 * (pages - 300) + 1.2 * prevLate + 2 * examSeason - 0.3 * memberYears;
+	const late: 0 | 1 = rng.next() < 1 / (1 + Math.exp(-z)) ? 1 : 0;
+	// A reminder goes out a week after the due date, so only late loans get them
+	const reminders = late ? 1 + Math.floor(rng.next() * 3) : 0;
+	return { pages, prevLate, examSeason, memberYears, reminders, late };
+}
+
+/** Past loans, all ended: every column is filled in, including the reminders. */
+export function pastLoans(seed = 77, n = 120): Loan[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => loan(rng));
+}
+
+/**
+ * Next month's loans, to be predicted at checkout. Their true outcome is known here (for
+ * scoring), but at checkout no reminder has been sent yet: `atCheckout` sets reminders to 0.
+ */
+export function newLoans(seed = 78, n = 60): Loan[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => loan(rng));
+}
+
+export const atCheckout = (l: Loan): Loan => ({ ...l, reminders: 0 });
