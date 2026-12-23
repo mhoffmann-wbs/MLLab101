@@ -6,7 +6,8 @@
 
 A decision tree classifies with a chain of yes/no questions, like "is the seed longer than 8 mm?". Every question cuts the
 plane along one axis into two rectangles, and every rectangle ends up with a label: the kind of seed that is most common in
-it. The tree below has to tell poppy, sesame and flax seeds apart by their length and width.
+it. The tree below has to tell poppy, sesame and flax seeds apart by their length and width. The second example,
+**Photo prints**, shows what axis-aligned questions cannot do well: a boundary that runs diagonally.
 
 What makes a question good? It should leave two groups that are each **purer** than the one you started with. Purity is
 measured by an **impurity** such as Gini: 0 for a node that holds a single kind, larger the more the kinds are
@@ -32,6 +33,8 @@ leaf is pure. Turn on the **test seeds**: they were held back and never used to 
 - In **Algorithm**, grow the tree to depth 2, then to full depth. What happens to the training accuracy, and what happens to the test accuracy?
 - Look at the accuracy curve for every depth. Which depth would you pick, and why not the deepest?
 - Make a split that leaves one side empty. Why does the gain come out as exactly 0?
+- Switch to **Photo prints** and build your three levels of questions so that they hug the diagonal. Which question would
+  separate all prints at once, and why can the tree not ask it?
 
 </TryThis>
 
@@ -51,5 +54,21 @@ between two neighbouring values. It then recurses on both sides. A leaf predicts
 but the depth limit or a pure leaf, so without a limit it can memorise noise: perfect on the training seeds, worse on new
 ones.
 
+## When the boundary is diagonal
+
+In the **Photo prints** example a print is portrait when its height is larger than its width. The true boundary is the
+diagonal height = width, one straight line. A tree cannot draw it: every question compares a single feature with a
+threshold, so every cut is horizontal or vertical. CART approximates the diagonal with a staircase. At full depth it needs
+9 leaves to get every training print right, and still about one test print in nine lands on the wrong step, because the
+steps only sit where the training prints happened to be.
+
+The fix is a feature, not a deeper tree. With the extra column height − width, a single question does the job:
+
+<Formula tex={String.raw`	ext{height} - 	ext{width} > 0 \;\Rightarrow\; 	ext{portrait}`} />
+
+The Python snippet below the simulation shows it: a stump (a tree of depth 1) on that column classifies every test print
+correctly. A linear model such as logistic regression finds the diagonal directly, because its boundary may lie at any angle.
+
 **Takeaway:** a tree is a list of axis-aligned questions, found greedily by the largest impurity decrease. It is easy to
-read and needs no scaling of features, but it overfits unless you limit its depth.
+read and needs no scaling of features, but it overfits unless you limit its depth, and a diagonal boundary costs it a
+staircase of splits unless you give it a feature that points along the diagonal.

@@ -7,7 +7,8 @@
 Ein Entscheidungsbaum klassifiziert mit einer Kette von Ja/Nein-Fragen, etwa „Ist der Samen länger als 8 mm?“. Jede Frage
 schneidet die Ebene entlang einer Achse in zwei Rechtecke, und jedes Rechteck bekommt am Ende ein Etikett: die Sorte, die
 darin am häufigsten vorkommt. Der Baum unten soll Mohn-, Sesam- und Leinsamen anhand von Länge und Breite
-unterscheiden.
+unterscheiden. Das zweite Beispiel, **Fotoabzüge**, zeigt, was achsenparallele Fragen schlecht können: eine Grenze, die
+schräg verläuft.
 
 Was macht eine Frage gut? Sie soll zwei Gruppen hinterlassen, die jeweils **reiner** sind als die, mit der du angefangen
 hast. Reinheit misst man mit einer **Unreinheit** wie Gini: 0 für ein Knoten mit nur einer Sorte, größer, je stärker die
@@ -35,6 +36,8 @@ viele Fragen hintereinander erlaubt sind. Bei „voll“ teilt es weiter, bis je
 - Lass den Baum im Modus **Algorithmus** bis Tiefe 2 und dann bis voller Tiefe wachsen. Was passiert mit der Trainingsgenauigkeit, was mit der Testgenauigkeit?
 - Sieh dir die Genauigkeitskurve für jede Tiefe an. Welche Tiefe würdest du wählen, und warum nicht die tiefste?
 - Mach eine Teilung, bei der eine Seite leer bleibt. Warum ist der Gewinn dann genau 0?
+- Wechsle zu **Fotoabzüge** und setz deine drei Ebenen von Fragen so, dass sie sich an die Diagonale schmiegen. Welche
+  Frage würde alle Abzüge auf einmal trennen, und warum kann der Baum sie nicht stellen?
 
 </TryThis>
 
@@ -54,5 +57,22 @@ genau zwischen zwei benachbarten Werten aus. Dann geht es auf beiden Seiten reku
 häufigste Klasse voraus. Nur die Tiefengrenze oder ein reines Blatt hält den Baum auf, ohne Grenze kann er also Rauschen
 auswendig lernen: perfekt auf den Trainingssamen, schlechter auf neuen.
 
+## Wenn die Grenze schräg verläuft
+
+Im Beispiel **Fotoabzüge** ist ein Abzug Hochformat, wenn seine Höhe größer ist als seine Breite. Die wahre Grenze ist die
+Diagonale Höhe = Breite, eine einzige Gerade. Ein Baum kann sie nicht ziehen: Jede Frage vergleicht ein einzelnes Merkmal
+mit einem Schwellenwert, also ist jeder Schnitt waagrecht oder senkrecht. CART nähert die Diagonale mit einer Treppe an.
+Bei voller Tiefe braucht es 9 Blätter, um jeden Trainingsabzug richtig einzuordnen, und trotzdem landet etwa jeder neunte
+Testabzug auf der falschen Stufe, weil die Stufen nur dort sitzen, wo zufällig Trainingsabzüge lagen.
+
+Die Lösung ist ein Merkmal, kein tieferer Baum. Mit der zusätzlichen Spalte Höhe − Breite reicht eine einzige Frage:
+
+<Formula tex={String.raw`	ext{Höhe} - 	ext{Breite} > 0 \;\Rightarrow\; 	ext{Hochformat}`} />
+
+Das Python-Snippet unter der Simulation zeigt es: Ein Stumpf (ein Baum der Tiefe 1) auf dieser Spalte ordnet jeden
+Testabzug richtig ein. Ein lineares Modell wie die logistische Regression findet die Diagonale direkt, weil seine Grenze
+in jedem Winkel liegen darf.
+
 **Fazit:** Ein Baum ist eine Liste achsenparalleler Fragen, gierig gefunden über die größte Abnahme der Unreinheit. Er
-ist leicht zu lesen und braucht keine Skalierung der Merkmale, überanpasst aber, wenn du seine Tiefe nicht begrenzt.
+ist leicht zu lesen und braucht keine Skalierung der Merkmale, überanpasst aber, wenn du seine Tiefe nicht begrenzt, und
+eine schräge Grenze kostet ihn eine Treppe von Teilungen, wenn du ihm kein Merkmal gibst, das entlang der Diagonale zeigt.

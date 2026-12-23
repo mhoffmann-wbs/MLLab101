@@ -233,6 +233,10 @@ move here.
       stripes, leave-one-out at k = 5 is 65 % raw vs 96 % standardised (scaler refitted per fold, like a pipeline;
       `knnLeaveOneOut(..., { scaled })`, fixtures `knnUnits`). Raw k-NN misses 3 of the 9 new birds, so you can beat
       it; the scoreboard then says so
+- [x] _Decision tree:_ "Photo prints" (`printsTrain`/`printsTest`: width and height in cm, portrait when taller than
+      wide, so the true boundary is the diagonal). Dashed diagonal in the plot; full CART builds a staircase of 9 leaves,
+      100 % train vs 88.8 % test, and the readout says why. The Python variant adds the column height − width, on which a
+      stump gets every test print right. Text gains a section on diagonal boundaries
 
 ## Additional examples (backlog)
 
@@ -247,7 +251,7 @@ move here.
 
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ distance-weighted votes.
-- _Decision tree:_ a diagonal boundary that needs a staircase of axis-aligned splits; a regression tree on 1-D data.
+- _Decision tree:_ a regression tree on 1-D data.
 - _Random forest & boosting:_ boosting for regression on a 1-D curve, where residuals are plain vertical bars.
 - _Support vector machine:_ the RBF kernel on the moons (γ and C), as a bridge to the hyperparameter-search module.
 - _Naive Bayes:_ Gaussian naive Bayes on 2-D points, with the per-class bell curves drawn on the axes.

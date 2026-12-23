@@ -3,7 +3,14 @@
 	import { scaleLinear } from 'd3';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { seedsTest, seedsTrain, SEED_BOUNDS } from '#lib/data/seeds.ts';
+	import {
+		printsTest,
+		printsTrain,
+		PRINT_BOUNDS,
+		seedsTest,
+		seedsTrain,
+		SEED_BOUNDS
+	} from '#lib/data/seeds.ts';
 	import { accuracy, pointsToXY } from '#lib/ml/metrics.ts';
 	import {
 		bestSplit,
@@ -34,31 +41,50 @@
 	import TreeDiagram from '#lib/viz/TreeDiagram.svelte';
 	import { python } from './python.ts';
 
-	const K = 3;
 	/** Your tree may have at most this many levels of questions. */
 	const MAX_YOU_DEPTH = 3;
 	/** The depth slider's last position means "grow until every leaf is pure". */
 	const FULL = 7;
-	const STEP = 0.05;
 	const CLASS_COLORS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)'];
 
 	const text = {
 		en: {
-			classes: ['poppy', 'sesame', 'flax'],
-			features: ['seed length', 'seed width'],
-			units: ['Seed length (mm)', 'Seed width (mm)'],
+			exSeeds: 'Seeds',
+			exPrints: 'Photo prints',
+			seeds: {
+				scenario: '60 seeds of three kinds, measured by length and width (mm).',
+				classes: ['poppy', 'sesame', 'flax'],
+				features: ['seed length', 'seed width'],
+				units: ['Seed length (mm)', 'Seed width (mm)'],
+				items: 'seeds',
+				plot: 'Scatter plot of seed length against seed width for three kinds of seeds. Split lines divide the plane into rectangles tinted with the majority kind.',
+				legTest: 'test seed (held out)',
+				showTest: 'Test seeds',
+				accTrain: 'Accuracy on the training seeds'
+			},
+			prints: {
+				scenario:
+					'60 photo prints by width and height (cm): landscape or portrait. The true boundary is the diagonal height = width.',
+				classes: ['landscape', 'portrait'],
+				features: ['width', 'height'],
+				units: ['Width (cm)', 'Height (cm)'],
+				items: 'prints',
+				plot: 'Scatter plot of photo prints, width against height, landscape and portrait. A dashed diagonal marks height = width. Split lines divide the plane into rectangles tinted with the majority orientation.',
+				legTest: 'test print (held out)',
+				showTest: 'Test prints',
+				accTrain: 'Accuracy on the training prints'
+			},
+			truth: 'true boundary: height = width',
+			staircase:
+				'CART can only cut parallel to an axis, so it builds the diagonal as a staircase: {l} leaves. Train accuracy {a}, test accuracy {b}: new prints close to the diagonal land on the wrong step.',
 			criterion: 'Impurity measure',
 			gini: 'Gini',
 			entropy: 'Entropy',
-			plot: 'Scatter plot of seed length against seed width for three kinds of seeds. Split lines divide the plane into rectangles tinted with the majority kind.',
 			hintPick: 'Click a region or a box in the tree to choose the tree leaf you want to split.',
 			hintDrag: 'Drag the round handle, or focus it and use the arrow keys.',
-			legTrain: 'training seed',
-			legTest: 'test seed (held out)',
-			showTest: 'Test seeds',
 			on: 'show',
 			off: 'hide',
-			selectedLeaf: 'Selected tree leaf: {n} seeds, impurity {i}',
+			selectedLeaf: 'Selected tree leaf: {n} {items}, impurity {i}',
 			noneSelected: 'Select a tree leaf to split it.',
 			selectedSplit: 'Selected split: {q}',
 			feature: 'Ask about',
@@ -69,16 +95,15 @@
 			cartMatch: 'That is CART’s best question.',
 			yes: 'yes',
 			no: 'no',
-			childYes: 'Yes (≤ {t}): {n} seeds',
-			childNo: 'No (> {t}): {n} seeds',
+			childYes: 'Yes (≤ {t}): {n} {items}',
+			childNo: 'No (> {t}): {n} {items}',
 			split: 'Split here',
 			useCart: 'Use CART’s question',
 			remove: 'Remove this split',
 			undo: 'Undo',
 			depthLimit: 'Your tree may ask {n} questions in a row.',
 			pure: 'This leaf is already pure: nothing left to split.',
-			emptySide: 'One side would be empty: move the threshold between seeds.',
-			accTrain: 'Accuracy on the training seeds',
+			emptySide: 'One side would be empty: move the threshold between two points.',
 			accTable: 'Accuracy',
 			model: 'Model',
 			train: 'Train',
@@ -108,22 +133,43 @@
 			caption: 'Final tree: {l} leaves, depth {d}.'
 		},
 		de: {
-			classes: ['Mohn', 'Sesam', 'Lein'],
-			features: ['Samenlänge', 'Samenbreite'],
-			units: ['Samenlänge (mm)', 'Samenbreite (mm)'],
+			exSeeds: 'Samen',
+			exPrints: 'Fotoabzüge',
+			seeds: {
+				scenario: '60 Samen von drei Sorten, gemessen nach Länge und Breite (mm).',
+				classes: ['Mohn', 'Sesam', 'Lein'],
+				features: ['Samenlänge', 'Samenbreite'],
+				units: ['Samenlänge (mm)', 'Samenbreite (mm)'],
+				items: 'Samen',
+				plot: 'Streudiagramm von Samenlänge gegen Samenbreite für drei Samensorten. Trennlinien teilen die Ebene in Rechtecke, die in der Farbe der häufigsten Sorte getönt sind.',
+				legTest: 'Testsamen (zurückgehalten)',
+				showTest: 'Testsamen',
+				accTrain: 'Genauigkeit auf den Trainingssamen'
+			},
+			prints: {
+				scenario:
+					'60 Fotoabzüge nach Breite und Höhe (cm): Querformat oder Hochformat. Die wahre Grenze ist die Diagonale Höhe = Breite.',
+				classes: ['Querformat', 'Hochformat'],
+				features: ['Breite', 'Höhe'],
+				units: ['Breite (cm)', 'Höhe (cm)'],
+				items: 'Abzüge',
+				plot: 'Streudiagramm von Fotoabzügen, Breite gegen Höhe, Quer- und Hochformat. Eine gestrichelte Diagonale markiert Höhe = Breite. Trennlinien teilen die Ebene in Rechtecke, die in der Farbe des häufigeren Formats getönt sind.',
+				legTest: 'Testabzug (zurückgehalten)',
+				showTest: 'Testabzüge',
+				accTrain: 'Genauigkeit auf den Trainingsabzügen'
+			},
+			truth: 'wahre Grenze: Höhe = Breite',
+			staircase:
+				'CART kann nur parallel zu einer Achse schneiden, also baut es die Diagonale als Treppe: {l} Blätter. Trainingsgenauigkeit {a}, Testgenauigkeit {b}: Neue Abzüge nahe der Diagonale landen auf der falschen Stufe.',
 			criterion: 'Unreinheitsmaß',
 			gini: 'Gini',
 			entropy: 'Entropie',
-			plot: 'Streudiagramm von Samenlänge gegen Samenbreite für drei Samensorten. Trennlinien teilen die Ebene in Rechtecke, die in der Farbe der häufigsten Sorte getönt sind.',
 			hintPick:
 				'Klick auf eine Fläche oder einen Kasten im Baum, um das Blatt des Baums zu wählen, das du teilen willst.',
 			hintDrag: 'Zieh den runden Griff, oder fokussiere ihn und nutze die Pfeiltasten.',
-			legTrain: 'Trainingssamen',
-			legTest: 'Testsamen (zurückgehalten)',
-			showTest: 'Testsamen',
 			on: 'zeigen',
 			off: 'ausblenden',
-			selectedLeaf: 'Gewähltes Baumblatt: {n} Samen, Unreinheit {i}',
+			selectedLeaf: 'Gewähltes Baumblatt: {n} {items}, Unreinheit {i}',
 			noneSelected: 'Wähle ein Baumblatt, um es zu teilen.',
 			selectedSplit: 'Gewählte Teilung: {q}',
 			feature: 'Frage nach',
@@ -134,16 +180,15 @@
 			cartMatch: 'Das ist die beste Frage von CART.',
 			yes: 'ja',
 			no: 'nein',
-			childYes: 'Ja (≤ {t}): {n} Samen',
-			childNo: 'Nein (> {t}): {n} Samen',
+			childYes: 'Ja (≤ {t}): {n} {items}',
+			childNo: 'Nein (> {t}): {n} {items}',
 			split: 'Hier teilen',
 			useCart: 'Frage von CART übernehmen',
 			remove: 'Diese Teilung entfernen',
 			undo: 'Rückgängig',
 			depthLimit: 'Dein Baum darf {n} Fragen hintereinander stellen.',
 			pure: 'Dieses Blatt ist schon rein: Es gibt nichts mehr zu teilen.',
-			emptySide: 'Eine Seite wäre leer: Schiebe den Schwellenwert zwischen die Samen.',
-			accTrain: 'Genauigkeit auf den Trainingssamen',
+			emptySide: 'Eine Seite wäre leer: Schiebe den Schwellenwert zwischen zwei Punkte.',
 			accTable: 'Genauigkeit',
 			model: 'Modell',
 			train: 'Training',
@@ -179,11 +224,22 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const train = pointsToXY(seedsTrain);
-	const test = pointsToXY(seedsTest);
-	const X = train.X;
-	const y = train.y;
-	const ALL = Array.from({ length: X.length }, (_, i) => i);
+	type Example = 'seeds' | 'prints';
+	const sets = {
+		seeds: { train: seedsTrain, test: seedsTest, bounds: SEED_BOUNDS, k: 3, step: 0.05 },
+		prints: { train: printsTrain, test: printsTest, bounds: PRINT_BOUNDS, k: 2, step: 0.1 }
+	};
+	let example = $state<Example>('seeds');
+	const ds = $derived(sets[example]);
+	const E = $derived(L[example]);
+	const K = $derived(ds.k);
+	const STEP = $derived(ds.step);
+	const BOUNDS = $derived(ds.bounds);
+	const train = $derived(pointsToXY(ds.train));
+	const test = $derived(pointsToXY(ds.test));
+	const X = $derived(train.X);
+	const y = $derived(train.y);
+	const ALL = $derived(Array.from({ length: X.length }, (_, i) => i));
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let criterion = $state<'gini' | 'entropy'>('gini');
@@ -242,7 +298,7 @@
 	/** Threshold to start from: 30 % into the range of the leaf's samples along the feature. */
 	function defaultThreshold(tree: TreeNode, path: string, f: 0 | 1) {
 		const vals = indicesAt(tree, path).map((i) => X[i][f]);
-		if (!vals.length) return snap(SEED_BOUNDS[f][1] / 2);
+		if (!vals.length) return snap(BOUNDS[f][1] / 2);
 		const lo = Math.min(...vals);
 		return snap(lo + 0.3 * (Math.max(...vals) - lo));
 	}
@@ -258,7 +314,7 @@
 	const selNode = $derived(selPath === null ? null : nodeAt(yours, selPath));
 	const selIdx = $derived(selPath === null ? [] : indicesAt(yours, selPath));
 	const selLeaf = $derived(selNode && isLeaf(selNode) ? selNode : null);
-	const geo = $derived(treeGeometry(yours, SEED_BOUNDS));
+	const geo = $derived(treeGeometry(yours, BOUNDS));
 	const selBox = $derived(
 		selLeaf ? (geo.leaves.find((l) => l.node === selLeaf)?.box ?? null) : null
 	);
@@ -279,7 +335,7 @@
 		!!cartHere && !!draft && Math.abs(cartHere.gain - draft.gain) < 1e-9
 	);
 
-	const q = (f: number, th: number) => fill(L.question, { f: L.features[f], t: fmt(lang, th, 2) });
+	const q = (f: number, th: number) => fill(L.question, { f: E.features[f], t: fmt(lang, th, 2) });
 
 	function commit() {
 		const d = draft;
@@ -322,6 +378,11 @@
 		spec = null;
 		history = [];
 		choose('', 0, null);
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		resetYou();
 	}
 	function selectNode(node: TreeNode) {
 		const p = nodePaths.get(node);
@@ -416,7 +477,7 @@
 
 	// ---- What is shown -------------------------------------------------------------------------
 	const shown = $derived(mode === 'manual' ? yours : cur.tree);
-	const shownGeo = $derived(mode === 'manual' ? geo : treeGeometry(cur.tree, SEED_BOUNDS));
+	const shownGeo = $derived(mode === 'manual' ? geo : treeGeometry(cur.tree, BOUNDS));
 	const diagramSelected = $derived(mode === 'manual' ? selNode : cur.expanded);
 
 	let boxWidth = $state(0);
@@ -430,18 +491,23 @@
 		{ value: 'entropy' as const, label: L.entropy }
 	]);
 	const featureOptions = $derived([
-		{ value: 0 as const, label: L.features[0] },
-		{ value: 1 as const, label: L.features[1] }
+		{ value: 0 as const, label: E.features[0] },
+		{ value: 1 as const, label: E.features[1] }
 	]);
 	const testOptions = $derived([
 		{ value: 'off' as const, label: L.off },
 		{ value: 'on' as const, label: L.on }
 	]);
 	const legendItems = $derived([
-		...L.classes.map((c, k) => ({ label: c, color: CLASS_COLORS[k], kind: 'dot' as const })),
+		...E.classes.map((c, k) => ({ label: c, color: CLASS_COLORS[k], kind: 'dot' as const })),
 		...(showTest === 'on'
-			? [{ label: L.legTest, color: 'var(--ink-2)', kind: 'dot' as const }]
-			: [])
+			? [{ label: E.legTest, color: 'var(--ink-2)', kind: 'ring' as const }]
+			: []),
+		...(example === 'prints' ? [{ label: L.truth, color: 'var(--ink-2)', dashed: true }] : [])
+	]);
+	const exampleOptions = $derived([
+		{ value: 'seeds' as const, label: L.exSeeds },
+		{ value: 'prints' as const, label: L.exPrints }
 	]);
 	const curveLegend = $derived([
 		{ label: L.legTrainAcc, color: 'var(--series-1)' },
@@ -449,12 +515,23 @@
 	]);
 	const impLabel = $derived(criterion === 'gini' ? L.gini : L.entropy);
 	const fmtImp = (v: number) => fmt(lang, v, 2);
-	const chipText = (v: number[]) => v.map((c, k) => `${L.classes[k]} ${c}`).join(' · ');
+	const chipText = (v: number[]) => v.map((c, k) => `${E.classes[k]} ${c}`).join(' · ');
 	const stepQuestion = $derived(cur.split ? q(cur.split.feature!, cur.split.threshold!) : '');
 	const pyDepth = $derived(mode === 'manual' ? MAX_YOU_DEPTH : limit === Infinity ? null : limit);
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{E.scenario}</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -466,8 +543,8 @@
 			<SegmentedControl label={L.criterion} options={critOptions} bind:value={criterion} />
 		</div>
 		<div class="field">
-			<span class="label">{L.showTest}</span>
-			<SegmentedControl label={L.showTest} options={testOptions} bind:value={showTest} />
+			<span class="label">{E.showTest}</span>
+			<SegmentedControl label={E.showTest} options={testOptions} bind:value={showTest} />
 		</div>
 		{#if mode === 'model'}
 			<Slider
@@ -494,10 +571,10 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.plot} height={chartHeight}>
+			<Chart label={E.plot} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(SEED_BOUNDS[0]).range([0, innerWidth])}
-					{@const yy = scaleLinear().domain(SEED_BOUNDS[1]).range([innerHeight, 0])}
+					{@const x = scaleLinear().domain(BOUNDS[0]).range([0, innerWidth])}
+					{@const yy = scaleLinear().domain(BOUNDS[1]).range([innerHeight, 0])}
 					{@const dragTo = (e: PointerEvent, box: DOMRect) => {
 						if (!selBox) return;
 						const f = dFeature;
@@ -507,8 +584,8 @@
 								: yy.invert(((e.clientY - box.top) / box.height) * innerHeight);
 						dThr = Math.min(selBox[f][1], Math.max(selBox[f][0], snap(raw)));
 					}}
-					<AxisY scale={yy} {innerWidth} label={L.units[1]} />
-					<AxisX scale={x} {innerHeight} label={L.units[0]} />
+					<AxisY scale={yy} {innerWidth} label={E.units[1]} />
+					<AxisX scale={x} {innerHeight} label={E.units[0]} />
 					<rect class="area" bind:this={plotArea} width={innerWidth} height={innerHeight} />
 					{#each shownGeo.leaves as leaf, i (i)}
 						{@const b = leaf.box}
@@ -532,11 +609,20 @@
 						{#each shownGeo.segments as s, i (i)}
 							<line class="split" x1={x(s.x1)} y1={yy(s.y1)} x2={x(s.x2)} y2={yy(s.y2)} />
 						{/each}
-						{#each seedsTrain as p, i (i)}
+						{#if example === 'prints'}
+							<line
+								class="truth"
+								x1={x(BOUNDS[0][0])}
+								y1={yy(BOUNDS[0][0])}
+								x2={x(BOUNDS[0][1])}
+								y2={yy(BOUNDS[0][1])}
+							/>
+						{/if}
+						{#each ds.train as p, i (i)}
 							<circle class="pt" cx={x(p.x1)} cy={yy(p.x2)} r="5" fill={CLASS_COLORS[p.label]} />
 						{/each}
 						{#if showTest === 'on'}
-							{#each seedsTest as p, i (i)}
+							{#each ds.test as p, i (i)}
 								<circle
 									class="pt-test"
 									cx={x(p.x1)}
@@ -566,7 +652,7 @@
 							r="9"
 							tabindex="0"
 							role="slider"
-							aria-label={fill(L.question, { f: L.features[f], t: fmt(lang, dThr, 2) })}
+							aria-label={q(f, dThr)}
 							aria-valuemin={selBox[f][0]}
 							aria-valuemax={selBox[f][1]}
 							aria-valuenow={dThr}
@@ -608,7 +694,7 @@
 
 		<div class="readout">
 			<Scoreboard
-				metric={L.accTrain}
+				metric={E.accTrain}
 				yours={mode === 'manual' ? yoursTrain : stepTrain}
 				yoursLabel={mode === 'manual' ? undefined : t(lang, 'fit.current')}
 				yoursColor={mode === 'manual' ? 'var(--series-3)' : 'var(--series-2)'}
@@ -653,7 +739,7 @@
 					<p class="note">{L.noneSelected}</p>
 				{:else if selLeaf}
 					<p class="note strong tabular">
-						{fill(L.selectedLeaf, { n: selLeaf.n, i: fmtImp(selLeaf.impurity) })}
+						{fill(L.selectedLeaf, { n: selLeaf.n, items: E.items, i: fmtImp(selLeaf.impurity) })}
 					</p>
 					<p class="note">{chipText(selLeaf.value)}</p>
 					{#if splitProblem === 'depth'}
@@ -683,12 +769,12 @@
 							<span class="gain">{L.gain}: {fmt(lang, draft.gain, 3)}</span>
 						</p>
 						<p class="note tabular">
-							{fill(L.childYes, { t: fmt(lang, dThr, 2), n: draft.left.n })}
+							{fill(L.childYes, { t: fmt(lang, dThr, 2), n: draft.left.n, items: E.items })}
 							({chipText(draft.left.value)}, {impLabel}
 							{fmtImp(draft.left.impurity)})
 						</p>
 						<p class="note tabular">
-							{fill(L.childNo, { t: fmt(lang, dThr, 2), n: draft.right.n })}
+							{fill(L.childNo, { t: fmt(lang, dThr, 2), n: draft.right.n, items: E.items })}
 							({chipText(draft.right.value)}, {impLabel}
 							{fmtImp(draft.right.impurity)})
 						</p>
@@ -730,7 +816,15 @@
 					{/if}
 				</p>
 				{#if stepper.atEnd && states.length > 1}<p class="note">{L.sameAsFinal}</p>{/if}
-				{#if finalTrain - finalTest >= 0.05}
+				{#if example === 'prints'}
+					<p class="note">
+						{fill(L.staircase, {
+							l: expansion.length + 1,
+							a: pct(finalTrain),
+							b: pct(finalTest)
+						})}
+					</p>
+				{:else if finalTrain - finalTest >= 0.05}
 					<p class="note">{fill(L.overfit, { a: pct(finalTrain), b: pct(finalTest) })}</p>
 				{/if}
 				<p class="note">{fill(L.caption, { l: expansion.length + 1, d: treeDepth(cart) })}</p>
@@ -785,8 +879,8 @@
 	<div class="diagram">
 		<TreeDiagram
 			tree={shown}
-			featureNames={L.features}
-			classNames={L.classes}
+			featureNames={E.features}
+			classNames={E.classes}
 			classColors={CLASS_COLORS}
 			impurityLabel={impLabel}
 			yesLabel={L.yes}
@@ -802,13 +896,15 @@
 
 <PythonPanel
 	code={python({
-		x1: seedsTrain.map((p) => p.x1),
-		x2: seedsTrain.map((p) => p.x2),
+		example,
+		x1: ds.train.map((p) => p.x1),
+		x2: ds.train.map((p) => p.x2),
 		y,
-		testX1: seedsTest.map((p) => p.x1),
-		testX2: seedsTest.map((p) => p.x2),
+		testX1: ds.test.map((p) => p.x1),
+		testX2: ds.test.map((p) => p.x2),
 		testY: test.y,
-		classNames: text.en.classes,
+		classNames: text.en[example].classes,
+		bounds: BOUNDS,
 		criterion,
 		maxDepth: pyDepth,
 		yours
@@ -820,6 +916,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;
@@ -873,6 +978,11 @@
 		stroke: var(--ink);
 		stroke-width: 2;
 		stroke-dasharray: 5 4;
+	}
+	.truth {
+		stroke: var(--ink-2);
+		stroke-width: 1.5;
+		stroke-dasharray: 6 5;
 	}
 	.split {
 		stroke: var(--ink);
