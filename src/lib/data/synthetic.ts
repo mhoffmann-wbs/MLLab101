@@ -69,6 +69,8 @@ export interface SeriesOptions {
 	weekend?: number;
 	holidays?: Holiday[];
 	noise?: number;
+	/** Trend changes: from day index `day` on, the trend per day changes by `delta`. */
+	changepoints?: { day: number; delta: number }[];
 }
 
 export interface SeriesPoint {
@@ -96,7 +98,8 @@ export function seasonalSeries(
 		yearly = 20,
 		weekend = 12,
 		holidays = DEFAULT_HOLIDAYS,
-		noise = 5
+		noise = 5,
+		changepoints = []
 	}: SeriesOptions = {}
 ): SeriesPoint[] {
 	const rng = createRng(seed);
@@ -106,6 +109,7 @@ export function seasonalSeries(
 		const dayOfYear = (d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000;
 		const dow = d.getUTCDay();
 		let y = level + trend * i;
+		for (const c of changepoints) y += c.delta * Math.max(0, i - c.day);
 		y += yearly * Math.sin((2 * Math.PI * (dayOfYear - 105)) / 365.25); // peak ≈ mid-July
 		if (dow === 0 || dow === 6) y += weekend;
 		for (const h of holidays)

@@ -437,6 +437,157 @@ fixtures["ari"] = {
     "single": float(adjusted_rand_score([0] * 5, [0, 0, 1, 1, 2])),
 }
 
+# --- Time series ------------------------------------------------------------------
+import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error
+from sklearn.model_selection import TimeSeriesSplit
+from statsmodels.tsa.ar_model import AutoReg
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from statsmodels.tsa.seasonal import seasonal_decompose
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from statsmodels.tsa.stattools import acf, pacf
+
+trng = np.random.default_rng(66)
+months = np.arange(96)
+monthly = np.round(200 + 1.5 * months + 30 * np.sin(2 * np.pi * (months - 3) / 12) + trng.normal(0, 8, 96), 1)
+
+# Classical additive decomposition (even and odd period)
+nan_null = lambda v: [None if np.isnan(x) else float(x) for x in v]
+weekly_like = np.round(50 + 0.2 * np.arange(50) + 5 * np.sin(2 * np.pi * np.arange(50) / 7) + trng.normal(0, 1, 50), 2)
+decomp = []
+for series, period in [(monthly, 12), (weekly_like, 7)]:
+    d = seasonal_decompose(series, model="additive", period=period)
+    decomp.append({"y": series.tolist(), "period": period, "trend": nan_null(d.trend),
+                   "seasonal": d.seasonal.tolist(), "resid": nan_null(d.resid)})
+fixtures["decompose"] = decomp
+
+# Baseline forecasts and error metrics (train 84 months, test 12)
+train, test = monthly[:84], monthly[84:]
+h = np.arange(1, 13)
+base = {
+    "naive": np.repeat(train[-1], 12),
+    "seasonalNaive": np.tile(train[-12:], 1),
+    "mean": np.repeat(train.mean(), 12),
+    "drift": train[-1] + h * (train[-1] - train[0]) / (len(train) - 1),
+}
+scale = np.mean(np.abs(train[12:] - train[:-12]))  # MASE scale: in-sample seasonal naive MAE
+fixtures["baselines"] = {
+    "train": train.tolist(), "test": test.tolist(), "m": 12,
+    "forecasts": {k: v.tolist() for k, v in base.items()},
+    "mae": {k: float(mean_absolute_error(test, v)) for k, v in base.items()},
+    "rmse": {k: float(np.sqrt(np.mean((test - v) ** 2))) for k, v in base.items()},
+    "mape": {k: float(mean_absolute_percentage_error(test, v)) for k, v in base.items()},
+    "mase": {k: float(mean_absolute_error(test, v) / scale) for k, v in base.items()},
+}
+
+# Exponential smoothing: known parameters and states, then optimised smoothing parameters
+init_season = (monthly[:12] - monthly[:12].mean()).round(2)
+ets_cases = []
+for name, kw, params, known in [
+    ("ses", {}, {"smoothing_level": 0.3}, {"initial_level": float(monthly[0])}),
+    ("holt", {"trend": "add"}, {"smoothing_level": 0.4, "smoothing_trend": 0.1},
+     {"initial_level": float(monthly[0]), "initial_trend": 1.0}),
+    ("holtWinters", {"trend": "add", "seasonal": "add", "seasonal_periods": 12},
+     {"smoothing_level": 0.3, "smoothing_trend": 0.05, "smoothing_seasonal": 0.2},
+     {"initial_level": float(monthly[:12].mean()), "initial_trend": 1.2, "initial_seasonal": init_season.tolist()}),
+]:
+    model = ExponentialSmoothing(train, initialization_method="known", **kw, **known)
+    fixed = model.fit(**params, optimized=False)
+    opt = model.fit()
+    ets_cases.append({
+        "name": name, "y": train.tolist(), "known": known, "params": params,
+        "fitted": fixed.fittedvalues.tolist(), "forecast": fixed.forecast(12).tolist(), "sse": float(fixed.sse),
+        "optimized": {"alpha": float(opt.params["smoothing_level"]),
+                      "beta": float(opt.params.get("smoothing_trend", np.nan)) if "trend" in kw else None,
+                      "gamma": float(opt.params.get("smoothing_seasonal", np.nan)) if "seasonal" in kw else None,
+                      "sse": float(opt.sse)},
+    })
+fixtures["ets"] = ets_cases
+
+# ACF / PACF, AR by OLS on the differenced series, ARMA(1,1) by maximum likelihood
+n_ar = 160
+e = trng.normal(0, 1, n_ar + 50)
+dx = np.zeros(n_ar + 50)
+for t in range(2, n_ar + 50):
+    dx[t] = 0.3 + 0.6 * dx[t - 1] - 0.3 * dx[t - 2] + e[t]
+level_series = np.round(100 + np.cumsum(dx[50:]), 2)
+diffed = np.diff(level_series)
+ar = AutoReg(diffed, lags=2, trend="c").fit()
+arma_e = trng.normal(0, 1, 250)
+arma = np.zeros(250)
+for t in range(1, 250):
+    arma[t] = 5 * (1 - 0.7) + 0.7 * arma[t - 1] + arma_e[t] + 0.4 * arma_e[t - 1]
+arma = np.round(arma[50:], 3)
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    sm = SARIMAX(arma, order=(1, 0, 1), trend="c").fit(disp=False)
+fixtures["arima"] = {
+    "y": level_series.tolist(),
+    "acf": acf(level_series, nlags=20, fft=False).tolist(),
+    "acfDiff": acf(diffed, nlags=20, fft=False).tolist(),
+    "pacfDiff": pacf(diffed, nlags=20, method="ywm").tolist(),
+    "ar": {"const": float(ar.params[0]), "phi": ar.params[1:].tolist(), "sigma2": float(ar.sigma2),
+           "forecastDiff": ar.predict(start=len(diffed), end=len(diffed) + 9).tolist()},
+    "arma": {"y": arma.tolist(), "const": float(sm.params[0]), "phi": float(sm.params[1]), "theta": float(sm.params[2])},
+}
+
+# Additive regression with a piecewise trend, Fourier terms and holidays (Prophet's model, fitted by least squares)
+days = 3 * 365
+dates = pd.date_range("2023-01-01", periods=days, freq="D")
+d = np.arange(days)
+yr = 100 + 0.03 * d + 0.04 * np.maximum(0, d - 500) + 15 * np.sin(2 * np.pi * d / 365.25) + 8 * (dates.day_of_week >= 5)
+hol = ((dates.month == 12) & (dates.day == 24)).astype(float)
+yr = np.round(yr - 25 * hol + trng.normal(0, 4, days), 1)
+changepoints = [250, 500, 750]
+cols = [d / 365.25] + [np.maximum(0, d - c) / 365.25 for c in changepoints]
+for k in (1, 2, 3):
+    cols += [np.sin(2 * np.pi * k * d / 365.25), np.cos(2 * np.pi * k * d / 365.25)]
+for k in (1, 2):
+    cols += [np.sin(2 * np.pi * k * d / 7), np.cos(2 * np.pi * k * d / 7)]
+cols.append(hol)
+Xp = np.column_stack(cols)
+lr = LinearRegression().fit(Xp, yr)
+fixtures["additive"] = {
+    "start": "2023-01-01", "y": yr.tolist(), "changepoints": changepoints, "yearlyOrder": 3, "weeklyOrder": 2,
+    "holidays": [{"month": 12, "day": 24}],
+    "intercept": float(lr.intercept_), "coef": lr.coef_.tolist(), "row800": Xp[800].tolist(),
+    "mse": float(np.mean((lr.predict(Xp) - yr) ** 2)),
+}
+
+# Lag, rolling and calendar features; recursive forecast with a linear model
+ser = pd.Series(yr[:200], index=dates[:200])
+feat = pd.DataFrame({
+    "lag1": ser.shift(1), "lag7": ser.shift(7),
+    "roll7": ser.shift(1).rolling(7).mean(),        # past 7 days, today excluded
+    "roll7Leaky": ser.rolling(7).mean(),            # includes today: leakage
+    "dow": ser.index.day_of_week,
+})
+ok = feat[["lag1", "lag7", "roll7"]].notna().all(axis=1)
+Xl, yl = feat.loc[ok, ["lag1", "lag7", "roll7"]].to_numpy(), ser[ok].to_numpy()
+lin = LinearRegression().fit(Xl, yl)
+hist = list(ser.to_numpy())
+rec = []
+for _ in range(14):
+    row = [hist[-1], hist[-7], np.mean(hist[-7:])]
+    yhat = float(lin.predict([row])[0])
+    rec.append(yhat)
+    hist.append(yhat)
+fixtures["lagFeatures"] = {
+    "y": ser.tolist(), "start": "2023-01-01",
+    "lag1": nan_null(feat["lag1"]), "lag7": nan_null(feat["lag7"]),
+    "roll7": nan_null(feat["roll7"]), "roll7Leaky": nan_null(feat["roll7Leaky"]), "dow": feat["dow"].tolist(),
+    "intercept": float(lin.intercept_), "coef": lin.coef_.tolist(), "recursive": rec,
+}
+
+# TimeSeriesSplit: expanding, with a gap and a fixed test size, and sliding (max_train_size)
+tss = lambda **kw: [{"train": tr.tolist(), "test": te.tolist()} for tr, te in TimeSeriesSplit(**kw).split(np.zeros(30))]
+fixtures["tsSplit"] = {
+    "n": 30,
+    "expanding": tss(n_splits=4),
+    "gap": tss(n_splits=3, test_size=5, gap=2),
+    "sliding": tss(n_splits=4, max_train_size=10),
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

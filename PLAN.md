@@ -158,6 +158,18 @@ Each phase ends with a deployable state.
 
 ### Phase 6 – Time series
 
+- [x] Engine: `timeseries.ts` (classical decomposition, baselines, MAE/RMSE/MAPE/MASE, differencing, ACF/PACF, `timeSeriesSplit`), `ets.ts` (SES/Holt/Holt-Winters recursions, forecast, SSE fit), `arima.ts` (CSS fit, AIC/BIC with a shared conditioning length, order search, forecast), `additive.ts` (Prophet-style piecewise trend + Fourier + holidays, least squares), `lagFeatures.ts` (lags, rolling means, leaky rolling, calendar, recursive forecast), `optimize.ts` (Nelder–Mead); tested against statsmodels/scikit-learn/pandas
+- [x] Datasets (`series.ts`): `bikeRentals` (monthly, known trend and season), `lakeLevel` (ARIMA(2,1,0)), `zooVisitors` (daily, two changepoints, weekend, holidays); `seasonalSeries` gained changepoints
+- [ ] Module _Decomposition_
+- [ ] Module _Baselines_
+- [ ] Module _Exponential smoothing_
+- [ ] Module _ARIMA_
+- [ ] Module _Prophet by hand_
+- [ ] Module _Lag features & ML_
+- [ ] Module _Time series cross-validation_
+- At h = m, 2m, … statsmodels' Holt-Winters forecast uses the seasonal state from before the last update; the TS engine uses the textbook s_{n+h−m}, so the tests compare those steps with the textbook value.
+- ARIMA is fitted by conditional sum of squares, not exact maximum likelihood: AR-only fits equal `AutoReg`, fits with MA terms are within 0.05 of statsmodels' MLE.
+
 ### Phase 7 – Neural networks (own MLP/autograd engine first, tested against sklearn `MLPClassifier`/hand-computed gradients)
 
 ### Phase 8 – Data & features

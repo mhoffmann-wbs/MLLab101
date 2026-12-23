@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import {
+	additiveDesign,
+	additiveMse,
+	additivePredict,
+	fitAdditive,
+	fromAmplitude,
+	toAmplitude
+} from './additive.ts';
+import {
+	arimaForecast,
+	arimaSearch,
+	arimaSigma2,
+	cssObjective,
+	fitArima,
+	type ArimaModel
+} from './arima.ts';
+import { etsForecast, etsRun, fitEts } from './ets.ts';
+import { buildFeatures, featureRow, recursiveForecast } from './lagFeatures.ts';
+import { fitLinear, predictRow } from './linear.ts';
+import { nelderMead } from './optimize.ts';
+import { expectClose, fx } from './testing.ts';
+import {
+	acf,
+	baselineForecast,
+	decompose,
+	difference,
+	mae,
+	mape,
+	mase,
+	pacf,
+	rmse,
+	timeSeriesSplit,
+	type Baseline
+} from './timeseries.ts';
+
+const closeAll = (a: number[], b: (number | null)[], rel = 1e-9, abs = 1e-10) => {
+	expect(a.length).toBe(b.length);
+	a.forEach((v, i) => (b[i] === null ? expect(v).toBeNaN() : expectClose(v, b[i]!, rel, abs)));
+};
+
+describe('decomposition', () => {
+	for (const c of fx.decompose)
+		it(`matches seasonal_decompose (period ${c.period})`, () => {
+			const d = decompose(c.y, c.period);
+			closeAll(d.trend, c.trend, 1e-12);
+			closeAll(d.seasonal, c.seasonal, 1e-10, 1e-10);
+			closeAll(d.resid, c.resid, 1e-9, 1e-9);
+		});
+});
+
+describe('baselines and metrics', () => {
+	const b = fx.baselines;
+	for (const method of ['naive', 'seasonalNaive', 'mean', 'drift'] as Baseline[])
+		it(`${method} forecast and its errors`, () => {
+			const f = baselineForecast(b.train, 12, method, b.m);
+			closeAll(f, b.forecasts[method], 1e-12);
+			expectClose(mae(b.test, f), b.mae[method], 1e-12);
+			expectClose(rmse(b.test, f), b.rmse[method], 1e-12);
+			expectClose(mape(b.test, f), b.mape[method], 1e-12);
+			expectClose(mase(b.test, f, b.train, b.m), b.mase[method], 1e-12);
+		});
+});
+
+describe('exponential smoothing', () => {
+	for (const c of fx.ets) {
+		const init = {
+			level: c.known.initial_level,
+			trend: 'initial_trend' in c.known ? (c.known.initial_trend as number) : undefined,
+			seasonal: 'initial_seasonal' in c.known ? (c.known.initial_seasonal as number[]) : undefined
+		};
+		const params = {
+			alpha: c.params.smoothing_level,
+			beta: 'smoothing_trend' in c.params ? (c.params.smoothing_trend as number) : undefined,
+			gamma: 'smoothing_seasonal' in c.params ? (c.params.smoothing_seasonal as number) : undefined
+		};
+		const which = { trend: params.beta !== undefined, seasonal: params.gamma !== undefined };
+
+		it(`${c.name}: fitted values and forecast with known parameters match statsmodels`, () => {
+			const run = etsRun(c.y, params, init);
+			closeAll(run.fitted, c.fitted, 1e-10);
+			const f = etsForecast(run, 12);
+			if (params.gamma === undefined) closeAll(f, c.forecast, 1e-10);
+			else {
+				// At h = m statsmodels reuses the seasonal state from before the last update (it copies
+				// s[n−1] over s[n+m−1]); we use the textbook s_{n+h−m}, the latest state.
+				closeAll(f.slice(0, 11), c.forecast.slice(0, 11), 1e-10);
+				expectClose(f[11], run.last.level + 12 * run.last.trend + run.last.seasonal[11], 1e-12);
+				expectClose(run.last.seasonal[11], run.season.at(-1)!, 1e-12);
+			}
+			expectClose(run.sse, c.sse, 1e-10);
+		});
+
+		it(`${c.name}: optimised smoothing parameters reach statsmodels' SSE`, () => {
+			const fit = fitEts(c.y, init, which);
+			expect(fit.sse).toBeLessThanOrEqual(c.optimized.sse * (1 + 1e-6));
+			expect(Math.abs(fit.alpha - c.optimized.alpha)).toBeLessThan(0.02);
+		});
+	}
+});
+
+describe('autocorrelation and ARIMA', () => {
+	const a = fx.arima;
+	const w = difference(a.y);
+
+	it('ACF and PACF match statsmodels', () => {
+		closeAll(acf(a.y, 20), a.acf, 1e-12);
+		closeAll(acf(w, 20), a.acfDiff, 1e-12);
+		closeAll(pacf(w, 20), a.pacfDiff, 1e-10);
+	});
+
+	it('ARIMA(2,1,0) by CSS equals AutoReg on the differences, forecast included', () => {
+		const m = fitArima(a.y, { p: 2, d: 1, q: 0 });
+		expectClose(m.c, a.ar.const, 1e-10);
+		closeAll(m.phi, a.ar.phi, 1e-10);
+		expectClose(arimaSigma2(m, a.y), a.ar.sigma2, 1e-10);
+		const f = arimaForecast(m, a.y, 10);
+		const fd = difference([a.y.at(-1)!, ...f]);
+		closeAll(fd, a.ar.forecastDiff, 1e-9);
+	});
+
+	it('ARMA(1,1) by CSS is close to the maximum likelihood fit and at least as good on CSS', () => {
+		const y = a.arma.y;
+		const m = fitArima(y, { p: 1, d: 0, q: 1 });
+		const mle: ArimaModel = {
+			p: 1,
+			d: 0,
+			q: 1,
+			c: a.arma.const,
+			phi: [a.arma.phi],
+			theta: [a.arma.theta]
+		};
+		expect(cssObjective(m, y)).toBeLessThanOrEqual(cssObjective(mle, y) + 1e-9);
+		expect(Math.abs(m.phi[0] - a.arma.phi)).toBeLessThan(0.05);
+		expect(Math.abs(m.theta[0] - a.arma.theta)).toBeLessThan(0.05);
+	});
+
+	it('a shared conditioning length makes CSS fits comparable; the search ranks by the criterion', () => {
+		const m = fitArima(a.y, { p: 1, d: 1, q: 0 }, 3);
+		// conditioned on 3 values: the same as AR(1) least squares on rows t ≥ 3
+		const m1 = fitArima(a.y.slice(2), { p: 1, d: 1, q: 0 });
+		expectClose(m.phi[0], m1.phi[0], 1e-10);
+		const ranked = arimaSearch(a.y, 1, { pMax: 2, qMax: 1, criterion: 'bic' });
+		expect(ranked).toHaveLength(6);
+		ranked.slice(1).forEach((r, i) => expect(r.bic).toBeGreaterThanOrEqual(ranked[i].bic));
+	});
+
+	it('the d = 2 forecast undoes both differences', () => {
+		const y = [1, 3, 6, 10, 15, 21, 28];
+		const m: ArimaModel = { p: 0, d: 2, q: 0, c: 1, phi: [], theta: [] };
+		expect(arimaForecast(m, y, 3)).toEqual([36, 45, 55]);
+	});
+});
+
+describe('additive (Prophet-style) model', () => {
+	const ad = fx.additive;
+	const spec = {
+		start: ad.start,
+		changepoints: ad.changepoints,
+		yearlyOrder: ad.yearlyOrder,
+		weeklyOrder: ad.weeklyOrder,
+		holidays: ad.holidays
+	};
+
+	it('design matrix and least squares fit match sklearn', () => {
+		const X = additiveDesign(spec, ad.y.length);
+		closeAll(X[800], ad.row800, 1e-12, 1e-12);
+		const p = fitAdditive(spec, ad.y);
+		expectClose(p.intercept, ad.intercept, 1e-8);
+		const flat = [p.slope, ...p.deltas, ...p.yearly.flat(), ...p.weekly.flat(), ...p.holidays];
+		closeAll(flat, ad.coef, 1e-7, 1e-8);
+		expectClose(additiveMse(spec, p, ad.y), ad.mse, 1e-9);
+		expectClose(
+			additivePredict(spec, p, 800),
+			ad.intercept + ad.coef.reduce((s, c, j) => s + c * ad.row800[j], 0),
+			1e-9
+		);
+	});
+
+	it('amplitude and phase convert both ways', () => {
+		const pair: [number, number] = [3, -4];
+		const { amplitude, phase } = toAmplitude(pair);
+		closeAll(fromAmplitude(amplitude, phase), pair, 1e-12, 1e-12);
+	});
+});
+
+describe('lag features', () => {
+	const lf = fx.lagFeatures;
+	const spec = { lags: [1, 7], rolling: [7], leakyRolling: [7], dayOfWeek: true };
+
+	it('lags, rolling means and day of week match pandas', () => {
+		lf.y.forEach((_, t) => {
+			const row = featureRow(lf.y, t, lf.start, { lags: [1], rolling: [], dayOfWeek: true });
+			if (row) expectClose(row[0], lf.lag1[t]!, 1e-12);
+			const full = featureRow(lf.y, t, lf.start, spec);
+			if (lf.roll7[t] === null) return;
+			expect(full).not.toBeNull();
+			expectClose(full![1], lf.lag7[t]!, 1e-12);
+			expectClose(full![2], lf.roll7[t]!, 1e-12);
+			expectClose(full![3], lf.roll7Leaky[t]!, 1e-12);
+			expect(full![4]).toBe(lf.dow[t]);
+		});
+	});
+
+	it('the recursive forecast of a linear model matches the sklearn loop', () => {
+		const honest = { lags: [1, 7], rolling: [7] };
+		const { X, y } = buildFeatures(lf.y, lf.start, honest);
+		const m = fitLinear(X, y);
+		expectClose(m.intercept, lf.intercept, 1e-9);
+		closeAll(m.weights, lf.coef, 1e-9);
+		closeAll(
+			recursiveForecast(lf.y, lf.start, 14, honest, (row) => predictRow(m, row)),
+			lf.recursive,
+			1e-9
+		);
+		expect(() => recursiveForecast(lf.y, lf.start, 1, spec, () => 0)).toThrow();
+	});
+});
+
+describe('time series split', () => {
+	const ts = fx.tsSplit;
+	it('expanding, gap and sliding folds match TimeSeriesSplit', () => {
+		expect(timeSeriesSplit(ts.n, 4)).toEqual(ts.expanding);
+		expect(timeSeriesSplit(ts.n, 3, { testSize: 5, gap: 2 })).toEqual(ts.gap);
+		expect(timeSeriesSplit(ts.n, 4, { maxTrainSize: 10 })).toEqual(ts.sliding);
+	});
+});
+
+describe('Nelder–Mead', () => {
+	it('finds the minimum of the Rosenbrock function', () => {
+		const r = nelderMead(([x, y]) => (1 - x) ** 2 + 100 * (y - x * x) ** 2, [-1.2, 1], {
+			maxIter: 5000
+		});
+		expect(r.x[0]).toBeCloseTo(1, 4);
+		expect(r.x[1]).toBeCloseTo(1, 4);
+	});
+});
