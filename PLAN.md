@@ -103,7 +103,7 @@ Each phase ends with a deployable state.
 - [x] `src/lib/ml/`: `rng.ts`, `linreg.ts` (`predict`, `mse`, `r2`, `fitOls`, `gradientDescent`), tested against scikit-learn fixtures
 - [x] `Scoreboard` component and shared `fit.*` strings
 - [x] Reference module _Linear regression by hand_ (regression chapter), You + Algorithm modes, Python panel
-- [ ] Create the GitHub repo (`mhoffmann-wbs/MLLab101`), push, set Pages → Source: GitHub Actions
+- [x] GitHub repo `mhoffmann-wbs/MLLab101`, Pages via GitHub Actions: https://mhoffmann-wbs.github.io/MLLab101/
 
 ### Phase 1 – ML core and shared viz
 
