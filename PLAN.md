@@ -150,7 +150,7 @@ Each phase ends with a deployable state.
 - [x] Datasets (`clusters.ts`): `deliveryStops`, `pathFixes`, `villages`, `fishCatch`, `bodySizes`
 - [x] Module _K-Means_
 - [x] Module _DBSCAN_
-- [ ] Module _Hierarchical clustering_
+- [x] Module _Hierarchical clustering_
 - [ ] Module _Gaussian mixtures_
 - [ ] Module _PCA_
 - K-Means beyond k = 4 on the fixture data has several local optima (sklearn's 20 restarts are not optimal either), so the elbow test matches exactly only up to k = 4.
