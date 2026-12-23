@@ -582,7 +582,7 @@
 
 	<div class="panels">
 		<div>
-			<h4>{L.pTrend}</h4>
+			<p class="part-title">{L.pTrend}</p>
 			<Chart label={L.chTrend} height={150} margin={panelMargin}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain([0, xMax]).range([0, innerWidth])}
@@ -612,7 +612,7 @@
 			</Chart>
 		</div>
 		<div>
-			<h4>{L.pYearly}</h4>
+			<p class="part-title">{L.pYearly}</p>
 			<Chart label={L.chYearly} height={150} margin={panelMargin}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain([0, 365]).range([0, innerWidth])}
@@ -647,7 +647,7 @@
 			</Chart>
 		</div>
 		<div>
-			<h4>{L.pWeekly}</h4>
+			<p class="part-title">{L.pWeekly}</p>
 			<Chart label={L.chWeekly} height={150} margin={panelMargin}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain([-0.3, 6.3]).range([0, innerWidth])}
@@ -691,7 +691,7 @@
 			</Chart>
 		</div>
 		<div>
-			<h4>{L.pHolidays}</h4>
+			<p class="part-title">{L.pHolidays}</p>
 			<Chart label={L.chHolidays} height={150} margin={panelMargin}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain([0, HOLS.length]).range([0, innerWidth])}
@@ -825,7 +825,7 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.5rem 1.5rem;
 	}
-	h4 {
+	.part-title {
 		margin: 0;
 		font-size: 0.9rem;
 		color: var(--ink-2);

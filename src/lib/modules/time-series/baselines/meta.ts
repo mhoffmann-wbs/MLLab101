@@ -7,5 +7,9 @@ export default {
 		en: 'Draw your own forecast for a year of bike rentals, then see how four one-line rules score. Any model has to beat them.',
 		de: 'Zeichne deine eigene Prognose für ein Jahr Fahrradausleihen und sieh, wie vier Ein-Zeilen-Regeln abschneiden. Jedes Modell muss sie schlagen.'
 	},
-	related: ['evaluation/cross-validation']
+	related: [
+		'time-series/cross-validation',
+		'time-series/exponential-smoothing',
+		'evaluation/cross-validation'
+	]
 } satisfies ModuleMetaInput;

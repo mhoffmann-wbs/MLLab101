@@ -156,7 +156,7 @@ Each phase ends with a deployable state.
 - [x] a11y audit at zero in both themes (PythonPanel got an optional `label` for pages with two panels)
 - K-Means beyond k = 4 on the fixture data has several local optima (sklearn's 20 restarts are not optimal either), so the elbow test matches exactly only up to k = 4.
 
-### Phase 6 – Time series
+### Phase 6 – Time series ✅ (2026-12-23)
 
 - [x] Engine: `timeseries.ts` (classical decomposition, baselines, MAE/RMSE/MAPE/MASE, differencing, ACF/PACF, `timeSeriesSplit`), `ets.ts` (SES/Holt/Holt-Winters recursions, forecast, SSE fit), `arima.ts` (CSS fit, AIC/BIC with a shared conditioning length, order search, forecast), `additive.ts` (Prophet-style piecewise trend + Fourier + holidays, least squares), `lagFeatures.ts` (lags, rolling means, leaky rolling, calendar, recursive forecast), `optimize.ts` (Nelder–Mead); tested against statsmodels/scikit-learn/pandas
 - [x] Datasets (`series.ts`): `bikeRentals` (monthly, known trend and season), `lakeLevel` (ARIMA(2,1,0)), `zooVisitors` (daily, two changepoints, weekend, holidays); `seasonalSeries` gained changepoints
@@ -167,6 +167,7 @@ Each phase ends with a deployable state.
 - [x] Module _Prophet by hand_
 - [x] Module _Lag features & ML_
 - [x] Module _Time series cross-validation_
+- [x] `related` links between the time-series modules; a11y audit at zero in both themes (Prophet panel titles are no longer `h4`, which skipped a heading level)
 - At h = m, 2m, … statsmodels' Holt-Winters forecast uses the seasonal state from before the last update; the TS engine uses the textbook s_{n+h−m}, so the tests compare those steps with the textbook value.
 - ARIMA is fitted by conditional sum of squares, not exact maximum likelihood: AR-only fits equal `AutoReg`, fits with MA terms are within 0.05 of statsmodels' MLE. The fit constrains the MA polynomial to be invertible (Schur–Cohn, roots ≥ 1/0.95 outside the unit circle); without it CSS drifts to θ≈1 and the order search picks overfitted models.
 
@@ -206,6 +207,14 @@ This chapter comes last because its modules reuse models from the other chapters
 - _Hierarchical clustering:_ more points (e.g. 40) where clicking is replaced by the algorithm only, plus a comparison of the four linkages side by side.
 - _Gaussian mixtures:_ a k control (2–5) with BIC, and a covariance-type switch (spherical, diagonal, full).
 - _PCA:_ two features in different units, where PCA without standardising just picks the feature with the larger numbers.
+
+- _Decomposition:_ a multiplicative season (bike rentals whose summer peak grows with the trend), where the additive split leaves a funnel in the residual.
+- _Forecast baselines:_ a daily series with a weekly season, where the seasonal naive (m = 7) is very hard to beat.
+- _Exponential smoothing:_ damped trend, and a multiplicative Holt-Winters season.
+- _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12), and a pure MA(1) series where the ACF, not the PACF, cuts off.
+- _Prophet by hand:_ automatic changepoints with an L1 penalty (Prophet's own approach), and prediction intervals from trend uncertainty.
+- _Lag features & ML:_ direct multi-step forecasting (one model per horizon) against the recursive forecast; gradient boosting instead of a single tree.
+- _Time series cross-validation:_ a gap between training and test fold (for features that look several days back).
 
 ## Later ideas (from the playground's wishlist)
 
