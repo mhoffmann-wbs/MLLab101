@@ -136,6 +136,13 @@ Each phase ends with a deployable state.
 
 ### Phase 4 – Model evaluation
 
+- [x] Engine: `evaluation.ts` (threshold counts and metrics, ROC/PR curves, AUC, average precision, threshold sweep, KFold/StratifiedKFold, learning curves, grid search, bias–variance decomposition, expected test MSE against a known truth); tested against scikit-learn
+- [x] Datasets: `inspections` (defect scores, 80 good / 20 defective), `crescents` (moons train/test), `fuelSample` (resamples of the fuel curve)
+- [x] Module _Confusion matrix & threshold_
+- [ ] Module _Train/test split & cross-validation_
+- [x] Module _Bias–variance_ (degrees 0–7: at 8–9, fits on 15 cars explode at the edges)
+- [ ] Module _Hyperparameter search_
+
 ### Phase 5 – Unsupervised learning
 
 ### Phase 6 – Time series
