@@ -21,3 +21,29 @@ export function apartments(seed = 7, n = 30): Apartment[] {
 		return { size, rent: Math.min(RENT_DOMAIN[1], Math.max(RENT_DOMAIN[0], rent)) };
 	});
 }
+
+/** An apartment with a second feature: distance to the city centre in km. */
+export interface ApartmentWithDistance extends Apartment {
+	distance: number;
+}
+
+export const DISTANCE_DOMAIN: [number, number] = [0, 16];
+
+/**
+ * Seeded synthetic rents with two features: rent = 450 + 11 · size − 40 · distance + noise (sd 120).
+ * Bigger apartments tend to lie further out (distance grows with size), so a model with size alone
+ * underestimates what an extra m² is worth: the distance effect hides in its slope.
+ * Size in whole m², distance to 0.1 km, rent in whole €.
+ */
+export function apartmentsWithDistance(seed = 11, n = 40): ApartmentWithDistance[] {
+	const rng = createRng(seed);
+	const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
+	return Array.from({ length: n }, () => {
+		const size = Math.round(25 + rng.next() * 100);
+		const distance = Number(
+			clamp(1 + 0.08 * (size - 25) + rng.normal(0, 2.5), [0.5, 15.5]).toFixed(1)
+		);
+		const rent = Math.round(450 + 11 * size - 40 * distance + rng.normal(0, 120));
+		return { size, distance, rent: clamp(rent, RENT_DOMAIN) };
+	});
+}

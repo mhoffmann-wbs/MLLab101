@@ -27,3 +27,9 @@ export interface LabeledPoint {
 	x2: number;
 	label: number;
 }
+
+/** Several features (rows of X), one target. */
+export interface XYMatrix {
+	X: number[][];
+	y: number[];
+}

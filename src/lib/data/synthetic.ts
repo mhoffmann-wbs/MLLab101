@@ -114,3 +114,37 @@ export function seasonalSeries(
 		return { date: d.toISOString().slice(0, 10), y: round(y, 1) };
 	});
 }
+
+export interface FuelPoint {
+	/** km/h, whole numbers. */
+	speed: number;
+	/** litres per 100 km, two decimals. */
+	consumption: number;
+	set: 'train' | 'test';
+}
+
+export const SPEED_DOMAIN: [number, number] = [30, 130];
+export const CONSUMPTION_DOMAIN: [number, number] = [3, 10];
+/** Polynomial modules work on u = (speed − 80) / 50, which maps the speed range to [−1, 1]. */
+export const speedToU = (speed: number) => (speed - 80) / 50;
+
+/**
+ * A car's fuel consumption against speed: high in slow traffic, lowest around 65 km/h, rising
+ * again with air drag. True curve 4.2 + 0.0009 · (speed − 65)², noise sd 0.35.
+ * Half the points (every other one after a seeded shuffle) are the test set.
+ */
+export function fuelConsumption(seed = 5, n = 30): FuelPoint[] {
+	const rng = createRng(seed);
+	const pts = Array.from({ length: n }, () => {
+		const speed = Math.round(SPEED_DOMAIN[0] + rng.next() * (SPEED_DOMAIN[1] - SPEED_DOMAIN[0]));
+		const consumption = round(4.2 + 0.0009 * (speed - 65) ** 2 + rng.normal(0, 0.35));
+		return { speed, consumption };
+	});
+	const order = Array.from({ length: n }, (_, i) => i);
+	for (let i = n - 1; i > 0; i--) {
+		const j = Math.floor(rng.next() * (i + 1));
+		[order[i], order[j]] = [order[j], order[i]];
+	}
+	const isTest = new Set(order.filter((_, k) => k % 2 === 1));
+	return pts.map((p, i) => ({ ...p, set: isTest.has(i) ? 'test' : 'train' }));
+}

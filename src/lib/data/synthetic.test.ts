@@ -44,3 +44,16 @@ describe('synthetic datasets', () => {
 		expect(s[0].y).toBeCloseTo(100 + 12 - 25, 9);
 	});
 });
+
+describe('fuel consumption', () => {
+	it('is reproducible and split in half', async () => {
+		const { fuelConsumption, SPEED_DOMAIN } = await import('./synthetic.ts');
+		const pts = fuelConsumption();
+		expect(pts).toEqual(fuelConsumption());
+		expect(pts.filter((p) => p.set === 'test')).toHaveLength(15);
+		for (const p of pts) {
+			expect(p.speed).toBeGreaterThanOrEqual(SPEED_DOMAIN[0]);
+			expect(p.speed).toBeLessThanOrEqual(SPEED_DOMAIN[1]);
+		}
+	});
+});
