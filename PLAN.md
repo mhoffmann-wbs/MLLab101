@@ -161,7 +161,7 @@ Each phase ends with a deployable state.
 - [x] Engine: `timeseries.ts` (classical decomposition, baselines, MAE/RMSE/MAPE/MASE, differencing, ACF/PACF, `timeSeriesSplit`), `ets.ts` (SES/Holt/Holt-Winters recursions, forecast, SSE fit), `arima.ts` (CSS fit, AIC/BIC with a shared conditioning length, order search, forecast), `additive.ts` (Prophet-style piecewise trend + Fourier + holidays, least squares), `lagFeatures.ts` (lags, rolling means, leaky rolling, calendar, recursive forecast), `optimize.ts` (Nelder–Mead); tested against statsmodels/scikit-learn/pandas
 - [x] Datasets (`series.ts`): `bikeRentals` (monthly, known trend and season), `lakeLevel` (ARIMA(2,1,0)), `zooVisitors` (daily, two changepoints, weekend, holidays); `seasonalSeries` gained changepoints
 - [ ] Module _Decomposition_
-- [ ] Module _Baselines_
+- [x] Module _Baselines_
 - [ ] Module _Exponential smoothing_
 - [ ] Module _ARIMA_
 - [ ] Module _Prophet by hand_
