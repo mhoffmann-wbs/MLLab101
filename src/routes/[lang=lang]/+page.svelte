@@ -80,7 +80,7 @@
 		color: var(--ink-2);
 		margin: 0;
 	}
-	.glossary-link {
+	.hero .glossary-link {
 		margin: 1.5rem 0 0;
 	}
 	.paths {

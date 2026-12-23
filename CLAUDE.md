@@ -78,6 +78,10 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `Art.svelte`: decorative 240×120 tile SVG built from `src/lib/ui/art.css` and `art.ts`. It shows the finished
     picture at rest and a short animation on hover.
   - `regression/linear-regression` is the reference module to copy from.
+- **`src/lib/modules/learningPaths.ts`**: the learning paths on the start page (ordered `chapter/slug` lists), checked
+  against the registry at build time.
+- **`src/lib/glossary/terms.ts`**: glossary terms (EN/DE definition, 1–3 explaining modules, see-also ids), shown at
+  `/{lang}/glossary/`. Build-time checks reject unknown modules or terms. Add terms when a module introduces new ones.
 - **`src/lib/modules/registry.ts`** discovers modules via `import.meta.glob`. Nav, chapter pages, prev/next links and
   prerender `entries()` all derive from it, so adding a module never touches routes. The seven chapters are fixed in
   `chapters.ts`; chapter tiles draw `src/lib/ui/ChapterArt.svelte`.
@@ -142,7 +146,8 @@ helpers:
   - It prints the return value and console messages.
   - Env: `W`/`H` window size, `HOVER=x,y`, `CDP_PORT` when running several at once. Use unique output file names.
 - `node scripts/a11y-audit.mjs http://localhost:4173 dark $(find build/en build/de -name index.html | sed -e 's#build##' -e 's#index.html##')`
-  runs an axe-core audit of all pages. Run it for `light` and `dark` and keep it at zero violations. Text colours must
+  runs an axe-core audit of all pages (`CDP_PORT` env to run several at once; in zsh, a list held in a variable needs
+  `${=P}` to split into arguments). Run it for `light` and `dark` and keep it at zero violations. Text colours must
   use text tokens (`--ink`, `--ink-2`, `--series-1-ink`, `--series-2-ink`, `--code-*`), never raw series colours.
 
 Check both languages, both themes and a narrow width (`W=500`).

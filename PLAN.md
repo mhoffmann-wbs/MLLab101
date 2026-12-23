@@ -198,10 +198,10 @@ This chapter comes last because its modules reuse models from the other chapters
 - [x] Module _Data leakage_
 - [x] `related` links within the chapter and to the modules it reuses; a11y audit at zero in both themes
 
-### Phase 9 – Polish
+### Phase 9 – Polish ✅ (2026-12-23)
 
-- [ ] Glossary (port from StatLab), landing page learning paths, `related` links everywhere
-- [ ] a11y audit at zero in both themes, narrow-width pass, README screenshots
+- [x] Glossary (port from StatLab, 127 ML terms), landing page learning paths (7), `related` links for every module (3–4 each)
+- [x] a11y audit at zero in both themes (94 pages), narrow-width pass (no horizontal overflow at 500 px on any module), README screenshots
 
 ## Additional examples (backlog)
 
