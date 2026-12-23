@@ -113,7 +113,15 @@ Each phase ends with a deployable state.
 - [x] Datasets: `blobs`, `moons`, `seasonalSeries` (known trend/season/weekend/holidays), sklearn digits subset (60 per digit)
 - `TreeDiagram`, `NetworkDiagram` and `Dendrogram` moved to their chapters (Phases 3, 7 and 5): their shape depends on the tree, network and linkage engines.
 
-### Phase 2 – Regression chapter (rest)
+### Phase 2 – Regression chapter (rest) ✅ (2026-12-23)
+
+- [x] Engine: `linalg.ts` (QR least squares, solve), `linear.ts` (multi-feature OLS, ridge, lasso by coordinate descent, penalty paths, constrained fits, gradient descent), `poly.ts`; tested against scikit-learn
+- [x] Datasets: `apartmentsWithDistance` (size, distance, rent; correlated features), `fuelConsumption` (U-shaped, train/test split)
+- [x] Module _The loss surface_
+- [x] Module _Multiple regression_
+- [x] Module _Polynomial regression & overfitting_
+- [x] Module _Ridge & Lasso_
+- Polynomial degrees stop at 11: at 12, scikit-learn's least squares on 15 points becomes numerically unstable and no longer matches the TS engine.
 
 ### Phase 3 – Classification
 
@@ -138,6 +146,9 @@ This chapter comes last because its modules reuse models from the other chapters
 
 - _Linear regression:_ a second dataset with an outlier (leverage), and a log-target example (prices).
 - _Loss surface:_ show gradient descent on raw vs. standardised parameters. On the raw (slope, intercept) surface the path zig-zags, which makes the case for feature scaling.
+- _Multiple regression:_ a third feature (age of the building) shown as a partial-dependence plot per feature.
+- _Polynomial regression:_ a second curve (e.g. a saturating one) where a low degree underfits, and a version with more training data where high degrees overfit less.
+- _Ridge & Lasso:_ many features (adding rooms, a pure-noise feature, floor) so the lasso path drops features one by one; also Elastic Net.
 
 ## Later ideas (from the playground's wishlist)
 
