@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import digits from '#lib/data/digits.json';
-import { correlate2d, maxPool, reluGrid } from './conv.ts';
+import {
+	correlate2d,
+	fitKernel,
+	kernelMse,
+	kernelMseGradient,
+	kernelPath,
+	maxPool,
+	reluGrid,
+	toGrid
+} from './conv.ts';
 import {
 	backprop,
 	flattenLayers,
@@ -259,5 +268,49 @@ describe('neural datasets', () => {
 
 	it('the stairwell light is XOR', () => {
 		for (const p of stairwell) expect(p.label).toBe(p.x1 ^ p.x2);
+	});
+});
+
+describe('fitting a kernel', () => {
+	const imgs = [0, 1, 2].map((i) => toGrid(digits.images[i].map((v) => v / 16)));
+	const hidden = [
+		[1, 0, -1],
+		[2, 0, -2],
+		[1, 0, -1]
+	];
+	const targets = imgs.map((g) => correlate2d(g, hidden));
+
+	it('least squares recovers the kernel that made the target', () => {
+		fitKernel(imgs, targets)
+			.flat()
+			.forEach((w, i) => expectClose(w, hidden.flat()[i], 1e-9, 1e-9));
+		expect(kernelMse(imgs, targets, hidden)).toBe(0);
+	});
+
+	it('the gradient matches finite differences and descent approaches the fit', () => {
+		const start = [
+			[0, 0, 0],
+			[0, 1, 0],
+			[0, 0, 0]
+		];
+		const g = kernelMseGradient(imgs, targets, start).flat();
+		const h = 1e-6;
+		g.forEach((gi, q) => {
+			const up = start.flat();
+			const dn = start.flat();
+			up[q] += h;
+			dn[q] -= h;
+			const K = (v: number[]) => [v.slice(0, 3), v.slice(3, 6), v.slice(6)];
+			expectClose(
+				gi,
+				(kernelMse(imgs, targets, K(up)) - kernelMse(imgs, targets, K(dn))) / (2 * h),
+				1e-6,
+				1e-8
+			);
+		});
+		const path = kernelPath(imgs, targets, start, { kind: 'adam', learningRate: 0.1 }, 300);
+		expect(kernelMse(imgs, targets, path.at(-1)!)).toBeLessThan(
+			kernelMse(imgs, targets, start) / 100
+		);
 	});
 });
