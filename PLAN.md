@@ -224,6 +224,10 @@ move here.
       number). One slider per weight and a bar chart instead of the map; as the lasso budget shrinks it drops house
       number (453), floor (421), distance (~200) and rooms (~120), size last. Ridge keeps all five and lifts rooms above
       its least-squares weight (83 vs 38.5 at budget 250)
+- [x] _Logistic regression:_ "Three varieties" (`leaves3`, 45 leaves). New `lib/ml/softmax.ts` (multinomial
+      logistic regression: Newton fit, centred like sklearn, gradient-descent path; fixtures for C = ∞, 1, 0.05). In
+      the You mode you drag one centre per class: z_k = s·(c_k·x − ‖c_k‖²/2) gives nearest-centre regions and covers
+      every linear softmax model. Readout table of the centred scores; softmax formula and glossary link
 
 ## Additional examples (backlog)
 
@@ -236,7 +240,7 @@ move here.
 - _Linear regression:_ a log-target example (prices).
 - _Ridge & Lasso:_ Elastic Net (a third penalty in the five-feature example).
 
-- _Logistic regression:_ three classes (softmax, one boundary per pair), and a 1-D view of the sigmoid against the signed distance.
+- _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ unscaled features (one in grams, one in cm) so the vote is dominated by one axis; distance-weighted votes.
 - _Decision tree:_ a diagonal boundary that needs a staircase of axis-aligned splits; a regression tree on 1-D data.
 - _Random forest & boosting:_ boosting for regression on a 1-D curve, where residuals are plain vertical bars.

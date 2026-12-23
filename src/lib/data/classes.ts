@@ -28,3 +28,25 @@ export function leaves(seed = 21, n = 28): Leaf[] {
 		label: p.label
 	}));
 }
+
+/**
+ * Three overlapping varieties: A small, B long but narrow, C wide. Every pair overlaps a little,
+ * so the unpenalised softmax fit is finite. Label 0 = A, 1 = B, 2 = C; rounded to 2 decimals.
+ */
+export function leaves3(seed = 23, n = 15): Leaf[] {
+	const clamp = (v: number, [lo, hi]: [number, number]) =>
+		Math.min(hi - 0.2, Math.max(lo + 0.2, v));
+	return blobs(seed, {
+		centers: [
+			[3.4, 2.8],
+			[6.6, 3.2],
+			[5.0, 5.6]
+		],
+		n,
+		sd: 1.0
+	}).map((p) => ({
+		x1: clamp(p.x1, LENGTH_DOMAIN),
+		x2: clamp(p.x2, WIDTH_DOMAIN),
+		label: p.label
+	}));
+}

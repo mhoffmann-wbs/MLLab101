@@ -45,3 +45,52 @@ plt.xlabel("leaf length (cm)")
 plt.ylabel("leaf width (cm)")
 plt.show()
 `;
+
+export interface ParamsThree {
+	leaves: Leaf[];
+	/** Your model: one score per variety, z_k = intercepts[k] + weights[k] · [length, width]. */
+	model: { weights: number[][]; intercepts: number[] };
+}
+
+export const pythonThree = ({ leaves, model }: ParamsThree) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, log_loss
+
+# The leaves shown above: length and width (cm); 0 = variety A, 1 = B, 2 = C
+X = np.array([
+${leaves.map((p) => `    [${p.x1}, ${p.x2}]`).join(',\n')},
+])
+y = np.array([${leaves.map((p) => p.label).join(', ')}])
+
+def softmax(z):
+    e = np.exp(z - z.max(axis=1, keepdims=True))
+    return e / e.sum(axis=1, keepdims=True)
+
+# Your model: one score per variety, z = b + W @ [length, width]
+W = np.array([${model.weights.map((w) => `[${w.map((v) => num(v, 4)).join(', ')}]`).join(', ')}])
+b = np.array([${model.intercepts.map((v) => num(v, 4)).join(', ')}])
+your_p = softmax(X @ W.T + b)
+print(f"your model:   log loss = {log_loss(y, your_p):.3f}, accuracy = {accuracy_score(y, your_p.argmax(1)):.0%}")
+
+# The algorithm's model: with three classes LogisticRegression fits one score per class (softmax).
+# C=1e6 means a practically unpenalised fit.
+model = LogisticRegression(C=1e6, max_iter=10_000).fit(X, y)
+p = model.predict_proba(X)
+print(f"fitted model: log loss = {log_loss(y, p):.3f}, accuracy = {accuracy_score(y, p.argmax(1)):.0%}")
+print("weights (one row per variety):")
+print(model.coef_.round(2))
+print("intercepts:", model.intercept_.round(2))
+
+# Shade the most probable variety and draw the boundaries
+gx, gy = np.meshgrid(np.linspace(0, 10, 200), np.linspace(0, 8, 160))
+grid = np.c_[gx.ravel(), gy.ravel()]
+pred = model.predict(grid).reshape(gx.shape)
+plt.contourf(gx, gy, pred, levels=[-0.5, 0.5, 1.5, 2.5], colors=["tab:blue", "tab:orange", "tab:green"], alpha=0.2)
+for k in range(3):
+    plt.contour(gx, gy, (pred == k).astype(float), levels=[0.5], colors="k", linewidths=1)
+plt.scatter(X[:, 0], X[:, 1], c=np.array(["tab:blue", "tab:orange", "tab:green"])[y], edgecolor="white")
+plt.xlabel("leaf length (cm)")
+plt.ylabel("leaf width (cm)")
+plt.show()
+`;

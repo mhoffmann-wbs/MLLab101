@@ -30,6 +30,12 @@ Wechsle zu **Algorithmus**. Er startet bei _deiner_ Grenze und Steilheit und fü
 Log-Loss aus: Die Grenze verschiebt und dreht sich, die Färbung wird schärfer oder weicher, und die Verlustkurve fällt,
 bis sie das angepasste Modell erreicht.
 
+Das zweite Beispiel, **Drei Sorten**, braucht mehr als eine Gerade. Das Modell berechnet jetzt einen Score pro Sorte,
+und **Softmax** macht aus den drei Scores Wahrscheinlichkeiten, die sich zu 1 addieren. Im Modus **Du** ziehst du ein
+Zentrum pro Sorte: Jeder Punkt gehört zur Sorte des nächsten Zentrums, jede Grenze liegt also in der Mitte zwischen zwei
+Zentren. Das ist kein Trick: Jedes Modell mit drei linearen Scores lässt sich so zeichnen. Die drei Grenzen treffen sich
+immer in einem Punkt, an dem alle drei Sorten gleich wahrscheinlich sind.
+
 <TryThis>
 
 - Lege im Modus **Du** die Grenze so, dass die Genauigkeit möglichst hoch ist. Stell dann die Steilheit auf 0,2 und auf 8. Was passiert mit der Genauigkeit, was mit dem Log-Loss?
@@ -37,6 +43,8 @@ bis sie das angepasste Modell erreicht.
 - Stell die Steilheit auf das Minimum. Der Log-Loss liegt dann nahe 0,69 (= ln 2), dem Wert eines Modells, das immer 50 % sagt. Warum?
 - Starte den Algorithmus von einer schlechten und von einer guten Grenze. Wie viele Schritte braucht jeder, bis die Verlustkurve flach ist?
 - Erhöhe die Lernrate Richtung 2. Was ändert sich an der Verlustkurve?
+- Wechsle zum Beispiel **Drei Sorten**. Verschieb die Zentren, bis die Genauigkeit so hoch ist, wie du sie bekommst. Wo landen die Zentren im Vergleich zu den Punktwolken?
+- Addiere im Drei-Sorten-Beispiel in Gedanken 5 zu jedem Achsenabschnitt. Welche Wahrscheinlichkeiten ändern sich? Schau in die Tabelle: Warum summiert sich jede Spalte zu 0?
 
 </TryThis>
 
@@ -56,6 +64,11 @@ Ein Minimum in geschlossener Form gibt es nicht. Der Gradient ist dafür schön 
 Eingabe, und damit arbeiten der Gradientenabstieg (oder das Newton-Verfahren, das das angepasste Modell nutzt) weiter:
 
 <Formula tex={String.raw`\frac{\partial\, \text{Log-Loss}}{\partial w_j} = \frac{1}{n}\sum_{i=1}^{n} (p_i - y_i)\, x_{ij}`} />
+
+Bei K Klassen berechnet das Modell einen Score pro Klasse und ersetzt die Sigmoid-Funktion durch **Softmax**. Bei
+zwei Klassen ist das dasselbe Modell wie oben, denn es zählt nur die Differenz der beiden Scores:
+
+<Formula tex={String.raw`z_k = b_k + w_{k1} x_1 + w_{k2} x_2, \qquad P(y = k \mid x) = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}`} />
 
 **Fazit:** Logistische Regression ist eine Gerade plus eine Wahrscheinlichkeit. Die Gerade entscheidet, welche Klasse
 gewinnt, die Steilheit, wie sicher sich das Modell ist. Der Log-Loss belohnt ehrliche Unsicherheit, die Genauigkeit

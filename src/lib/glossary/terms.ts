@@ -1277,7 +1277,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A function that turns a list of scores into probabilities that are positive and add up to 1. It is the usual output layer for more than two classes.',
 			de: 'Eine Funktion, die eine Liste von Scores in Wahrscheinlichkeiten umwandelt, die positiv sind und sich zu 1 addieren. Sie ist die übliche Ausgabeschicht bei mehr als zwei Klassen.'
 		},
-		modules: ['neural-networks/mlp-digits'],
+		modules: ['classification/logistic-regression', 'neural-networks/mlp-digits'],
 		see: ['sigmoid', 'log-loss', 'mlp']
 	},
 	{

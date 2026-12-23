@@ -28,6 +28,12 @@ Switch to **Algorithm**. It starts from _your_ boundary and steepness and runs *
 the boundary shifts and turns, the shading sharpens or softens, and the loss curve falls until it reaches the fitted
 model.
 
+The second example, **Three varieties**, needs more than one line. The model now computes one score per variety, and
+**softmax** turns the three scores into probabilities that add up to 1. In the **You** mode you drag one centre per
+variety: every point goes to the variety of its nearest centre, so each boundary lies halfway between two centres. That
+is no trick: every model with three linear scores can be drawn this way. The three boundaries always meet in one point,
+where all three varieties are equally likely.
+
 <TryThis>
 
 - In the **You** mode, place the boundary so that accuracy is as high as you can get it. Then set the steepness to 0.2 and to 8. What happens to accuracy, what to log loss?
@@ -35,6 +41,8 @@ model.
 - Set the steepness to the minimum. Log loss ends up near 0.69 (= ln 2), the score of a model that always says 50 %. Why?
 - Start the algorithm from a bad boundary and from a good one. How many steps does each need until the loss curve is flat?
 - Raise the learning rate towards 2. What changes in the loss curve?
+- Switch the example to **Three varieties**. Move the centres until accuracy is as high as you can get it. Where do the centres end up compared with the clouds of points?
+- In the three-variety example, add 5 to every intercept in your head. Which probabilities change? Look at the table: why does every column sum to 0?
 
 </TryThis>
 
@@ -54,6 +62,11 @@ There is no closed-form minimum. The gradient is pleasantly simple, the predicti
 descent (or Newton's method, which the fitted model uses) takes it from there:
 
 <Formula tex={String.raw`\frac{\partial\, \text{log loss}}{\partial w_j} = \frac{1}{n}\sum_{i=1}^{n} (p_i - y_i)\, x_{ij}`} />
+
+With K classes the model computes one score per class and replaces the sigmoid with **softmax**. With two classes
+this is the same model as above, because only the difference of the two scores matters:
+
+<Formula tex={String.raw`z_k = b_k + w_{k1} x_1 + w_{k2} x_2, \qquad P(y = k \mid x) = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}`} />
 
 **Takeaway:** logistic regression is a line plus a probability. The line decides which class wins, the steepness decides
 how sure the model is. Log loss rewards honest uncertainty where accuracy does not, and it is the quantity the algorithm

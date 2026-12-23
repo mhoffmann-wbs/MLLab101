@@ -26,6 +26,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import ThreeClasses from './ThreeClasses.svelte';
 
 	const START_HANDLES: Point[] = [
 		{ x: 3.5, y: 6 },
@@ -59,7 +60,12 @@
 			stepAxis: 'step',
 			equation: 'P(B) = σ({b} {w1}·length {w2}·width)',
 			wrong: '{n} of {total} leaves lie on the wrong side.',
-			shading: 'The shading shows P(variety B): blue means A, orange means B, white means 50 : 50.'
+			shading: 'The shading shows P(variety B): blue means A, orange means B, white means 50 : 50.',
+			exTwo: 'Two varieties',
+			exThree: 'Three varieties',
+			scenarioTwo: '28 leaves of two plant varieties, measured by length and width.',
+			scenarioThree:
+				'45 leaves of three varieties: A is small, B long and narrow, C wide. One score per variety, softmax turns the scores into probabilities.'
 		},
 		de: {
 			steep: 'Steilheit (‖w‖)',
@@ -84,7 +90,12 @@
 			stepAxis: 'Schritt',
 			equation: 'P(B) = σ({b} {w1}·Länge {w2}·Breite)',
 			wrong: '{n} von {total} Blättern liegen auf der falschen Seite.',
-			shading: 'Die Färbung zeigt P(Sorte B): Blau steht für A, Orange für B, Weiß für 50 : 50.'
+			shading: 'Die Färbung zeigt P(Sorte B): Blau steht für A, Orange für B, Weiß für 50 : 50.',
+			exTwo: 'Zwei Sorten',
+			exThree: 'Drei Sorten',
+			scenarioTwo: '28 Blätter zweier Pflanzensorten, gemessen nach Länge und Breite.',
+			scenarioThree:
+				'45 Blätter dreier Sorten: A ist klein, B lang und schmal, C breit. Ein Score pro Sorte, Softmax macht daraus Wahrscheinlichkeiten.'
 		}
 	};
 
@@ -103,6 +114,19 @@
 			X.map((r) => predictLabel(m, r))
 		);
 	const bestAcc = accOf(best);
+
+	let example = $state<'two' | 'three'>('two');
+	let threeCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'two' as const, label: L.exTwo },
+		{ value: 'three' as const, label: L.exThree }
+	]);
+	function setExample(next: 'two' | 'three') {
+		if (next === example) return;
+		example = next;
+		reset();
+		mode = 'manual';
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let handles = $state<Point[]>(START_HANDLES.map((p) => ({ ...p })));
@@ -226,181 +250,202 @@
 </script>
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-	</div>
-
-	{#if mode === 'manual'}
-		<div class="controls">
-			<Slider
-				label={L.steep}
-				bind:value={steepness}
-				min={STEEPNESS_RANGE[0]}
-				max={STEEPNESS_RANGE[1]}
-				step={0.1}
-				format={(v) => fmt(lang, v, 1)}
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
 			/>
-			<div class="buttons">
-				<Button onclick={flip}>{L.flip}</Button>
-			</div>
 		</div>
+		<p class="note scenario">{example === 'three' ? L.scenarioThree : L.scenarioTwo}</p>
+	</div>
+	{#if example === 'three'}
+		<ThreeClasses bind:code={threeCode} />
 	{:else}
-		<div class="controls">
-			<Slider
-				label={L.lr}
-				bind:value={learningRate}
-				min={0.05}
-				max={2}
-				step={0.05}
-				format={(v) => fmt(lang, v, 2)}
-			/>
-			<div class="buttons">
-				<Button variant="primary" onclick={runFit}
-					>{path.length ? L.restart : t(lang, 'fit.run')}</Button
-				>
-			</div>
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 		</div>
-		<PlayControls {stepper} />
-	{/if}
-	<div class="buttons">
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
 
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(LENGTH_DOMAIN).range([0, innerWidth])}
-					{@const yS = scaleLinear().domain(WIDTH_DOMAIN).range([innerHeight, 0])}
-					<DecisionRegion
-						probabilities={(px, py) => {
-							const p = predictProba(shown, [px, py]);
-							return [1 - p, p];
-						}}
-						xScale={x}
-						yScale={yS}
-						{innerWidth}
-						{innerHeight}
-						boundary={false}
-						cells={90}
-						maxOpacity={0.3}
-					/>
-					<AxisY scale={yS} {innerWidth} label={L.yAxis} grid ticks={5} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} />
-					<Line
-						points={boundary(yours)}
-						xScale={x}
-						yScale={yS}
-						color="var(--series-3)"
-						dashed={mode === 'model'}
-						width={2.5}
-					/>
-					{#if showingModel && modelNow}
-						<Line
-							points={boundary(modelNow)}
-							xScale={x}
-							yScale={yS}
-							color="var(--series-2)"
-							width={2.5}
-						/>
-					{/if}
-					{#each data as d, i (i)}
-						{#if predictLabel(shown, [d.x1, d.x2]) !== d.label}
-							<circle class="wrong" cx={x(d.x1)} cy={yS(d.x2)} r="8.5" />
-						{/if}
-						<circle
-							class="pt"
-							cx={x(d.x1)}
-							cy={yS(d.x2)}
-							r="4.5"
-							fill={d.label === 1 ? 'var(--series-2)' : 'var(--series-1)'}
-						/>
-					{/each}
-					{#if mode === 'manual'}
-						{#if arrow}
-							<path class="arrow" d={arrowPath(arrow, x, yS)} />
-						{/if}
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
+		{#if mode === 'manual'}
+			<div class="controls">
+				<Slider
+					label={L.steep}
+					bind:value={steepness}
+					min={STEEPNESS_RANGE[0]}
+					max={STEEPNESS_RANGE[1]}
+					step={0.1}
+					format={(v) => fmt(lang, v, 1)}
+				/>
+				<div class="buttons">
+					<Button onclick={flip}>{L.flip}</Button>
+				</div>
+			</div>
+		{:else}
+			<div class="controls">
+				<Slider
+					label={L.lr}
+					bind:value={learningRate}
+					min={0.05}
+					max={2}
+					step={0.05}
+					format={(v) => fmt(lang, v, 2)}
+				/>
+				<div class="buttons">
+					<Button variant="primary" onclick={runFit}
+						>{path.length ? L.restart : t(lang, 'fit.run')}</Button
+					>
+				</div>
+			</div>
+			<PlayControls {stepper} />
+		{/if}
+		<div class="buttons">
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+		</div>
+
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={L.chart} height={chartHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(LENGTH_DOMAIN).range([0, innerWidth])}
+						{@const yS = scaleLinear().domain(WIDTH_DOMAIN).range([innerHeight, 0])}
+						<DecisionRegion
+							probabilities={(px, py) => {
+								const p = predictProba(shown, [px, py]);
+								return [1 - p, p];
+							}}
 							xScale={x}
 							yScale={yS}
 							{innerWidth}
 							{innerHeight}
-							stepX={0.05}
-							stepY={0.05}
-							radius={8}
-							color="var(--series-3)"
-							describe={(p) => fill(L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
+							boundary={false}
+							cells={90}
+							maxOpacity={0.3}
 						/>
-					{/if}
-				{/snippet}
-			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
-			<Legend items={legendItems} />
-		</div>
-
-		<div class="readout">
-			<Scoreboard
-				metric={L.logLoss}
-				yoursLabel={showingModel ? t(lang, 'fit.current') : undefined}
-				yoursColor={showingModel ? 'var(--series-2)' : undefined}
-				yours={shownLoss}
-				best={bestLoss}
-				format={fmtLoss}
-			/>
-			<Scoreboard
-				metric={L.acc}
-				yoursLabel={showingModel ? t(lang, 'fit.current') : undefined}
-				yoursColor={showingModel ? 'var(--series-2)' : undefined}
-				yours={shownAcc}
-				best={bestAcc}
-				format={fmtAcc}
-				higherIsBetter
-			/>
-			<p class="eq tabular">
-				{fill(L.equation, {
-					b: fmt(lang, shown.intercept, 2),
-					w1: sign(shown.weights[0]),
-					w2: sign(shown.weights[1])
-				})}
-			</p>
-			<p class="note">{fill(L.wrong, { n: wrongCount, total: data.length })}</p>
-			<p class="note">{L.shading}</p>
-			{#if mode === 'model' && path.length}
-				<Chart label={L.lossChart} height={150} margin={{ top: 8, right: 8, bottom: 30, left: 52 }}>
-					{#snippet children({ innerWidth, innerHeight })}
-						{@const top = Math.min(Math.max(...losses), bestLoss * 4)}
-						{@const sx = scaleLinear()
-							.domain([0, path.length - 1])
-							.range([0, innerWidth])}
-						{@const sy = scaleLinear()
-							.domain([bestLoss * 0.9, top])
-							.range([innerHeight, 0])
-							.clamp(true)}
-						<AxisY scale={sy} {innerWidth} ticks={3} format={fmtLoss} />
-						<AxisX scale={sx} {innerHeight} ticks={4} label={L.stepAxis} />
+						<AxisY scale={yS} {innerWidth} label={L.yAxis} grid ticks={5} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} />
 						<Line
-							points={losses.slice(0, stepper.index + 1).map((v, i) => ({ x: i, y: v }))}
-							xScale={sx}
-							yScale={sy}
-							color="var(--series-2)"
+							points={boundary(yours)}
+							xScale={x}
+							yScale={yS}
+							color="var(--series-3)"
+							dashed={mode === 'model'}
+							width={2.5}
 						/>
+						{#if showingModel && modelNow}
+							<Line
+								points={boundary(modelNow)}
+								xScale={x}
+								yScale={yS}
+								color="var(--series-2)"
+								width={2.5}
+							/>
+						{/if}
+						{#each data as d, i (i)}
+							{#if predictLabel(shown, [d.x1, d.x2]) !== d.label}
+								<circle class="wrong" cx={x(d.x1)} cy={yS(d.x2)} r="8.5" />
+							{/if}
+							<circle
+								class="pt"
+								cx={x(d.x1)}
+								cy={yS(d.x2)}
+								r="4.5"
+								fill={d.label === 1 ? 'var(--series-2)' : 'var(--series-1)'}
+							/>
+						{/each}
+						{#if mode === 'manual'}
+							{#if arrow}
+								<path class="arrow" d={arrowPath(arrow, x, yS)} />
+							{/if}
+							<DraggablePoints
+								bind:points={() => handles, setHandles}
+								xScale={x}
+								yScale={yS}
+								{innerWidth}
+								{innerHeight}
+								stepX={0.05}
+								stepY={0.05}
+								radius={8}
+								color="var(--series-3)"
+								describe={(p) => fill(L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
+							/>
+						{/if}
 					{/snippet}
 				</Chart>
-				<p class="note">{L.loss}</p>
-			{/if}
+				{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+				<Legend items={legendItems} />
+			</div>
+
+			<div class="readout">
+				<Scoreboard
+					metric={L.logLoss}
+					yoursLabel={showingModel ? t(lang, 'fit.current') : undefined}
+					yoursColor={showingModel ? 'var(--series-2)' : undefined}
+					yours={shownLoss}
+					best={bestLoss}
+					format={fmtLoss}
+				/>
+				<Scoreboard
+					metric={L.acc}
+					yoursLabel={showingModel ? t(lang, 'fit.current') : undefined}
+					yoursColor={showingModel ? 'var(--series-2)' : undefined}
+					yours={shownAcc}
+					best={bestAcc}
+					format={fmtAcc}
+					higherIsBetter
+				/>
+				<p class="eq tabular">
+					{fill(L.equation, {
+						b: fmt(lang, shown.intercept, 2),
+						w1: sign(shown.weights[0]),
+						w2: sign(shown.weights[1])
+					})}
+				</p>
+				<p class="note">{fill(L.wrong, { n: wrongCount, total: data.length })}</p>
+				<p class="note">{L.shading}</p>
+				{#if mode === 'model' && path.length}
+					<Chart
+						label={L.lossChart}
+						height={150}
+						margin={{ top: 8, right: 8, bottom: 30, left: 52 }}
+					>
+						{#snippet children({ innerWidth, innerHeight })}
+							{@const top = Math.min(Math.max(...losses), bestLoss * 4)}
+							{@const sx = scaleLinear()
+								.domain([0, path.length - 1])
+								.range([0, innerWidth])}
+							{@const sy = scaleLinear()
+								.domain([bestLoss * 0.9, top])
+								.range([innerHeight, 0])
+								.clamp(true)}
+							<AxisY scale={sy} {innerWidth} ticks={3} format={fmtLoss} />
+							<AxisX scale={sx} {innerHeight} ticks={4} label={L.stepAxis} />
+							<Line
+								points={losses.slice(0, stepper.index + 1).map((v, i) => ({ x: i, y: v }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--series-2)"
+							/>
+						{/snippet}
+					</Chart>
+					<p class="note">{L.loss}</p>
+				{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		leaves: data,
-		w1: yours.weights[0],
-		w2: yours.weights[1],
-		intercept: yours.intercept
-	})}
+	code={example === 'three'
+		? threeCode
+		: python({
+				leaves: data,
+				w1: yours.weights[0],
+				w2: yours.weights[1],
+				intercept: yours.intercept
+			})}
 />
 
 <style>
@@ -409,9 +454,18 @@
 		display: grid;
 		gap: 1rem;
 	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
 	.controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.75rem 1.5rem;
 		align-items: end;
 	}

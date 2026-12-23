@@ -159,6 +159,27 @@ for C in [None, 1.0, 0.05]:
     )
 fixtures["logistic"] = logistic
 
+# Multinomial (softmax) logistic regression on the three classes (no random draws: X3 is reused)
+softmax_fx = {"X": X3.tolist(), "y": y3.tolist(), "fits": []}
+manual3 = {"weights": [[-1.0, -1.0], [1.0, -1.0], [0.0, 1.5]], "intercepts": [5.0, -1.0, -4.0]}
+z3 = np.array(manual3["intercepts"]) + X3 @ np.array(manual3["weights"]).T
+p3 = np.exp(z3 - z3.max(1, keepdims=True))
+softmax_fx["manual"] = manual3
+softmax_fx["manualLogLoss"] = float(log_loss(y3, p3 / p3.sum(1, keepdims=True)))
+for C in [None, 1.0, 0.05]:
+    kw = {"alpha": 0.0 if C is None else 1 / C}
+    m = LogisticRegression(**kw, tol=1e-12, max_iter=100_000).fit(X3, y3)
+    softmax_fx["fits"].append(
+        {
+            "C": "Infinity" if C is None else C,
+            "weights": m.coef_.tolist(),
+            "intercepts": m.intercept_.tolist(),
+            "proba": m.predict_proba(X3).tolist(),
+            "logLoss": float(log_loss(y3, m.predict_proba(X3))),
+        }
+    )
+fixtures["softmax"] = softmax_fx
+
 # k-nearest neighbours
 queries = np.round(crng.uniform(0, 6, (12, 2)), 2)
 knn = {"X": X3.tolist(), "y": y3.tolist(), "queries": queries.tolist(), "fits": []}
