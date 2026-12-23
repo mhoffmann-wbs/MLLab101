@@ -131,7 +131,7 @@ Each phase ends with a deployable state.
 - [x] Module _Decision tree, you ask the questions_ (with `TreeDiagram`, now in `lib/viz`)
 - [ ] Module _Random forest & boosting_
 - [ ] Module _Support vector machine_
-- [ ] Module _Naive Bayes_
+- [x] Module _Naive Bayes_
 - At C ≥ 30, libsvm stops short of the optimum on the fixture data, so the SVM fixtures stop at C = 10 and the tests also require the TS objective to be at least as low as sklearn's.
 
 ### Phase 4 – Model evaluation
