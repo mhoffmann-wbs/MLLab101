@@ -125,6 +125,15 @@ Each phase ends with a deployable state.
 
 ### Phase 3 – Classification
 
+- [x] Engine: `metrics.ts`, `logistic.ts` (Newton fit, gradient-descent path), `knn.ts`, `tree.ts` (CART, gini/entropy/squared error, hand-built trees, 2-D geometry), `ensemble.ts` (random forest, gradient boosting with hand-chosen stumps), `svm.ts` (libsvm-style SMO, linear and RBF kernels; reused in Phase 4), `naiveBayes.ts` (multinomial, Gaussian); tested against scikit-learn
+- [ ] Module _Logistic regression_
+- [ ] Module _K-nearest neighbours_
+- [ ] Module _Decision tree, you ask the questions_ (with `TreeDiagram`)
+- [ ] Module _Random forest & boosting_
+- [ ] Module _Support vector machine_
+- [ ] Module _Naive Bayes_
+- At C ≥ 30, libsvm stops short of the optimum on the fixture data, so the SVM fixtures stop at C = 10 and the tests also require the TS objective to be at least as low as sklearn's.
+
 ### Phase 4 – Model evaluation
 
 ### Phase 5 – Unsupervised learning
