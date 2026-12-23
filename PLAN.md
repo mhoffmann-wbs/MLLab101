@@ -163,12 +163,12 @@ Each phase ends with a deployable state.
 - [x] Module _Decomposition_
 - [x] Module _Baselines_
 - [x] Module _Exponential smoothing_
-- [ ] Module _ARIMA_
+- [x] Module _ARIMA_
 - [x] Module _Prophet by hand_
 - [x] Module _Lag features & ML_
 - [x] Module _Time series cross-validation_
 - At h = m, 2m, … statsmodels' Holt-Winters forecast uses the seasonal state from before the last update; the TS engine uses the textbook s_{n+h−m}, so the tests compare those steps with the textbook value.
-- ARIMA is fitted by conditional sum of squares, not exact maximum likelihood: AR-only fits equal `AutoReg`, fits with MA terms are within 0.05 of statsmodels' MLE.
+- ARIMA is fitted by conditional sum of squares, not exact maximum likelihood: AR-only fits equal `AutoReg`, fits with MA terms are within 0.05 of statsmodels' MLE. The fit constrains the MA polynomial to be invertible (Schur–Cohn, roots ≥ 1/0.95 outside the unit circle); without it CSS drifts to θ≈1 and the order search picks overfitted models.
 
 ### Phase 7 – Neural networks (own MLP/autograd engine first, tested against sklearn `MLPClassifier`/hand-computed gradients)
 
