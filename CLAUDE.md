@@ -28,7 +28,8 @@ Content rules:
 Always ship a module with **one** example first. Note further example ideas in the "Additional examples" backlog in
 PLAN.md, and add them later as a switch inside the same module:
 
-- The switch is a `SegmentedControl` labelled "Example"/"Beispiel" at the top of the simulation panel.
+- The switch is a `SegmentedControl` labelled `t(lang, 'fit.example')` at the top of the simulation panel, with the
+  scenario text beside it; switching clears any fit path. `regression/linear-regression` shows the pattern.
 - The original example stays the default (first option).
 - Each example has its own scenario text, defaults and Python snippet variant.
 

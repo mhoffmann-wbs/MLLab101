@@ -65,6 +65,7 @@ export default {
 	'fit.current': 'Algorithm, current step',
 	'fit.gap': 'Gap to the fit',
 	'fit.matched': 'You matched the algorithm!',
+	'fit.example': 'Example',
 	'notFound.title': 'Page not found',
 	'notFound.back': 'Back to the start page'
 };

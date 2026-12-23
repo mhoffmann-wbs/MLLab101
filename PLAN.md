@@ -203,6 +203,15 @@ This chapter comes last because its modules reuse models from the other chapters
 - [x] Glossary (port from StatLab, 127 ML terms), landing page learning paths (7), `related` links for every module (3–4 each)
 - [x] a11y audit at zero in both themes (94 pages), narrow-width pass (no horizontal overflow at 500 px on any module), README screenshots
 
+### Phase 10 – Additional examples (in progress)
+
+Work through the backlog below, one example per commit, as an "Example" switch inside the existing module. Done items
+move here.
+
+- [x] _Linear regression:_ an outlier at the edge of the size range (128 m², 600 €) that can be left out; it pulls the
+      least-squares slope from 12.5 to 10.1 €/m². Sets the shared pattern: `t(lang, 'fit.example')` label, scenario text
+      next to the switch, switching clears the fit; Legend gained a `ring` kind for excluded points
+
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit), and an outlier example where StandardScaler and MinMaxScaler disagree (RobustScaler).
@@ -211,7 +220,7 @@ This chapter comes last because its modules reuse models from the other chapters
 - _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.
 - _Data leakage:_ preprocessing leakage (scaler or feature selection fitted on all rows before the split), and duplicated rows that end up in both train and test folds.
 
-- _Linear regression:_ a second dataset with an outlier (leverage), and a log-target example (prices).
+- _Linear regression:_ a log-target example (prices).
 - _Loss surface:_ show gradient descent on raw vs. standardised parameters. On the raw (slope, intercept) surface the path zig-zags, which makes the case for feature scaling.
 - _Multiple regression:_ a third feature (age of the building) shown as a partial-dependence plot per feature.
 - _Polynomial regression:_ a second curve (e.g. a saturating one) where a low degree underfits, and a version with more training data where high degrees overfit less.

@@ -200,6 +200,26 @@ export const terms: GlossaryTerm[] = [
 		see: ['mse', 'rmse', 'mase']
 	},
 	{
+		id: 'outlier',
+		term: { en: 'Outlier', de: 'Ausreißer' },
+		definition: {
+			en: 'A data point far from the pattern of the others, for example from a data error or an unusual case. Because the MSE squares the errors, one outlier can move a least-squares fit a lot.',
+			de: 'Ein Datenpunkt weit weg vom Muster der übrigen, etwa durch einen Datenfehler oder einen ungewöhnlichen Fall. Weil der MSE die Fehler quadriert, kann ein einziger Ausreißer eine Anpassung nach kleinsten Quadraten stark verschieben.'
+		},
+		modules: ['regression/linear-regression'],
+		see: ['leverage', 'mse', 'mae']
+	},
+	{
+		id: 'leverage',
+		term: { en: 'Leverage', de: 'Hebelwirkung (Leverage)' },
+		definition: {
+			en: 'How strongly a point can pull a regression line towards itself. Points far from the mean of the feature have high leverage: the line tilts towards them instead of shifting as a whole.',
+			de: 'Wie stark ein Punkt eine Regressionsgerade zu sich ziehen kann. Punkte weit weg vom Mittelwert des Features haben hohe Hebelwirkung: Die Gerade kippt zu ihnen hin, statt sich als Ganzes zu verschieben.'
+		},
+		modules: ['regression/linear-regression'],
+		see: ['outlier', 'residual']
+	},
+	{
 		id: 'r-squared',
 		term: { en: 'R² (coefficient of determination)', de: 'R² (Bestimmtheitsmaß)' },
 		definition: {

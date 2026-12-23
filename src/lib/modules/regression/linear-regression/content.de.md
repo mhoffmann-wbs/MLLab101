@@ -25,6 +25,8 @@ Lernrate bestimmt die Schrittweite.
 - Beobachte die Quadrate, während du die Gerade kippst. Warum zählt eine weit entfernte Wohnung mehr als mehrere nahe?
 - Wechsle zu **Algorithmus** und drück den Knopf. Nach wie vielen Schritten bewegt sich die Gerade sichtbar nicht mehr?
 - Stell die Lernrate auf 0,5, dann auf 1,05. Was passiert mit der MSE-Kurve, und warum kommt ein zu großer Schritt nie an?
+- Wechsle das Beispiel zu **Mit Ausreißer** und leg deine Gerade durch die 30 gewöhnlichen Wohnungen, ohne den Ausreißer zu beachten. Warum nennt die Anzeige die Gerade des Algorithmus trotzdem besser?
+- Lass den Ausreißer weg und nimm ihn wieder dazu. Wie weit wandert die angepasste Steigung, und warum zieht eine Wohnung am Rand des Flächenbereichs stärker als eine in der Mitte?
 
 </TryThis>
 
@@ -45,6 +47,11 @@ immer wieder gegen den Gradienten gehen, mit der Lernrate η:
 
 Der Algorithmus hier skaliert die Fläche zuerst auf Mittelwert 0 und Standardabweichung 1, damit eine Lernrate für
 beide Parameter passt. Das ist der erste Hinweis darauf, warum _Feature-Skalierung_ wichtig ist.
+
+Das Quadrieren der Fehler hat einen Preis: Eine Wohnung, die um 1.000 € daneben liegt, zählt so viel wie hundert, die
+um 100 € daneben liegen. Ein Punkt weit außen am Rand des x-Bereichs, wie die 128-m²-Wohnung im zweiten Beispiel, hat
+außerdem _Hebelwirkung_: Die Gerade kann sich um die Mitte der Daten drehen, also kippt sie zu diesem Punkt hin, statt
+sich als Ganzes zu verschieben. Prüf solche Punkte, bevor du einer Steigung traust.
 
 **Fazit:** Ein Modell ist eine Formel mit einstellbaren Zahlen, und Trainieren heißt, diese Zahlen so lange zu drehen,
 bis der Verlust so klein wie möglich ist. Du kannst das nach Augenmaß; der Gradientenabstieg folgt dem Gefälle des

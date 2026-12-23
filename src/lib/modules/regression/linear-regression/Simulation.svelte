@@ -8,7 +8,13 @@
 		predict,
 		type Line as LineParams
 	} from '#lib/ml/linreg.ts';
-	import { apartments, RENT_DOMAIN, SIZE_DOMAIN } from '#lib/data/apartments.ts';
+	import {
+		apartments,
+		apartmentsWithOutlier,
+		OUTLIER,
+		RENT_DOMAIN,
+		SIZE_DOMAIN
+	} from '#lib/data/apartments.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -52,7 +58,19 @@
 			stepAxis: 'step',
 			equation: 'rent ≈ {b} + {m} · size',
 			rmse: 'A typical miss (√MSE) is about {r} €.',
-			restart: 'Start again from your line'
+			restart: 'Start again from your line',
+			exRents: 'Rents',
+			exOutlier: 'With an outlier',
+			scenarioRents: '30 apartments: living area and monthly rent.',
+			scenarioOutlier:
+				'The same 30 apartments plus one more: 128 m² for 600 €, an old contract that was never raised. It sits at the far right edge of the data.',
+			outlier: 'The 128 m² apartment',
+			outlierIn: 'in the data',
+			outlierOut: 'left out',
+			outlierLabel: 'outlier',
+			legOut: 'left out',
+			slopes:
+				'Least-squares slope with the outlier: {a} €/m², without it: {b} €/m². One apartment out of 31 moves it by {d} %.'
 		},
 		de: {
 			slope: 'Steigung (€ pro m²)',
@@ -75,7 +93,19 @@
 			stepAxis: 'Schritt',
 			equation: 'Miete ≈ {b} + {m} · Fläche',
 			rmse: 'Ein typischer Fehler (√MSE) liegt bei etwa {r} €.',
-			restart: 'Neu von deiner Geraden starten'
+			restart: 'Neu von deiner Geraden starten',
+			exRents: 'Mieten',
+			exOutlier: 'Mit Ausreißer',
+			scenarioRents: '30 Wohnungen: Wohnfläche und Monatsmiete.',
+			scenarioOutlier:
+				'Dieselben 30 Wohnungen und eine weitere: 128 m² für 600 €, ein alter Vertrag, dessen Miete nie erhöht wurde. Sie liegt ganz rechts am Rand der Daten.',
+			outlier: 'Die 128-m²-Wohnung',
+			outlierIn: 'in den Daten',
+			outlierOut: 'weggelassen',
+			outlierLabel: 'Ausreißer',
+			legOut: 'weggelassen',
+			slopes:
+				'Steigung der kleinsten Quadrate mit dem Ausreißer: {a} €/m², ohne ihn: {b} €/m². Eine von 31 Wohnungen verschiebt sie um {d} %.'
 		}
 	};
 
@@ -84,11 +114,28 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const data = apartments();
-	const xs = data.map((d) => d.size);
-	const ys = data.map((d) => d.rent);
-	const ols = fitOls(xs, ys);
-	const bestMse = mse(ols, xs, ys);
+	type Example = 'rents' | 'outlier';
+	let example = $state<Example>('rents');
+	let outlierIn = $state<'in' | 'out'>('in');
+	const clean = apartments();
+	const withOutlier = apartmentsWithOutlier();
+	/** Points drawn in the chart (the outlier stays visible, as a ring, when left out). */
+	const data = $derived(example === 'outlier' ? withOutlier : clean);
+	/** Points the lines are scored and fitted on. */
+	const used = $derived(example === 'outlier' && outlierIn === 'in' ? withOutlier : clean);
+	const xs = $derived(used.map((d) => d.size));
+	const ys = $derived(used.map((d) => d.rent));
+	const ols = $derived(fitOls(xs, ys));
+	const bestMse = $derived(mse(ols, xs, ys));
+	const slopeClean = fitOls(
+		clean.map((d) => d.size),
+		clean.map((d) => d.rent)
+	).slope;
+	const slopeOutlier = fitOls(
+		withOutlier.map((d) => d.size),
+		withOutlier.map((d) => d.rent)
+	).slope;
+	const isOutlier = (d: { size: number; rent: number }) => example === 'outlier' && d === OUTLIER;
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let slope = $state(START.slope);
@@ -121,17 +168,33 @@
 
 	$effect(() => () => stepper.pause());
 
+	function clearFit() {
+		stepper.pause();
+		path = [];
+		stepper.load(0, { play: false });
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		outlierIn = 'in';
+		clearFit();
+	}
+	function setOutlierIn(next: 'in' | 'out') {
+		if (next === outlierIn) return;
+		outlierIn = next;
+		clearFit();
+	}
+
 	function runFit() {
 		path = gradientDescent(xs, ys, yours, { learningRate, steps: STEPS });
 		stepper.load(path.length);
 	}
 
 	function reset() {
-		stepper.pause();
+		clearFit();
 		slope = START.slope;
 		intercept = START.intercept;
-		path = [];
-		stepper.load(0, { play: false });
+		outlierIn = 'in';
 		learningRate = 0.1;
 	}
 
@@ -161,6 +224,14 @@
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.75, 300), 440)));
 
+	const exampleOptions = $derived([
+		{ value: 'rents' as const, label: L.exRents },
+		{ value: 'outlier' as const, label: L.exOutlier }
+	]);
+	const outlierOptions = $derived([
+		{ value: 'in' as const, label: L.outlierIn },
+		{ value: 'out' as const, label: L.outlierOut }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -171,6 +242,9 @@
 	]);
 	const legendItems = $derived([
 		{ label: L.legData, color: 'var(--series-1)', kind: 'dot' as const },
+		...(example === 'outlier' && outlierIn === 'out'
+			? [{ label: L.legOut, color: 'var(--ink-2)', kind: 'ring' as const }]
+			: []),
 		{ label: L.legYours, color: 'var(--series-3)', dashed: mode === 'model' },
 		...(modelLine ? [{ label: L.legModel, color: 'var(--series-2)' }] : []),
 		...(showSquares
@@ -189,6 +263,29 @@
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">
+			{example === 'outlier' ? L.scenarioOutlier : L.scenarioRents}
+		</p>
+	</div>
+	{#if example === 'outlier'}
+		<div class="field">
+			<span class="label">{L.outlier}</span>
+			<SegmentedControl
+				label={L.outlier}
+				options={outlierOptions}
+				bind:value={() => outlierIn, setOutlierIn}
+			/>
+		</div>
+	{/if}
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -248,7 +345,7 @@
 					<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtNum} />
 					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
 					{#if showSquares}
-						{#each data as d, i (i)}
+						{#each used as d, i (i)}
 							{@const yh = clamp(predict(shown, d.size), RENT_DOMAIN)}
 							{@const side = Math.abs(y(d.rent) - y(yh))}
 							<rect
@@ -279,7 +376,18 @@
 						/>
 					{/if}
 					{#each data as d, i (i)}
-						<circle class="pt" cx={x(d.size)} cy={y(d.rent)} r="4.5" />
+						<circle
+							class="pt"
+							class:out={isOutlier(d) && outlierIn === 'out'}
+							cx={x(d.size)}
+							cy={y(d.rent)}
+							r="4.5"
+						/>
+						{#if isOutlier(d)}
+							<text class="tag" x={x(d.size) - 10} y={y(d.rent) + 4} text-anchor="end"
+								>{L.outlierLabel}</text
+							>
+						{/if}
 					{/each}
 					{#if mode === 'manual'}
 						<DraggablePoints
@@ -312,6 +420,15 @@
 			<p class="eq tabular">
 				{fill(L.equation, { b: fmt(lang, shown.intercept, 0), m: fmt(lang, shown.slope, 2) })}
 			</p>
+			{#if example === 'outlier'}
+				<p class="note">
+					{fill(L.slopes, {
+						a: fmt(lang, slopeOutlier, 1),
+						b: fmt(lang, slopeClean, 1),
+						d: fmt(lang, (100 * (slopeClean - slopeOutlier)) / slopeClean, 0)
+					})}
+				</p>
+			{/if}
 			<p class="note">
 				{fill(L.rmse, {
 					r: fmtMse(Math.sqrt(mode === 'model' && modelMse !== null ? modelMse : yourMse))
@@ -346,7 +463,15 @@
 	</div>
 </div>
 
-<PythonPanel code={python({ sizes: xs, rents: ys, slope, intercept })} />
+<PythonPanel
+	code={python({
+		sizes: clean.map((d) => d.size),
+		rents: clean.map((d) => d.rent),
+		slope,
+		intercept,
+		outlier: example === 'outlier' ? { ...OUTLIER, included: outlierIn === 'in' } : undefined
+	})}
+/>
 
 <style>
 	.sim {
@@ -354,9 +479,18 @@
 		display: grid;
 		gap: 1rem;
 	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
 	.controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.75rem 1.5rem;
 		align-items: end;
 	}
@@ -392,6 +526,15 @@
 		fill: var(--series-1);
 		stroke: var(--surface);
 		stroke-width: 1;
+	}
+	.pt.out {
+		fill: none;
+		stroke: var(--ink-2);
+		stroke-width: 1.5;
+	}
+	.tag {
+		font-size: 0.75rem;
+		fill: var(--ink-2);
 	}
 	.square {
 		fill: color-mix(in srgb, var(--series-3) 12%, transparent);

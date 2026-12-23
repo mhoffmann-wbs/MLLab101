@@ -22,6 +22,17 @@ export function apartments(seed = 7, n = 30): Apartment[] {
 	});
 }
 
+/**
+ * The same apartments plus one far-off case at the edge of the size range: 128 m² for 600 €
+ * (an old contract that was never raised). It sits at the largest size, so it has high leverage
+ * and pulls the least-squares slope from about 12.5 down to about 10.1 €/m².
+ */
+export const OUTLIER: Apartment = { size: 128, rent: 600 };
+
+export function apartmentsWithOutlier(seed = 7, n = 30): Apartment[] {
+	return [...apartments(seed, n), OUTLIER];
+}
+
 /** An apartment with a second feature: distance to the city centre in km. */
 export interface ApartmentWithDistance extends Apartment {
 	distance: number;

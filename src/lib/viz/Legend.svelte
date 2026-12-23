@@ -4,8 +4,8 @@
 		color: string;
 		/** Dashed line sample (for reference lines). */
 		dashed?: boolean;
-		/** 'line' (default) for lines/curves, 'swatch' for filled areas and bars, 'dot' for point marks. */
-		kind?: 'line' | 'swatch' | 'dot';
+		/** 'line' (default) for lines/curves, 'swatch' for filled areas and bars, 'dot' for point marks, 'ring' for hollow (e.g. excluded) points. */
+		kind?: 'line' | 'swatch' | 'dot' | 'ring';
 		/** Fill opacity for swatches, to match a translucent area in the chart. */
 		opacity?: number;
 	}
@@ -31,6 +31,8 @@
 					/>
 				{:else if item.kind === 'dot'}
 					<circle cx="9" cy="6" r="4" fill={item.color} />
+				{:else if item.kind === 'ring'}
+					<circle cx="9" cy="6" r="4" fill="none" stroke={item.color} stroke-width="1.5" />
 				{:else}
 					<line
 						x1="0"

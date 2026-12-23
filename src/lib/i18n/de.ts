@@ -61,6 +61,7 @@ export default {
 	'fit.current': 'Algorithmus, aktueller Schritt',
 	'fit.gap': 'Abstand zur Anpassung',
 	'fit.matched': 'Du bist so gut wie der Algorithmus!',
+	'fit.example': 'Beispiel',
 	'controls.prev': 'Vorheriger Schritt',
 	'controls.next': 'Nächster Schritt',
 	'controls.toStart': 'Zurück zum Anfang',

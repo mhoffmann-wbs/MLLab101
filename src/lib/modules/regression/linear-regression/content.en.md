@@ -24,6 +24,8 @@ direction the MSE falls fastest and takes a small step that way, again and again
 - Watch the squares while you tilt the line. Why does one far-away apartment matter more than several near ones?
 - Switch to **Algorithm** and press the button. How many steps does it take until the line stops visibly moving?
 - Set the learning rate to 0.5, then to 1.05. What happens to the MSE curve, and why does a too large step never arrive?
+- Switch the example to **With an outlier** and fit your line to the 30 ordinary apartments, ignoring the outlier. Why does the scoreboard still call the algorithm's line better?
+- Leave the outlier out and back in again. How far does the fitted slope move, and why does an apartment at the edge of the size range pull harder than one in the middle?
 
 </TryThis>
 
@@ -44,6 +46,11 @@ against the gradient, with learning rate η:
 
 The algorithm here first rescales the size to mean 0 and standard deviation 1, so one learning rate fits both
 parameters. That is the first hint of why _feature scaling_ matters.
+
+Squaring the errors has a price: one apartment that misses by 1,000 € counts as much as a hundred that miss by 100 €.
+A point far out at the edge of the x range, like the 128 m² apartment in the second example, also has _leverage_: the
+line can tilt around the middle of the data, so it bends towards that point instead of shifting as a whole. Check such
+points before you trust a slope.
 
 **Takeaway:** a model is a formula with adjustable numbers, and training means turning those numbers until the loss is
 as small as possible. You can do it by eye; gradient descent does it by following the slope of the loss, one step at a time.
