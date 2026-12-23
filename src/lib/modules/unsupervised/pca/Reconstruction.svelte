@@ -31,7 +31,8 @@
 			cumAxis: 'number of components k',
 			cumLabel: 'Cumulative share of variance kept',
 			digit: 'Digit {d}, {what}',
-			comp: 'Component {i}'
+			comp: 'Component {i}',
+			pythonLabel: 'Python code: digit reconstruction'
 		},
 		de: {
 			k: 'Anzahl der Komponenten k',
@@ -47,7 +48,8 @@
 			cumAxis: 'Anzahl der Komponenten k',
 			cumLabel: 'Kumulierter Anteil der erhaltenen Varianz',
 			digit: 'Ziffer {d}, {what}',
-			comp: 'Komponente {i}'
+			comp: 'Komponente {i}',
+			pythonLabel: 'Python-Code: Ziffern rekonstruieren'
 		}
 	};
 	const lang = $derived(currentLang());
@@ -198,7 +200,7 @@
 	{/if}
 </div>
 
-<PythonPanel code={pythonDigits({ k })} />
+<PythonPanel code={pythonDigits({ k })} label={L.pythonLabel} />
 
 <style>
 	.sim {

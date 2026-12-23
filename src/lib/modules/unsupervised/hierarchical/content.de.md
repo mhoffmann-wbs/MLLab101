@@ -40,7 +40,11 @@ ihm die Cluster verändern.
 
 Für zwei Punktgruppen A und B, mit d(a, b) als Abstand zweier Punkte, sind die drei einfachsten Regeln:
 
-<Formula tex={String.raw`d_{\text{single}}(A,B)=\min_{a\in A,\,b\in B} d(a,b),\quad d_{\text{complete}}(A,B)=\max_{a\in A,\,b\in B} d(a,b),\quad d_{\text{average}}(A,B)=\frac{1}{|A|\,|B|}\sum_{a\in A}\sum_{b\in B} d(a,b)`} />
+<Formula tex={String.raw`d_{\text{single}}(A,B)=\min_{a\in A,\,b\in B} d(a,b)`} />
+
+<Formula tex={String.raw`d_{\text{complete}}(A,B)=\max_{a\in A,\,b\in B} d(a,b)`} />
+
+<Formula tex={String.raw`d_{\text{average}}(A,B)=\frac{1}{|A|\,|B|}\sum_{a\in A}\sum_{b\in B} d(a,b)`} />
 
 Das Ward-Linkage verschmilzt die beiden Gruppen, deren Vereinigung die gesamte Quadratsumme innerhalb der Cluster (den
 quadrierten Abstand jedes Punkts zum Zentrum seiner Gruppe) am wenigsten erhöht:

@@ -143,7 +143,7 @@ Each phase ends with a deployable state.
 - [x] Module _Bias–variance_ (degrees 0–7: at 8–9, fits on 15 cars explode at the edges)
 - [x] Module _Hyperparameter search_
 
-### Phase 5 – Unsupervised learning
+### Phase 5 – Unsupervised learning ✅ (2026-12-23)
 
 - [x] Engine: `kmeans.ts` (Lloyd path, greedy k-means++, restarts, elbow, silhouette), `dbscan.ts` (core/border/noise, expansion events, k-distances), `hierarchical.ts` (single/complete/average/Ward linkage, cuts, dendrogram layout incl. partial merges), `gmm.ts` (full-covariance EM, ellipse ↔ covariance), `pca.ts` (Jacobi eigen-decomposition, transform, reconstruction); tested against scikit-learn/scipy
 - [x] Viz: `Dendrogram` (scipy leaf order, colours below a draggable cut), in `/dev/viz`
@@ -153,6 +153,7 @@ Each phase ends with a deployable state.
 - [x] Module _Hierarchical clustering_
 - [x] Module _Gaussian mixtures_
 - [x] Module _PCA_
+- [x] a11y audit at zero in both themes (PythonPanel got an optional `label` for pages with two panels)
 - K-Means beyond k = 4 on the fixture data has several local optima (sklearn's 20 restarts are not optimal either), so the elbow test matches exactly only up to k = 4.
 
 ### Phase 6 – Time series
@@ -187,6 +188,12 @@ This chapter comes last because its modules reuse models from the other chapters
 - _Cross-validation:_ choosing the degree by CV (CV error over degree), and grouped or time-ordered data where random folds leak.
 - _Bias–variance:_ a truth that is not a polynomial (e.g. a saturating curve), so bias never reaches zero.
 - _Hyperparameter search:_ random search with the same budget, and nested CV for an honest score of the search itself.
+
+- _K-Means:_ elongated or unequal-size clusters where k-means' round, equal-variance assumption fails (bridge to Gaussian mixtures); unscaled features.
+- _DBSCAN:_ clusters of different density, where no single ε fits all (motivates HDBSCAN/OPTICS).
+- _Hierarchical clustering:_ more points (e.g. 40) where clicking is replaced by the algorithm only, plus a comparison of the four linkages side by side.
+- _Gaussian mixtures:_ a k control (2–5) with BIC, and a covariance-type switch (spherical, diagonal, full).
+- _PCA:_ two features in different units, where PCA without standardising just picks the feature with the larger numbers.
 
 ## Later ideas (from the playground's wishlist)
 

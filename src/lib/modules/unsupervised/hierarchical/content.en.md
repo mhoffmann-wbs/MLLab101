@@ -37,7 +37,11 @@ Change the linkage and watch the tree, and with it the clusters, change shape.
 
 For two groups of points A and B, with d(a, b) the distance between two points, the three simplest rules are:
 
-<Formula tex={String.raw`d_{\text{single}}(A,B)=\min_{a\in A,\,b\in B} d(a,b),\quad d_{\text{complete}}(A,B)=\max_{a\in A,\,b\in B} d(a,b),\quad d_{\text{average}}(A,B)=\frac{1}{|A|\,|B|}\sum_{a\in A}\sum_{b\in B} d(a,b)`} />
+<Formula tex={String.raw`d_{\text{single}}(A,B)=\min_{a\in A,\,b\in B} d(a,b)`} />
+
+<Formula tex={String.raw`d_{\text{complete}}(A,B)=\max_{a\in A,\,b\in B} d(a,b)`} />
+
+<Formula tex={String.raw`d_{\text{average}}(A,B)=\frac{1}{|A|\,|B|}\sum_{a\in A}\sum_{b\in B} d(a,b)`} />
 
 Ward linkage merges the two groups whose union increases the total within-cluster sum of squares (the squared distance
 of every point to its group's centre) the least:

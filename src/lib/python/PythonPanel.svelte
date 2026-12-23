@@ -6,7 +6,8 @@
 
 	hljs.registerLanguage('python', python);
 
-	let { code }: { code: string } = $props();
+	/** `label` names the code region; give each panel its own when a page has several. */
+	let { code, label = 'Python code' }: { code: string; label?: string } = $props();
 	const lang = $derived(currentLang());
 	const html = $derived(hljs.highlight(code, { language: 'python' }).value);
 	let copied = $state(false);
@@ -65,8 +66,7 @@
 		<!-- Scrollable code must be keyboard-reachable (WCAG 2.1.1), hence the tabindex. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-		<pre tabindex="0" role="region" aria-label="Python code"><code class="hljs">{@html html}</code
-			></pre>
+		<pre tabindex="0" role="region" aria-label={label}><code class="hljs">{@html html}</code></pre>
 		{#if run.kind !== 'idle'}
 			<div class="output" aria-live="polite">
 				<h4>{t(lang, 'python.output')}</h4>
