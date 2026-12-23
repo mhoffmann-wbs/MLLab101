@@ -171,7 +171,7 @@ Each phase ends with a deployable state.
 - At h = m, 2m, … statsmodels' Holt-Winters forecast uses the seasonal state from before the last update; the TS engine uses the textbook s_{n+h−m}, so the tests compare those steps with the textbook value.
 - ARIMA is fitted by conditional sum of squares, not exact maximum likelihood: AR-only fits equal `AutoReg`, fits with MA terms are within 0.05 of statsmodels' MLE. The fit constrains the MA polynomial to be invertible (Schur–Cohn, roots ≥ 1/0.95 outside the unit circle); without it CSS drifts to θ≈1 and the order search picks overfitted models.
 
-### Phase 7 – Neural networks (own MLP/autograd engine first, tested against sklearn `MLPClassifier`/hand-computed gradients)
+### Phase 7 – Neural networks ✅ (2026-12-23)
 
 - [x] Engine: `nn.ts` (MLP with sklearn's weight layout, loss, backprop, Glorot init, full-batch/minibatch training path), `optimizers.ts` (SGD, momentum, Nesterov, Adam with sklearn's update rules), `perceptron.ts` (Rosenblatt rule = sklearn `Perceptron(shuffle=False)`), `conv.ts` (cross-correlation valid/same, ReLU, max pooling), `surfaces.ts` (ravine, banana); trajectories match sklearn to 1e-9 (fixed initial weights injected via `_init_coef`), gradients checked by finite differences
 - [x] Datasets (`neural.ts`): `citrus` (limes vs lemons, separable), `stairwell` (XOR light switches); digits subset already bundled
@@ -181,6 +181,7 @@ Each phase ends with a deployable state.
 - [x] Module _An MLP on digits_
 - [x] Module _Convolution by hand_
 - [x] Module _Optimisers_
+- [x] `related` links between the neural-network modules; a11y audit at zero in both themes (perceptron's panel title is no longer an `h4`)
 - Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.
 - On the tilted ravine Adam helps little (its per-coordinate steps don't align with the valley); momentum wins by orders of magnitude. Worth saying in the optimiser module.
 
@@ -226,6 +227,13 @@ This chapter comes last because its modules reuse models from the other chapters
 - _Prophet by hand:_ automatic changepoints with an L1 penalty (Prophet's own approach), and prediction intervals from trend uncertainty.
 - _Lag features & ML:_ direct multi-step forecasting (one model per horizon) against the recursive forecast; gradient boosting instead of a single tree.
 - _Time series cross-validation:_ a gap between training and test fold (for features that look several days back).
+
+- _The perceptron:_ unscaled vs standardised features (the first updates throw the line off the plot), and the averaged perceptron.
+- _Activations & XOR:_ a circle-in-a-square dataset that needs three or more hidden units; a slider for the number of hidden units.
+- _Backpropagation:_ a 2-2-2 softmax output, and a deeper chain (2-2-2-1) that shows vanishing gradients with sigmoids vs ReLU.
+- _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy or shifted test digits.
+- _Convolution:_ two channels / two kernels stacked (a second layer on the pooled maps); stride 2 instead of pooling.
+- _Optimisers:_ a surface with a saddle point and one with two minima; RMSprop; noisy (stochastic) gradients.
 
 ## Later ideas (from the playground's wishlist)
 

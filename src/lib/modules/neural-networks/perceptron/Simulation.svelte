@@ -559,7 +559,7 @@
 
 	<div class="lower">
 		<div class="neuronbox">
-			<h4>{L.neuron}</h4>
+			<p class="box-title">{L.neuron}</p>
 			{@render neuron()}
 			<p class="note tabular">
 				{#if sample}
@@ -725,9 +725,10 @@
 		gap: 1rem 1.5rem;
 		align-items: start;
 	}
-	.neuronbox h4 {
+	.neuronbox .box-title {
 		margin: 0 0 0.25rem;
 		font-size: 0.95rem;
+		font-weight: 600;
 	}
 	.neuron {
 		width: 100%;

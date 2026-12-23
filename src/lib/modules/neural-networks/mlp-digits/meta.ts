@@ -6,5 +6,10 @@ export default {
 	summary: {
 		en: 'Handwritten digits as 64 numbers: choose how a one-hidden-layer network trains, watch it learn live, look at what its hidden units see, and draw a digit to test it.',
 		de: 'Handgeschriebene Ziffern als 64 Zahlen: Wähl, wie ein Netz mit einer versteckten Schicht trainiert, sieh ihm live beim Lernen zu, schau, worauf seine versteckten Neuronen achten, und zeichne eine Ziffer zum Testen.'
-	}
+	},
+	related: [
+		'neural-networks/backpropagation',
+		'neural-networks/convolution',
+		'evaluation/bias-variance'
+	]
 } satisfies ModuleMetaInput;
