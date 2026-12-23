@@ -179,7 +179,7 @@ Each phase ends with a deployable state.
 - [x] Module _Activations & XOR_ (+ shared `NetworkDiagram` viz)
 - [ ] Module _Backpropagation step by step_
 - [ ] Module _An MLP on digits_
-- [ ] Module _Convolution by hand_
+- [x] Module _Convolution by hand_
 - [x] Module _Optimisers_
 - Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.
 - On the tilted ravine Adam helps little (its per-coordinate steps don't align with the valley); momentum wins by orders of magnitude. Worth saying in the optimiser module.

@@ -1,0 +1,94 @@
+import type { Grid } from '#lib/ml/conv.ts';
+
+export interface Params {
+	/** The six digits as 64 raw pixel values (0–16) each. */
+	digits: number[][];
+	which: number;
+	shift: number;
+	padding: 'valid' | 'same';
+	kernel: Grid;
+	/** The hidden kernel that made the target maps. */
+	mystery: Grid;
+	learningRate: number;
+	steps: number;
+}
+
+const num = (v: number) => String(Number(v.toFixed(4)));
+const rows = (g: Grid) => `[${g.map((r) => `[${r.map(num).join(', ')}]`).join(', ')}]`;
+
+export const python = ({
+	digits,
+	which,
+	shift,
+	padding,
+	kernel,
+	mystery,
+	learningRate,
+	steps
+}: Params) => `import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import correlate2d
+
+# Six handwritten digits as 8x8 grey values (0-16), scaled to 0-1
+digits = np.array([
+${digits.map((d) => `    [${d.join(', ')}],`).join('\n')}
+]).reshape(6, 8, 8) / 16
+
+which, shift, padding = ${which}, ${shift}, "${padding}"
+img = digits[which]
+if shift:  # move the digit to the right; the left fills with zeros
+    img = np.pad(img, ((0, 0), (shift, 0)))[:, :8]
+
+# Your kernel
+kernel = np.array(${rows(kernel)}, dtype=float)
+
+# Slide it over the image: at each position 9 products, added up
+# (correlate2d does not flip the kernel, exactly like a CNN layer)
+feature = correlate2d(img, kernel, mode=padding)
+relu = np.maximum(feature, 0)
+h, w = relu.shape
+pooled = relu[: h // 2 * 2, : w // 2 * 2].reshape(h // 2, 2, w // 2, 2).max(axis=(1, 3))
+print("feature map:\\n", feature.round(2))
+print("after ReLU:\\n", relu.round(2))
+print("after 2x2 max pooling:\\n", pooled.round(2))
+
+fig, axes = plt.subplots(1, 4, figsize=(10, 2.8))
+for ax, (name, m, cmap) in zip(axes, [
+    ("image", img, "gray_r"), ("feature map", feature, "RdBu_r"),
+    ("ReLU", relu, "RdBu_r"), ("max pooling", pooled, "RdBu_r"),
+]):
+    lim = None if cmap == "gray_r" else max(abs(feature).max(), 1e-9)
+    ax.imshow(m, cmap=cmap, vmin=None if lim is None else -lim, vmax=lim)
+    ax.set_title(name)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+
+# The task: a hidden kernel made the target maps (valid padding) from all six digits
+mystery = np.array(${rows(mystery)}, dtype=float)
+targets = np.array([correlate2d(d, mystery, mode="valid") for d in digits])
+
+def mse(k):
+    return np.mean([(correlate2d(d, k, mode="valid") - t) ** 2 for d, t in zip(digits, targets)])
+
+print("your kernel: MSE =", round(mse(kernel), 4))
+
+# The exact answer: least squares on all 3x3 windows (linear regression with 9 inputs)
+A = np.vstack([
+    np.array([d[r:r + 3, c:c + 3].ravel() for r in range(6) for c in range(6)]) for d in digits
+])
+best, *_ = np.linalg.lstsq(A, targets.ravel(), rcond=None)
+print("least-squares kernel:\\n", best.reshape(3, 3).round(3))
+print("its MSE =", mse(best.reshape(3, 3)))
+
+# The algorithm: Adam from your kernel (scikit-learn's form, bias correction folded into the step size)
+lr, b1, b2, eps = ${num(learningRate)}, 0.9, 0.999, 1e-8
+w, m, s = kernel.ravel().copy(), np.zeros(9), np.zeros(9)
+for t in range(1, ${steps} + 1):
+    grad = 2 / len(A) * A.T @ (A @ w - targets.ravel())
+    m = b1 * m + (1 - b1) * grad
+    s = b2 * s + (1 - b2) * grad**2
+    w -= lr * np.sqrt(1 - b2**t) / (1 - b1**t) * m / (np.sqrt(s) + eps)
+print("after ${steps} Adam steps: MSE =", mse(w.reshape(3, 3)))
+print(w.reshape(3, 3).round(3))
+`;
