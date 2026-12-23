@@ -405,6 +405,7 @@
 						metric="{L.scoreMetric} ({played.length}/{N_TESTS})"
 						yours={yourHits / played.length}
 						best={algHits / played.length}
+						bestLabel={t(lang, 'fit.model')}
 						higherIsBetter
 						tolerance={0}
 						format={pct}

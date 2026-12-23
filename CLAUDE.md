@@ -115,7 +115,8 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
 - **`src/lib/ui/`**:
   - `Slider`, `NumberInput`, `SegmentedControl`, `Button`, `TryThis`, `Formula` (KaTeX), `ThemeToggle`.
   - `Scoreboard`: "you vs. the algorithm" bars for any metric. `higherIsBetter` is for accuracy-like scores;
-    `yoursLabel`/`yoursColor` relabel the first bar while it shows the algorithm's current step.
+    `yoursLabel`/`yoursColor` relabel the first bar while it shows the algorithm's current step; `bestLabel` renames the
+    second bar (e.g. "Algorithm" when nothing is fitted), and `matchedText=''` hides the "matched" note.
   - `Stepper` (`stepper.svelte.ts`) and `PlayControls`: playback of a fit path for every step-by-step algorithm.
     - Call `stepper.load(path.length)` and render `path[stepper.index]`.
     - Call `pause()` on destroy.

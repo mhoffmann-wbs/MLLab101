@@ -611,6 +611,7 @@
 				yoursLabel={mode === 'manual' ? undefined : t(lang, 'fit.current')}
 				yoursColor={mode === 'manual' ? 'var(--series-3)' : 'var(--series-2)'}
 				best={mode === 'manual' ? refTrain : finalTrain}
+				matchedText={mode === 'manual' ? undefined : ''}
 				format={pct}
 				higherIsBetter
 			/>

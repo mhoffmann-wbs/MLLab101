@@ -11,6 +11,8 @@
 		yoursLabel,
 		yoursColor = 'var(--series-3)',
 		best,
+		bestLabel,
+		matchedText,
 		format,
 		higherIsBetter = false,
 		tolerance = 0.005
@@ -24,6 +26,10 @@
 		yoursColor?: string;
 		/** The fitted model's score; null hides its bar (e.g. before the model was fitted). */
 		best: number | null;
+		/** Label of the second bar; defaults to "Fitted model" (e.g. "Algorithm" for a model without a fit). */
+		bestLabel?: string;
+		/** Note shown when yours matches; defaults to "You matched the algorithm!"; '' hides it. */
+		matchedText?: string;
 		format: (v: number) => string;
 		higherIsBetter?: boolean;
 		/** Relative gap below which yours counts as matching the fit. */
@@ -52,14 +58,18 @@
 	</div>
 	{#if best !== null}
 		<div class="row">
-			<span>{t(lang, 'fit.best')}</span><strong>{format(best)}</strong>
+			<span>{bestLabel ?? t(lang, 'fit.best')}</span><strong>{format(best)}</strong>
 			<div class="bar">
 				<div class="fill best" style:width="{(Math.abs(best) / max) * 100}%"></div>
 			</div>
 		</div>
-		<p class="note" class:good={matched}>
-			{matched ? t(lang, 'fit.matched') : `${t(lang, 'fit.gap')}: ${format(Math.max(0, gap ?? 0))}`}
-		</p>
+		{#if !matched || matchedText !== ''}
+			<p class="note" class:good={matched}>
+				{matched
+					? (matchedText ?? t(lang, 'fit.matched'))
+					: `${t(lang, 'fit.gap')}: ${format(Math.max(0, gap ?? 0))}`}
+			</p>
+		{/if}
 	{/if}
 </div>
 
