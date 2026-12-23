@@ -478,7 +478,7 @@
 
 	<div class="curves">
 		<div>
-			<h4>{L.roc}</h4>
+			<h3>{L.roc}</h3>
 			<Chart
 				label={L.rocChart}
 				height={rocHeight}
@@ -522,7 +522,7 @@
 			</Chart>
 		</div>
 		<div>
-			<h4>{L.curve}</h4>
+			<h3>{L.curve}</h3>
 			<Chart
 				label={L.curveChart}
 				height={rocHeight}
@@ -766,7 +766,7 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 1rem 1.5rem;
 	}
-	h4 {
+	h3 {
 		margin: 0 0 0.25rem;
 		font-size: 0.95rem;
 	}

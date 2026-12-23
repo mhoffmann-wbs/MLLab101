@@ -13,6 +13,7 @@
 		best,
 		bestLabel,
 		matchedText,
+		showGap = true,
 		format,
 		higherIsBetter = false,
 		tolerance = 0.005
@@ -30,6 +31,8 @@
 		bestLabel?: string;
 		/** Note shown when yours matches; defaults to "You matched the algorithm!"; '' hides it. */
 		matchedText?: string;
+		/** false hides the "Gap to the fit" note, e.g. when the metric is itself a distance. */
+		showGap?: boolean;
 		format: (v: number) => string;
 		higherIsBetter?: boolean;
 		/** Relative gap below which yours counts as matching the fit. */
@@ -63,7 +66,7 @@
 				<div class="fill best" style:width="{(Math.abs(best) / max) * 100}%"></div>
 			</div>
 		</div>
-		{#if !matched || matchedText !== ''}
+		{#if matched ? matchedText !== '' : showGap}
 			<p class="note" class:good={matched}>
 				{matched
 					? (matchedText ?? t(lang, 'fit.matched'))

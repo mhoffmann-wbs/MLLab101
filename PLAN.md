@@ -134,12 +134,12 @@ Each phase ends with a deployable state.
 - [x] Module _Naive Bayes_
 - At C ≥ 30, libsvm stops short of the optimum on the fixture data, so the SVM fixtures stop at C = 10 and the tests also require the TS objective to be at least as low as sklearn's.
 
-### Phase 4 – Model evaluation
+### Phase 4 – Model evaluation ✅ (2026-12-23)
 
 - [x] Engine: `evaluation.ts` (threshold counts and metrics, ROC/PR curves, AUC, average precision, threshold sweep, KFold/StratifiedKFold, learning curves, grid search, bias–variance decomposition, expected test MSE against a known truth); tested against scikit-learn
 - [x] Datasets: `inspections` (defect scores, 80 good / 20 defective), `crescents` (moons train/test), `fuelSample` (resamples of the fuel curve)
 - [x] Module _Confusion matrix & threshold_
-- [ ] Module _Train/test split & cross-validation_
+- [x] Module _Train/test split & cross-validation_
 - [x] Module _Bias–variance_ (degrees 0–7: at 8–9, fits on 15 cars explode at the edges)
 - [x] Module _Hyperparameter search_
 
@@ -172,6 +172,11 @@ This chapter comes last because its modules reuse models from the other chapters
 - _Random forest & boosting:_ boosting for regression on a 1-D curve, where residuals are plain vertical bars.
 - _Support vector machine:_ the RBF kernel on the moons (γ and C), as a bridge to the hyperparameter-search module.
 - _Naive Bayes:_ Gaussian naive Bayes on 2-D points, with the per-class bell curves drawn on the axes.
+
+- _Confusion matrix & threshold:_ unequal costs (a missed defect costs ten false alarms) as a fourth goal; the precision–recall curve next to the ROC curve.
+- _Cross-validation:_ choosing the degree by CV (CV error over degree), and grouped or time-ordered data where random folds leak.
+- _Bias–variance:_ a truth that is not a polynomial (e.g. a saturating curve), so bias never reaches zero.
+- _Hyperparameter search:_ random search with the same budget, and nested CV for an honest score of the search itself.
 
 ## Later ideas (from the playground's wishlist)
 

@@ -67,6 +67,7 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `content.en.md` / `content.de.md`: mdsvex pages that import and place `Simulation.svelte`.
     - Write TeX as a JS string, `<Formula tex={String.raw`\hat{y}`} />`, because bare braces are Svelte expressions.
     - A bare `<` or `>` in prose breaks the mdsvex compile; write `&lt;` / `&gt;`.
+    - Put a `<Formula>` on its own line: inline in a paragraph that has other backtick pairs, mdsvex reads it as code.
   - `Simulation.svelte`: owns all parameter state, including the mode switch (`fit.mode`: You / Algorithm).
     - Module-specific UI strings live in a local `{ en: {...}, de: {...} }` object.
     - Shared strings go in `src/lib/i18n/{en,de}.ts`; `de.ts` must have the same keys (`satisfies` enforces it).
@@ -116,7 +117,8 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `Slider`, `NumberInput`, `SegmentedControl`, `Button`, `TryThis`, `Formula` (KaTeX), `ThemeToggle`.
   - `Scoreboard`: "you vs. the algorithm" bars for any metric. `higherIsBetter` is for accuracy-like scores;
     `yoursLabel`/`yoursColor` relabel the first bar while it shows the algorithm's current step; `bestLabel` renames the
-    second bar (e.g. "Algorithm" when nothing is fitted), and `matchedText=''` hides the "matched" note.
+    second bar (e.g. "Algorithm" when nothing is fitted), `matchedText=''` hides the "matched" note,
+    and `showGap={false}` hides the "gap" note (for distance-like metrics).
   - `Stepper` (`stepper.svelte.ts`) and `PlayControls`: playback of a fit path for every step-by-step algorithm.
     - Call `stepper.load(path.length)` and render `path[stepper.index]`.
     - Call `pause()` on destroy.
