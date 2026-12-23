@@ -166,7 +166,7 @@ Each phase ends with a deployable state.
 - [ ] Module _ARIMA_
 - [ ] Module _Prophet by hand_
 - [ ] Module _Lag features & ML_
-- [ ] Module _Time series cross-validation_
+- [x] Module _Time series cross-validation_
 - At h = m, 2m, … statsmodels' Holt-Winters forecast uses the seasonal state from before the last update; the TS engine uses the textbook s_{n+h−m}, so the tests compare those steps with the textbook value.
 - ARIMA is fitted by conditional sum of squares, not exact maximum likelihood: AR-only fits equal `AutoReg`, fits with MA terms are within 0.05 of statsmodels' MLE.
 
