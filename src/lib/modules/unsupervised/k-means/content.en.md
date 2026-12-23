@@ -1,0 +1,58 @@
+<script>
+	import Simulation from './Simulation.svelte';
+	import TryThis from '#lib/ui/TryThis.svelte';
+	import Formula from '#lib/ui/Formula.svelte';
+</script>
+
+A delivery company serves stops all over town and wants to open a few depots. Nobody has told it which stops belong
+together; it has to find the groups itself. That is **clustering**, and **K-Means** is the classic way to do it: pick the
+number of depots k, put them somewhere and let every stop belong to its nearest depot. The best placement is the one
+where the stops are, in total, as close to their depots as possible.
+
+In the **You** mode, drag the depots. Every stop takes the colour of its nearest depot, and the faint lines show the
+distances. **Inertia** is the sum of the squared lengths of those lines. The scoreboard compares yours with the best
+placement found.
+
+<Simulation />
+
+Now switch to **Algorithm**. It starts from _your_ depots and repeats two steps, which together are **Lloyd's algorithm**:
+first every stop is assigned to its nearest depot, then every depot moves to the mean of the stops it just got. Both
+steps can only lower the inertia or keep it, so the algorithm stops when no stop changes its depot any more. The dashed
+trails show where each depot has been.
+
+That does not mean it finds the _best_ placement. It finds the nearest local optimum, and which one that is depends on
+where you started. That is why K-Means is run several times from random starts (k-means++ spreads them out) and the best
+result is kept. Press the second button to see it.
+
+<TryThis>
+
+- With k = 3, put two depots in the southern neighbourhood and one in the middle between the two northern ones, then run the algorithm. Does it end up with one depot per neighbourhood? Compare its inertia with the best fit.
+- Press "Best of 10 random k-means++ starts" a few times and also with a different k. Is the restart result ever worse than the best fit on the scoreboard?
+- Step through slowly and watch the inertia. Why can neither step make it larger?
+- Look at the elbow chart while you change k from 2 to 5. Where does adding a depot stop paying off, and what does the silhouette say there?
+- Set k = 5. Which depots end up sharing one real neighbourhood, and is the result any more useful?
+
+</TryThis>
+
+## The objective and the two steps
+
+K-Means looks for k centres μ₁ … μₖ that minimise the inertia, the within-cluster sum of squares:
+
+<Formula tex={String.raw`J = \sum_{i=1}^{n} \min_{j}\, \lVert x_i - \mu_j \rVert^2`} />
+
+Lloyd's algorithm alternates two steps. With the centres fixed, the best assignment is the nearest centre:
+
+<Formula tex={String.raw`c_i = \arg\min_{j}\, \lVert x_i - \mu_j \rVert^2`} />
+
+With the assignment fixed, the best centre of each cluster C_j is the mean of its points:
+
+<Formula tex={String.raw`\mu_j = \frac{1}{|C_j|} \sum_{i \in C_j} x_i`} />
+
+Each step minimises J over one set of unknowns while the other is held fixed, so J never grows. Because the number of
+possible assignments is finite, the loop ends, though only at a local minimum. Distances are plain Euclidean, so
+K-Means prefers round groups of similar size, and you must choose k yourself: the elbow of the inertia curve and the
+silhouette are two hints, not answers.
+
+**Takeaway:** K-Means alternates "assign each point to its nearest centre" and "move each centre to the mean of its
+points" until nothing changes. It always settles, but not always on the best solution, so run it from several starts
+and keep the lowest inertia.
