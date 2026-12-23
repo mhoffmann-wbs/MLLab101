@@ -185,18 +185,18 @@ Each phase ends with a deployable state.
 - Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.
 - On the tilted ravine Adam helps little (its per-coordinate steps don't align with the valley); momentum wins by orders of magnitude. Worth saying in the optimiser module.
 
-### Phase 8 – Data & features
+### Phase 8 – Data & features ✅ (2026-12-23)
 
 This chapter comes last because its modules reuse models from the other chapters.
 
 - [x] Engine: `features.ts` (min-max scaling, KNN regression + leave-one-out, gradient descent on raw features and its largest stable learning rate, one-hot/ordinal encoding, `PolynomialFeatures` with sklearn's column order and names, CV MSE, greedy forward selection = `SequentialFeatureSelector`); `fitLinear` falls back to sklearn's minimum-norm solution for linearly dependent columns (one-hot without drop, binary w² = w); tested against scikit-learn
 - [x] Datasets (`data/features.ts`): `flats` (size and distance move rent equally), `districtFlats` (four districts, premium in no name order), `bikeHours` (square term + weekend interaction), `listings` (5 real, 1 redundant, 3 noise features), `pastLoans`/`newLoans` (reminders exist only after the loan)
-- [ ] Module _Feature scaling_
-- [ ] Module _Encoding categories_
-- [ ] Module _Polynomial & interaction features_
-- [ ] Module _Feature selection_
-- [ ] Module _Data leakage_
-- [ ] `related` links within the chapter and to the modules it reuses; a11y audit at zero in both themes
+- [x] Module _Feature scaling_
+- [x] Module _Encoding categories_
+- [x] Module _Polynomial & interaction features_
+- [x] Module _Feature selection_
+- [x] Module _Data leakage_
+- [x] `related` links within the chapter and to the modules it reuses; a11y audit at zero in both themes
 
 ### Phase 9 – Polish
 
@@ -204,6 +204,12 @@ This chapter comes last because its modules reuse models from the other chapters
 - [ ] a11y audit at zero in both themes, narrow-width pass, README screenshots
 
 ## Additional examples (backlog)
+
+- _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit), and an outlier example where StandardScaler and MinMaxScaler disagree (RobustScaler).
+- _Encoding categories:_ an ordered category (energy class A–D) where an ordinal code is fine; target encoding for a category with many levels (and its leakage risk).
+- _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
+- _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.
+- _Data leakage:_ preprocessing leakage (scaler or feature selection fitted on all rows before the split), and duplicated rows that end up in both train and test folds.
 
 - _Linear regression:_ a second dataset with an outlier (leverage), and a log-target example (prices).
 - _Loss surface:_ show gradient descent on raw vs. standardised parameters. On the raw (slope, intercept) surface the path zig-zags, which makes the case for feature scaling.
