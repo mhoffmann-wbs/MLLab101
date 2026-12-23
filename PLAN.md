@@ -149,7 +149,7 @@ Each phase ends with a deployable state.
 - [x] Viz: `Dendrogram` (scipy leaf order, colours below a draggable cut), in `/dev/viz`
 - [x] Datasets (`clusters.ts`): `deliveryStops`, `pathFixes`, `villages`, `fishCatch`, `bodySizes`
 - [ ] Module _K-Means_
-- [ ] Module _DBSCAN_
+- [x] Module _DBSCAN_
 - [ ] Module _Hierarchical clustering_
 - [ ] Module _Gaussian mixtures_
 - [ ] Module _PCA_
