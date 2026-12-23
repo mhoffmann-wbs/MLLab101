@@ -137,3 +137,20 @@ export function additiveMse(spec: AdditiveSpec, p: AdditiveParams, y: ArrayLike<
 	for (let d = 0; d < y.length; d++) s += (y[d] - additivePredict(spec, p, d)) ** 2;
 	return s / y.length;
 }
+
+/**
+ * Trend parameters of the piecewise line through `knots` (day index and value, sorted by day,
+ * at least two): the first two set intercept and slope, every inner knot is a changepoint.
+ */
+export function trendFromKnots(knots: { day: number; value: number }[]) {
+	const slopes = knots
+		.slice(1)
+		.map((k, i) => ((k.value - knots[i].value) / (k.day - knots[i].day)) * YEAR);
+	const slope = slopes[0];
+	return {
+		intercept: knots[0].value - (slope * knots[0].day) / YEAR,
+		slope,
+		changepoints: knots.slice(1, -1).map((k) => k.day),
+		deltas: slopes.slice(1).map((s, i) => s - slopes[i])
+	};
+}

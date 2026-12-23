@@ -5,7 +5,8 @@ import {
 	additivePredict,
 	fitAdditive,
 	fromAmplitude,
-	toAmplitude
+	toAmplitude,
+	trendFromKnots
 } from './additive.ts';
 import {
 	arimaForecast,
@@ -175,6 +176,26 @@ describe('additive (Prophet-style) model', () => {
 			ad.intercept + ad.coef.reduce((s, c, j) => s + c * ad.row800[j], 0),
 			1e-9
 		);
+	});
+
+	it('a piecewise line through knots becomes intercept, slope and changepoint deltas', () => {
+		const knots = [
+			{ day: 0, value: 50 },
+			{ day: 400, value: 70 },
+			{ day: 800, value: 120 },
+			{ day: 1095, value: 100 }
+		];
+		const t = trendFromKnots(knots);
+		expect(t.changepoints).toEqual([400, 800]);
+		const p = { ...t, yearly: [], weekly: [], holidays: [] };
+		const s0 = {
+			start: '2023-01-01',
+			changepoints: t.changepoints,
+			yearlyOrder: 0,
+			weeklyOrder: 0,
+			holidays: []
+		};
+		for (const k of knots) expectClose(additivePredict(s0, p, k.day), k.value, 1e-12, 1e-12);
 	});
 
 	it('amplitude and phase convert both ways', () => {
