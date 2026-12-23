@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitAdditive } from '#lib/ml/additive.ts';
-import { arimaSearch } from '#lib/ml/arima.ts';
+import { arimaSearch, isInvertible } from '#lib/ml/arima.ts';
 import { baselineForecast, decompose, difference, mae, pacf, acfBand } from '#lib/ml/timeseries.ts';
 import {
 	BIKE_SEASON,
@@ -32,8 +32,12 @@ describe('time-series datasets', () => {
 		const band = acfBand(w.length);
 		expect(Math.abs(p[2])).toBeGreaterThan(band);
 		p.slice(3).forEach((v) => expect(Math.abs(v)).toBeLessThan(band));
-		const best = arimaSearch(lakeLevel, 1, { criterion: 'bic' })[0].model;
-		expect([best.p, best.q]).toEqual([2, 0]);
+		for (const n of [160, 180]) {
+			const ranked = arimaSearch(lakeLevel.slice(0, n), 1, { criterion: 'bic' });
+			expect([ranked[0].model.p, ranked[0].model.q]).toEqual([2, 0]);
+			// no fit sits on the invertibility boundary (the CSS artefact exact MLE does not have)
+			ranked.forEach((r) => expect(isInvertible(r.model.theta)).toBe(true));
+		}
 	});
 
 	it('zoo visitors: the additive fit finds both changepoints and the holidays', () => {

@@ -14,6 +14,7 @@ import {
 	arimaSigma2,
 	cssObjective,
 	fitArima,
+	isInvertible,
 	type ArimaModel
 } from './arima.ts';
 import { etsForecast, etsRun, fitEts } from './ets.ts';
@@ -144,6 +145,15 @@ describe('autocorrelation and ARIMA', () => {
 		const ranked = arimaSearch(a.y, 1, { pMax: 2, qMax: 1, criterion: 'bic' });
 		expect(ranked).toHaveLength(6);
 		ranked.slice(1).forEach((r, i) => expect(r.bic).toBeGreaterThanOrEqual(ranked[i].bic));
+	});
+
+	it('invertibility: reflection coefficients of the MA polynomial', () => {
+		expect(isInvertible([0.5])).toBe(true);
+		expect(isInvertible([-0.97])).toBe(false);
+		// 1 + 1.2z + 0.5z²: complex roots with |z| = √2, invertible although θ_1 > 1
+		expect(isInvertible([1.2, 0.5])).toBe(true);
+		// 1 + 0.5z − 0.6z²: a root inside the unit circle although both |θ| < 1
+		expect(isInvertible([0.5, -0.6])).toBe(false);
 	});
 
 	it('the d = 2 forecast undoes both differences', () => {

@@ -66,6 +66,20 @@ function fitAr(w: number[], p: number, from = p): number[] {
  * CSS fit. `condition` (default p) sets how many initial values are taken as given; give all
  * models of a comparison the same value, so their sums of squares cover the same points.
  */
+/**
+ * Whether 1 + θ_1 z + … + θ_q z^q has all roots safely outside the unit circle (Schur–Cohn
+ * step-down: every reflection coefficient below `margin` in absolute value).
+ */
+export function isInvertible(theta: number[], margin = 0.95): boolean {
+	let a = theta.slice();
+	for (let m = a.length; m >= 1; m--) {
+		const k = a[m - 1];
+		if (!(Math.abs(k) < margin)) return false;
+		a = a.slice(0, m - 1).map((v, j) => (v - k * a[m - 2 - j]) / (1 - k * k));
+	}
+	return true;
+}
+
 export function fitArima(y: ArrayLike<number>, order: ArimaOrder, condition = order.p): ArimaModel {
 	const w = difference(y, order.d);
 	const [c, ...phi] = fitAr(w, order.p, condition);
@@ -77,10 +91,11 @@ export function fitArima(y: ArrayLike<number>, order: ArimaOrder, condition = or
 		phi: x.slice(1, 1 + order.p),
 		theta: x.slice(1 + order.p)
 	});
-	// Invertible MA terms only: |θ| ≥ 1 makes the residual recursion explode.
+	// Invertible MA terms only, with a margin: near the boundary the CSS (errors started at 0)
+	// rewards a slowly dying MA transient that exact maximum likelihood does not.
 	const objective = (x: number[]) => {
 		const m = unpack(x);
-		if (m.theta.some((t) => Math.abs(t) >= 0.99)) return Infinity;
+		if (!isInvertible(m.theta)) return Infinity;
 		return cssObjective(m, y, condition);
 	};
 	const r = nelderMead(objective, [c, ...phi, ...start.theta], { step: 0.1, maxIter: 5000 });
