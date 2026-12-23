@@ -175,12 +175,12 @@ Each phase ends with a deployable state.
 
 - [x] Engine: `nn.ts` (MLP with sklearn's weight layout, loss, backprop, Glorot init, full-batch/minibatch training path), `optimizers.ts` (SGD, momentum, Nesterov, Adam with sklearn's update rules), `perceptron.ts` (Rosenblatt rule = sklearn `Perceptron(shuffle=False)`), `conv.ts` (cross-correlation valid/same, ReLU, max pooling), `surfaces.ts` (ravine, banana); trajectories match sklearn to 1e-9 (fixed initial weights injected via `_init_coef`), gradients checked by finite differences
 - [x] Datasets (`neural.ts`): `citrus` (limes vs lemons, separable), `stairwell` (XOR light switches); digits subset already bundled
-- [ ] Module _The perceptron_
-- [ ] Module _Activations & XOR_
+- [x] Module _The perceptron_
+- [x] Module _Activations & XOR_ (+ shared `NetworkDiagram` viz)
 - [ ] Module _Backpropagation step by step_
 - [ ] Module _An MLP on digits_
 - [ ] Module _Convolution by hand_
-- [ ] Module _Optimisers_
+- [x] Module _Optimisers_
 - Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.
 - On the tilted ravine Adam helps little (its per-coordinate steps don't align with the valley); momentum wins by orders of magnitude. Worth saying in the optimiser module.
 
