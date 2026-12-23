@@ -152,7 +152,7 @@ Each phase ends with a deployable state.
 - [x] Module _DBSCAN_
 - [x] Module _Hierarchical clustering_
 - [ ] Module _Gaussian mixtures_
-- [ ] Module _PCA_
+- [x] Module _PCA_
 - K-Means beyond k = 4 on the fixture data has several local optima (sklearn's 20 restarts are not optimal either), so the elbow test matches exactly only up to k = 4.
 
 ### Phase 6 – Time series

@@ -1,0 +1,534 @@
+<script lang="ts">
+	import { scaleLinear } from 'd3';
+	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
+	import { fitPca, projectedVariance } from '#lib/ml/pca.ts';
+	import { bodySizes, BODY_BOUNDS } from '#lib/data/clusters.ts';
+	import Chart from '#lib/viz/Chart.svelte';
+	import AxisX from '#lib/viz/AxisX.svelte';
+	import AxisY from '#lib/viz/AxisY.svelte';
+	import Line from '#lib/viz/Line.svelte';
+	import DraggablePoints, { type Point } from '#lib/viz/DraggablePoints.svelte';
+	import Legend from '#lib/viz/Legend.svelte';
+	import Slider from '#lib/ui/Slider.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import Scoreboard from '#lib/ui/Scoreboard.svelte';
+	import PlayControls from '#lib/ui/PlayControls.svelte';
+	import { Stepper } from '#lib/ui/stepper.svelte.ts';
+	import PythonPanel from '#lib/python/PythonPanel.svelte';
+	import { python } from './python.ts';
+
+	const START_ANGLE = 120;
+	/** Distance of the drag handle from the mean, in cm. */
+	const HANDLE_R = 22;
+	const SPAN = BODY_BOUNDS[0][1] - BODY_BOUNDS[0][0];
+	const SWEEP_STEPS = 90;
+
+	const text = {
+		en: {
+			angle: 'Angle of your axis (°)',
+			angleShort: 'Angle',
+			hint: 'Drag the round handle to rotate your axis, or use the slider. The dashed lines show where each person lands on it.',
+			xAxis: 'Height (cm)',
+			yAxis: 'Arm span (cm)',
+			chart:
+				'Scatter plot of height against arm span for 40 people with equal scaling on both axes, your axis through the mean, perpendicular lines to the projections and, after fitting, the two principal components.',
+			handle: 'Handle of your axis, angle {a} degrees',
+			legData: 'people',
+			legProj: 'projections',
+			legYours: 'your axis',
+			legSweep: 'sweeping axis',
+			legPcs: 'PC1 and PC2',
+			metric: 'Variance kept',
+			varAlong: 'Variance along the axis',
+			total: 'Total variance',
+			share: 'Share of the total',
+			curveChart:
+				'Line chart of the variance along an axis for every angle from 0 to 180 degrees, with your angle and the current sweep position marked.',
+			curveAxis: 'axis angle',
+			curveLabel: 'Variance along the axis by angle',
+			curveNote:
+				'The curve is a sinusoid: it peaks at PC1 and bottoms out at PC2, exactly 90° further.',
+			legCurve: 'variance along the axis',
+			legMax: 'maximum (PC1)',
+			legMin: 'minimum (PC2)',
+			restart: 'Sweep again',
+			pc1: 'PC1 points at {a}° and keeps {s} % of the variance.',
+			pc2: 'PC2 is at right angles and keeps the remaining {s} %.'
+		},
+		de: {
+			angle: 'Winkel deiner Achse (°)',
+			angleShort: 'Winkel',
+			hint: 'Zieh den runden Griff, um deine Achse zu drehen, oder nutze den Regler. Die gestrichelten Linien zeigen, wo jede Person auf ihr landet.',
+			xAxis: 'Körpergröße (cm)',
+			yAxis: 'Armspannweite (cm)',
+			chart:
+				'Streudiagramm von Körpergröße gegen Armspannweite für 40 Personen mit gleichem Maßstab auf beiden Achsen, deiner Achse durch den Mittelpunkt, Loten auf die Projektionen und nach dem Anpassen den beiden Hauptkomponenten.',
+			handle: 'Griff deiner Achse, Winkel {a} Grad',
+			legData: 'Personen',
+			legProj: 'Projektionen',
+			legYours: 'deine Achse',
+			legSweep: 'laufende Achse',
+			legPcs: 'PC1 und PC2',
+			metric: 'Erhaltene Varianz',
+			varAlong: 'Varianz entlang der Achse',
+			total: 'Gesamtvarianz',
+			share: 'Anteil an der Gesamtvarianz',
+			curveChart:
+				'Liniendiagramm der Varianz entlang einer Achse für jeden Winkel von 0 bis 180 Grad, mit deinem Winkel und der aktuellen Position der laufenden Achse.',
+			curveAxis: 'Achsenwinkel',
+			curveLabel: 'Varianz entlang der Achse je Winkel',
+			curveNote:
+				'Die Kurve ist eine Sinuswelle: Sie hat ihr Maximum bei PC1 und ihr Minimum bei PC2, genau 90° weiter.',
+			legCurve: 'Varianz entlang der Achse',
+			legMax: 'Maximum (PC1)',
+			legMin: 'Minimum (PC2)',
+			restart: 'Noch einmal durchlaufen',
+			pc1: 'PC1 zeigt in Richtung {a}° und erhält {s} % der Varianz.',
+			pc2: 'PC2 steht im rechten Winkel darauf und erhält die übrigen {s} %.'
+		}
+	};
+
+	const lang = $derived(currentLang());
+	const L = $derived(text[lang]);
+	const fill = (s: string, vars: Record<string, string | number>) =>
+		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+
+	const X = bodySizes.map((p) => [p.x, p.y]);
+	const pca = fitPca(X);
+	const mean = { x: pca.mean[0], y: pca.mean[1] };
+	const totalVar = pca.explainedVariance.reduce((a, b) => a + b, 0);
+	const rad = (deg: number) => (deg * Math.PI) / 180;
+	const share = (deg: number) => projectedVariance(X, rad(deg)) / totalVar;
+	const pc1Angle =
+		((Math.atan2(pca.components[0][1], pca.components[0][0]) * 180) / Math.PI + 180) % 180;
+	const pc1Share = pca.explainedVarianceRatio[0];
+	const curve = Array.from({ length: 181 }, (_, a) => ({ x: a, y: projectedVariance(X, rad(a)) }));
+	const curveMax = Math.max(...curve.map((p) => p.y));
+	const sweep = [
+		...Array.from({ length: SWEEP_STEPS }, (_, i) => (i * 180) / SWEEP_STEPS),
+		pc1Angle
+	];
+
+	let mode = $state<'manual' | 'model'>('manual');
+	let angle = $state(START_ANGLE);
+	let path = $state<number[]>([]);
+	const stepper = new Stepper({ interval: 60 });
+	$effect(() => () => stepper.pause());
+
+	const done = $derived(mode === 'model' && path.length > 0 && stepper.atEnd);
+	const sweepAngle = $derived(mode === 'model' && path.length ? path[stepper.index] : null);
+	const shownAngle = $derived(sweepAngle ?? angle);
+	const shownShare = $derived(share(shownAngle));
+	const shownColor = $derived(sweepAngle !== null ? 'var(--series-2)' : 'var(--series-3)');
+
+	const handles = $derived<Point[]>([
+		{
+			x: mean.x + HANDLE_R * Math.cos(rad(angle)),
+			y: mean.y + HANDLE_R * Math.sin(rad(angle))
+		}
+	]);
+	function setHandles(next: Point[]) {
+		const dx = next[0].x - mean.x;
+		const dy = next[0].y - mean.y;
+		if (Math.hypot(dx, dy) < 0.5) return;
+		let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+		if (deg < 0) deg += 180;
+		if (deg >= 180) deg -= 180;
+		angle = Number(deg.toFixed(1));
+	}
+
+	function runSweep() {
+		path = sweep;
+		stepper.load(path.length);
+	}
+	function reset() {
+		stepper.pause();
+		angle = START_ANGLE;
+		path = [];
+		stepper.load(0, { play: false });
+	}
+
+	/** Parameter range t such that mean + t·d stays inside the plot area. */
+	function reach(deg: number): [number, number] {
+		const d = [Math.cos(rad(deg)), Math.sin(rad(deg))];
+		const m = [mean.x, mean.y];
+		let lo = -Infinity;
+		let hi = Infinity;
+		for (let c = 0; c < 2; c++) {
+			if (Math.abs(d[c]) < 1e-9) continue;
+			const a = (BODY_BOUNDS[c][0] - m[c]) / d[c];
+			const b = (BODY_BOUNDS[c][1] - m[c]) / d[c];
+			lo = Math.max(lo, Math.min(a, b));
+			hi = Math.min(hi, Math.max(a, b));
+		}
+		return [lo, hi];
+	}
+
+	/** Arrow head of two pixel points as an open "V" path. */
+	function head(x1: number, y1: number, x2: number, y2: number) {
+		const a = Math.atan2(y2 - y1, x2 - x1);
+		const s = 9;
+		const f = (da: number) => `${x2 - s * Math.cos(a + da)},${y2 - s * Math.sin(a + da)}`;
+		return `M${f(0.45)}L${x2},${y2}L${f(-0.45)}`;
+	}
+
+	let boxWidth = $state(0);
+	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.95, 300), 500)));
+
+	const modeOptions = $derived([
+		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
+		{ value: 'model' as const, label: t(lang, 'fit.model') }
+	]);
+	const legendItems = $derived([
+		{ label: L.legData, color: 'var(--series-1)', kind: 'dot' as const },
+		{ label: L.legProj, color: shownColor, kind: 'dot' as const },
+		{ label: L.legYours, color: 'var(--series-3)', dashed: mode === 'model' },
+		...(sweepAngle !== null ? [{ label: L.legSweep, color: 'var(--series-2)' }] : []),
+		...(done ? [{ label: L.legPcs, color: 'var(--series-2)' }] : [])
+	]);
+	const pct = (v: number) => `${fmt(lang, v * 100, 1)} %`;
+	const fmtNum = (v: number) => v.toLocaleString(lang);
+	const fmtDeg = (v: number) => `${fmt(lang, v, v % 1 === 0 ? 0 : 1)}°`;
+</script>
+
+<div class="panel sim">
+	<div class="field">
+		<span class="label">{t(lang, 'fit.mode')}</span>
+		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	</div>
+
+	{#if mode === 'manual'}
+		<div class="controls">
+			<Slider
+				label={L.angle}
+				bind:value={angle}
+				min={0}
+				max={179.5}
+				step={0.5}
+				format={(v) => fmtDeg(v)}
+			/>
+		</div>
+	{:else}
+		<div class="buttons">
+			<Button variant="primary" onclick={runSweep}>
+				{path.length ? L.restart : t(lang, 'fit.run')}
+			</Button>
+		</div>
+		<PlayControls {stepper} />
+	{/if}
+	<div class="buttons">
+		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+	</div>
+
+	<div class="main">
+		<div class="plot" bind:clientWidth={boxWidth}>
+			<Chart label={L.chart} height={chartHeight}>
+				{#snippet children({ innerWidth, innerHeight })}
+					{@const k = Math.min(innerWidth, innerHeight) / SPAN}
+					{@const w = SPAN * k}
+					{@const x = scaleLinear().domain(BODY_BOUNDS[0]).range([0, w])}
+					{@const y = scaleLinear()
+						.domain(BODY_BOUNDS[1])
+						.range([innerHeight, innerHeight - w])}
+					{@const d = [Math.cos(rad(shownAngle)), Math.sin(rad(shownAngle))]}
+					{@const [t0, t1] = reach(shownAngle)}
+					{@const [u0, u1] = reach(angle)}
+					<AxisY scale={y} innerWidth={w} label={L.yAxis} grid format={fmtNum} ticks={6} />
+					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
+					{#if mode === 'model'}
+						<line
+							class="axisline dashed"
+							x1={x(mean.x + u0 * Math.cos(rad(angle)))}
+							y1={y(mean.y + u0 * Math.sin(rad(angle)))}
+							x2={x(mean.x + u1 * Math.cos(rad(angle)))}
+							y2={y(mean.y + u1 * Math.sin(rad(angle)))}
+							style:stroke="var(--series-3)"
+						/>
+					{/if}
+					<line
+						class="axisline"
+						x1={x(mean.x + t0 * d[0])}
+						y1={y(mean.y + t0 * d[1])}
+						x2={x(mean.x + t1 * d[0])}
+						y2={y(mean.y + t1 * d[1])}
+						style:stroke={shownColor}
+					/>
+					{#each X as p, i (i)}
+						{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
+						<line
+							class="drop"
+							x1={x(p[0])}
+							y1={y(p[1])}
+							x2={x(mean.x + s * d[0])}
+							y2={y(mean.y + s * d[1])}
+							style:stroke={shownColor}
+						/>
+					{/each}
+					{#each X as p, i (i)}
+						<circle class="pt" cx={x(p[0])} cy={y(p[1])} r="4.5" />
+					{/each}
+					{#each X as p, i (i)}
+						{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
+						<circle
+							class="proj"
+							cx={x(mean.x + s * d[0])}
+							cy={y(mean.y + s * d[1])}
+							r="3"
+							style:fill={shownColor}
+						/>
+					{/each}
+					{#if done}
+						{#each [0, 1] as c (c)}
+							{@const len = 2 * Math.sqrt(pca.explainedVariance[c])}
+							{@const ex = x(mean.x + len * pca.components[c][0])}
+							{@const ey = y(mean.y + len * pca.components[c][1])}
+							<line class="arrow" x1={x(mean.x)} y1={y(mean.y)} x2={ex} y2={ey} />
+							<path class="arrow" d={head(x(mean.x), y(mean.y), ex, ey)} />
+							<text class="arrowlabel" x={ex + 6} y={ey - 6}>PC{c + 1}</text>
+						{/each}
+					{/if}
+					<circle class="center" cx={x(mean.x)} cy={y(mean.y)} r="3" />
+					{#if mode === 'manual'}
+						<DraggablePoints
+							bind:points={() => handles, setHandles}
+							xScale={x}
+							yScale={y}
+							innerWidth={w}
+							{innerHeight}
+							stepX={0.5}
+							stepY={0.5}
+							radius={9}
+							color="var(--series-3)"
+							describe={() => fill(L.handle, { a: fmt(lang, angle, 1) })}
+						/>
+					{/if}
+				{/snippet}
+			</Chart>
+			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+			<Legend items={legendItems} />
+		</div>
+
+		<div class="readout">
+			<Scoreboard
+				metric={L.metric}
+				yoursLabel={sweepAngle !== null ? t(lang, 'fit.current') : undefined}
+				yoursColor={sweepAngle !== null ? 'var(--series-2)' : undefined}
+				yours={shownShare}
+				best={pc1Share}
+				bestLabel="PC1"
+				higherIsBetter
+				format={pct}
+			/>
+			<dl class="facts tabular">
+				<dt>{L.angleShort}</dt>
+				<dd>{fmtDeg(shownAngle)}</dd>
+				<dt>{L.varAlong}</dt>
+				<dd>{fmt(lang, projectedVariance(X, rad(shownAngle)), 1)} cm²</dd>
+				<dt>{L.total}</dt>
+				<dd>{fmt(lang, totalVar, 1)} cm²</dd>
+				<dt>{L.share}</dt>
+				<dd>{pct(shownShare)}</dd>
+			</dl>
+			{#if done}
+				<p class="note">
+					{fill(L.pc1, { a: fmt(lang, pc1Angle, 1), s: fmt(lang, pc1Share * 100, 1) })}
+				</p>
+				<p class="note">
+					{fill(L.pc2, { s: fmt(lang, pca.explainedVarianceRatio[1] * 100, 1) })}
+				</p>
+			{/if}
+			{#if mode === 'model'}
+				<Chart
+					label={L.curveChart}
+					height={170}
+					margin={{ top: 10, right: 12, bottom: 34, left: 48 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const sx = scaleLinear().domain([0, 180]).range([0, innerWidth])}
+						{@const sy = scaleLinear()
+							.domain([0, curveMax * 1.08])
+							.range([innerHeight, 0])}
+						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, 0)} />
+						<AxisX
+							scale={sx}
+							{innerHeight}
+							tickValues={[0, 45, 90, 135, 180]}
+							format={(v) => `${v}°`}
+							label={L.curveAxis}
+						/>
+						<Line points={curve} xScale={sx} yScale={sy} color="var(--series-1)" />
+						<line
+							class="marker"
+							x1={sx(angle)}
+							x2={sx(angle)}
+							y1={0}
+							y2={innerHeight}
+							style:stroke="var(--series-3)"
+						/>
+						<circle
+							cx={sx(angle)}
+							cy={sy(projectedVariance(X, rad(angle)))}
+							r="5"
+							class="mark"
+							style:fill="var(--series-3)"
+						/>
+						{#if sweepAngle !== null}
+							<circle
+								cx={sx(sweepAngle)}
+								cy={sy(projectedVariance(X, rad(sweepAngle)))}
+								r="5.5"
+								class="mark"
+								style:fill="var(--series-2)"
+							/>
+						{/if}
+						{#if done}
+							<circle
+								cx={sx(pc1Angle)}
+								cy={sy(curveMax)}
+								r="9"
+								class="ring"
+								style:stroke="var(--series-2)"
+							/>
+							<circle
+								cx={sx((pc1Angle + 90) % 180)}
+								cy={sy(pca.explainedVariance[1])}
+								r="9"
+								class="ring"
+								style:stroke="var(--series-2)"
+							/>
+						{/if}
+					{/snippet}
+				</Chart>
+				<p class="note">{L.curveLabel}</p>
+				{#if done}<p class="note">{L.curveNote}</p>{/if}
+			{/if}
+		</div>
+	</div>
+</div>
+
+<PythonPanel code={python({ people: X, angle })} />
+
+<style>
+	.sim {
+		margin: 1.5rem 0;
+		display: grid;
+		gap: 1rem;
+	}
+	.controls {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 0.75rem 1.5rem;
+		align-items: end;
+	}
+	.field {
+		display: grid;
+		gap: 0.25rem;
+		justify-items: start;
+	}
+	.label {
+		font-size: 0.9rem;
+		color: var(--ink-2);
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.main {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr);
+		gap: 1rem 1.5rem;
+		align-items: start;
+	}
+	.plot {
+		min-width: 0;
+	}
+	.hint {
+		margin: 0.25rem 0 0.5rem;
+		font-size: 0.85rem;
+		color: var(--ink-2);
+	}
+	.pt {
+		fill: var(--series-1);
+		stroke: var(--surface);
+		stroke-width: 1;
+	}
+	.proj {
+		stroke: var(--surface);
+		stroke-width: 1;
+	}
+	.drop {
+		stroke-width: 1;
+		stroke-dasharray: 3 2;
+		opacity: 0.6;
+	}
+	.axisline {
+		stroke-width: 2.5;
+		stroke-linecap: round;
+	}
+	.axisline.dashed {
+		stroke-dasharray: 6 5;
+		opacity: 0.8;
+	}
+	.center {
+		fill: var(--ink);
+		stroke: var(--surface);
+	}
+	.arrow {
+		stroke: var(--series-2);
+		stroke-width: 3;
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.arrowlabel {
+		fill: var(--series-2-ink);
+		font-weight: 700;
+		font-size: 0.85rem;
+	}
+	.marker {
+		stroke-width: 1;
+		stroke-dasharray: 3 3;
+	}
+	.mark {
+		stroke: var(--surface);
+		stroke-width: 1.5;
+	}
+	.ring {
+		fill: none;
+		stroke-width: 2;
+	}
+	.readout {
+		background: var(--surface-2);
+		border-radius: 8px;
+		padding: 0.8rem 1rem;
+		display: grid;
+		gap: 0.5rem;
+	}
+	.facts {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.2rem 0.75rem;
+		margin: 0;
+		font-size: 0.9rem;
+	}
+	.facts dt {
+		color: var(--ink-2);
+	}
+	.facts dd {
+		margin: 0;
+		font-weight: 700;
+		text-align: right;
+	}
+	.note {
+		font-size: 0.85rem;
+		color: var(--ink-2);
+		margin: 0;
+	}
+	@media (max-width: 720px) {
+		.main {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>
