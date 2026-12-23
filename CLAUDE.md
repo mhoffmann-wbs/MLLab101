@@ -1,0 +1,141 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+MLLab101 is an interactive, bilingual (EN/DE) web app that gives an overview of machine learning: feature
+engineering, regression, classification, evaluation, unsupervised learning, time series and neural networks. It is a
+sibling of StatLab101, SQLLab101, PandasLab101 and ETLLab101 (in `../`) and shares their stack and conventions. It is
+deployed as a static site to GitHub Pages.
+
+The guiding idea is **"be the model"**. In every module you first reproduce the model by hand: drag the line, choose
+the tree's questions, place the centroids, set the Fourier terms, tune the weights. Then the algorithm fits the same
+model, step by step where that makes sense, and a scoreboard compares your score with its score.
+
+- `PLAN.md` holds the agreed decisions, the module list and the phased roadmap. **Check it for the current phase
+  before starting work, and tick off modules and phases when they are done.**
+- `../StatLab101` is the reference for anything shared (shell, viz primitives, Python panel, scripts). If something
+  exists there, copy and adapt it; don't reinvent it.
+
+Content rules:
+
+- The text addresses the reader as "you"/"du" and never names a target audience (no "students", "bootcamp" etc.).
+- Every module ships with both `en` and `de` content.
+- Module text structure: short intuition → simulation in **You** mode (manual fit) → **Algorithm** mode (the algorithm
+  fits, animated where possible) → `<TryThis>` tasks → key formula(s) → short takeaway.
+
+Always ship a module with **one** example first. Note further example ideas in the "Additional examples" backlog in
+PLAN.md, and add them later as a switch inside the same module:
+
+- The switch is a `SegmentedControl` labelled "Example"/"Beispiel" at the top of the simulation panel.
+- The original example stays the default (first option).
+- Each example has its own scenario text, defaults and Python snippet variant.
+
+## Commands
+
+```bash
+npm run dev                     # dev server
+npm run check                   # svelte-check (types)
+npm run lint                    # prettier --check + eslint; `npm run format` fixes formatting
+npm test                        # vitest, all tests once
+npx vitest run src/lib/ml/linreg.test.ts -t "gradient descent"   # single file / single test
+BASE_PATH=/MLLab101 npm run build && BASE_PATH=/MLLab101 npx vite preview   # build as served on GitHub Pages
+.venv/bin/python scripts/gen_fixtures.py   # regenerate scikit-learn reference values (setup: python3 -m venv .venv && .venv/bin/pip install numpy scipy scikit-learn)
+```
+
+CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` it then deploys `build/` to Pages.
+
+## SvelteKit 3 specifics (differ from older docs and training data)
+
+- Kit config lives in `vite.config.ts` inside `sveltekit({...})`. There is no `svelte.config.js`.
+- The lib alias is `#lib` (Node subpath import, set in package.json), **not** `$lib`. Imports of `.ts` files need the
+  extension: `import { t } from '#lib/i18n/index.ts'`. `.svelte` imports already have one.
+- Param matchers are defined in one file, `src/params.ts`, via `defineParams` from `@sveltejs/kit/params`.
+- `base` is gone from `$app/paths`. Always use the helpers in `src/lib/paths.ts` (`homeHref`, `chapterHref`,
+  `moduleHref`, `switchLangHref`). They add the base path and the trailing slash (`trailingSlash = 'always'`). A new
+  top-level route needs a helper there and a branch in `switchLangHref`.
+- Every page is prerendered. Code that touches browser APIs (`requestAnimationFrame`, `localStorage`, `navigator`) must
+  run in `$effect`/`onMount` or event handlers, never at component top level or in `onDestroy`.
+- `SegmentedControl` values must be strings or numbers (use `'on' | 'off'`, not booleans).
+
+## Architecture
+
+- **Module = folder** `src/lib/modules/<chapter>/<slug>/` containing:
+  - `meta.ts`: `order`, `title`, `summary` (both languages), optional `related`, typed with `satisfies ModuleMetaInput`.
+  - `content.en.md` / `content.de.md`: mdsvex pages that import and place `Simulation.svelte`.
+    - Write TeX as a JS string, `<Formula tex={String.raw`\hat{y}`} />`, because bare braces are Svelte expressions.
+    - A bare `<` or `>` in prose breaks the mdsvex compile; write `&lt;` / `&gt;`.
+  - `Simulation.svelte`: owns all parameter state, including the mode switch (`fit.mode`: You / Algorithm).
+    - Module-specific UI strings live in a local `{ en: {...}, de: {...} }` object.
+    - Shared strings go in `src/lib/i18n/{en,de}.ts`; `de.ts` must have the same keys (`satisfies` enforces it).
+  - `python.ts`: `(params) => string` template. The simulation renders `<PythonPanel code={python(...)} />`.
+    - Snippets use scikit-learn (and numpy/pandas/matplotlib/statsmodels).
+    - They embed the exact data shown, so Python reproduces the same numbers.
+    - They must run both in Pyodide and in a normal install.
+  - `Art.svelte`: decorative 240×120 tile SVG built from `src/lib/ui/art.css` and `art.ts`. It shows the finished
+    picture at rest and a short animation on hover.
+  - `regression/linear-regression` is the reference module to copy from.
+- **`src/lib/modules/registry.ts`** discovers modules via `import.meta.glob`. Nav, chapter pages, prev/next links and
+  prerender `entries()` all derive from it, so adding a module never touches routes. The seven chapters are fixed in
+  `chapters.ts`; chapter tiles draw `src/lib/ui/ChapterArt.svelte`.
+- **`src/lib/ml/`**: pure, UI-free TypeScript models with Vitest tests. Modules never inline model maths.
+  - Each model scores manual and fitted parameters with the **same** functions, e.g. `predict`/`mse` in `linreg.ts`.
+  - A fit is the closed form where one exists (`fitOls`). Iterative algorithms return the whole path of states
+    (`gradientDescent` returns `Line[]`), so the UI can animate the steps.
+  - **The TS engine is never the source of truth.** Tests compare against scikit-learn/statsmodels values in
+    `__fixtures__/sklearn.json`, generated by `scripts/gen_fixtures.py` and loaded through `testing.ts`
+    (`fx`, `expectClose`). When you add a model, add fixture cases.
+  - Randomness comes only from `createRng(seed)` in `rng.ts`, never `Math.random`.
+- **`src/lib/data/`**: seeded synthetic datasets (neutral themes, e.g. `apartments.ts`), rounded so that Python
+  snippets can list them exactly.
+- **`src/lib/viz/`**: copied from StatLab. `Chart` is a responsive SVG frame that passes `innerWidth/innerHeight` to a
+  snippet. It hosts layer components that take d3 scales as props:
+  - axes, Line, Area, RuleX/RuleY, Histogram, DensityCurve, IntervalStack, HoverLayer + Tooltip, Legend (HTML);
+  - DraggableDots (1D) and DraggablePoints (2D), which handle pointer, touch and keyboard.
+
+  Svelte renders the SVG; d3 supplies only scales, shapes and maths. All primitives appear in the dev-only gallery
+  `/dev/viz`.
+  - DraggablePoints also works as a set of handles, through a function binding:
+    `bind:points={() => handles, setHandles}`. The linear-regression module uses this for its draggable line.
+
+- **`src/lib/ui/`**:
+  - `Slider`, `NumberInput`, `SegmentedControl`, `Button`, `TryThis`, `Formula` (KaTeX), `ThemeToggle`.
+  - `Scoreboard`: "you vs. the algorithm" bars for any metric, with `higherIsBetter` for accuracy-like scores and
+    `yoursLabel` for the first bar.
+- **`src/lib/python/`**: `PythonPanel` plus a single shared Pyodide Web Worker. `runner.ts` creates it lazily on the
+  first Run click, and the Pyodide version is pinned in `pyodide.worker.ts`. Packages are loaded from the snippet's
+  imports, and matplotlib figures come back as PNGs.
+- **Theme**: CSS custom properties in `src/app.css`, light and dark (OS preference + `data-theme` toggle).
+  - Never use raw hex in components.
+  - Series colours, in fixed order: series-1 = blue = data / main series; series-2 = orange = the algorithm's model;
+    series-3 = green = your manual model.
+
+## Verifying UI changes
+
+Build and preview (**restart `vite preview` after every rebuild**), or use `npm run dev`. Then use the headless-Chrome
+helpers:
+
+- `node scripts/screenshot.mjs <url> <out.png> "<js>" [waitMs]` runs JS in the page and saves a screenshot.
+  - The JS runs inside an async function: it may `await` and must `return` a value. Use it to click buttons or to
+    dispatch synthetic PointerEvents that test dragging.
+  - It prints the return value and console messages.
+  - Env: `W`/`H` window size, `HOVER=x,y`, `CDP_PORT` when running several at once. Use unique output file names.
+- `node scripts/a11y-audit.mjs http://localhost:4173 dark $(find build/en build/de -name index.html | sed -e 's#build##' -e 's#index.html##')`
+  runs an axe-core audit of all pages. Run it for `light` and `dark` and keep it at zero violations. Text colours must
+  use text tokens (`--ink`, `--ink-2`, `--series-1-ink`, `--series-2-ink`, `--code-*`), never raw series colours.
+
+Check both languages, both themes and a narrow width (`W=500`).
+
+## Subagents
+
+Prefer cheaper models for delegated work:
+
+- Sonnet: implementing a module that follows the reference module, and writing EN/DE content.
+- Haiku: fixtures boilerplate and consistency checks (i18n keys, links).
+
+Keep `lib/ml` API design and ML-correctness review in the main session.
+
+## Git
+
+Commit after each finished step (a phase item or a module), once `check`, `lint` and `test` pass.

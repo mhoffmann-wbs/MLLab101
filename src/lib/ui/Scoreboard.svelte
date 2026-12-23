@@ -1,0 +1,99 @@
+<!--
+	"You vs. the algorithm": your model's score next to the fitted model's score, as bars.
+	Used by every module that has a manual mode. Lower is better unless `higherIsBetter`.
+-->
+<script lang="ts">
+	import { currentLang, t } from '#lib/i18n/index.ts';
+
+	let {
+		metric,
+		yours,
+		yoursLabel,
+		best,
+		format,
+		higherIsBetter = false,
+		tolerance = 0.005
+	}: {
+		/** Name of the score, e.g. "MSE" or "Accuracy". */
+		metric: string;
+		yours: number;
+		/** Label of the first bar; defaults to "Your model". */
+		yoursLabel?: string;
+		/** The fitted model's score; null hides its bar (e.g. before the model was fitted). */
+		best: number | null;
+		format: (v: number) => string;
+		higherIsBetter?: boolean;
+		/** Relative gap below which yours counts as matching the fit. */
+		tolerance?: number;
+	} = $props();
+
+	const lang = $derived(currentLang());
+	const max = $derived(Math.max(Math.abs(yours), Math.abs(best ?? 0), 1e-12));
+	const gap = $derived(best === null ? null : higherIsBetter ? best - yours : yours - best);
+	const matched = $derived(
+		gap !== null && best !== null && gap <= tolerance * Math.max(Math.abs(best), 1e-12)
+	);
+</script>
+
+<div class="score tabular" role="status">
+	<div class="metric">{metric}</div>
+	<div class="row">
+		<span>{yoursLabel ?? t(lang, 'fit.yours')}</span><strong>{format(yours)}</strong>
+		<div class="bar">
+			<div class="fill yours" style:width="{(Math.abs(yours) / max) * 100}%"></div>
+		</div>
+	</div>
+	{#if best !== null}
+		<div class="row">
+			<span>{t(lang, 'fit.best')}</span><strong>{format(best)}</strong>
+			<div class="bar">
+				<div class="fill best" style:width="{(Math.abs(best) / max) * 100}%"></div>
+			</div>
+		</div>
+		<p class="note" class:good={matched}>
+			{matched ? t(lang, 'fit.matched') : `${t(lang, 'fit.gap')}: ${format(Math.max(0, gap ?? 0))}`}
+		</p>
+	{/if}
+</div>
+
+<style>
+	.score {
+		display: grid;
+		gap: 0.35rem;
+	}
+	.metric {
+		font-size: 0.85rem;
+		color: var(--ink-2);
+	}
+	.row {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0.1rem 0.75rem;
+		font-size: 0.9rem;
+	}
+	.bar {
+		grid-column: 1 / -1;
+		height: 8px;
+		border-radius: 4px;
+		background: var(--grid);
+		overflow: hidden;
+	}
+	.fill {
+		height: 100%;
+	}
+	.fill.yours {
+		background: var(--series-3);
+	}
+	.fill.best {
+		background: var(--series-2);
+	}
+	.note {
+		font-size: 0.85rem;
+		color: var(--ink-2);
+		margin: 0.1rem 0 0;
+	}
+	.note.good {
+		color: var(--ink);
+		font-weight: 600;
+	}
+</style>

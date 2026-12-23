@@ -1,0 +1,152 @@
+# MLLab101 – Implementation Plan
+
+An interactive, bilingual (EN/DE) overview of machine learning, from features to neural networks. Every module lets you
+**be the model** first: you fit it by hand, then the algorithm fits it, and a scoreboard compares the two. Each module
+also shows scikit-learn code that mirrors the current state and can run in the browser. The app is hosted on GitHub Pages.
+
+## Decisions
+
+| Topic        | Decision                                                                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack        | Same as the siblings: SvelteKit 3 (Svelte 5, TS), adapter-static, mdsvex, d3 for maths and Svelte for SVG, KaTeX, Pyodide worker. Scaffold copied from StatLab101 |
+| Routing      | Prerendered `/{lang}/{chapter}/{module}`, e.g. `/de/regression/linear-regression`                                                                                 |
+| Languages    | English and German, switchable on every page. The text never names a target audience                                                                              |
+| Core idea    | Every module has a **You** mode (manual fit) and an **Algorithm** mode (fit, animated step by step where possible), plus a `Scoreboard` comparing both            |
+| Module text  | Intuition → You mode → Algorithm mode → Try this → key formula → takeaway                                                                                         |
+| ML engine    | Pure TS in `src/lib/ml/`. Manual and fitted parameters are scored by the same functions. Iterative fits return their path of states for animation                 |
+| Ground truth | Vitest against scikit-learn/statsmodels fixtures (`scripts/gen_fixtures.py` → `src/lib/ml/__fixtures__/sklearn.json`). The TS engine is never the source of truth |
+| Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: sklearn `digits` (8×8), bundled                                    |
+| Data         | Neutral, seeded synthetic datasets in `src/lib/data/` (no NFL theme), rounded so Python snippets can embed them exactly                                           |
+| Python       | scikit-learn snippets with the exact data shown. Run with Pyodide (lazy worker) and in a normal install                                                           |
+| Deploy       | GitHub Actions → GitHub Pages (base path `/MLLab101`)                                                                                                             |
+
+Source of ideas: the Streamlit app `~/neural-net-playground`. Its catalog and `todos.md` list 24 pages and a Phase 6
+wishlist. Port the _ideas and algorithms_, not the code structure.
+
+## Chapters and modules
+
+★ = not in the playground. _You mode_ says what you do by hand.
+
+### 1 Data & features (`features`)
+
+1. **Feature scaling.** _You:_ change the unit of one feature (m² ↔ cm²) and watch KNN neighbours and gradient descent change; then standardise.
+2. **Encoding categories ★.** _You:_ choose one-hot vs. ordinal codes for a colour/city feature and see what a linear model makes of them.
+3. **Polynomial & interaction features ★.** _You:_ add x², x·z columns by hand so a straight-line model can fit a curve.
+4. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
+5. **Data leakage ★.** _You:_ include a "future" feature and see the too-good score collapse on new data.
+
+### 2 Regression (`regression`)
+
+1. **Linear regression by hand ✅.** _You:_ drag the line (two handles) or set slope/intercept; squared errors drawn as squares. _Algorithm:_ gradient descent from your line, with an MSE curve.
+2. **The loss surface ★.** _You:_ click a point on the MSE contour of (slope, intercept) and see its line; then follow gradient descent with different learning rates.
+3. **Multiple regression.** _You:_ set two weights with sliders while a 3-D-ish plane or partial plots update.
+4. **Polynomial regression & overfitting.** _You:_ pick the degree and drag individual coefficients; train vs. test error.
+5. **Ridge & Lasso ★.** _You:_ drag the coefficient point inside the L2 circle / L1 diamond; coefficient paths over λ.
+
+### 3 Classification (`classification`)
+
+1. **Logistic regression.** _You:_ drag the decision boundary and the steepness; log-loss scoreboard; probability shading.
+2. **K-nearest neighbours.** _You:_ place a new point and classify it by counting neighbours yourself before the vote is shown.
+3. **Decision tree, you ask the questions.** _You:_ click a feature and drag a threshold for each split; Gini/entropy gain shown live; then compare with CART's choices.
+4. **Random forest & boosting ★ (manual boosting).** _You:_ add residual stumps one by one; compare with a forest of bootstrapped trees.
+5. **Support vector machine.** _You:_ drag the margin band to make it as wide as possible without errors; then the soft margin with C.
+6. **Naive Bayes ★.** _You:_ multiply the per-feature probability bars to classify a message.
+
+### 4 Model evaluation (`evaluation`)
+
+1. **Confusion matrix & threshold ★.** _You:_ drag the threshold; the confusion matrix, precision/recall and the point on the ROC curve update.
+2. **Train/test split & cross-validation.** _You:_ assign folds and step through them.
+3. **Bias–variance ★.** _You:_ choose model complexity and resample the training data; learning curves.
+4. **Hyperparameter search ★.** _You:_ pick grid cells yourself to find the best (C, γ) before the grid search fills the heatmap.
+
+### 5 Unsupervised learning (`unsupervised`)
+
+1. **K-Means.** _You:_ place the centroids and assign points; then step Assign/Update; inertia scoreboard; elbow.
+2. **DBSCAN.** _You:_ resize the ε circle and set min-samples; core/border/noise colouring; k-distance plot.
+3. **Hierarchical clustering.** _You:_ merge the two closest clusters by clicking; then drag the dendrogram cut.
+4. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
+5. **PCA.** _You:_ rotate the projection axis by hand and maximise the explained variance; reconstruction with k components.
+
+### 6 Time series (`time-series`)
+
+1. **Decomposition ★.** _You:_ fit trend and seasonal parts by eye; the residual must look like noise.
+2. **Baselines.** _You:_ choose naive / seasonal naive / mean / drift and compare errors on the test window.
+3. **Exponential smoothing.** _You:_ α/β/γ sliders vs. fitted values.
+4. **ARIMA.** _You:_ read ACF/PACF, difference the series, pick p/d/q.
+5. **Prophet by hand.** _You:_
+   - set the trend (drag changepoints);
+   - add yearly/weekly Fourier terms one at a time, each with amplitude and phase sliders;
+   - place holiday bumps.
+
+   Then the algorithm fits the same additive model.
+
+6. **Lag features & ML ★.** _You:_ tick lag/rolling/calendar features and see a tree model forecast recursively; leakage trap.
+7. **Time series cross-validation.** Expanding vs. sliding window, fold by fold.
+
+### 7 Neural networks (`neural-networks`)
+
+1. **The perceptron.** _You:_ drag w₁, w₂, b; decision line and loss; then gradient descent from your weights.
+2. **Activations & XOR ★.** _You:_ hand-tune a 2-2-1 network until it solves XOR; try different activations.
+3. **Backpropagation step by step ★.** One forward and one backward pass on a tiny net, number by number.
+4. **An MLP on digits.** Live training on sklearn digits; _You:_ draw a digit and inspect hidden units.
+5. **Convolution by hand.** _You:_ edit a 3×3 kernel (edge, blur, sharpen presets) on a digit; ReLU and pooling.
+6. **Optimisers ★.** SGD vs. momentum vs. Adam on the same loss surface.
+
+## Phases
+
+Each phase ends with a deployable state.
+
+### Phase 0 – Scaffolding ✅ (2026-12-23)
+
+- [x] Scaffold copied from StatLab101 (shell, i18n routing, theme, viz, ui, Python worker, scripts, CI) and rebranded
+- [x] Seven ML chapters in `chapters.ts` with chapter tile art; glossary route dropped for now
+- [x] `src/lib/ml/`: `rng.ts`, `linreg.ts` (`predict`, `mse`, `r2`, `fitOls`, `gradientDescent`), tested against scikit-learn fixtures
+- [x] `Scoreboard` component and shared `fit.*` strings
+- [x] Reference module _Linear regression by hand_ (regression chapter), You + Algorithm modes, Python panel
+- [ ] Create the GitHub repo (`mhoffmann-wbs/MLLab101`), push, set Pages → Source: GitHub Actions
+
+### Phase 1 – ML core and shared viz
+
+- [ ] Common shape for models in `lib/ml` (params type, `predict`, `loss`, `fit`, `steps`); document it in CLAUDE.md
+- [ ] Viz: `DecisionRegion` (class-probability heatmap), `LossSurface` (contour + path), `TreeDiagram`, `NetworkDiagram`, `Dendrogram`
+- [ ] UI: `PlayControls` (play/pause/step/reset/speed) for all step-by-step fits
+- [ ] Dataset generators: 2-class blobs/moons, clusters, seasonal series with holidays, sklearn digits subset
+
+### Phase 2 – Regression chapter (rest)
+
+### Phase 3 – Classification
+
+### Phase 4 – Model evaluation
+
+### Phase 5 – Unsupervised learning
+
+### Phase 6 – Time series
+
+### Phase 7 – Neural networks (own MLP/autograd engine first, tested against sklearn `MLPClassifier`/hand-computed gradients)
+
+### Phase 8 – Data & features
+
+This chapter comes last because its modules reuse models from the other chapters.
+
+### Phase 9 – Polish
+
+- [ ] Glossary (port from StatLab), landing page learning paths, `related` links everywhere
+- [ ] a11y audit at zero in both themes, narrow-width pass, README screenshots
+
+## Additional examples (backlog)
+
+- _Linear regression:_ a second dataset with an outlier (leverage), and a log-target example (prices).
+
+## Later ideas (from the playground's wishlist)
+
+t-SNE/UMAP intuition, autoencoder, embeddings, anomaly detection, prediction intervals, VAE, transfer learning (needs
+precomputed embeddings), LSTM (probably too heavy in pure TS).
+
+## Porting notes (playground → TS)
+
+- K-Means step loop: `pages/uml-kmeans.py:41-100` (`assign_clusters`, `compute_new_centroids`, `step`).
+- Perceptron/gradient descent with a stable sigmoid and BCE: `pages/dl-perceptron.py:36-120`.
+- Forecast baselines: `pages/utils/ts_models.py:32-76` (`baseline_forecast`).
+- CNN kernels and max pooling: `pages/dl-cnn.py` (`KERNELS`, `max_pool`).
+- Lag/rolling/calendar features and recursive forecast: `build_features`, `ml_recursive_forecast`.
+- Tree split geometry: `get_split_lines` (rebuild it from our own CART instead of sklearn's fitted tree).
