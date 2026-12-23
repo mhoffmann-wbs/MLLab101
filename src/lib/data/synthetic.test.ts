@@ -57,3 +57,18 @@ describe('fuel consumption', () => {
 		}
 	});
 });
+
+describe('phone charging', () => {
+	it('is reproducible, split in half and never above the plot', async () => {
+		const { phoneCharging, CHARGE_TIME_DOMAIN, CHARGE_DOMAIN } = await import('./synthetic.ts');
+		const pts = phoneCharging();
+		expect(pts).toEqual(phoneCharging());
+		expect(pts.filter((p) => p.set === 'test')).toHaveLength(15);
+		for (const p of pts) {
+			expect(p.minutes).toBeGreaterThanOrEqual(CHARGE_TIME_DOMAIN[0]);
+			expect(p.minutes).toBeLessThanOrEqual(CHARGE_TIME_DOMAIN[1]);
+			expect(p.charge).toBeGreaterThan(CHARGE_DOMAIN[0]);
+			expect(p.charge).toBeLessThan(CHARGE_DOMAIN[1]);
+		}
+	});
+});

@@ -165,3 +165,39 @@ export function fuelConsumption(seed = 5, n = 30): FuelPoint[] {
 	const isTest = new Set(order.filter((_, k) => k % 2 === 1));
 	return pts.map((p, i) => ({ ...p, set: isTest.has(i) ? 'test' : 'train' }));
 }
+
+export const CHARGE_TIME_DOMAIN: [number, number] = [0, 120];
+export const CHARGE_DOMAIN: [number, number] = [0, 110];
+/** Polynomial modules work on u = (minutes − 60) / 60, which maps the time range to [−1, 1]. */
+export const minutesToU = (minutes: number) => (minutes - 60) / 60;
+/** The true charge curve (%) behind `phoneCharging`: fast at first, then ever slower, never falling. */
+export const chargeTruth = (minutes: number) => 100 - 95 * Math.exp(-minutes / 30);
+export const CHARGE_NOISE_SD = 3;
+
+export interface ChargePoint {
+	/** Minutes on the charger, whole numbers. */
+	minutes: number;
+	/** Battery charge in %, one decimal. */
+	charge: number;
+	set: 'train' | 'test';
+}
+
+/**
+ * A phone's battery charge against minutes on the charger: it starts at 5 %, charges fast and then
+ * slows down towards 100 % (true curve 100 − 95 · e^(−t/30), noise sd 3). A saturating curve that no
+ * low-degree polynomial follows well: a parabola has to turn around. Half the points are the test set.
+ */
+export function phoneCharging(seed = 21, n = 30): ChargePoint[] {
+	const rng = createRng(seed);
+	const pts = Array.from({ length: n }, () => {
+		const minutes = Math.round(CHARGE_TIME_DOMAIN[1] * rng.next());
+		return { minutes, charge: round(chargeTruth(minutes) + rng.normal(0, CHARGE_NOISE_SD), 1) };
+	});
+	const order = Array.from({ length: n }, (_, i) => i);
+	for (let i = n - 1; i > 0; i--) {
+		const j = Math.floor(rng.next() * (i + 1));
+		[order[i], order[j]] = [order[j], order[i]];
+	}
+	const isTest = new Set(order.filter((_, k) => k % 2 === 1));
+	return pts.map((p, i) => ({ ...p, set: isTest.has(i) ? 'test' : 'train' }));
+}

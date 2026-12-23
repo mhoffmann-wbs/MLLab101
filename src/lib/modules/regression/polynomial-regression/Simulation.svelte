@@ -4,10 +4,14 @@
 	import { fitPoly, msePoly, predictPoly } from '#lib/ml/poly.ts';
 	import type { LinearModel } from '#lib/ml/linear.ts';
 	import {
+		CHARGE_DOMAIN,
+		CHARGE_TIME_DOMAIN,
+		CONSUMPTION_DOMAIN,
 		fuelConsumption,
-		speedToU,
+		minutesToU,
+		phoneCharging,
 		SPEED_DOMAIN,
-		CONSUMPTION_DOMAIN
+		speedToU
 	} from '#lib/data/synthetic.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
@@ -23,17 +27,65 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
 
-	const START = [5, 0, 0, 0, 0];
 	const START_DEGREE = 2;
 	const MAX_DEGREE = 11;
-	const COEF_RANGE = [
+	const MSE_DOMAIN: [number, number] = [0.01, 1e10];
+
+	type Example = 'fuel' | 'more' | 'charge';
+	type Pt = { x: number; y: number; set: 'train' | 'test' };
+	interface Setup {
+		pts: Pt[];
+		xDomain: [number, number];
+		yDomain: [number, number];
+		toU: (x: number) => number;
+		start: number[];
+		coefRange: (readonly [number, number])[];
+		coefStep: number;
+	}
+	const fuelRange = [
 		[0, 10],
 		[-6, 6],
 		[-6, 6],
 		[-6, 6],
 		[-6, 6]
 	] as const;
-	const MSE_DOMAIN: [number, number] = [0.01, 1e10];
+	const fuelPts = (n: number) =>
+		fuelConsumption(5, n).map((d) => ({ x: d.speed, y: d.consumption, set: d.set }));
+	const SETUPS: Record<Example, Setup> = {
+		fuel: {
+			pts: fuelPts(30),
+			xDomain: SPEED_DOMAIN,
+			yDomain: CONSUMPTION_DOMAIN,
+			toU: speedToU,
+			start: [5, 0, 0, 0, 0],
+			coefRange: [...fuelRange],
+			coefStep: 0.05
+		},
+		more: {
+			pts: fuelPts(120),
+			xDomain: SPEED_DOMAIN,
+			yDomain: CONSUMPTION_DOMAIN,
+			toU: speedToU,
+			start: [5, 0, 0, 0, 0],
+			coefRange: [...fuelRange],
+			coefStep: 0.05
+		},
+		charge: {
+			pts: phoneCharging().map((d) => ({ x: d.minutes, y: d.charge, set: d.set })),
+			xDomain: CHARGE_TIME_DOMAIN,
+			yDomain: CHARGE_DOMAIN,
+			toU: minutesToU,
+			start: [50, 0, 0, 0, 0],
+			coefRange: [
+				[0, 110],
+				[-80, 80],
+				[-80, 80],
+				[-80, 80],
+				[-80, 80]
+			],
+			coefStep: 0.5
+		}
+	};
 	const clipId = 'poly-clip';
 
 	const text = {
@@ -70,7 +122,22 @@
 			degAxis: 'degree',
 			big: 'Largest coefficient: {c}',
 			outside: 'The curve leaves the plot between the points; only the part inside is shown.',
-			equation: 'consumption ≈ {eq}'
+			equation: 'consumption ≈ {eq}',
+			exFuel: 'Fuel, 15 cars',
+			exMore: 'Fuel, 60 cars',
+			exCharge: 'Phone charging',
+			scenarioFuel:
+				'Fuel consumption of 30 cars at different speeds. 15 are used for fitting, the other 15 are held out as test data.',
+			scenarioMore:
+				'The same curve and the same first 30 cars, plus 90 more: 60 for fitting, 60 held out.',
+			scenarioCharge:
+				'A phone on the charger: battery level against minutes. It charges fast at first, then ever slower, and never goes down. 15 points for fitting, 15 held out.',
+			hintCharge: 'Choose a degree, then tune one slider per coefficient. u = (minutes − 60) / 60.',
+			xAxisCharge: 'Minutes on the charger',
+			yAxisCharge: 'Battery charge (%)',
+			chartCharge:
+				'Scatter plot of minutes on the charger against battery charge with training points, test points, your curve and, in Algorithm mode, the fitted polynomial.',
+			equationCharge: 'charge ≈ {eq}'
 		},
 		de: {
 			degree: 'Grad',
@@ -106,7 +173,23 @@
 			big: 'Größter Koeffizient: {c}',
 			outside:
 				'Die Kurve verlässt zwischen den Punkten das Diagramm; gezeigt wird nur der Teil darin.',
-			equation: 'Verbrauch ≈ {eq}'
+			equation: 'Verbrauch ≈ {eq}',
+			exFuel: 'Verbrauch, 15 Autos',
+			exMore: 'Verbrauch, 60 Autos',
+			exCharge: 'Handy laden',
+			scenarioFuel:
+				'Kraftstoffverbrauch von 30 Autos bei verschiedenem Tempo. 15 dienen zum Anpassen, die anderen 15 werden als Testdaten zurückgehalten.',
+			scenarioMore:
+				'Dieselbe Kurve und dieselben ersten 30 Autos, dazu 90 weitere: 60 zum Anpassen, 60 zurückgehalten.',
+			scenarioCharge:
+				'Ein Handy am Ladegerät: Akkustand gegen Minuten. Es lädt erst schnell, dann immer langsamer, und der Stand sinkt nie. 15 Punkte zum Anpassen, 15 zurückgehalten.',
+			hintCharge:
+				'Wähle einen Grad und stell dann für jeden Koeffizienten einen Regler ein. u = (Minuten − 60) / 60.',
+			xAxisCharge: 'Minuten am Ladegerät',
+			yAxisCharge: 'Akkustand (%)',
+			chartCharge:
+				'Streudiagramm von Minuten am Ladegerät gegen Akkustand mit Trainingspunkten, Testpunkten, deiner Kurve und im Modus Algorithmus dem angepassten Polynom.',
+			equationCharge: 'Akkustand ≈ {eq}'
 		}
 	};
 
@@ -115,25 +198,50 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const data = fuelConsumption();
-	const speeds = data.map((d) => d.speed);
-	const cons = data.map((d) => d.consumption);
-	const isTest = data.map((d) => d.set === 'test');
-	const train = data.filter((d) => d.set === 'train');
-	const test = data.filter((d) => d.set === 'test');
-	const uTrain = train.map((d) => speedToU(d.speed));
-	const yTrain = train.map((d) => d.consumption);
-	const uTest = test.map((d) => speedToU(d.speed));
-	const yTest = test.map((d) => d.consumption);
-
 	/** Every degree's fit and both errors, computed once (the error chart and the sweep need them all). */
-	const fits = Array.from({ length: MAX_DEGREE + 1 }, (_, d) => fitPoly(uTrain, yTrain, d));
-	const trainErr = fits.map((m) => msePoly(m, uTrain, yTrain));
-	const testErr = fits.map((m) => msePoly(m, uTest, yTest));
+	function prepare(setup: Setup) {
+		const train = setup.pts.filter((d) => d.set === 'train');
+		const test = setup.pts.filter((d) => d.set === 'test');
+		const uTrain = train.map((d) => setup.toU(d.x));
+		const yTrain = train.map((d) => d.y);
+		const uTest = test.map((d) => setup.toU(d.x));
+		const yTest = test.map((d) => d.y);
+		const fits = Array.from({ length: MAX_DEGREE + 1 }, (_, d) => fitPoly(uTrain, yTrain, d));
+		return {
+			...setup,
+			train,
+			test,
+			uTrain,
+			yTrain,
+			uTest,
+			yTest,
+			fits,
+			trainErr: fits.map((m) => msePoly(m, uTrain, yTrain)),
+			testErr: fits.map((m) => msePoly(m, uTest, yTest))
+		};
+	}
+	const PREPARED = {
+		fuel: prepare(SETUPS.fuel),
+		more: prepare(SETUPS.more),
+		charge: prepare(SETUPS.charge)
+	};
+
+	let example = $state<Example>('fuel');
+	const cur = $derived(PREPARED[example]);
+	const train = $derived(cur.train);
+	const test = $derived(cur.test);
+	const uTrain = $derived(cur.uTrain);
+	const yTrain = $derived(cur.yTrain);
+	const uTest = $derived(cur.uTest);
+	const yTest = $derived(cur.yTest);
+	const fits = $derived(cur.fits);
+	const trainErr = $derived(cur.trainErr);
+	const testErr = $derived(cur.testErr);
+	const charge = $derived(example === 'charge');
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let yoursDegree = $state(START_DEGREE);
-	let coefs = $state([...START]);
+	let coefs = $state([...SETUPS.fuel.start]);
 	let algoDegree = $state(START_DEGREE);
 	let swept = $state(false);
 	const stepper = new Stepper({ interval: 600 });
@@ -165,21 +273,38 @@
 		stepper.load(0, { play: false });
 		yoursDegree = START_DEGREE;
 		algoDegree = START_DEGREE;
-		coefs = [...START];
+		coefs = [...cur.start];
 	}
 
-	/** Sample a curve over the whole speed range. */
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
+
+	/** Sample a curve over the whole x range. */
 	function curve(m: LinearModel) {
-		const [s0, s1] = SPEED_DOMAIN;
+		const [s0, s1] = cur.xDomain;
 		return Array.from({ length: 161 }, (_, i) => {
 			const s = s0 + ((s1 - s0) * i) / 160;
-			return { x: s, y: predictPoly(m, speedToU(s)) };
+			return { x: s, y: predictPoly(m, cur.toU(s)) };
 		});
 	}
+	/** Does the curve leave the plot anywhere between the points? */
+	const leaves = (m: LinearModel) =>
+		curve(m).some((p) => p.y < cur.yDomain[0] || p.y > cur.yDomain[1]);
 
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.7, 280), 420)));
 
+	const exampleOptions = $derived([
+		{ value: 'fuel' as const, label: L.exFuel },
+		{ value: 'more' as const, label: L.exMore },
+		{ value: 'charge' as const, label: L.exCharge }
+	]);
+	const scenario = $derived(
+		{ fuel: L.scenarioFuel, more: L.scenarioMore, charge: L.scenarioCharge }[example]
+	);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -221,6 +346,17 @@
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{scenario}</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -232,20 +368,20 @@
 			<SegmentedControl label={L.degree} options={degreeOptions} bind:value={yoursDegree} />
 		</div>
 		<div class="controls">
-			{#each COEF_RANGE as range, k (k)}
+			{#each cur.coefRange as range, k (k)}
 				{#if k <= yoursDegree}
 					<Slider
 						label={L.coefs[k]}
 						bind:value={coefs[k]}
 						min={range[0]}
 						max={range[1]}
-						step={0.05}
+						step={cur.coefStep}
 						format={(v) => fmt(lang, v, 2)}
 					/>
 				{/if}
 			{/each}
 		</div>
-		<p class="hint">{L.hint}</p>
+		<p class="hint">{charge ? L.hintCharge : L.hint}</p>
 	{:else}
 		<div class="controls">
 			<Slider
@@ -268,17 +404,29 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
+			<Chart label={charge ? L.chartCharge : L.chart} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(SPEED_DOMAIN).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(CONSUMPTION_DOMAIN).range([innerHeight, 0])}
+					{@const x = scaleLinear().domain(cur.xDomain).range([0, innerWidth])}
+					{@const y = scaleLinear().domain(cur.yDomain).range([innerHeight, 0])}
 					<defs>
 						<clipPath id={clipId}>
 							<rect x="0" y="0" width={innerWidth} height={innerHeight} />
 						</clipPath>
 					</defs>
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtAxis} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtAxis} />
+					<AxisY
+						scale={y}
+						{innerWidth}
+						label={charge ? L.yAxisCharge : L.yAxis}
+						grid
+						format={fmtAxis}
+					/>
+					<AxisX
+						scale={x}
+						{innerHeight}
+						label={charge ? L.xAxisCharge : L.xAxis}
+						ticks={6}
+						format={fmtAxis}
+					/>
 					<g clip-path="url(#{clipId})">
 						{#if mode === 'manual'}
 							<Line
@@ -298,11 +446,11 @@
 							/>
 						{/if}
 					</g>
-					{#each train as d, i (i)}
-						<circle class="pt" cx={x(d.speed)} cy={y(d.consumption)} r="4.5" />
-					{/each}
 					{#each test as d, i (i)}
-						<circle class="ring" cx={x(d.speed)} cy={y(d.consumption)} r="4.5" />
+						<circle class="ring" cx={x(d.x)} cy={y(d.y)} r={example === 'more' ? 3.5 : 4.5} />
+					{/each}
+					{#each train as d, i (i)}
+						<circle class="pt" cx={x(d.x)} cy={y(d.y)} r={example === 'more' ? 3.5 : 4.5} />
 					{/each}
 				{/snippet}
 			</Chart>
@@ -337,7 +485,9 @@
 					format={fmtMse}
 				/>
 				<p class="note">{L.testHelp}</p>
-				<p class="eq tabular">{fill(L.equation, { eq: equation(yoursModel) })}</p>
+				<p class="eq tabular">
+					{fill(charge ? L.equationCharge : L.equation, { eq: equation(yoursModel) })}
+				</p>
 			{:else}
 				<Scoreboard
 					metric={L.metricTrain}
@@ -357,7 +507,7 @@
 				/>
 				<p class="eq tabular">{L.degree} {degree}</p>
 				<p class="note">{fill(L.big, { c: fmtCoef(largest) })}</p>
-				{#if degree >= 5}<p class="note">{L.outside}</p>{/if}
+				{#if leaves(model)}<p class="note">{L.outside}</p>{/if}
 			{/if}
 		</div>
 	</div>
@@ -365,7 +515,7 @@
 	{#if mode === 'model'}
 		<div class="errbox">
 			<p class="note title">{L.errTitle}</p>
-			<Chart label={L.errChart} height={220} margin={{ top: 8, right: 16, bottom: 34, left: 56 }}>
+			<Chart label={L.errChart} height={226} margin={{ top: 8, right: 16, bottom: 42, left: 56 }}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const sx = scaleLinear().domain([0, MAX_DEGREE]).range([0, innerWidth])}
 					{@const sy = scaleLog().domain(MSE_DOMAIN).range([innerHeight, 0])}
@@ -407,9 +557,10 @@
 
 <PythonPanel
 	code={python({
-		speeds,
-		consumptions: cons,
-		isTest,
+		kind: charge ? 'charge' : 'fuel',
+		xs: cur.pts.map((d) => d.x),
+		ys: cur.pts.map((d) => d.y),
+		isTest: cur.pts.map((d) => d.set === 'test'),
 		degree: mode === 'model' ? degree : yoursDegree,
 		coefs: coefs.slice(0, yoursDegree + 1)
 	})}
@@ -420,6 +571,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;

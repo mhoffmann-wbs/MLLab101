@@ -217,6 +217,9 @@ move here.
 - [x] _Multiple regression:_ "With building age" on a new dataset (`apartmentsWithAge`: old buildings near the centre).
       One partial-dependence panel per feature with partial residuals as dots; leaving age out weakens the distance
       weight from −37.9 to −20.5 €/km. Gradient descent needs 150 steps at η = 0.3 (diverges slowly at 0.5)
+- [x] _Polynomial regression:_ "Fuel, 60 cars" (same generator, test MSE at degree 11 is 0.75 instead of 1.5·10⁷) and
+      "Phone charging" (`phoneCharging`, saturating 100 − 95·e^(−t/30): degree 2 turns around at 94 min, best test
+      MSE at degree 5). Fixed "13 free coefficients" → 12 in the text
 
 ## Additional examples (backlog)
 
@@ -227,7 +230,6 @@ move here.
 - _Data leakage:_ preprocessing leakage (scaler or feature selection fitted on all rows before the split), and duplicated rows that end up in both train and test folds.
 
 - _Linear regression:_ a log-target example (prices).
-- _Polynomial regression:_ a second curve (e.g. a saturating one) where a low degree underfits, and a version with more training data where high degrees overfit less.
 - _Ridge & Lasso:_ many features (adding rooms, a pure-noise feature, floor) so the lasso path drops features one by one; also Elastic Net.
 
 - _Logistic regression:_ three classes (softmax, one boundary per pair), and a 1-D view of the sigmoid against the signed distance.

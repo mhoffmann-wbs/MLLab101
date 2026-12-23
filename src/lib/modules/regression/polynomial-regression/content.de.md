@@ -22,10 +22,17 @@ Wie gut ist das Modell auf Daten, die es nie gesehen hat? Zwei Anzeigetafeln zei
 
 Wechsle nun zu **Algorithmus**. Er findet für jeden Grad die Koeffizienten mit dem kleinsten Trainingsfehler. Zieh den
 Grad nach oben und achte auf zwei Dinge. Die Kurve schmiegt sich immer enger an die Trainingspunkte, der Trainingsfehler
-sinkt also nur. Ab Grad 3 steigt aber der Testfehler, und bei hohen Graden explodiert er: Mit 15 Trainingspunkten und 13
+sinkt also nur. Ab Grad 3 steigt aber der Testfehler, und bei hohen Graden explodiert er: Mit 15 Trainingspunkten und 12
 freien Koeffizienten kann die Kurve durch die Punkte laufen und dazwischen und darüber hinaus wild ausschlagen. Das ist
 **Überanpassung** (Overfitting): Das Modell hat Rauschen auswendig gelernt statt das Muster. Drück **Durchlaufen**, um
 es live zu sehen.
+
+Hinter dem Schalter **Beispiel** stecken zwei weitere Beispiele. **Verbrauch, 60 Autos** ist dieselbe Kurve mit viermal
+so vielen Daten: Der Trainingsfehler sinkt weiter mit dem Grad, aber der Testfehler bleibt jetzt unter 1, statt in die
+Millionen zu explodieren, denn 60 Punkte halten auch eine Kurve hohen Grades fest. Nur an den Rändern, hinter den
+letzten Punkten, schlägt sie noch aus. **Handy laden** zeigt die andere Seite. Der Akku lädt erst schnell und dann
+immer langsamer, und kein Polynom niedrigen Grades biegt sich so: Eine Gerade liegt weit daneben, und eine Parabel muss
+umkehren, sagt also voraus, dass der Akkustand wieder sinkt. Hier ist ein niedriger Grad **unteranpassend** (Underfitting).
 
 <TryThis>
 
@@ -33,6 +40,8 @@ es live zu sehen.
 - Lass die Kurve bei Grad 4 so wackeln, dass sie nah an den Trainingspunkten vorbeiläuft. Was passiert mit dem Fehler auf neuen Daten?
 - Kann deine von Hand gebogene, glatte Kurve den Algorithmus auf den Testpunkten schlagen? Welche der beiden Anzeigetafeln macht das möglich?
 - Finde im Modus **Algorithmus** den Grad mit dem kleinsten Testfehler. Passt er zur Form, die du physikalisch erwarten würdest?
+- Wechsle zu **Verbrauch, 60 Autos** und lass die Grade noch einmal durchlaufen. Wie hoch wird der Testfehler bei Grad 11 jetzt, verglichen mit 15 Autos?
+- Wechsle zu **Handy laden** und passe Grad 2 an. Wo kehrt die Parabel um, und was sagt sie danach voraus? Welcher Grad hat den kleinsten Testfehler?
 - Lass den Grad bis 11 durchlaufen und sieh dir den größten Koeffizienten an. Warum brauchen überangepasste Kurven so riesige Koeffizienten?
 
 </TryThis>

@@ -20,9 +20,16 @@ data it has never seen? Two scoreboards track both errors.
 
 Now switch to **Algorithm**. For each degree it finds the coefficients with the smallest training error. Drag the
 degree up and watch two things. The curve hugs the training points ever more closely, so the training error only goes
-down. But from degree 3 on, the test error climbs, and at high degrees it explodes: with 15 training points and 13
+down. But from degree 3 on, the test error climbs, and at high degrees it explodes: with 15 training points and 12
 free coefficients the curve can pass through the points and swing wildly in between and beyond them. That is
 **overfitting**: the model has memorised noise instead of learning the pattern. Press **Sweep** to watch it happen.
+
+Two more examples sit behind the **Example** switch. **Fuel, 60 cars** is the same curve with four times as much data:
+the training error still falls with the degree, but the test error now stays below 1 instead of exploding into the
+millions, because 60 points pin even a high-degree curve down. Only at the edges, beyond the last points, does it still
+flick away. **Phone charging** goes the other way. The battery charges fast and then ever slower, and no
+low-degree polynomial bends like that: a straight line misses badly, and a parabola has to turn around, so it predicts
+the charge going down again. Here a low degree **underfits**.
 
 <TryThis>
 
@@ -30,6 +37,8 @@ free coefficients the curve can pass through the points and swing wildly in betw
 - With degree 4, make the curve wiggle so it passes close to the training points. What happens to the error on new data?
 - Can your hand-made smooth curve beat the algorithm on the test points? Which of the two scoreboards makes that possible?
 - In **Algorithm** mode, find the degree with the lowest test error. Does it match the shape you would expect from the physics?
+- Switch to **Fuel, 60 cars** and sweep again. How high does the test error get at degree 11 now, compared with 15 cars?
+- Switch to **Phone charging** and fit degree 2. Where does the parabola turn around, and what does it predict after that? Which degree has the lowest test error?
 - Sweep the degree to 11 and look at the largest coefficient. Why do overfitted curves need such huge coefficients?
 
 </TryThis>
