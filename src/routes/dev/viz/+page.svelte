@@ -61,6 +61,8 @@
 	]);
 	import DecisionRegion from '#lib/viz/DecisionRegion.svelte';
 	import LossSurface from '#lib/viz/LossSurface.svelte';
+	import TreeDiagram from '#lib/viz/TreeDiagram.svelte';
+	import { growTree } from '#lib/ml/tree.ts';
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import { blobs, moons } from '#lib/data/synthetic.ts';
@@ -93,6 +95,11 @@
 		return e.map((v) => v / s);
 	};
 	const moonPts = moons(5, { n: 40 });
+	const moonTree = growTree(
+		moonPts.map((p) => [p.x1, p.x2]),
+		moonPts.map((p) => p.label),
+		{ maxDepth: 2 }
+	);
 
 	// LossSurface + PlayControls demo: MSE of the apartment line, gradient descent from a pick.
 	const apt = apartments();
@@ -304,6 +311,17 @@
 				{/each}
 			{/snippet}
 		</Chart>
+	</section>
+
+	<section class="panel">
+		<h2>TreeDiagram (CART, depth 2, on the moons)</h2>
+		<TreeDiagram
+			tree={moonTree}
+			featureNames={['x1', 'x2']}
+			classNames={['upper', 'lower']}
+			classColors={['var(--series-1)', 'var(--series-2)']}
+			label="Decision tree demo"
+		/>
 	</section>
 
 	<section class="panel">

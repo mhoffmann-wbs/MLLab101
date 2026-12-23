@@ -107,7 +107,9 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - ML layers:
     - `DecisionRegion`: class shading from a `probabilities(x, y)` function, plus the decision boundary.
     - `LossSurface`: log-spaced contours of a loss over two parameters, an optional path, and a pickable marker.
-    - Both sample a grid with `sampleGrid` / `contourPaths` in `grid.ts`. d3-contour closes its polygons along the grid
+    - `TreeDiagram`: a `TreeNode` from `lib/ml/tree.ts` as node boxes (question or majority class, n, impurity,
+      class bar); optional selection via `selected`/`onselect`.
+    - DecisionRegion and LossSurface sample a grid with `sampleGrid` / `contourPaths` in `grid.ts`. d3-contour closes its polygons along the grid
       border, so iso-lines are clipped to just inside the plot.
 
 - **`src/lib/ui/`**:
