@@ -25,7 +25,8 @@ Along the slope the landscape is a steep, narrow valley, along the intercept it 
 fine for one direction is far too big or too small for the other, and plain gradient descent zigzags across such a
 valley. That is why the algorithm here first rescales the size to mean 0 and standard deviation 1. It makes the valley
 round, and one learning rate works for both numbers. This is the reason behind _feature scaling_. Because of the
-rescaling, the path does not cross the contours at right angles on this map.
+rescaling, the path does not cross the contours at right angles on this map. Switch the example to **Raw size (m²)** to see the
+descent without the rescaling.
 
 <TryThis>
 
@@ -34,6 +35,8 @@ rescaling, the path does not cross the contours at right angles on this map.
 - Move the start to different corners. Does the descent always end at the same point?
 - Set the learning rate to 0.9, then to 1.05. What does the path look like on the map, and what does the MSE chart show?
 - Set a very small learning rate such as 0.02. After 40 steps, how far did the path get, and what would you have to change to arrive?
+- Switch to **Raw size (m²)** and run the algorithm from the same start. Where does the path go first, and how far along the valley does it get in 200 steps?
+- In the raw example, set the learning rate to 13.7, then to 13.9. What changes on the map? Why can you not simply take bigger steps to cross the flat valley faster?
 
 </TryThis>
 

@@ -8,6 +8,7 @@
 		predict,
 		type Line as LineParams
 	} from '#lib/ml/linreg.ts';
+	import { gradientDescentRaw, maxStableLearningRate } from '#lib/ml/features.ts';
 	import { apartments, RENT_DOMAIN, SIZE_DOMAIN } from '#lib/data/apartments.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
@@ -28,6 +29,10 @@
 	const SLOPE_RANGE = [-5, 25] as const;
 	const INTERCEPT_RANGE = [-500, 1500] as const;
 	const STEPS = 40;
+	/** Raw descent crawls along the valley, so it gets more steps (and faster playback). */
+	const STEPS_RAW = 200;
+	/** The raw learning-rate slider is in units of 10⁻⁵. */
+	const RAW_UNIT = 1e-5;
 
 	const text = {
 		en: {
@@ -51,7 +56,17 @@
 			stepAxis: 'step',
 			equation: 'rent ≈ {b} + {m} · size',
 			rmse: 'A typical miss (√MSE) is about {r} €.',
-			restart: 'Start again from your point'
+			restart: 'Start again from your point',
+			exScaled: 'Standardised size',
+			exRaw: 'Raw size (m²)',
+			scenarioScaled:
+				'Gradient descent first rescales the size to mean 0 and standard deviation 1, then steps. The path is drawn back on the slope–intercept map.',
+			scenarioRaw:
+				'Gradient descent steps directly in slope and intercept, with the size in m² as it is. Same data, same map, same starting point.',
+			lrRaw: 'Learning rate (× 10⁻⁵)',
+			maxLr:
+				'Largest learning rate that does not blow up: {m} × 10⁻⁵. It is set by the steep slope direction; the flat intercept direction would allow about {r} times more.',
+			moved: 'After {n} steps the intercept has moved by {d} € (it needs to move by {t} €).'
 		},
 		de: {
 			hint: 'Klick auf die Karte oder fokussiere den grünen Punkt und nutze die Pfeiltasten (mit Umschalt für größere Schritte).',
@@ -75,7 +90,18 @@
 			stepAxis: 'Schritt',
 			equation: 'Miete ≈ {b} + {m} · Fläche',
 			rmse: 'Ein typischer Fehler (√MSE) liegt bei etwa {r} €.',
-			restart: 'Neu von deinem Punkt starten'
+			restart: 'Neu von deinem Punkt starten',
+			exScaled: 'Standardisierte Fläche',
+			exRaw: 'Fläche in m² (roh)',
+			scenarioScaled:
+				'Der Gradientenabstieg skaliert die Fläche zuerst auf Mittelwert 0 und Standardabweichung 1 und geht dann seine Schritte. Der Pfad wird auf die Karte aus Steigung und Achsenabschnitt zurückgerechnet.',
+			scenarioRaw:
+				'Der Gradientenabstieg geht seine Schritte direkt in Steigung und Achsenabschnitt, mit der Fläche in m², wie sie ist. Gleiche Daten, gleiche Karte, gleicher Startpunkt.',
+			lrRaw: 'Lernrate (× 10⁻⁵)',
+			maxLr:
+				'Größte Lernrate, die nicht explodiert: {m} × 10⁻⁵. Sie wird von der steilen Richtung der Steigung bestimmt; die flache Richtung des Achsenabschnitts würde etwa das {r}-Fache erlauben.',
+			moved:
+				'Nach {n} Schritten hat sich der Achsenabschnitt um {d} € bewegt (er müsste sich um {t} € bewegen).'
 		}
 	};
 
@@ -94,6 +120,23 @@
 	let slope = $state(START.slope);
 	let intercept = $state(START.intercept);
 	let learningRate = $state(0.1);
+	type Example = 'scaled' | 'raw';
+	let example = $state<Example>('scaled');
+	/** Raw learning rate in units of RAW_UNIT; the default is just below the stable limit. */
+	const maxRaw = maxStableLearningRate(xs.map((x) => [x])) / RAW_UNIT;
+	/** The two curvatures of the MSE: 2 and 2·mean(x²) on the diagonal; their ratio of extremes. */
+	const curvatureRatio = (() => {
+		const n = xs.length;
+		const sx = xs.reduce((s, x) => s + x, 0) / n;
+		const sxx = xs.reduce((s, x) => s + x * x, 0) / n;
+		// eigenvalues of [[1, sx], [sx, sxx]]
+		const tr = 1 + sxx;
+		const det = sxx - sx * sx;
+		const disc = Math.sqrt((tr * tr) / 4 - det);
+		return (tr / 2 + disc) / (tr / 2 - disc);
+	})();
+	const RAW_DEFAULT = 13;
+	let lrRaw = $state(RAW_DEFAULT);
 	let path = $state<LineParams[]>([]);
 	const stepper = new Stepper({ interval: 70 });
 
@@ -119,8 +162,30 @@
 		stepper.load(0, { play: false });
 	}
 
+	function clearFit() {
+		stepper.pause();
+		path = [];
+		stepper.load(0, { play: false });
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		clearFit();
+	}
+
 	function runFit() {
-		path = gradientDescent(xs, ys, yours, { learningRate, steps: STEPS });
+		if (example === 'raw') {
+			path = gradientDescentRaw(
+				xs.map((x) => [x]),
+				ys,
+				{ weights: [yours.slope], intercept: yours.intercept },
+				{ learningRate: lrRaw * RAW_UNIT, steps: STEPS_RAW }
+			).map((m) => ({ slope: m.weights[0], intercept: m.intercept }));
+			stepper.interval = 25;
+		} else {
+			path = gradientDescent(xs, ys, yours, { learningRate, steps: STEPS });
+			stepper.interval = 70;
+		}
 		stepper.load(path.length);
 	}
 
@@ -131,6 +196,7 @@
 		path = [];
 		stepper.load(0, { play: false });
 		learningRate = 0.1;
+		lrRaw = RAW_DEFAULT;
 	}
 
 	/** Clip y = intercept + slope·x over the x domain to the y domain. */
@@ -159,6 +225,10 @@
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.8, 280), 400)));
 
+	const exampleOptions = $derived([
+		{ value: 'scaled' as const, label: L.exScaled },
+		{ value: 'raw' as const, label: L.exRaw }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -177,6 +247,17 @@
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'raw' ? L.scenarioRaw : L.scenarioScaled}</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -184,14 +265,25 @@
 
 	{#if mode === 'model'}
 		<div class="controls">
-			<Slider
-				label={L.lr}
-				bind:value={learningRate}
-				min={0.01}
-				max={1.1}
-				step={0.01}
-				format={(v) => fmt(lang, v, 2)}
-			/>
+			{#if example === 'raw'}
+				<Slider
+					label={L.lrRaw}
+					bind:value={lrRaw}
+					min={0.5}
+					max={15}
+					step={0.1}
+					format={(v) => fmt(lang, v, 1)}
+				/>
+			{:else}
+				<Slider
+					label={L.lr}
+					bind:value={learningRate}
+					min={0.01}
+					max={1.1}
+					step={0.01}
+					format={(v) => fmt(lang, v, 2)}
+				/>
+			{/if}
 			<div class="buttons">
 				<Button variant="primary" onclick={runFit}
 					>{path.length ? L.restart : t(lang, 'fit.run')}</Button
@@ -199,6 +291,14 @@
 			</div>
 		</div>
 		<PlayControls {stepper} />
+		{#if example === 'raw'}
+			<p class="note">
+				{fill(L.maxLr, {
+					m: fmt(lang, maxRaw, 1),
+					r: fmt(lang, Math.round(curvatureRatio / 100) * 100, 0)
+				})}
+			</p>
+		{/if}
 	{/if}
 	<div class="buttons">
 		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
@@ -322,12 +422,30 @@
 					{/snippet}
 				</Chart>
 				<p class="note">{L.loss}</p>
+				{#if example === 'raw' && modelLine}
+					<p class="note">
+						{fill(L.moved, {
+							n: stepper.index,
+							d: fmt(lang, Math.abs(modelLine.intercept - yours.intercept), 0),
+							t: fmt(lang, Math.abs(ols.intercept - yours.intercept), 0)
+						})}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	</div>
 </div>
 
-<PythonPanel code={python({ sizes: xs, rents: ys, slope, intercept, learningRate })} />
+<PythonPanel
+	code={python({
+		sizes: xs,
+		rents: ys,
+		slope,
+		intercept,
+		learningRate: example === 'raw' ? lrRaw * RAW_UNIT : learningRate,
+		raw: example === 'raw'
+	})}
+/>
 
 <style>
 	.sim {
@@ -335,9 +453,18 @@
 		display: grid;
 		gap: 1rem;
 	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
 	.controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.75rem 1.5rem;
 		align-items: end;
 	}

@@ -5,16 +5,53 @@ export interface Params {
 	slope: number;
 	intercept: number;
 	learningRate: number;
+	/** Raw example: descend directly in (slope, intercept), without standardising. */
+	raw?: boolean;
 }
 
 const num = (v: number, d: number) => Number(v.toFixed(d));
+
+const scaledDescent = (
+	lr: number
+) => `# Gradient descent from your point, on the standardised size (mean 0, sd 1)
+lr, steps = ${num(lr, 2)}, 40
+mean, sd = size.mean(), size.std()
+z = (size - mean) / sd
+a = your_intercept + your_slope * mean   # intercept at z = 0
+b = your_slope * sd                      # slope per standard deviation
+path = [(your_slope, your_intercept)]
+for _ in range(steps):
+    r = rent - (a + b * z)
+    a, b = a + lr * 2 * r.mean(), b + lr * 2 * (r * z).mean()
+    path.append((b / sd, a - b * mean / sd))
+path = np.array(path)`;
+
+const rawDescent = (
+	lr: number
+) => `# Gradient descent from your point, directly in slope and intercept (size in m²)
+lr, steps = ${num(lr, 8)}, 200
+# The largest stable learning rate is 2 / (largest eigenvalue of the MSE's curvature matrix)
+H = 2 * np.array([[1, size.mean()], [size.mean(), (size ** 2).mean()]])
+eig = np.linalg.eigvalsh(H)
+print(f"largest stable learning rate: {2 / eig.max():.2e}  (curvature ratio {eig.max() / eig.min():,.0f})")
+m, c = your_slope, your_intercept
+path = [(m, c)]
+for _ in range(steps):
+    r = rent - (c + m * size)
+    m, c = m + lr * 2 * (r * size).mean(), c + lr * 2 * r.mean()
+    path.append((m, c))
+    if not np.isfinite([m, c]).all():
+        break
+path = np.array(path)
+print(f"the intercept moved by {abs(path[-1, 1] - your_intercept):,.0f} €")`;
 
 export const python = ({
 	sizes,
 	rents,
 	slope,
 	intercept,
-	learningRate
+	learningRate,
+	raw = false
 }: Params) => `import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
@@ -39,18 +76,7 @@ best_slope, best_intercept = best.coef_[0], best.intercept_
 print(f"your point:   MSE = {mse(your_slope, your_intercept):,.0f}")
 print(f"lowest point: MSE = {mse(best_slope, best_intercept):,.0f}")
 
-# Gradient descent from your point, on the standardised size (mean 0, sd 1)
-lr, steps = ${num(learningRate, 2)}, 40
-mean, sd = size.mean(), size.std()
-z = (size - mean) / sd
-a = your_intercept + your_slope * mean   # intercept at z = 0
-b = your_slope * sd                      # slope per standard deviation
-path = [(your_slope, your_intercept)]
-for _ in range(steps):
-    r = rent - (a + b * z)
-    a, b = a + lr * 2 * r.mean(), b + lr * 2 * (r * z).mean()
-    path.append((b / sd, a - b * mean / sd))
-path = np.array(path)
+${raw ? rawDescent(learningRate) : scaledDescent(learningRate)}
 print(f"after {steps} steps: MSE = {mse(*path[-1]):,.0f}")
 
 # Contour lines at log-spaced heights

@@ -27,7 +27,8 @@ in Richtung des Achsenabschnitts fast flach. Eine Schrittweite, die für die ein
 zu groß oder zu klein, und einfacher Gradientenabstieg pendelt in so einem Tal hin und her. Deshalb skaliert der
 Algorithmus hier die Fläche zuerst auf Mittelwert 0 und Standardabweichung 1. Das macht das Tal rund, und eine Lernrate
 passt für beide Zahlen. Das ist der Grund für das _Skalieren von Merkmalen_. Wegen dieser Skalierung kreuzt der Pfad die
-Höhenlinien auf dieser Karte nicht im rechten Winkel.
+Höhenlinien auf dieser Karte nicht im rechten Winkel. Wechsle das Beispiel zu **Fläche in m² (roh)**, um den
+Abstieg ohne diese Skalierung zu sehen.
 
 <TryThis>
 
@@ -36,6 +37,8 @@ Höhenlinien auf dieser Karte nicht im rechten Winkel.
 - Verschiebe den Start in verschiedene Ecken. Endet der Abstieg immer am selben Punkt?
 - Stell die Lernrate auf 0,9, dann auf 1,05. Wie sieht der Pfad auf der Karte aus, und was zeigt die MSE-Kurve?
 - Stell eine sehr kleine Lernrate wie 0,02 ein. Wie weit kommt der Pfad nach 40 Schritten, und was müsstest du ändern, um anzukommen?
+- Wechsle zu **Fläche in m² (roh)** und starte den Algorithmus vom selben Punkt. Wohin läuft der Pfad zuerst, und wie weit kommt er in 200 Schritten durch das Tal?
+- Stell im rohen Beispiel die Lernrate auf 13,7, dann auf 13,9. Was ändert sich auf der Karte? Warum kannst du nicht einfach größere Schritte machen, um das flache Tal schneller zu durchqueren?
 
 </TryThis>
 
