@@ -164,7 +164,7 @@ Each phase ends with a deployable state.
 - [x] Module _Baselines_
 - [x] Module _Exponential smoothing_
 - [ ] Module _ARIMA_
-- [ ] Module _Prophet by hand_
+- [x] Module _Prophet by hand_
 - [ ] Module _Lag features & ML_
 - [x] Module _Time series cross-validation_
 - At h = m, 2m, … statsmodels' Holt-Winters forecast uses the seasonal state from before the last update; the TS engine uses the textbook s_{n+h−m}, so the tests compare those steps with the textbook value.
