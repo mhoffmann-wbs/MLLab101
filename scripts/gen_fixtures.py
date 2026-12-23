@@ -588,6 +588,145 @@ fixtures["tsSplit"] = {
     "sliding": tss(n_splits=4, max_train_size=10),
 }
 
+# --- Neural networks ----------------------------------------------------------
+from scipy.signal import correlate2d
+from sklearn.linear_model import Perceptron
+from sklearn.neural_network import MLPClassifier, MLPRegressor
+from sklearn.neural_network._stochastic_optimizers import AdamOptimizer, SGDOptimizer
+
+_INIT_QUEUE: list = []
+
+
+class _FixedInit:
+    """Take the initial weights from _INIT_QUEUE instead of Glorot sampling, so the TS engine
+    can start from exactly the same network."""
+
+    def _init_coef(self, fan_in, fan_out, dtype):
+        W, b = _INIT_QUEUE.pop(0)
+        assert W.shape == (fan_in, fan_out)
+        return W.astype(dtype), b.astype(dtype)
+
+
+class MLPCf(_FixedInit, MLPClassifier):
+    pass
+
+
+class MLPRg(_FixedInit, MLPRegressor):
+    pass
+
+
+def glorot(sizes, activation, nrng):
+    factor = 2.0 if activation == "logistic" else 6.0
+    out = []
+    for fi, fo in zip(sizes[:-1], sizes[1:]):
+        bound = np.sqrt(factor / (fi + fo))
+        out.append((np.round(nrng.uniform(-bound, bound, (fi, fo)), 4), np.round(nrng.uniform(-bound, bound, fo), 4)))
+    return out
+
+
+def layers_json(coefs, intercepts):
+    return [{"W": np.asarray(W).tolist(), "b": np.asarray(b).tolist()} for W, b in zip(coefs, intercepts)]
+
+
+nrng = np.random.default_rng(77)
+xor_X = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
+xor_y = np.array([0, 1, 1, 0])
+bx = blob_data([(0.0, 0.0), (2.0, 0.5), (1.0, 2.0)], 10, 0.5)
+reg_x = np.round(np.linspace(-2, 2, 15), 3).reshape(-1, 1)
+reg_y = np.round(np.sin(1.5 * reg_x[:, 0]) + 0.1 * nrng.normal(size=15), 3)
+digits_json = json.loads((OUT.parent.parent.parent / "data/digits.json").read_text())
+dig_X = np.array(digits_json["images"][:120]) / 16.0
+dig_y = np.array(digits_json["labels"][:120])
+
+mlp_cases = []
+for name, X, y, hidden, act, kw, regress in [
+    ("xor-tanh-sgd", xor_X, xor_y, (2,), "tanh", dict(solver="sgd", learning_rate_init=0.5, momentum=0.0), False),
+    ("xor-relu-nesterov", xor_X, xor_y, (3,), "relu",
+     dict(solver="sgd", learning_rate_init=0.1, momentum=0.9, nesterovs_momentum=True, alpha=0.001), False),
+    ("xor-logistic-momentum", xor_X, xor_y, (2,), "logistic",
+     dict(solver="sgd", learning_rate_init=0.8, momentum=0.5, nesterovs_momentum=False), False),
+    ("xor-tanh-adam", xor_X, xor_y, (2,), "tanh", dict(solver="adam", learning_rate_init=0.05), False),
+    ("xor-tanh-minibatch", xor_X, xor_y, (2,), "tanh",
+     dict(solver="sgd", learning_rate_init=0.3, momentum=0.0, batch_size=3), False),
+    ("blobs-softmax-adam", bx[0], bx[1], (4,), "tanh", dict(solver="adam", learning_rate_init=0.03, alpha=0.001), False),
+    ("blobs-two-hidden", bx[0], bx[1], (4, 3), "relu", dict(solver="adam", learning_rate_init=0.02), False),
+    ("sine-regression", reg_x, reg_y, (5,), "tanh", dict(solver="sgd", learning_rate_init=0.05, momentum=0.0), True),
+    ("digits-relu-adam", dig_X, dig_y, (10,), "relu", dict(solver="adam", learning_rate_init=0.01, alpha=0.0001), False),
+]:
+    epochs = 15 if name.startswith("digits") else 40
+    n_out = 1 if regress or len(set(y)) == 2 else len(set(y))
+    sizes = [X.shape[1], *hidden, n_out]
+    init = glorot(sizes, act, nrng)
+    kw = {"alpha": 0.0, "batch_size": len(X), **kw}
+    _INIT_QUEUE[:] = init
+    cls = MLPRg if regress else MLPCf
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        m = cls(hidden_layer_sizes=hidden, activation=act, max_iter=epochs, shuffle=False, tol=0.0,
+                n_iter_no_change=epochs + 5, random_state=0, **kw).fit(X, y)
+    case = {
+        "name": name, "X": X.tolist(), "y": y.tolist(), "activation": act,
+        "output": m.out_activation_, "epochs": epochs,
+        "solver": kw["solver"], "learningRate": kw["learning_rate_init"], "alpha": kw["alpha"],
+        "momentum": kw.get("momentum", 0.9), "nesterov": kw.get("nesterovs_momentum", True), "batchSize": kw["batch_size"],
+        "init": layers_json([W for W, _ in init], [b for _, b in init]),
+        "final": layers_json(m.coefs_, m.intercepts_), "lossCurve": list(map(float, m.loss_curve_)),
+        "output0": (m.predict(X[:1]).tolist() if regress else m.predict_proba(X[:1])[0].tolist()),
+    }
+    if name.startswith("digits"):
+        case.pop("X"); case.pop("y"); case["n"] = len(X)
+    mlp_cases.append(case)
+fixtures["mlp"] = mlp_cases
+
+# Rosenblatt perceptron, one epoch at a time in data order (warm start via coef_init)
+pX, py = blob_data([(0.0, 0.0), (2.5, 2.0)], 12, 0.8)
+coef, icpt = np.array([[0.5, -1.0]]), np.array([0.3])
+epochs_out = []
+for _ in range(6):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        pc = Perceptron(eta0=0.1, shuffle=False, max_iter=1, tol=None).fit(pX, py, coef_init=coef, intercept_init=icpt)
+    coef, icpt = pc.coef_.copy(), pc.intercept_.copy()
+    epochs_out.append({"weights": coef[0].tolist(), "intercept": float(icpt[0]),
+                       "errors": int((pc.predict(pX) != py).sum())})
+fixtures["perceptron"] = {"X": pX.tolist(), "y": py.tolist(), "eta": 0.1,
+                          "start": {"weights": [0.5, -1.0], "intercept": 0.3}, "epochs": epochs_out}
+
+# Optimisers on f(x, y) = (1 − x)² + 5 (y − x²)², with sklearn's own update rules
+rosen = lambda p: (1 - p[0]) ** 2 + 5 * (p[1] - p[0] ** 2) ** 2
+rosen_grad = lambda p: np.array([-2 * (1 - p[0]) - 20 * p[0] * (p[1] - p[0] ** 2), 10 * (p[1] - p[0] ** 2)])
+opt_cases = []
+for kind, make in [
+    ("sgd", lambda ps: SGDOptimizer(ps, learning_rate_init=0.02, momentum=0.0)),
+    ("momentum", lambda ps: SGDOptimizer(ps, learning_rate_init=0.01, momentum=0.9, nesterov=False)),
+    ("nesterov", lambda ps: SGDOptimizer(ps, learning_rate_init=0.01, momentum=0.9, nesterov=True)),
+    ("adam", lambda ps: AdamOptimizer(ps, learning_rate_init=0.1)),
+]:
+    p_ = np.array([-1.2, 1.0])
+    opt = make([p_])
+    path = [p_.tolist()]
+    for _ in range(40):
+        opt.update_params([p_], [rosen_grad(p_)])
+        path.append(p_.tolist())
+    cfg = {"kind": kind, "learningRate": opt.learning_rate_init}
+    if kind in ("momentum", "nesterov"):
+        cfg["momentum"] = 0.9
+    opt_cases.append({"config": cfg, "path": path, "finalLoss": float(rosen(p_))})
+fixtures["optimizers"] = {"start": [-1.2, 1.0], "steps": 40, "cases": opt_cases}
+
+# Convolution (cross-correlation, as in CNNs), ReLU and 2×2 max pooling on one digit
+img = np.array(digits_json["images"][0], dtype=float).reshape(8, 8)
+kernels = {"edge": [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]], "sobelX": [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]],
+           "blur": [[1 / 9] * 3] * 3}
+pool = lambda a: a[: a.shape[0] // 2 * 2, : a.shape[1] // 2 * 2].reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2).max(axis=(1, 3))
+conv_cases = []
+for kname, k in kernels.items():
+    for mode in ("valid", "same"):
+        fm = correlate2d(img, np.array(k, dtype=float), mode=mode)
+        relu = np.maximum(fm, 0)
+        conv_cases.append({"kernel": kname, "mode": mode, "map": fm.tolist(), "pooled": pool(relu).tolist()})
+fixtures["conv"] = {"image": img.tolist(), "kernels": kernels, "cases": conv_cases}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

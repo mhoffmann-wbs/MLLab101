@@ -173,6 +173,17 @@ Each phase ends with a deployable state.
 
 ### Phase 7 – Neural networks (own MLP/autograd engine first, tested against sklearn `MLPClassifier`/hand-computed gradients)
 
+- [x] Engine: `nn.ts` (MLP with sklearn's weight layout, loss, backprop, Glorot init, full-batch/minibatch training path), `optimizers.ts` (SGD, momentum, Nesterov, Adam with sklearn's update rules), `perceptron.ts` (Rosenblatt rule = sklearn `Perceptron(shuffle=False)`), `conv.ts` (cross-correlation valid/same, ReLU, max pooling), `surfaces.ts` (ravine, banana); trajectories match sklearn to 1e-9 (fixed initial weights injected via `_init_coef`), gradients checked by finite differences
+- [x] Datasets (`neural.ts`): `citrus` (limes vs lemons, separable), `stairwell` (XOR light switches); digits subset already bundled
+- [ ] Module _The perceptron_
+- [ ] Module _Activations & XOR_
+- [ ] Module _Backpropagation step by step_
+- [ ] Module _An MLP on digits_
+- [ ] Module _Convolution by hand_
+- [ ] Module _Optimisers_
+- Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.
+- On the tilted ravine Adam helps little (its per-coordinate steps don't align with the valley); momentum wins by orders of magnitude. Worth saying in the optimiser module.
+
 ### Phase 8 – Data & features
 
 This chapter comes last because its modules reuse models from the other chapters.
