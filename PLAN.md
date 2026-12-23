@@ -141,7 +141,7 @@ Each phase ends with a deployable state.
 - [x] Module _Confusion matrix & threshold_
 - [ ] Module _Train/test split & cross-validation_
 - [x] Module _Bias–variance_ (degrees 0–7: at 8–9, fits on 15 cars explode at the edges)
-- [ ] Module _Hyperparameter search_
+- [x] Module _Hyperparameter search_
 
 ### Phase 5 – Unsupervised learning
 
