@@ -248,6 +248,12 @@ move here.
       Algorithm mode sweeps γ in 25 steps with train/test and support-vector curves. At C = 1: γ = 0.1 → 88/81 %, 42 SVs;
       γ ≈ 1.5 → 94/89 %, 34 SVs; γ = 100 → 100/79 %, 79 SVs. RBF fixtures gain γ = 0.01, 100 and C = 100 cases; text
       gains a kernel-trick section
+- [x] _Naive Bayes:_ "Shells (measurements)" (`shellsTrain`/`shellsTest`: length and width in mm, 25 + 20 per kind,
+      strongly correlated within a kind). You drag one centre and two spread handles per kind; the bells sit on the
+      margins, their product as upright ellipses. Scoreboard: mean −log density of the training shells (new
+      `gaussianNLL`, minimised by the fit: 6.54). Algorithm steps: prior → length (68 %) → width (96 % train, 90 % test)
+      → the tilt: new `fitQDA`/`qdaProba` (full covariance, sklearn ≥ 1.10 divides by n) gets 100 %/100 %; naive Bayes
+      misses small cockles. Fixtures `nbShells`; glossary term "Gaussian naive Bayes"
 
 ## Additional examples (backlog)
 
@@ -263,7 +269,6 @@ move here.
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
-- _Naive Bayes:_ Gaussian naive Bayes on 2-D points, with the per-class bell curves drawn on the axes.
 
 - _Confusion matrix & threshold:_ unequal costs (a missed defect costs ten false alarms) as a fourth goal; the precision–recall curve next to the ROC curve.
 - _Cross-validation:_ choosing the degree by CV (CV error over degree), and grouped or time-ordered data where random folds leak.

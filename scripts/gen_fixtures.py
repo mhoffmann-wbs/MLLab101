@@ -849,6 +849,28 @@ for k in [1, 5, 15]:
     })
 fixtures["knnUnits"] = knn_units
 
+# Gaussian naive Bayes vs. QDA on two correlated classes (tilted clouds); the loss of manual bells.
+# Own generator, appended last, so the random draws above stay unchanged.
+from scipy.stats import multivariate_normal as _mvn, norm as _norm
+from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis as _QDA
+srng = np.random.default_rng(303)
+_len = np.concatenate([srng.normal(40, 6, 25), srng.normal(48, 8, 25)])
+Xs = np.round(np.column_stack([_len, np.where(np.arange(50) < 25, 0.8, 0.55) * _len + srng.normal(0, 2.2, 50)]), 1)
+ys = np.repeat([0, 1], 25)
+qs = np.round(np.column_stack([srng.uniform(25, 65, 6), srng.uniform(15, 45, 6)]), 1)
+_g = GaussianNB().fit(Xs, ys)
+_nll = lambda means, var: float(-np.mean([_norm.logpdf(Xs[i], means[ys[i]], np.sqrt(var[ys[i]])).sum() for i in range(len(ys))]))
+_manual = {"means": [[38.0, 30.0], [50.0, 28.0]], "variances": [[25.0, 16.0], [49.0, 25.0]]}
+_q = _QDA(store_covariance=True).fit(Xs, ys)
+fixtures["nbShells"] = {
+    "X": Xs.tolist(), "y": ys.tolist(), "queries": qs.tolist(),
+    "means": _g.theta_.tolist(), "variances": _g.var_.tolist(), "nll": _nll(_g.theta_, _g.var_),
+    "manual": {**_manual, "nll": _nll(np.array(_manual["means"]), np.array(_manual["variances"]))},
+    "qdaMeans": _q.means_.tolist(), "qdaCov": [c.tolist() for c in _q.covariance_],
+    "qdaProba": _q.predict_proba(qs).tolist(),
+    "mvnLogPdf": float(_mvn(_q.means_[0], _q.covariance_[0]).logpdf(qs[0])),
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

@@ -20,7 +20,16 @@ import {
 	predictProba
 } from './logistic.ts';
 import { accuracy, confusionMatrix, logLoss } from './metrics.ts';
-import { fitGaussianNB, fitMultinomialNB, gaussianProba, multinomialProba } from './naiveBayes.ts';
+import {
+	fitGaussianNB,
+	fitMultinomialNB,
+	fitQDA,
+	gaussianNLL,
+	gaussianProba,
+	multinomialProba,
+	mvnLogPdf,
+	qdaProba
+} from './naiveBayes.ts';
 import {
 	fitSvm,
 	functionalMargins,
@@ -401,6 +410,30 @@ describe('naive Bayes vs. scikit-learn', () => {
 		m.means.forEach((row, k) => closeAll(row, g.means[k], 1e-12, 1e-14));
 		m.variances.forEach((row, k) => closeAll(row, g.variances[k], 1e-9, 1e-14));
 		g.queries.forEach((q, i) => closeAll(gaussianProba(m, q), g.proba[i], 1e-9, 1e-12));
+	});
+});
+
+describe('Gaussian naive Bayes vs. QDA on correlated classes (scikit-learn, scipy)', () => {
+	const c = fx.nbShells;
+	const m = fitGaussianNB(c.X, c.y);
+	it('GaussianNB means, variances and the NLL of the fit', () => {
+		m.means.forEach((row, k) => closeAll(row, c.means[k], 1e-12, 1e-14));
+		m.variances.forEach((row, k) => closeAll(row, c.variances[k], 1e-9, 1e-12));
+		expectClose(gaussianNLL(m, c.X, c.y), c.nll, 1e-12);
+	});
+	it('the NLL scores manual bells, and the fit beats them', () => {
+		const manual = { classLogPrior: m.classLogPrior, ...c.manual };
+		expectClose(gaussianNLL(manual, c.X, c.y), c.manual.nll, 1e-12);
+		expect(gaussianNLL(m, c.X, c.y)).toBeLessThan(c.manual.nll);
+	});
+	it('QDA means, covariances and probabilities', () => {
+		const q = fitQDA(c.X, c.y);
+		q.means.forEach((row, k) => closeAll(row, c.qdaMeans[k], 1e-12, 1e-14));
+		q.covariances.forEach((cov, k) =>
+			cov.forEach((row, a) => closeAll(row, c.qdaCov[k][a], 1e-9, 1e-12))
+		);
+		expectClose(mvnLogPdf(c.queries[0], q.means[0], q.covariances[0]), c.mvnLogPdf, 1e-12);
+		c.queries.forEach((x, i) => closeAll(qdaProba(q, x), c.qdaProba[i], 1e-9, 1e-12));
 	});
 });
 

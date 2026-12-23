@@ -30,6 +30,14 @@ multiplied, one such word would veto the whole class. **Laplace smoothing** adds
 class, so nothing is ever impossible. Slide α towards 0 and watch the probabilities of the unseen words collapse, and
 with them the verdicts on the test messages below.
 
+The second example, **Shells (measurements)**, has no words. It has numbers: 50 shells of two kinds, cockles and mussels,
+measured by length and width. Instead of a probability per word, naive Bayes now uses one **bell curve** per kind and
+measurement, set by its mean and standard deviation. In **You** mode you place the bells yourself. Drag the big dot of a
+kind to move its two bells, and the small dots to make them wider or narrower. The bells for the length appear above the
+plot, those for the width beside it. Multiplied, they give the ellipses in the plot. The scoreboard measures how
+surprised your bells are, on average, by the shells of their own kind. In **Algorithm** mode the bells are computed one
+measurement at a time, and the last step shows what the naive assumption leaves out.
+
 <TryThis>
 
 - In **You** mode, go through the six messages. Before you multiply, guess. Which message does the classifier get wrong, and which word is to blame?
@@ -37,6 +45,9 @@ with them the verdicts on the test messages below.
 - Compose "win" and "friday". Which word wins? Now change α and see whether it still does.
 - In **Algorithm** mode, set α = 0.01 and look at the message with a word from each side's "never" list. What happens to both classes?
 - Set α = 3. Which probabilities get closer together, and what does that do to the posteriors?
+- Switch the example to **Shells**. Place the bells so that the surprise matches the algorithm's. Where do the centres end up, and how wide are the bells?
+- In the shells example, show the test shells. Can you find bells with a higher test accuracy than the fitted ones, even though their surprise is worse? What does that say about what the fit optimises?
+- Play the algorithm to the last step. Which shells does naive Bayes get wrong, and why do they look like the other kind to it?
 
 </TryThis>
 
@@ -70,6 +81,26 @@ terms of a sum, and a word that occurs twice simply counts twice:
 
 <Formula tex={String.raw`\log P(c \mid \mathbf{x}) = \log P(c) + \sum_{j} n_j \log P(w_j \mid c) + \text{const.}`} />
 
+## Measurements: Gaussian naive Bayes
+
+For a continuous feature, P(x<sub>j</sub> | c) becomes a normal density with the class mean μ<sub>cj</sub> and standard
+deviation σ<sub>cj</sub>, estimated from the training points of class c:
+
+<Formula tex={String.raw`P(x_j \mid c) = \frac{1}{\sqrt{2\pi}\,\sigma_{cj}} \exp\!\left(-\frac{(x_j - \mu_{cj})^2}{2\sigma_{cj}^2}\right)`} />
+
+The fit is the mean and standard deviation per class and feature, nothing more. Exactly these values minimise the
+average surprise −log P(**x** | c) of the training points, which is why the scoreboard uses it. Because the bells of the
+different features are simply multiplied, the lines of equal density are upright ellipses. When the two kinds have
+different spreads, the boundary between them is curved.
+
+On the shells, the length alone gets 68 % of the training shells right. With the width as well, naive Bayes reaches 96 %
+on the training shells and 90 % on the 40 test shells. The shells it misses are small cockles. Within each kind, longer
+shells are also wider (correlation 0.94 for cockles), so a small cockle is narrow, like a mussel. The upright bells
+cannot know that. A model that keeps the tilt, with one full covariance matrix per class (quadratic discriminant
+analysis, QDA), gets every shell right here. The price is more parameters: with p features, QDA estimates p(p + 1)/2
+variances and covariances per class, while naive Bayes estimates p.
+
 **Takeaway:** naive Bayes classifies by counting words per class and multiplying one probability per word. The
 independence assumption is wrong but cheap, and the table it produces can be read directly. Smoothing keeps unseen words
-from vetoing a class, and α controls how much you trust the counts.
+from vetoing a class, and α controls how much you trust the counts. For measurements, a bell curve per class and
+feature replaces the word table, and the naive product ignores how the features move together within a class.

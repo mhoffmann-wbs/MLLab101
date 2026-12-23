@@ -561,7 +561,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Ein Klassifikator, der die A-priori-Wahrscheinlichkeit jeder Klasse mit Wahrscheinlichkeiten pro Feature verbindet und dabei naiv annimmt, dass die Features bei gegebener Klasse unabhängig sind. Schnell und für Text erstaunlich gut.'
 		},
 		modules: ['classification/naive-bayes'],
-		see: ['laplace-smoothing']
+		see: ['laplace-smoothing', 'gaussian-naive-bayes']
 	},
 	{
 		id: 'laplace-smoothing',
@@ -572,6 +572,16 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['classification/naive-bayes'],
 		see: ['naive-bayes']
+	},
+	{
+		id: 'gaussian-naive-bayes',
+		term: { en: 'Gaussian naive Bayes', de: 'Gaußsches Naive Bayes (Gaussian Naive Bayes)' },
+		definition: {
+			en: 'Naive Bayes for continuous features: per class and feature a normal distribution (a bell curve) with the class mean and standard deviation. Multiplied, the bells give upright ellipses, so any correlation between features within a class is ignored.',
+			de: 'Naive Bayes für stetige Features: je Klasse und Feature eine Normalverteilung (eine Glockenkurve) mit Mittelwert und Standardabweichung der Klasse. Multipliziert ergeben die Glocken aufrechte Ellipsen, eine Korrelation der Features innerhalb einer Klasse wird also ignoriert.'
+		},
+		modules: ['classification/naive-bayes'],
+		see: ['naive-bayes', 'gaussian-mixture']
 	},
 
 	// Evaluation

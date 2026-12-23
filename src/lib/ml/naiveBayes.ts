@@ -115,3 +115,85 @@ export function gaussianJLL(m: GaussianNB, row: ArrayLike<number>): number[] {
 
 export const gaussianProba = (m: GaussianNB, row: ArrayLike<number>) =>
 	normalizeLog(gaussianJLL(m, row));
+
+/**
+ * Mean negative log-likelihood of the training points under their own class's bells:
+ * −(1/n) Σ_i Σ_j log N(x_ij | μ_{y_i j}, σ²_{y_i j}). The priors do not enter. The Gaussian
+ * naive Bayes fit (class means and population variances) is exactly the minimum of this loss,
+ * so manual bells and fitted ones can be scored with the same function.
+ */
+export function gaussianNLL(m: GaussianNB, X: Matrix, y: ArrayLike<number>): number {
+	let s = 0;
+	X.forEach((row, i) => {
+		for (let j = 0; j < row.length; j++)
+			s -= normalLogPdf(row[j], m.means[y[i]][j], m.variances[y[i]][j]);
+	});
+	return s / X.length;
+}
+
+// --- Full covariance (QDA), for comparison --------------------------------------
+
+export interface QDA {
+	classLogPrior: number[];
+	means: number[][];
+	/** Per class the covariance matrix (n in the denominator, like sklearn ≥ 1.10). */
+	covariances: number[][][];
+}
+
+/**
+ * sklearn `QuadraticDiscriminantAnalysis()` (reg_param = 0): per class one multivariate normal
+ * with its own full covariance. Unlike naive Bayes it keeps the correlation between features.
+ */
+export function fitQDA(X: Matrix, y: ArrayLike<number>, { nClasses = 2 } = {}): QDA {
+	const p = X[0]?.length ?? 0;
+	const means: number[][] = [];
+	const covariances: number[][][] = [];
+	for (let k = 0; k < nClasses; k++) {
+		const rows = X.filter((_, i) => y[i] === k);
+		const mu = Array.from(
+			{ length: p },
+			(_, j) => rows.reduce((s, r) => s + r[j], 0) / rows.length
+		);
+		const cov = Array.from({ length: p }, (_, a) =>
+			Array.from(
+				{ length: p },
+				(_, b) => rows.reduce((s, r) => s + (r[a] - mu[a]) * (r[b] - mu[b]), 0) / rows.length
+			)
+		);
+		means.push(mu);
+		covariances.push(cov);
+	}
+	return { classLogPrior: classPriors(y, nClasses).logPrior, means, covariances };
+}
+
+/** Lower-triangular L with L Lᵀ = A (A symmetric positive definite). */
+function cholesky(A: Matrix): Matrix {
+	const n = A.length;
+	const L = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+	for (let i = 0; i < n; i++)
+		for (let j = 0; j <= i; j++) {
+			let s = A[i][j];
+			for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+			L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j];
+		}
+	return L;
+}
+
+/** log N(x | μ, Σ) for a full covariance. */
+export function mvnLogPdf(x: ArrayLike<number>, mean: number[], cov: Matrix): number {
+	const L = cholesky(cov);
+	const p = mean.length;
+	// Solve L z = x − μ; then (x − μ)ᵀ Σ⁻¹ (x − μ) = ‖z‖².
+	const z = new Array<number>(p).fill(0);
+	let logDet = 0;
+	for (let i = 0; i < p; i++) {
+		let s = x[i] - mean[i];
+		for (let k = 0; k < i; k++) s -= L[i][k] * z[k];
+		z[i] = s / L[i][i];
+		logDet += 2 * Math.log(L[i][i]);
+	}
+	return -0.5 * (p * Math.log(2 * Math.PI) + logDet + z.reduce((s, v) => s + v * v, 0));
+}
+
+export const qdaProba = (m: QDA, row: ArrayLike<number>) =>
+	normalizeLog(m.classLogPrior.map((lp, k) => lp + mvnLogPdf(row, m.means[k], m.covariances[k])));

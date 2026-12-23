@@ -16,6 +16,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import Gaussian from './Gaussian.svelte';
 
 	const SPAM = 1;
 	const HAM = 0;
@@ -24,6 +25,12 @@
 
 	const text = {
 		en: {
+			exWords: 'Spam (word counts)',
+			exGauss: 'Shells (measurements)',
+			scenarioWords:
+				'27 training messages and 6 test messages, each reduced to which of 12 words it contains.',
+			scenarioGauss:
+				'50 shells of two kinds, measured by length and width in mm, and 40 new ones to test on.',
 			alpha: 'Smoothing α',
 			source: 'Message',
 			srcTests: 'Test messages',
@@ -88,6 +95,12 @@
 			hamName: 'not spam'
 		},
 		de: {
+			exWords: 'Spam (Wortzählungen)',
+			exGauss: 'Muscheln (Messwerte)',
+			scenarioWords:
+				'27 Trainingsnachrichten und 6 Testnachrichten, jeweils reduziert auf die Frage, welche von 12 Wörtern sie enthalten.',
+			scenarioGauss:
+				'50 Muscheln zweier Arten, gemessen nach Länge und Breite in mm, und 40 neue zum Testen.',
 			alpha: 'Glättung α',
 			source: 'Nachricht',
 			srcTests: 'Testnachrichten',
@@ -181,6 +194,19 @@
 	const tests = messagesTest;
 	const N_TESTS = tests.length;
 	const testX = tests.map((m) => countVector(m.words));
+
+	let example = $state<'words' | 'gauss'>('words');
+	let gaussCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'words' as const, label: L.exWords },
+		{ value: 'gauss' as const, label: L.exGauss }
+	]);
+	function setExample(next: 'words' | 'gauss') {
+		if (next === example) return;
+		example = next;
+		reset();
+		mode = 'manual';
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let source = $state<'tests' | 'compose'>('tests');
@@ -321,326 +347,345 @@
 {/snippet}
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-	</div>
-
-	<div class="controls">
-		<Slider
-			label={L.alpha}
-			bind:value={alpha}
-			min={0.01}
-			max={3}
-			step={0.01}
-			format={(v) => fmt(lang, v, 2)}
-		/>
-		<div class="buttons">
-			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-		</div>
-	</div>
-
-	{#if mode === 'manual'}
+	<div class="top">
 		<div class="field">
-			<span class="label">{L.source}</span>
-			<SegmentedControl label={L.source} options={sourceOptions} bind:value={source} />
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
 		</div>
-
-		<div class="main">
-			<div class="left">
-				{#if composing}
-					<div class="chips" role="group" aria-label={L.tokens}>
-						{#each vocab as w, j (j)}
-							<button
-								type="button"
-								class="chip"
-								class:on={composed[j] > 0}
-								aria-label={fill(L.chip, { w, n: composed[j] })}
-								onclick={() => toggleWord(j)}
-							>
-								{w}{#if composed[j] > 0}<strong> ×{composed[j]}</strong>{/if}
-							</button>
-						{/each}
-					</div>
-					<p class="note">{L.composeHint}</p>
-					<div class="buttons">
-						<Button onclick={() => (composed = composed.map(() => 0))}>{L.clear}</Button>
-					</div>
-				{:else if !finished}
-					<p class="round">{fill(L.round, { i: round + 1, n: N_TESTS })}</p>
-					<p class="msg">{lang === 'de' ? `„${cur[lang]}“` : `“${cur[lang]}”`}</p>
-				{/if}
-
-				{#if !finished || composing}
-					<p class="label">{L.tokens}</p>
-					{#if tokens.length === 0}
-						<p class="note">{L.composeEmpty}</p>
-					{:else}
-						<table class="grid tokens">
-							<thead>
-								<tr>
-									<th>{L.word}</th>
-									<th>{L.pSpam}</th>
-									<th>{L.pHam}</th>
-									<th class="r">{L.ratio}</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each tokens as j, i (i)}
-									{@const ratio = probs[SPAM][j] / probs[HAM][j]}
-									<tr class:future={i >= shown} class:active={i === shown - 1 && !composing}>
-										<td><strong>{vocab[j]}</strong></td>
-										<td>
-											{@render bar(probs[SPAM][j], maxP, colorOf(SPAM))}
-											<span class="tabular">{pct(probs[SPAM][j], 1)}</span>
-										</td>
-										<td>
-											{@render bar(probs[HAM][j], maxP, colorOf(HAM))}
-											<span class="tabular">{pct(probs[HAM][j], 1)}</span>
-										</td>
-										<td class="r tabular">×{fmt(lang, ratio, ratio >= 10 ? 0 : 2)}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					{/if}
-
-					<div class="running" role="status">
-						<p class="label">
-							{shown === 0 ? L.prior : fill(L.step, { n: shown, m: tokens.length })}
-						</p>
-						{#each [SPAM, HAM] as c (c)}
-							<div class="vrow">
-								<span class="vname">{className(c)}</span>
-								<strong class="tabular">{pct(post[c], 1)}</strong>
-								<span class="prod tabular">{L.score}: {sci(Math.exp(jll[c]))}</span>
-								{@render bar(post[c], 1, colorOf(c))}
-							</div>
-						{/each}
-						<p class="verdict">{oddsText}</p>
-					</div>
-
-					{#if repeated >= 0}
-						<p class="note">{fill(L.indep, { w: vocab[repeated], n: counts[repeated] })}</p>
-					{/if}
-
-					{#if !composing}
-						{#if !revealed}
-							<div class="buttons">
-								<Button onclick={nextWord} disabled={step >= tokens.length}>{L.multNext}</Button>
-								<Button onclick={() => (step = tokens.length)} disabled={step >= tokens.length}>
-									{L.multAll}
-								</Button>
-							</div>
-							<div class="guess" role="group" aria-label={L.say}>
-								<span class="label">{L.say}</span>
-								{#each [SPAM, HAM] as c (c)}
-									<button type="button" class="choice" onclick={() => guessNow(c)}>
-										<span class="swatch" style:background={colorOf(c)}></span>
-										{className(c)}
-									</button>
-								{/each}
-							</div>
-							<p class="note">{L.ask}</p>
-						{:else}
-							<p class="note">
-								{fill(L.you, {
-									name: className(guess ?? 0),
-									alg: className(algSays),
-									p: pct(finalPost[SPAM]),
-									truth: className(cur.label)
-								})}
-							</p>
-							<div class="buttons">
-								<Button variant="primary" onclick={next}>{L.next}</Button>
-							</div>
-						{/if}
-					{/if}
-				{:else}
-					<p class="note">{L.done}</p>
-					<div class="buttons">
-						<Button variant="primary" onclick={restart}>{L.again}</Button>
-					</div>
-				{/if}
-				{#if played.length && !composing}
-					<Scoreboard
-						metric="{L.scoreMetric} ({played.length}/{N_TESTS})"
-						yours={yourHits / played.length}
-						best={algHits / played.length}
-						higherIsBetter
-						tolerance={0}
-						format={(v) => pct(v)}
-					/>
-				{/if}
-			</div>
-
-			<div class="right">
-				<p class="label">{L.tableTitle}</p>
-				<table class="grid">
-					<thead>
-						<tr>
-							<th>{L.word}</th>
-							<th>{L.pSpam}</th>
-							<th>{L.pHam}</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr class="priorrow">
-							<td><em>{L.priorLabel}</em></td>
-							<td class="tabular">{pct(priors[SPAM], 0)}</td>
-							<td class="tabular">{pct(priors[HAM], 0)}</td>
-						</tr>
-						{#each vocab as w, j (j)}
-							<tr class:hl={counts[j] > 0 && !finished}>
-								<td>{w}</td>
-								<td>
-									{@render bar(probs[SPAM][j], maxP, colorOf(SPAM))}
-									<span class="tabular">{pct(probs[SPAM][j], 1)}</span>
-								</td>
-								<td>
-									{@render bar(probs[HAM][j], maxP, colorOf(HAM))}
-									<span class="tabular">{pct(probs[HAM][j], 1)}</span>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				<p class="note">{fill(L.tableCap, { v: V, a: fmt(lang, alpha, 2) })}</p>
-			</div>
-		</div>
+		<p class="note scenario">{example === 'gauss' ? L.scenarioGauss : L.scenarioWords}</p>
+	</div>
+	{#if example === 'gauss'}
+		<Gaussian bind:code={gaussCode} />
 	{:else}
-		<PlayControls {stepper} />
-		<div class="main">
-			<div class="left">
-				<p class="label">{fill(L.trainTitle, { i: algN, n: N_TRAIN })}</p>
-				{#if addedMsg}
-					<p class="msg small">
-						{fill(L.adding, {
-							i: algN,
-							cls: classLabel[addedMsg.label],
-							txt: addedMsg[lang]
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
+
+		<div class="controls">
+			<Slider
+				label={L.alpha}
+				bind:value={alpha}
+				min={0.01}
+				max={3}
+				step={0.01}
+				format={(v) => fmt(lang, v, 2)}
+			/>
+			<div class="buttons">
+				<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+			</div>
+		</div>
+
+		{#if mode === 'manual'}
+			<div class="field">
+				<span class="label">{L.source}</span>
+				<SegmentedControl label={L.source} options={sourceOptions} bind:value={source} />
+			</div>
+
+			<div class="main">
+				<div class="left">
+					{#if composing}
+						<div class="chips" role="group" aria-label={L.tokens}>
+							{#each vocab as w, j (j)}
+								<button
+									type="button"
+									class="chip"
+									class:on={composed[j] > 0}
+									aria-label={fill(L.chip, { w, n: composed[j] })}
+									onclick={() => toggleWord(j)}
+								>
+									{w}{#if composed[j] > 0}<strong> ×{composed[j]}</strong>{/if}
+								</button>
+							{/each}
+						</div>
+						<p class="note">{L.composeHint}</p>
+						<div class="buttons">
+							<Button onclick={() => (composed = composed.map(() => 0))}>{L.clear}</Button>
+						</div>
+					{:else if !finished}
+						<p class="round">{fill(L.round, { i: round + 1, n: N_TESTS })}</p>
+						<p class="msg">{lang === 'de' ? `„${cur[lang]}“` : `“${cur[lang]}”`}</p>
+					{/if}
+
+					{#if !finished || composing}
+						<p class="label">{L.tokens}</p>
+						{#if tokens.length === 0}
+							<p class="note">{L.composeEmpty}</p>
+						{:else}
+							<table class="grid tokens">
+								<thead>
+									<tr>
+										<th>{L.word}</th>
+										<th>{L.pSpam}</th>
+										<th>{L.pHam}</th>
+										<th class="r">{L.ratio}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each tokens as j, i (i)}
+										{@const ratio = probs[SPAM][j] / probs[HAM][j]}
+										<tr class:future={i >= shown} class:active={i === shown - 1 && !composing}>
+											<td><strong>{vocab[j]}</strong></td>
+											<td>
+												{@render bar(probs[SPAM][j], maxP, colorOf(SPAM))}
+												<span class="tabular">{pct(probs[SPAM][j], 1)}</span>
+											</td>
+											<td>
+												{@render bar(probs[HAM][j], maxP, colorOf(HAM))}
+												<span class="tabular">{pct(probs[HAM][j], 1)}</span>
+											</td>
+											<td class="r tabular">×{fmt(lang, ratio, ratio >= 10 ? 0 : 2)}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						{/if}
+
+						<div class="running" role="status">
+							<p class="label">
+								{shown === 0 ? L.prior : fill(L.step, { n: shown, m: tokens.length })}
+							</p>
+							{#each [SPAM, HAM] as c (c)}
+								<div class="vrow">
+									<span class="vname">{className(c)}</span>
+									<strong class="tabular">{pct(post[c], 1)}</strong>
+									<span class="prod tabular">{L.score}: {sci(Math.exp(jll[c]))}</span>
+									{@render bar(post[c], 1, colorOf(c))}
+								</div>
+							{/each}
+							<p class="verdict">{oddsText}</p>
+						</div>
+
+						{#if repeated >= 0}
+							<p class="note">{fill(L.indep, { w: vocab[repeated], n: counts[repeated] })}</p>
+						{/if}
+
+						{#if !composing}
+							{#if !revealed}
+								<div class="buttons">
+									<Button onclick={nextWord} disabled={step >= tokens.length}>{L.multNext}</Button>
+									<Button onclick={() => (step = tokens.length)} disabled={step >= tokens.length}>
+										{L.multAll}
+									</Button>
+								</div>
+								<div class="guess" role="group" aria-label={L.say}>
+									<span class="label">{L.say}</span>
+									{#each [SPAM, HAM] as c (c)}
+										<button type="button" class="choice" onclick={() => guessNow(c)}>
+											<span class="swatch" style:background={colorOf(c)}></span>
+											{className(c)}
+										</button>
+									{/each}
+								</div>
+								<p class="note">{L.ask}</p>
+							{:else}
+								<p class="note">
+									{fill(L.you, {
+										name: className(guess ?? 0),
+										alg: className(algSays),
+										p: pct(finalPost[SPAM]),
+										truth: className(cur.label)
+									})}
+								</p>
+								<div class="buttons">
+									<Button variant="primary" onclick={next}>{L.next}</Button>
+								</div>
+							{/if}
+						{/if}
+					{:else}
+						<p class="note">{L.done}</p>
+						<div class="buttons">
+							<Button variant="primary" onclick={restart}>{L.again}</Button>
+						</div>
+					{/if}
+					{#if played.length && !composing}
+						<Scoreboard
+							metric="{L.scoreMetric} ({played.length}/{N_TESTS})"
+							yours={yourHits / played.length}
+							best={algHits / played.length}
+							higherIsBetter
+							tolerance={0}
+							format={(v) => pct(v)}
+						/>
+					{/if}
+				</div>
+
+				<div class="right">
+					<p class="label">{L.tableTitle}</p>
+					<table class="grid">
+						<thead>
+							<tr>
+								<th>{L.word}</th>
+								<th>{L.pSpam}</th>
+								<th>{L.pHam}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr class="priorrow">
+								<td><em>{L.priorLabel}</em></td>
+								<td class="tabular">{pct(priors[SPAM], 0)}</td>
+								<td class="tabular">{pct(priors[HAM], 0)}</td>
+							</tr>
+							{#each vocab as w, j (j)}
+								<tr class:hl={counts[j] > 0 && !finished}>
+									<td>{w}</td>
+									<td>
+										{@render bar(probs[SPAM][j], maxP, colorOf(SPAM))}
+										<span class="tabular">{pct(probs[SPAM][j], 1)}</span>
+									</td>
+									<td>
+										{@render bar(probs[HAM][j], maxP, colorOf(HAM))}
+										<span class="tabular">{pct(probs[HAM][j], 1)}</span>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<p class="note">{fill(L.tableCap, { v: V, a: fmt(lang, alpha, 2) })}</p>
+				</div>
+			</div>
+		{:else}
+			<PlayControls {stepper} />
+			<div class="main">
+				<div class="left">
+					<p class="label">{fill(L.trainTitle, { i: algN, n: N_TRAIN })}</p>
+					{#if addedMsg}
+						<p class="msg small">
+							{fill(L.adding, {
+								i: algN,
+								cls: classLabel[addedMsg.label],
+								txt: addedMsg[lang]
+							})}
+						</p>
+					{:else}
+						<p class="note">{L.trainNone}</p>
+					{/if}
+					<p class="label">{L.countsTitle}</p>
+					<table class="grid">
+						<thead>
+							<tr>
+								<th>{L.cWord}</th>
+								<th class="r">{L.cSpam}</th>
+								<th class="r">{L.cHam}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each vocab as w, j (j)}
+								<tr class:hl={addedSet.has(j)}>
+									<td>{w}</td>
+									<td class="r tabular" class:zero={algCounts[SPAM][j] === 0}
+										>{algCounts[SPAM][j]}</td
+									>
+									<td class="r tabular" class:zero={algCounts[HAM][j] === 0}>{algCounts[HAM][j]}</td
+									>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<p class="note">
+						{fill(L.docs, {
+							s: nSpamDocs,
+							h: algN - nSpamDocs,
+							p: pct(algPriorSpam, 0)
 						})}
 					</p>
-				{:else}
-					<p class="note">{L.trainNone}</p>
-				{/if}
-				<p class="label">{L.countsTitle}</p>
+				</div>
+
+				<div class="right">
+					<p class="label">{L.smoothTitle}</p>
+					<table class="grid">
+						<thead>
+							<tr>
+								<th>{L.word}</th>
+								<th>{L.pSpam}</th>
+								<th>{L.pHam}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each vocab as w, j (j)}
+								<tr class:hl={addedSet.has(j)}>
+									<td>{w}</td>
+									<td>
+										{@render bar(algProbs[SPAM][j], algMax, colorOf(SPAM))}
+										<span class="tabular">{pct(algProbs[SPAM][j], 1)}</span>
+									</td>
+									<td>
+										{@render bar(algProbs[HAM][j], algMax, colorOf(HAM))}
+										<span class="tabular">{pct(algProbs[HAM][j], 1)}</span>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<p class="note">{fill(L.smoothNote, { v: V })}</p>
+					{#if algN === N_TRAIN}
+						{#each [SPAM, HAM] as c (c)}
+							{#if neverIn[c].length}
+								<p class="note">
+									{fill(L.never, { cls: className(c), words: neverIn[c].join(', ') })}
+								</p>
+							{/if}
+						{/each}
+						<p class="note">{fill(L.trap, { m: trapMsg })}</p>
+					{/if}
+				</div>
+			</div>
+
+			<div class="tests">
+				<p class="label">{L.testsTitle}</p>
 				<table class="grid">
 					<thead>
 						<tr>
-							<th>{L.cWord}</th>
-							<th class="r">{L.cSpam}</th>
-							<th class="r">{L.cHam}</th>
+							<th>{L.tMsg}</th>
+							<th>{L.tP}</th>
+							<th>{L.tPred}</th>
+							<th>{L.tTruth}</th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each vocab as w, j (j)}
-							<tr class:hl={addedSet.has(j)}>
-								<td>{w}</td>
-								<td class="r tabular" class:zero={algCounts[SPAM][j] === 0}>{algCounts[SPAM][j]}</td
-								>
-								<td class="r tabular" class:zero={algCounts[HAM][j] === 0}>{algCounts[HAM][j]}</td>
+						{#each tests as m, i (i)}
+							{@const p = algTests[i][SPAM]}
+							{@const says = p >= 0.5 ? SPAM : HAM}
+							<tr>
+								<td>{m[lang]}</td>
+								<td>
+									{@render bar(p, 1, colorOf(SPAM))}
+									<span class="tabular">{pct(p, 1)}</span>
+								</td>
+								<td>{className(says)}</td>
+								<td>
+									{className(m.label)}
+									<span class:ok={says === m.label} class:bad={says !== m.label} aria-hidden="true">
+										{says === m.label ? '✓' : '✗'}
+									</span>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
 				</table>
-				<p class="note">
-					{fill(L.docs, {
-						s: nSpamDocs,
-						h: algN - nSpamDocs,
-						p: pct(algPriorSpam, 0)
-					})}
-				</p>
-			</div>
-
-			<div class="right">
-				<p class="label">{L.smoothTitle}</p>
-				<table class="grid">
-					<thead>
-						<tr>
-							<th>{L.word}</th>
-							<th>{L.pSpam}</th>
-							<th>{L.pHam}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each vocab as w, j (j)}
-							<tr class:hl={addedSet.has(j)}>
-								<td>{w}</td>
-								<td>
-									{@render bar(algProbs[SPAM][j], algMax, colorOf(SPAM))}
-									<span class="tabular">{pct(algProbs[SPAM][j], 1)}</span>
-								</td>
-								<td>
-									{@render bar(algProbs[HAM][j], algMax, colorOf(HAM))}
-									<span class="tabular">{pct(algProbs[HAM][j], 1)}</span>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				<p class="note">{fill(L.smoothNote, { v: V })}</p>
-				{#if algN === N_TRAIN}
-					{#each [SPAM, HAM] as c (c)}
-						{#if neverIn[c].length}
-							<p class="note">
-								{fill(L.never, { cls: className(c), words: neverIn[c].join(', ') })}
-							</p>
-						{/if}
-					{/each}
-					<p class="note">{fill(L.trap, { m: trapMsg })}</p>
+				<p class="note">{fill(L.algAcc, { h: algHitsAll, n: N_TESTS })}</p>
+				{#if algN < N_TRAIN}
+					<p class="note">{fill(L.algNoteStep, { i: algN })}</p>
 				{/if}
 			</div>
-		</div>
-
-		<div class="tests">
-			<p class="label">{L.testsTitle}</p>
-			<table class="grid">
-				<thead>
-					<tr>
-						<th>{L.tMsg}</th>
-						<th>{L.tP}</th>
-						<th>{L.tPred}</th>
-						<th>{L.tTruth}</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each tests as m, i (i)}
-						{@const p = algTests[i][SPAM]}
-						{@const says = p >= 0.5 ? SPAM : HAM}
-						<tr>
-							<td>{m[lang]}</td>
-							<td>
-								{@render bar(p, 1, colorOf(SPAM))}
-								<span class="tabular">{pct(p, 1)}</span>
-							</td>
-							<td>{className(says)}</td>
-							<td>
-								{className(m.label)}
-								<span class:ok={says === m.label} class:bad={says !== m.label} aria-hidden="true">
-									{says === m.label ? '✓' : '✗'}
-								</span>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-			<p class="note">{fill(L.algAcc, { h: algHitsAll, n: N_TESTS })}</p>
-			{#if algN < N_TRAIN}
-				<p class="note">{fill(L.algNoteStep, { i: algN })}</p>
-			{/if}
-		</div>
+		{/if}
 	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		vocab,
-		counts: trainX,
-		labels: trainY,
-		alpha,
-		message: mode === 'manual' ? counts : testX[0]
-	})}
+	code={example === 'gauss'
+		? gaussCode
+		: python({
+				vocab,
+				counts: trainX,
+				labels: trainY,
+				alpha,
+				message: mode === 'manual' ? counts : testX[0]
+			})}
 />
 
 <style>
@@ -648,6 +693,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.5rem 1.5rem;
+	}
+	.scenario {
+		flex: 1 1 260px;
 	}
 	.controls {
 		display: grid;

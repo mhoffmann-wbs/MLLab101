@@ -33,6 +33,15 @@ ausschließen. Die **Laplace-Glättung** addiert zu jedem Wort in jeder Klasse e
 unmöglich wird. Schieb α gegen 0 und sieh, wie die Wahrscheinlichkeiten der ungesehenen Wörter einbrechen und mit ihnen
 die Urteile über die Testnachrichten darunter.
 
+Das zweite Beispiel, **Muscheln (Messwerte)**, hat keine Wörter, sondern Zahlen: 50 Muscheln zweier Arten,
+Herzmuscheln und Miesmuscheln, gemessen nach Länge und Breite. Statt einer Wahrscheinlichkeit pro Wort nutzt Naive Bayes
+jetzt eine **Glockenkurve** pro Art und Messgröße, festgelegt durch Mittelwert und Standardabweichung. Im Modus **Du**
+setzt du die Glocken selbst. Zieh den großen Punkt einer Art, um ihre beiden Glocken zu verschieben, und die kleinen
+Punkte, um sie breiter oder schmaler zu machen. Die Glocken der Länge erscheinen über dem Diagramm, die der Breite daneben.
+Multipliziert ergeben sie die Ellipsen im Diagramm. Die Anzeige misst, wie überrascht deine Glocken im Mittel von den
+Muscheln ihrer eigenen Art sind. Im Modus **Algorithmus** werden die Glocken Messgröße für Messgröße berechnet, und der
+letzte Schritt zeigt, was die naive Annahme weglässt.
+
 <TryThis>
 
 - Geh im Modus **Du** alle sechs Nachrichten durch. Tippe, bevor du multiplizierst. Welche Nachricht klassifiziert der Klassifikator falsch, und welches Wort ist schuld?
@@ -40,6 +49,9 @@ die Urteile über die Testnachrichten darunter.
 - Bau „gewinnen“ und „Freitag“. Welches Wort gewinnt? Ändere nun α und sieh nach, ob das so bleibt.
 - Setze im Modus **Algorithmus** α = 0,01 und sieh dir die Nachricht an, die je ein Wort aus den „Nie in“-Listen beider Klassen enthält. Was passiert mit beiden Klassen?
 - Setze α = 3. Welche Wahrscheinlichkeiten rücken zusammen, und was macht das mit den A-posteriori-Werten?
+- Wechsle zum Beispiel **Muscheln**. Setze die Glocken so, dass die Überraschung die des Algorithmus erreicht. Wo landen die Mitten, und wie breit sind die Glocken?
+- Blende im Muschel-Beispiel die Test-Muscheln ein. Findest du Glocken mit höherer Test-Accuracy als die angepassten, obwohl ihre Überraschung größer ist? Was sagt das darüber, was die Anpassung optimiert?
+- Spiel den Algorithmus bis zum letzten Schritt. Welche Muscheln ordnet Naive Bayes falsch zu, und warum sehen sie für das Modell nach der anderen Art aus?
 
 </TryThis>
 
@@ -75,7 +87,27 @@ Logarithmen. Aus den Faktoren werden Summanden, und ein Wort, das zweimal vorkom
 
 <Formula tex={String.raw`\log P(c \mid \mathbf{x}) = \log P(c) + \sum_{j} n_j \log P(w_j \mid c) + \text{const.}`} />
 
+## Messwerte: Gaußsches Naive Bayes
+
+Für ein stetiges Feature wird P(x<sub>j</sub> | c) zu einer Normalverteilungsdichte mit dem Klassenmittel μ<sub>cj</sub>
+und der Standardabweichung σ<sub>cj</sub>, geschätzt aus den Trainingspunkten der Klasse c:
+
+<Formula tex={String.raw`P(x_j \mid c) = \frac{1}{\sqrt{2\pi}\,\sigma_{cj}} \exp\!\left(-\frac{(x_j - \mu_{cj})^2}{2\sigma_{cj}^2}\right)`} />
+
+Die Anpassung besteht nur aus Mittelwert und Standardabweichung je Klasse und Feature. Genau diese Werte minimieren die
+mittlere Überraschung −log P(**x** | c) der Trainingspunkte, deshalb nutzt die Anzeige sie. Weil die Glocken der
+einzelnen Features einfach multipliziert werden, sind die Linien gleicher Dichte aufrechte Ellipsen. Streuen die beiden
+Arten unterschiedlich stark, ist die Grenze zwischen ihnen gekrümmt.
+
+Bei den Muscheln ordnet die Länge allein 68 % der Trainingsmuscheln richtig zu. Mit der Breite dazu erreicht Naive Bayes
+96 % bei den Trainingsmuscheln und 90 % bei den 40 Testmuscheln. Daneben liegt es bei kleinen Herzmuscheln. Innerhalb
+jeder Art sind längere Muscheln auch breiter (Korrelation 0,94 bei Herzmuscheln), eine kleine Herzmuschel ist also
+schmal wie eine Miesmuschel. Die aufrechten Glocken können das nicht wissen. Ein Modell, das die Neigung behält, mit einer
+vollen Kovarianzmatrix pro Klasse (quadratische Diskriminanzanalyse, QDA), ordnet hier jede Muschel richtig zu. Der Preis
+sind mehr Parameter: Bei p Features schätzt QDA pro Klasse p(p + 1)/2 Varianzen und Kovarianzen, Naive Bayes nur p.
+
 **Fazit:** Naive Bayes klassifiziert, indem es Wörter je Klasse zählt und pro Wort eine Wahrscheinlichkeit
 multipliziert. Die Unabhängigkeitsannahme ist falsch, aber billig, und die entstehende Tabelle lässt sich direkt lesen.
 Die Glättung verhindert, dass ungesehene Wörter eine Klasse ausschließen, und α bestimmt, wie sehr du den Zählungen
-traust.
+traust. Bei Messwerten ersetzt eine Glockenkurve je Klasse und Feature die Worttabelle, und das naive Produkt ignoriert,
+wie sich die Features innerhalb einer Klasse gemeinsam bewegen.
