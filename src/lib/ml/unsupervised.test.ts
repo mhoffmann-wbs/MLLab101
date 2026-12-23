@@ -19,6 +19,7 @@ import {
 	type Linkage
 } from './hierarchical.ts';
 import {
+	adjustedRandIndex,
 	assignLabels,
 	elbowCurve,
 	fitKMeans,
@@ -78,6 +79,14 @@ describe('k-means', () => {
 		ours.slice(0, 4).forEach((v, i) => expectClose(v, fx.kmeans.elbow[i], 1e-9));
 		ours.slice(4).forEach((v, i) => expect(v).toBeLessThanOrEqual(fx.kmeans.elbow[i + 4] * 1.02));
 		expectClose(kmeans.loss(fitKMeans(X, 3).centroids, { X, k: 3 }), fx.kmeans.elbow[2], 1e-9);
+	});
+
+	it('adjusted Rand index matches adjusted_rand_score', () => {
+		expectClose(adjustedRandIndex(fx.ari.a, fx.ari.b), fx.ari.ab, 1e-12);
+		const c = fx.dbscan.cases;
+		expectClose(adjustedRandIndex(c[2].labels, c[3].labels), fx.ari.dbscan, 1e-12);
+		expectClose(adjustedRandIndex([0, 0, 0, 0, 0], [0, 0, 1, 1, 2]), fx.ari.single, 1e-12);
+		expect(adjustedRandIndex([0, 0, 1, 1], [5, 5, 2, 2])).toBe(1);
 	});
 
 	it('silhouette matches silhouette_score', () => {

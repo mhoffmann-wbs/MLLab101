@@ -427,6 +427,16 @@ for Xp in [X2, X6]:
                       "scores": p_all.transform(Xp)[:5].tolist(), "reconstructionMse": rec})
 fixtures["pca"] = pca_cases
 
+# Adjusted Rand index of clusterings against a reference
+from sklearn.metrics import adjusted_rand_score
+ari_a = urng.integers(0, 3, 40)
+ari_b = np.where(urng.uniform(size=40) < 0.7, ari_a, urng.integers(0, 4, 40))
+fixtures["ari"] = {
+    "a": ari_a.tolist(), "b": ari_b.tolist(), "ab": float(adjusted_rand_score(ari_a, ari_b)),
+    "dbscan": float(adjusted_rand_score(db_cases[2]["labels"], db_cases[3]["labels"])),
+    "single": float(adjusted_rand_score([0] * 5, [0, 0, 1, 1, 2])),
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

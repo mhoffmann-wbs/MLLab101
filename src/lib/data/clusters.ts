@@ -45,6 +45,9 @@ export const pathFixes: Point2[] = (() => {
 	return [...curves, ...strays];
 })();
 
+/** The true grouping of `pathFixes`: 0 = upper path, 1 = lower path, 2 = stray fix. */
+export const pathFixGroups: number[] = pathFixes.map((_, i) => (i < 100 ? i % 2 : 2));
+
 export const PATH_BOUNDS: [[number, number], [number, number]] = [
 	[-1.5, 2.5],
 	[-1, 1.5]

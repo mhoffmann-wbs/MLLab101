@@ -185,3 +185,32 @@ export const kmeans = {
 	path: (data: { X: Matrix; k: number }, start: Matrix, options?: { maxIter?: number }) =>
 		kmeansPath(data.X, start, options?.maxIter).map((s) => s.centroids)
 } satisfies ModelSpec<Matrix, { X: Matrix; k: number }, { maxIter?: number }>;
+
+/**
+ * Adjusted Rand index (sklearn `adjusted_rand_score`): agreement of two clusterings of the same
+ * points, 1 for the same partition (whatever the numbering), about 0 for a random one.
+ */
+export function adjustedRandIndex(a: ArrayLike<number>, b: ArrayLike<number>): number {
+	const n = a.length;
+	const pairs = (m: number) => (m * (m - 1)) / 2;
+	const table = new Map<string, number>();
+	const rows = new Map<number, number>();
+	const cols = new Map<number, number>();
+	for (let i = 0; i < n; i++) {
+		const key = `${a[i]},${b[i]}`;
+		table.set(key, (table.get(key) ?? 0) + 1);
+		rows.set(a[i], (rows.get(a[i]) ?? 0) + 1);
+		cols.set(b[i], (cols.get(b[i]) ?? 0) + 1);
+	}
+	// sklearn's special cases: one cluster each, or every point alone in both
+	if ((rows.size === 1 && cols.size === 1) || (rows.size === n && cols.size === n)) return 1;
+	let index = 0;
+	for (const v of table.values()) index += pairs(v);
+	let sumA = 0;
+	let sumB = 0;
+	for (const v of rows.values()) sumA += pairs(v);
+	for (const v of cols.values()) sumB += pairs(v);
+	const expected = (sumA * sumB) / pairs(n);
+	const max = (sumA + sumB) / 2;
+	return max === expected ? 0 : (index - expected) / (max - expected);
+}
