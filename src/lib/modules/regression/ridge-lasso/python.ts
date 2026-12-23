@@ -64,3 +64,53 @@ axes[0].legend()
 plt.tight_layout()
 plt.show()
 `;
+
+export interface ParamsFive {
+	/** One row per apartment: size, distance, rooms, floor, house number, rent. */
+	rows: number[][];
+	penalty: 'ridge' | 'lasso';
+	alpha: number;
+	budget: number;
+}
+
+export const pythonFive = ({ rows, penalty, alpha, budget }: ParamsFive) => {
+	const model = penalty === 'ridge' ? 'Ridge' : 'Lasso';
+	return `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression, Ridge, Lasso
+from sklearn.preprocessing import StandardScaler
+
+# The 40 apartments shown above:
+# size (m²), distance (km), rooms, floor, house number, monthly rent (€)
+data = np.array([
+${rows.map((r) => `    [${r.join(', ')}],`).join('\n')}
+])
+names = ["size", "distance", "rooms", "floor", "house number"]
+X = StandardScaler().fit_transform(data[:, :5])
+rent = data[:, 5]
+
+ols = LinearRegression().fit(X, rent)
+print("no budget:", {n: round(float(w), 1) for n, w in zip(names, ols.coef_)})
+
+# The budget ${Math.round(budget)} on the current ${penalty} norm corresponds to this alpha:
+alpha = ${alphaText(alpha)}
+model = ${model}(alpha=alpha).fit(X, rent)
+print("${model}:    ", {n: round(float(w), 1) for n, w in zip(names, model.coef_)})
+print("exactly 0:", [n for n, w in zip(names, model.coef_) if w == 0])
+
+# Lasso path: refit for many alphas and plot each weight against the budget sum |w|
+alphas = np.logspace(-2, 3, 150)
+W = np.array([Lasso(alpha=a, max_iter=10000).fit(X, rent).coef_ for a in alphas])
+budgets = np.abs(W).sum(axis=1)
+for j, name in enumerate(names):
+    entry = budgets[W[:, j] != 0].min()
+    print(f"{name:>12} enters at budget {entry:.0f}")
+    plt.plot(budgets, W[:, j], label=name)
+plt.axhline(0, color="gray", linewidth=0.5)
+plt.xlabel("budget  sum |w|")
+plt.ylabel("weight (€ per std. dev.)")
+plt.legend()
+plt.tight_layout()
+plt.show()
+`;
+};

@@ -25,6 +25,13 @@ points for every budget, the _regularisation path_. The second chart shows the t
 lasso the diamond has corners on the axes, and the contours often touch a corner first. There one weight is exactly 0:
 lasso has dropped a feature.
 
+The second example, **Five features**, adds the number of rooms, the floor and the house number. Five weights no longer
+fit on a map, so you set them with one slider each, and a bar chart compares them with the least-squares weights. Rooms
+follow size closely, and the house number has nothing to do with the rent; by chance it still gets a small weight
+without a budget. As the lasso budget shrinks, the features leave one after another: first the house number, then the
+floor, then distance, then rooms. Size stays longest. Ridge keeps all five and even gives rooms more weight than least
+squares does: it spreads the weight over features that tell the same story.
+
 <TryThis>
 
 - Pick **Lasso** and budget 150, then switch to **Algorithm**. Which weight is exactly 0? Raise the budget until the second weight appears. At what budget is that?
@@ -32,6 +39,8 @@ lasso has dropped a feature.
 - In the **You** mode, choose a point inside the budget with a lower MSE than any you have found so far. Can you beat the algorithm? Why can you never get below it?
 - Drag the budget towards 0. Both models end at the same place, but they take different paths. How do the paths differ?
 - Press **Shrink the budget** for lasso and ridge. Why does the diamond's corner, but not the circle, make a weight exactly 0?
+- Switch the example to **Five features** and keep budget 250. In the **You** mode, spend the budget on size, distance and rooms only. How close do you get to the algorithm?
+- In the five-feature example, switch to **Algorithm** with lasso and shrink the budget. Distance has the second-largest weight without a budget, yet it leaves before rooms. Why might that be?
 
 </TryThis>
 

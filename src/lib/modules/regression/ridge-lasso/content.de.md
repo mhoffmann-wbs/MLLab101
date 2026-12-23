@@ -27,6 +27,14 @@ Pfades. Mit **Budget schrumpfen lassen** siehst du, wie sie kleiner werden. Bei 
 gegen null, erreichen es aber nie. Die Raute von Lasso hat Ecken auf den Achsen, und die Höhenlinien berühren oft zuerst
 eine Ecke. Dort ist ein Gewicht genau 0: Lasso hat ein Merkmal herausgeworfen.
 
+Das zweite Beispiel, **Fünf Merkmale**, nimmt die Zahl der Zimmer, die Etage und die Hausnummer hinzu. Fünf Gewichte
+passen nicht mehr auf eine Karte. Du stellst sie deshalb mit je einem Regler ein, und ein Balkendiagramm vergleicht sie
+mit den Kleinste-Quadrate-Gewichten. Die Zimmerzahl folgt eng der Fläche, und die Hausnummer hat mit der Miete nichts zu
+tun; ohne Budget bekommt sie zufällig trotzdem ein kleines Gewicht. Schrumpft das Lasso-Budget, verlassen die Merkmale
+das Modell eines nach dem anderen: zuerst die Hausnummer, dann die Etage, dann die Entfernung, dann die Zimmer. Die
+Fläche bleibt am längsten. Ridge behält alle fünf und gibt den Zimmern sogar mehr Gewicht als die kleinsten Quadrate:
+Es verteilt das Gewicht auf Merkmale, die dasselbe erzählen.
+
 <TryThis>
 
 - Wähle **Lasso** und Budget 150 und wechsle dann zu **Algorithmus**. Welches Gewicht ist genau 0? Erhöhe das Budget, bis das zweite Gewicht auftaucht. Bei welchem Budget ist das?
@@ -34,6 +42,8 @@ eine Ecke. Dort ist ein Gewicht genau 0: Lasso hat ein Merkmal herausgeworfen.
 - Such im Modus **Du** einen Punkt im Budget mit einem niedrigeren MSE als bisher. Kannst du den Algorithmus schlagen? Warum kommst du nie unter seinen Wert?
 - Zieh das Budget gegen 0. Beide Modelle enden am selben Ort, gehen aber verschiedene Wege. Wie unterscheiden sich die Pfade?
 - Lass das Budget bei Lasso und bei Ridge schrumpfen. Warum macht die Ecke der Raute, aber nicht der Kreis, ein Gewicht genau 0?
+- Wechsle zum Beispiel **Fünf Merkmale** und lass das Budget bei 250. Verteil im Modus **Du** das Budget nur auf Fläche, Entfernung und Zimmer. Wie nah kommst du an den Algorithmus heran?
+- Wechsle im Fünf-Merkmale-Beispiel zu **Algorithmus** mit Lasso und lass das Budget schrumpfen. Die Entfernung hat ohne Budget das zweitgrößte Gewicht und fliegt trotzdem vor den Zimmern heraus. Woran könnte das liegen?
 
 </TryThis>
 

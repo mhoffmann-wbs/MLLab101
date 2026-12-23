@@ -85,3 +85,35 @@ export function apartmentsWithAge(seed = 13, n = 40): ApartmentWithAge[] {
 		return { size, distance, age, rent: clamp(rent, RENT_DOMAIN) };
 	});
 }
+
+/** An apartment with five features, one of them irrelevant: rooms, floor and the house number. */
+export interface ApartmentWithExtras extends ApartmentWithDistance {
+	rooms: number;
+	floor: number;
+	house: number;
+}
+
+/**
+ * Seeded synthetic rents with five features: rent = 400 + 10 · size − 40 · distance + 25 · rooms
+ * + 15 · floor + noise (sd 110). Rooms follow size closely and distance grows with size, so the
+ * weights overlap; the house number (1–120) has no effect at all. On standardised features the
+ * lasso drops house number, floor, distance and rooms one after another as its budget shrinks.
+ * Size in whole m², distance to 0.1 km, rooms 1–5, floor 0–6, rent in whole €.
+ */
+export function apartmentsWithExtras(seed = 17, n = 40): ApartmentWithExtras[] {
+	const rng = createRng(seed);
+	const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+	return Array.from({ length: n }, () => {
+		const size = Math.round(25 + rng.next() * 100);
+		const distance = Number(
+			clamp(1 + 0.08 * (size - 25) + rng.normal(0, 2.5), 0.5, 15.5).toFixed(1)
+		);
+		const rooms = Math.round(clamp(0.6 + size / 28 + rng.normal(0, 0.5), 1, 5));
+		const floor = Math.floor(rng.next() * 7);
+		const house = 1 + Math.floor(rng.next() * 120);
+		const rent = Math.round(
+			400 + 10 * size - 40 * distance + 25 * rooms + 15 * floor + rng.normal(0, 110)
+		);
+		return { size, distance, rooms, floor, house, rent: clamp(rent, ...RENT_DOMAIN) };
+	});
+}

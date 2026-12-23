@@ -220,6 +220,10 @@ move here.
 - [x] _Polynomial regression:_ "Fuel, 60 cars" (same generator, test MSE at degree 11 is 0.75 instead of 1.5·10⁷) and
       "Phone charging" (`phoneCharging`, saturating 100 − 95·e^(−t/30): degree 2 turns around at 94 min, best test
       MSE at degree 5). Fixed "13 free coefficients" → 12 in the text
+- [x] _Ridge & Lasso:_ "Five features" (`apartmentsWithExtras`: size, distance, rooms, floor and an irrelevant house
+      number). One slider per weight and a bar chart instead of the map; as the lasso budget shrinks it drops house
+      number (453), floor (421), distance (~200) and rooms (~120), size last. Ridge keeps all five and lifts rooms above
+      its least-squares weight (83 vs 38.5 at budget 250)
 
 ## Additional examples (backlog)
 
@@ -230,7 +234,7 @@ move here.
 - _Data leakage:_ preprocessing leakage (scaler or feature selection fitted on all rows before the split), and duplicated rows that end up in both train and test folds.
 
 - _Linear regression:_ a log-target example (prices).
-- _Ridge & Lasso:_ many features (adding rooms, a pure-noise feature, floor) so the lasso path drops features one by one; also Elastic Net.
+- _Ridge & Lasso:_ Elastic Net (a third penalty in the five-feature example).
 
 - _Logistic regression:_ three classes (softmax, one boundary per pair), and a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ unscaled features (one in grams, one in cm) so the vote is dominated by one axis; distance-weighted votes.
