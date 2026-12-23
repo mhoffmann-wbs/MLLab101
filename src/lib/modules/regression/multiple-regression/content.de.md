@@ -24,6 +24,12 @@ Wechsle dann zu **Algorithmus**. Er startet bei _deinen_ Gewichten und führt de
 gleichzeitig aus. Achte auf das Gewicht der Größe: Es steigt von etwa 7,5 auf etwa 11, sobald die Entfernung ihren
 Anteil an der Erklärung übernimmt.
 
+Das zweite Beispiel, **Mit Baujahr**, nimmt ein drittes Feature dazu. Drei Gewichte passen nicht mehr in ein Bild,
+deshalb bekommt jedes Feature ein eigenes Feld: Die Gerade ist die _partielle Abhängigkeit_ des Modells von diesem
+Feature, mit den anderen beiden auf ihrem Mittelwert, und jeder Punkt ist die Miete einer Wohnung minus das, was die
+anderen beiden Features erklären. Alte Häuser stehen meist nahe am Zentrum, also hängen Alter und Entfernung genauso
+zusammen wie vorher Größe und Entfernung.
+
 <TryThis>
 
 - Starte mit Gewicht 0 für die Entfernung und bring den MSE nur mit der Größe so tief wie möglich. Senke dann das Gewicht der Entfernung schrittweise. Was musst du bei Gewicht der Größe und Achsenabschnitt ändern, um weiter besser zu werden?
@@ -31,6 +37,8 @@ Anteil an der Erklärung übernimmt.
 - Die Steigung nur mit Größe beträgt etwa 7,5 € pro m², die angepasste etwa 11,3. Warum ist die Zahl ohne Entfernung zu klein? Überlege, welche Wohnungen groß sind und wo sie liegen.
 - Setz das Gewicht der Entfernung auf einen positiven Wert, etwa +20. Was sagt die Ebene voraus, und welche Punkte bestrafen dich?
 - Wechsle zu **Algorithmus** und drück den Knopf. In welcher Reihenfolge kommen die drei Gewichte zur Ruhe? Probiere eine Lernrate von 0,5.
+- Wechsle das Beispiel zu **Mit Baujahr**. Du startest ohne Alter (Gewicht 0). Senke das Gewicht des Alters: Was passiert mit dem Gewicht der Entfernung, das du brauchst, und warum?
+- Lass im Beispiel mit Baujahr den Algorithmus laufen. Welche zwei Gewichte brauchen am längsten, bis sie zur Ruhe kommen? Probiere dann eine Lernrate von 0,5 und beobachte die MSE-Kurve.
 
 </TryThis>
 

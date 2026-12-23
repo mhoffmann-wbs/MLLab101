@@ -22,6 +22,11 @@ actual rent: the closer the dots lie to the diagonal, the better the model.
 Then switch to **Algorithm**. It starts from _your_ weights and runs gradient descent on all three at once. Watch the
 size weight: it climbs from about 7.5 towards 11 as the distance weight takes over its share of the explanation.
 
+The second example, **With building age**, adds a third feature. Three weights no longer fit into one picture, so each
+feature gets its own panel: the line is the model's _partial dependence_ on that feature, with the other two held at
+their average, and each dot is an apartment's rent minus what the other two features explain. Old buildings stand
+mostly near the centre, so age and distance are tangled up in the same way as size and distance were.
+
 <TryThis>
 
 - Start with distance weight 0 and get the MSE as low as you can with size alone. Then lower the distance weight step by step. What must you do to the size weight and the intercept to keep improving?
@@ -29,6 +34,8 @@ size weight: it climbs from about 7.5 towards 11 as the distance weight takes ov
 - The size-only slope is about 7.5 € per m², the fitted one about 11.3. Why is the size-only number too small? Think about which apartments are big and where they lie.
 - Set the distance weight to a positive value, such as +20. What does the plane predict, and which dots punish you?
 - Switch to **Algorithm** and press the button. In which order do the three weights settle? Try a learning rate of 0.5.
+- Switch the example to **With building age**. You start without age (weight 0). Lower the age weight: what happens to the distance weight you need, and why?
+- In the age example, let the algorithm run. Which two weights take longest to settle? Then try a learning rate of 0.5 and watch the MSE curve.
 
 </TryThis>
 

@@ -214,6 +214,9 @@ move here.
 - [x] _Loss surface:_ gradient descent on the raw size (m²) next to the standardised one. Raw descent (learning rate
       in 10⁻⁵, stable up to 13.8) jumps to the valley floor and stalls: after 200 steps the intercept has moved 3 of
       755 €, curvature ratio about 82,000
+- [x] _Multiple regression:_ "With building age" on a new dataset (`apartmentsWithAge`: old buildings near the centre).
+      One partial-dependence panel per feature with partial residuals as dots; leaving age out weakens the distance
+      weight from −37.9 to −20.5 €/km. Gradient descent needs 150 steps at η = 0.3 (diverges slowly at 0.5)
 
 ## Additional examples (backlog)
 
@@ -224,7 +227,6 @@ move here.
 - _Data leakage:_ preprocessing leakage (scaler or feature selection fitted on all rows before the split), and duplicated rows that end up in both train and test folds.
 
 - _Linear regression:_ a log-target example (prices).
-- _Multiple regression:_ a third feature (age of the building) shown as a partial-dependence plot per feature.
 - _Polynomial regression:_ a second curve (e.g. a saturating one) where a low degree underfits, and a version with more training data where high degrees overfit less.
 - _Ridge & Lasso:_ many features (adding rooms, a pure-noise feature, floor) so the lasso path drops features one by one; also Elastic Net.
 

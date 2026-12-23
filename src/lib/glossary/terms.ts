@@ -308,6 +308,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['coefficient', 'ridge', 'dummy-variable-trap']
 	},
 	{
+		id: 'partial-dependence',
+		term: { en: 'Partial dependence', de: 'Partielle Abhängigkeit' },
+		definition: {
+			en: 'How a model’s average prediction changes with one feature while the other features keep their observed values. For a linear model it is a straight line with that feature’s weight as its slope.',
+			de: 'Wie sich die mittlere Vorhersage eines Modells mit einem Feature ändert, während die übrigen Features ihre beobachteten Werte behalten. Bei einem linearen Modell ist das eine Gerade mit dem Gewicht dieses Features als Steigung.'
+		},
+		modules: ['regression/multiple-regression'],
+		see: ['coefficient', 'feature', 'multicollinearity']
+	},
+	{
 		id: 'regularisation',
 		term: { en: 'Regularisation', de: 'Regularisierung' },
 		definition: {

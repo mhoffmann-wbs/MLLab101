@@ -11,6 +11,8 @@
 	} from '#lib/ml/linear.ts';
 	import { fitOls } from '#lib/ml/linreg.ts';
 	import {
+		AGE_DOMAIN,
+		apartmentsWithAge,
 		apartmentsWithDistance,
 		DISTANCE_DOMAIN,
 		RENT_DOMAIN,
@@ -31,6 +33,9 @@
 	import { python } from './python.ts';
 
 	const STEPS = 40;
+	/** Distance and age are correlated, so their weights settle slowly: more steps, faster playback. */
+	const STEPS_AGE = 150;
+	const LR_DEFAULT = { distance: 0.1, age: 0.3 };
 	/** Distances (km) for which the model is drawn as a line of rent against size. */
 	const SLICES = [2, 8, 14];
 
@@ -48,6 +53,7 @@
 			predChart:
 				'Scatter plot of actual rent against the rent your model predicts, with the diagonal for perfect predictions.',
 			legData: 'apartments (stronger colour = further out)',
+			legDataPlain: 'apartments',
 			legYours: 'your model',
 			legModel: 'algorithm',
 			km: '{d} km',
@@ -61,7 +67,25 @@
 			equation: 'rent ≈ {b} + {s} · size {d} · distance',
 			r2: 'R² = {r}: the share of the rents’ variation the model explains.',
 			sizeOnly: 'Size alone gives rent ≈ {b} + {s} · size, a slope of {s} € per m².',
-			restart: 'Start again from your model'
+			restart: 'Start again from your model',
+			exDistance: 'Size and distance',
+			exAge: 'With building age',
+			scenarioDistance: '40 apartments: living area, distance to the centre and monthly rent.',
+			scenarioAge:
+				'40 other apartments, now also with the age of the building. Old buildings stand mostly near the centre.',
+			ageW: 'Age weight (€ per year)',
+			equationAge: 'rent ≈ {b} + {s} · size {d} · distance {a} · age',
+			withoutAge:
+				'Without age: rent ≈ {b} + {s} · size {d} · distance. Distance then costs only {dd} € per km.',
+			partialTitle: 'One panel per feature',
+			partialChart:
+				'Partial dependence of rent on {f}: the model’s line with the other features at their average, and each apartment’s rent with the other features’ effects removed.',
+			partialNote:
+				'Each panel shows what one feature adds, with the other two held at their average. A dot is an apartment’s rent minus what the other features explain. When all weights are right, the dots in every panel scatter evenly around the line.',
+			fSize: 'size (m²)',
+			fDistance: 'distance (km)',
+			fAge: 'building age (years)',
+			partialAxis: 'Rent (€)'
 		},
 		de: {
 			intercept: 'Achsenabschnitt (€)',
@@ -76,6 +100,7 @@
 			predChart:
 				'Streudiagramm der tatsächlichen Miete gegen die von deinem Modell vorhergesagte Miete, mit der Diagonale für perfekte Vorhersagen.',
 			legData: 'Wohnungen (kräftigere Farbe = weiter draußen)',
+			legDataPlain: 'Wohnungen',
 			legYours: 'dein Modell',
 			legModel: 'Algorithmus',
 			km: '{d} km',
@@ -91,7 +116,25 @@
 			equation: 'Miete ≈ {b} + {s} · Fläche {d} · Entfernung',
 			r2: 'R² = {r}: der Anteil der Streuung der Mieten, den das Modell erklärt.',
 			sizeOnly: 'Die Größe allein ergibt Miete ≈ {b} + {s} · Fläche, also {s} € pro m².',
-			restart: 'Neu von deinem Modell starten'
+			restart: 'Neu von deinem Modell starten',
+			exDistance: 'Größe und Entfernung',
+			exAge: 'Mit Baujahr',
+			scenarioDistance: '40 Wohnungen: Wohnfläche, Entfernung zum Zentrum und Monatsmiete.',
+			scenarioAge:
+				'40 andere Wohnungen, jetzt auch mit dem Alter des Gebäudes. Alte Häuser stehen meist nahe am Zentrum.',
+			ageW: 'Gewicht Alter (€ pro Jahr)',
+			equationAge: 'Miete ≈ {b} + {s} · Fläche {d} · Entfernung {a} · Alter',
+			withoutAge:
+				'Ohne Alter: Miete ≈ {b} + {s} · Fläche {d} · Entfernung. Die Entfernung kostet dann nur {dd} € pro km.',
+			partialTitle: 'Ein Feld pro Feature',
+			partialChart:
+				'Partielle Abhängigkeit der Miete von {f}: die Gerade des Modells mit den übrigen Features auf ihrem Mittelwert, und die Miete jeder Wohnung ohne die Wirkung der übrigen Features.',
+			partialNote:
+				'Jedes Feld zeigt, was ein Feature beiträgt, während die anderen beiden auf ihrem Mittelwert bleiben. Ein Punkt ist die Miete einer Wohnung minus das, was die anderen Features erklären. Stimmen alle Gewichte, streuen die Punkte in jedem Feld gleichmäßig um die Gerade.',
+			fSize: 'Fläche (m²)',
+			fDistance: 'Entfernung (km)',
+			fAge: 'Gebäudealter (Jahre)',
+			partialAxis: 'Miete (€)'
 		}
 	};
 
@@ -100,31 +143,67 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const data = apartmentsWithDistance();
-	const X = data.map((d) => [d.size, d.distance]);
-	const ys = data.map((d) => d.rent);
-	const sizes = data.map((d) => d.size);
-	const distances = data.map((d) => d.distance);
-	const best = fitLinear(X, ys);
-	const bestMse = mseLinear(best, X, ys);
-	const sizeOnly = fitOls(sizes, ys);
+	type Example = 'distance' | 'age';
+	type Row = { size: number; distance: number; rent: number; age?: number };
 
-	// Start from the size-only line the reader already knows, with distance switched off.
-	const START = {
-		intercept: Math.round(sizeOnly.intercept / 5) * 5,
-		size: Number(sizeOnly.slope.toFixed(1)),
-		dist: 0
+	function prepare(data: Row[], withAge: boolean) {
+		const X = data.map((d) => (withAge ? [d.size, d.distance, d.age ?? 0] : [d.size, d.distance]));
+		const ys = data.map((d) => d.rent);
+		const best = fitLinear(X, ys);
+		return { data, X, ys, best, bestMse: mseLinear(best, X, ys) };
+	}
+	const EX = {
+		distance: prepare(apartmentsWithDistance(), false),
+		age: prepare(apartmentsWithAge(), true)
+	};
+	const sizeOnly = fitOls(
+		EX.distance.data.map((d) => d.size),
+		EX.distance.ys
+	);
+	/** The age example's data fitted without age: distance takes over part of the age penalty. */
+	const noAge = fitLinear(
+		EX.age.X.map((r) => r.slice(0, 2)),
+		EX.age.ys
+	);
+
+	// Distance example: start from the size-only line the reader already knows, distance switched off.
+	// Age example: start from the size + distance fit, age switched off.
+	const STARTS = {
+		distance: {
+			intercept: Math.round(sizeOnly.intercept / 5) * 5,
+			size: Number(sizeOnly.slope.toFixed(1)),
+			dist: 0,
+			age: 0
+		},
+		age: {
+			intercept: Math.round(noAge.intercept / 5) * 5,
+			size: Number(noAge.weights[0].toFixed(1)),
+			dist: Number((Math.round(noAge.weights[1] * 2) / 2).toFixed(1)),
+			age: 0
+		}
 	};
 
+	let example = $state<Example>('distance');
+	const cur = $derived(EX[example]);
+	const data = $derived(cur.data);
+	const X = $derived(cur.X);
+	const ys = $derived(cur.ys);
+	const bestMse = $derived(cur.bestMse);
+	const START = $derived(STARTS[example]);
+
 	let mode = $state<'manual' | 'model'>('manual');
-	let intercept = $state(START.intercept);
-	let sizeW = $state(START.size);
-	let distW = $state(START.dist);
+	let intercept = $state(STARTS.distance.intercept);
+	let sizeW = $state(STARTS.distance.size);
+	let distW = $state(STARTS.distance.dist);
+	let ageW = $state(STARTS.distance.age);
 	let learningRate = $state(0.1);
 	let path = $state<LinearModel[]>([]);
 	const stepper = new Stepper({ interval: 70 });
 
-	const yours = $derived<LinearModel>({ weights: [sizeW, distW], intercept });
+	const yours = $derived<LinearModel>({
+		weights: example === 'age' ? [sizeW, distW, ageW] : [sizeW, distW],
+		intercept
+	});
 	const modelLine = $derived(path.length ? path[stepper.index] : null);
 	const algo = $derived(mode === 'model' && modelLine ? modelLine : null);
 	const shown = $derived(algo ?? yours);
@@ -135,7 +214,11 @@
 	$effect(() => () => stepper.pause());
 
 	function runFit() {
-		path = gradientDescentLinear(X, ys, yours, { learningRate, steps: STEPS });
+		path = gradientDescentLinear(X, ys, yours, {
+			learningRate,
+			steps: example === 'age' ? STEPS_AGE : STEPS
+		});
+		stepper.interval = example === 'age' ? 30 : 70;
 		stepper.load(path.length);
 	}
 
@@ -144,10 +227,43 @@
 		intercept = START.intercept;
 		sizeW = START.size;
 		distW = START.dist;
+		ageW = START.age;
 		path = [];
 		stepper.load(0, { play: false });
-		learningRate = 0.1;
+		learningRate = LR_DEFAULT[example];
 	}
+
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
+
+	// Partial dependence panels (age example): one per feature, on a shared rent axis.
+	const FEATURES = [
+		{ key: 'fSize', domain: SIZE_DOMAIN },
+		{ key: 'fDistance', domain: DISTANCE_DOMAIN },
+		{ key: 'fAge', domain: AGE_DOMAIN }
+	] as const;
+	const featureMeans = EX.age.X[0].map(
+		(_, j) => EX.age.X.reduce((s, r) => s + r[j], 0) / EX.age.X.length
+	);
+	/** Rent with the other features' effects removed (centred at their means). */
+	const partialResidual = (m: LinearModel, row: number[], y: number, j: number) =>
+		y - row.reduce((s, v, k) => (k === j ? s : s + m.weights[k] * (v - featureMeans[k])), 0);
+	/** The model's line for feature j with the others at their means (= sklearn's partial dependence). */
+	const pdAt = (m: LinearModel, j: number, v: number) =>
+		m.intercept + m.weights.reduce((s, w, k) => s + w * (k === j ? v : featureMeans[k]), 0);
+	const PARTIAL_DOMAIN = (() => {
+		const vals = FEATURES.flatMap((_, j) =>
+			EX.age.X.map((r, i) => partialResidual(EX.age.best, r, EX.age.ys[i], j))
+		);
+		return [
+			Math.floor((Math.min(...vals) - 150) / 100) * 100,
+			Math.ceil((Math.max(...vals) + 150) / 100) * 100
+		] as [number, number];
+	})();
+	const clampTo = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
 
 	/** The model as a line of rent against size at a fixed distance, clipped to the plot. */
 	function slice(m: LinearModel, d: number) {
@@ -199,12 +315,20 @@
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.7, 280), 400)));
 
+	const exampleOptions = $derived([
+		{ value: 'distance' as const, label: L.exDistance },
+		{ value: 'age' as const, label: L.exAge }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
 	const legendItems = $derived([
-		{ label: L.legData, color: 'var(--series-1)', kind: 'dot' as const },
+		{
+			label: example === 'age' ? L.legDataPlain : L.legData,
+			color: 'var(--series-1)',
+			kind: 'dot' as const
+		},
 		{ label: L.legYours, color: 'var(--series-3)', dashed: mode === 'model' },
 		...(algo ? [{ label: L.legModel, color: 'var(--series-2)' }] : [])
 	]);
@@ -215,6 +339,17 @@
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'age' ? L.scenarioAge : L.scenarioDistance}</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -246,6 +381,16 @@
 				step={0.5}
 				format={(v) => fmt(lang, v, 1)}
 			/>
+			{#if example === 'age'}
+				<Slider
+					label={L.ageW}
+					bind:value={ageW}
+					min={-10}
+					max={5}
+					step={0.1}
+					format={(v) => fmt(lang, v, 1)}
+				/>
+			{/if}
 		</div>
 	{:else}
 		<div class="controls">
@@ -271,58 +416,114 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart
-				label={L.chart}
-				height={chartHeight}
-				margin={{ top: 16, right: 48, bottom: 44, left: 62 }}
-			>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(SIZE_DOMAIN).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(RENT_DOMAIN).range([innerHeight, 0])}
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtNum} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
-					{@const yoursPts = SLICES.map((d) => slice(yours, d))}
-					{@const algoPts = algo ? SLICES.map((d) => slice(algo, d)) : []}
-					{@const yoursLab = dodge(yoursPts.map((p) => (p.length ? y(p[1].y) : null)))}
-					{@const algoLab = dodge(algoPts.map((p) => (p.length ? y(p[1].y) : null)))}
-					{#each SLICES as d, k (d)}
-						{@const pts = yoursPts[k]}
-						<Line
-							points={pts}
-							xScale={x}
-							yScale={y}
-							color="var(--series-3)"
-							dashed={mode === 'model'}
-							width={2}
-						/>
-						{#if pts.length && !algo}
-							<text class="lab yours" x={x(pts[1].x) + 4} y={yoursLab[k]} dy="0.32em"
-								>{fill(L.km, { d })}</text
-							>
-						{/if}
-						{#if algo}
-							{@const ap = algoPts[k]}
-							<Line points={ap} xScale={x} yScale={y} color="var(--series-2)" width={2.5} />
-							{#if ap.length}
-								<text class="lab model" x={x(ap[1].x) + 4} y={algoLab[k]} dy="0.32em"
+			{#if example === 'age'}
+				<p class="subhead first">{L.partialTitle}</p>
+				<div class="partials">
+					{#each FEATURES as f, j (f.key)}
+						<Chart
+							label={fill(L.partialChart, { f: L[f.key] })}
+							height={220}
+							margin={{ top: 10, right: 10, bottom: 40, left: 52 }}
+						>
+							{#snippet children({ innerWidth, innerHeight })}
+								{@const x = scaleLinear().domain(f.domain).range([0, innerWidth])}
+								{@const y = scaleLinear().domain(PARTIAL_DOMAIN).range([innerHeight, 0])}
+								{@const line = (m: LinearModel) =>
+									f.domain.map((v) => ({ x: v, y: clampTo(pdAt(m, j, v), PARTIAL_DOMAIN) }))}
+								<AxisY
+									scale={y}
+									{innerWidth}
+									label={j === 0 ? L.partialAxis : undefined}
+									grid
+									ticks={4}
+									format={fmtK}
+								/>
+								<AxisX scale={x} {innerHeight} label={L[f.key]} ticks={4} format={fmtNum} />
+								<Line
+									points={line(yours)}
+									xScale={x}
+									yScale={y}
+									color="var(--series-3)"
+									dashed={mode === 'model'}
+									width={2}
+								/>
+								{#if algo}
+									<Line
+										points={line(algo)}
+										xScale={x}
+										yScale={y}
+										color="var(--series-2)"
+										width={2.5}
+									/>
+								{/if}
+								{#each X as row, i (i)}
+									<circle
+										class="pt small"
+										cx={x(row[j])}
+										cy={y(clampTo(partialResidual(shown, row, ys[i], j), PARTIAL_DOMAIN))}
+										r="3.2"
+									/>
+								{/each}
+							{/snippet}
+						</Chart>
+					{/each}
+				</div>
+				<Legend items={legendItems} />
+				<p class="note">{L.partialNote}</p>
+			{:else}
+				<Chart
+					label={L.chart}
+					height={chartHeight}
+					margin={{ top: 16, right: 48, bottom: 44, left: 62 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(SIZE_DOMAIN).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(RENT_DOMAIN).range([innerHeight, 0])}
+						<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtNum} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
+						{@const yoursPts = SLICES.map((d) => slice(yours, d))}
+						{@const algoPts = algo ? SLICES.map((d) => slice(algo, d)) : []}
+						{@const yoursLab = dodge(yoursPts.map((p) => (p.length ? y(p[1].y) : null)))}
+						{@const algoLab = dodge(algoPts.map((p) => (p.length ? y(p[1].y) : null)))}
+						{#each SLICES as d, k (d)}
+							{@const pts = yoursPts[k]}
+							<Line
+								points={pts}
+								xScale={x}
+								yScale={y}
+								color="var(--series-3)"
+								dashed={mode === 'model'}
+								width={2}
+							/>
+							{#if pts.length && !algo}
+								<text class="lab yours" x={x(pts[1].x) + 4} y={yoursLab[k]} dy="0.32em"
 									>{fill(L.km, { d })}</text
 								>
 							{/if}
-						{/if}
-					{/each}
-					{#each data as d, i (i)}
-						<circle
-							class="pt"
-							cx={x(d.size)}
-							cy={y(d.rent)}
-							r="4.5"
-							style:fill={shade(d.distance)}
-						/>
-					{/each}
-				{/snippet}
-			</Chart>
-			<Legend items={legendItems} />
-			<p class="note">{L.sideNote}</p>
+							{#if algo}
+								{@const ap = algoPts[k]}
+								<Line points={ap} xScale={x} yScale={y} color="var(--series-2)" width={2.5} />
+								{#if ap.length}
+									<text class="lab model" x={x(ap[1].x) + 4} y={algoLab[k]} dy="0.32em"
+										>{fill(L.km, { d })}</text
+									>
+								{/if}
+							{/if}
+						{/each}
+						{#each data as d, i (i)}
+							<circle
+								class="pt"
+								cx={x(d.size)}
+								cy={y(d.rent)}
+								r="4.5"
+								style:fill={shade(d.distance)}
+							/>
+						{/each}
+					{/snippet}
+				</Chart>
+				<Legend items={legendItems} />
+				<p class="note">{L.sideNote}</p>
+			{/if}
 		</div>
 
 		<div class="readout">
@@ -335,18 +536,28 @@
 				format={fmtMse}
 			/>
 			<p class="eq tabular">
-				{fill(L.equation, {
+				{fill(example === 'age' ? L.equationAge : L.equation, {
 					b: fmt(lang, shown.intercept, 0),
 					s: fmt(lang, shown.weights[0], 2),
-					d: signed(shown.weights[1])
+					d: signed(shown.weights[1]),
+					a: signed(shown.weights[2] ?? 0)
 				})}
 			</p>
 			<p class="note">{fill(L.r2, { r: fmt(lang, shownR2, 3) })}</p>
 			<p class="note">
-				{fill(L.sizeOnly, {
-					b: fmt(lang, sizeOnly.intercept, 0),
-					s: fmt(lang, sizeOnly.slope, 2)
-				})}
+				{#if example === 'age'}
+					{fill(L.withoutAge, {
+						b: fmt(lang, noAge.intercept, 0),
+						s: fmt(lang, noAge.weights[0], 2),
+						d: signed(noAge.weights[1]),
+						dd: fmt(lang, -noAge.weights[1], 1)
+					})}
+				{:else}
+					{fill(L.sizeOnly, {
+						b: fmt(lang, sizeOnly.intercept, 0),
+						s: fmt(lang, sizeOnly.slope, 2)
+					})}
+				{/if}
 			</p>
 
 			<p class="subhead">{L.predTitle}</p>
@@ -413,12 +624,14 @@
 
 <PythonPanel
 	code={python({
-		sizes,
-		distances,
+		sizes: data.map((d) => d.size),
+		distances: data.map((d) => d.distance),
+		ages: example === 'age' ? data.map((d) => d.age ?? 0) : undefined,
 		rents: ys,
 		intercept,
 		sizeWeight: sizeW,
-		distanceWeight: distW
+		distanceWeight: distW,
+		ageWeight: ageW
 	})}
 />
 
@@ -428,9 +641,30 @@
 		display: grid;
 		gap: 1rem;
 	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
+	.partials {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+		gap: 0.25rem 0.5rem;
+	}
+	.pt.small {
+		fill: var(--series-1);
+		stroke: var(--surface);
+	}
+	.subhead.first {
+		margin-top: 0;
+	}
 	.controls {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.75rem 1.5rem;
 		align-items: end;
 	}

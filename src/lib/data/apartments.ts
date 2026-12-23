@@ -58,3 +58,30 @@ export function apartmentsWithDistance(seed = 11, n = 40): ApartmentWithDistance
 		return { size, distance, rent: clamp(rent, RENT_DOMAIN) };
 	});
 }
+
+/** An apartment with a third feature: the age of the building in years. */
+export interface ApartmentWithAge extends ApartmentWithDistance {
+	age: number;
+}
+
+export const AGE_DOMAIN: [number, number] = [0, 120];
+
+/**
+ * Seeded synthetic rents with three features: rent = 520 + 11 · size − 40 · distance − 3 · age
+ * + noise (sd 110). Older buildings stand nearer the centre (age ≈ 90 − 6 · distance), so a model
+ * without age blames distance less: the age penalty hides in a weaker distance weight.
+ * Size in whole m², distance to 0.1 km, age in whole years, rent in whole €.
+ */
+export function apartmentsWithAge(seed = 13, n = 40): ApartmentWithAge[] {
+	const rng = createRng(seed);
+	const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
+	return Array.from({ length: n }, () => {
+		const size = Math.round(25 + rng.next() * 100);
+		const distance = Number(
+			clamp(0.5 + rng.next() * 14 + rng.normal(0, 0.5), [0.5, 15.5]).toFixed(1)
+		);
+		const age = Math.round(clamp(90 - 6 * distance + rng.normal(0, 18), [1, 115]));
+		const rent = Math.round(520 + 11 * size - 40 * distance - 3 * age + rng.normal(0, 110));
+		return { size, distance, age, rent: clamp(rent, RENT_DOMAIN) };
+	});
+}
