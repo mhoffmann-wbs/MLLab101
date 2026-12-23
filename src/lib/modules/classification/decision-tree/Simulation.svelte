@@ -80,6 +80,7 @@
 			emptySide: 'One side would be empty: move the threshold between seeds.',
 			accTrain: 'Accuracy on the training seeds',
 			accTable: 'Accuracy',
+			model: 'Model',
 			train: 'Train',
 			test: 'Test',
 			rowYours: 'Your tree',
@@ -144,6 +145,7 @@
 			emptySide: 'Eine Seite wäre leer: Schiebe den Schwellenwert zwischen die Samen.',
 			accTrain: 'Genauigkeit auf den Trainingssamen',
 			accTable: 'Genauigkeit',
+			model: 'Modell',
 			train: 'Training',
 			test: 'Test',
 			rowYours: 'Dein Baum',
@@ -618,7 +620,11 @@
 			<table class="acc tabular">
 				<caption>{L.accTable}</caption>
 				<thead>
-					<tr><th scope="col"></th><th scope="col">{L.train}</th><th scope="col">{L.test}</th></tr>
+					<tr
+						><th scope="col"><span class="visually-hidden">{L.model}</span></th><th scope="col"
+							>{L.train}</th
+						><th scope="col">{L.test}</th></tr
+					>
 				</thead>
 				<tbody>
 					{#if mode === 'manual'}

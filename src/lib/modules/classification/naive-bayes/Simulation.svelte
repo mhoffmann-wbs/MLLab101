@@ -747,8 +747,11 @@
 	tr.active td {
 		background: color-mix(in srgb, var(--series-3) 22%, transparent);
 	}
-	tr.future {
-		opacity: 0.4;
+	/* Rows not reached yet: muted text instead of opacity, which would fail the contrast check */
+	tr.future,
+	tr.future :global(*) {
+		color: var(--ink-2);
+		font-weight: normal;
 	}
 	td.zero {
 		color: var(--critical-ink, var(--ink));

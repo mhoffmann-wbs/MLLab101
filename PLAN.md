@@ -123,7 +123,7 @@ Each phase ends with a deployable state.
 - [x] Module _Ridge & Lasso_
 - Polynomial degrees stop at 11: at 12, scikit-learn's least squares on 15 points becomes numerically unstable and no longer matches the TS engine.
 
-### Phase 3 – Classification
+### Phase 3 – Classification ✅ (2026-12-23)
 
 - [x] Engine: `metrics.ts`, `logistic.ts` (Newton fit, gradient-descent path), `knn.ts`, `tree.ts` (CART, gini/entropy/squared error, hand-built trees, 2-D geometry), `ensemble.ts` (random forest, gradient boosting with hand-chosen stumps), `svm.ts` (libsvm-style SMO, linear and RBF kernels; reused in Phase 4), `naiveBayes.ts` (multinomial, Gaussian); tested against scikit-learn
 - [x] Module _Logistic regression_
@@ -158,6 +158,13 @@ This chapter comes last because its modules reuse models from the other chapters
 - _Multiple regression:_ a third feature (age of the building) shown as a partial-dependence plot per feature.
 - _Polynomial regression:_ a second curve (e.g. a saturating one) where a low degree underfits, and a version with more training data where high degrees overfit less.
 - _Ridge & Lasso:_ many features (adding rooms, a pure-noise feature, floor) so the lasso path drops features one by one; also Elastic Net.
+
+- _Logistic regression:_ three classes (softmax, one boundary per pair), and a 1-D view of the sigmoid against the signed distance.
+- _K-nearest neighbours:_ unscaled features (one in grams, one in cm) so the vote is dominated by one axis; distance-weighted votes.
+- _Decision tree:_ a diagonal boundary that needs a staircase of axis-aligned splits; a regression tree on 1-D data.
+- _Random forest & boosting:_ boosting for regression on a 1-D curve, where residuals are plain vertical bars.
+- _Support vector machine:_ the RBF kernel on the moons (γ and C), as a bridge to the hyperparameter-search module.
+- _Naive Bayes:_ Gaussian naive Bayes on 2-D points, with the per-class bell curves drawn on the axes.
 
 ## Later ideas (from the playground's wishlist)
 
