@@ -178,7 +178,7 @@ Each phase ends with a deployable state.
 - [x] Module _The perceptron_
 - [x] Module _Activations & XOR_ (+ shared `NetworkDiagram` viz)
 - [x] Module _Backpropagation step by step_
-- [ ] Module _An MLP on digits_
+- [x] Module _An MLP on digits_
 - [x] Module _Convolution by hand_
 - [x] Module _Optimisers_
 - Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.

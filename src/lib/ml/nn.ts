@@ -315,11 +315,68 @@ export interface TrainStep {
 	loss: number;
 }
 
+/** A training run that can be advanced one epoch at a time (e.g. one per animation frame). */
+export interface Trainer {
+	readonly net: Mlp;
+	readonly epoch: number;
+	/** One pass over the data, one optimiser step per batch; returns the new network. */
+	step(): Mlp;
+}
+
 /**
  * Train as sklearn's `MLPClassifier(solver='sgd' | 'adam')` does: per epoch, cut the data into
- * batches of `batchSize` (in order, or shuffled), and make one optimiser step per batch.
- * Returns the network before the first epoch and after each one. With a full batch and no
- * shuffling, step k's loss equals sklearn's `loss_curve_[k]`.
+ * batches of `batchSize` (in order, or shuffled), and make one optimiser step per batch. The
+ * optimiser state (velocity, Adam moments) carries over between epochs.
+ */
+export function createTrainer(
+	start: Mlp,
+	X: ArrayLike<number>[],
+	Y: readonly (readonly number[])[],
+	opts: Omit<TrainOptions, 'epochs'>
+): Trainer {
+	const { optimizer, alpha = 0, rng } = opts;
+	const n = X.length;
+	const batch = Math.min(opts.batchSize ?? n, n);
+	const shuffle = (opts.shuffle ?? false) && rng !== undefined;
+	let net = cloneMlp(start);
+	let params = flattenLayers(net.layers);
+	let state = initOptimizerState(params.length);
+	let epoch = 0;
+	const order = Array.from({ length: n }, (_, i) => i);
+	return {
+		get net() {
+			return net;
+		},
+		get epoch() {
+			return epoch;
+		},
+		step() {
+			if (shuffle) {
+				for (let i = n - 1; i > 0; i--) {
+					const j = Math.floor(rng.next() * (i + 1));
+					[order[i], order[j]] = [order[j], order[i]];
+				}
+			}
+			for (let s = 0; s < n; s += batch) {
+				const idx = order.slice(s, s + batch);
+				const { grads } = mlpGradient(
+					net,
+					idx.map((i) => X[i]),
+					idx.map((i) => Y[i]),
+					alpha
+				);
+				({ params, state } = optimizerStep(optimizer, state, params, flattenLayers(grads)));
+				net = withParams(net, params);
+			}
+			epoch++;
+			return net;
+		}
+	};
+}
+
+/**
+ * All epochs of `createTrainer` at once: the network before the first epoch and after each one.
+ * With a full batch and no shuffling, step k's loss equals sklearn's `loss_curve_[k]`.
  */
 export function trainPath(
 	start: Mlp,
@@ -327,33 +384,11 @@ export function trainPath(
 	Y: readonly (readonly number[])[],
 	opts: TrainOptions
 ): TrainStep[] {
-	const { optimizer, epochs, alpha = 0, rng } = opts;
-	const n = X.length;
-	const batch = Math.min(opts.batchSize ?? n, n);
-	const shuffle = (opts.shuffle ?? false) && rng !== undefined;
-	let net = cloneMlp(start);
-	let params = flattenLayers(net.layers);
-	let state = initOptimizerState(params.length);
-	const order = Array.from({ length: n }, (_, i) => i);
-	const path: TrainStep[] = [{ net, loss: mlpLoss(net, X, Y, alpha) }];
-	for (let e = 0; e < epochs; e++) {
-		if (shuffle) {
-			for (let i = n - 1; i > 0; i--) {
-				const j = Math.floor(rng.next() * (i + 1));
-				[order[i], order[j]] = [order[j], order[i]];
-			}
-		}
-		for (let s = 0; s < n; s += batch) {
-			const idx = order.slice(s, s + batch);
-			const { grads } = mlpGradient(
-				net,
-				idx.map((i) => X[i]),
-				idx.map((i) => Y[i]),
-				alpha
-			);
-			({ params, state } = optimizerStep(optimizer, state, params, flattenLayers(grads)));
-			net = withParams(net, params);
-		}
+	const alpha = opts.alpha ?? 0;
+	const trainer = createTrainer(start, X, Y, opts);
+	const path: TrainStep[] = [{ net: trainer.net, loss: mlpLoss(trainer.net, X, Y, alpha) }];
+	for (let e = 0; e < opts.epochs; e++) {
+		const net = trainer.step();
 		path.push({ net, loss: mlpLoss(net, X, Y, alpha) });
 	}
 	return path;
