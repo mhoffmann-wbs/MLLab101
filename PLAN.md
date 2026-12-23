@@ -254,6 +254,12 @@ move here.
       `gaussianNLL`, minimised by the fit: 6.54). Algorithm steps: prior → length (68 %) → width (96 % train, 90 % test)
       → the tilt: new `fitQDA`/`qdaProba` (full covariance, sklearn ≥ 1.10 divides by n) gets 100 %/100 %; naive Bayes
       misses small cockles. Fixtures `nbShells`; glossary term "Gaussian naive Bayes"
+- [x] _Confusion matrix & threshold:_ a fourth goal "Cost" with a slider for how many false alarms one missed defect
+      is worth (1–20, default 10; new `misclassificationCost`). At 10 the cheapest threshold is the start value 0.50
+      (5 false alarms + 1 miss = 15), F1's best 0.57 costs 32; at 20 it drops to 0.41 (all defects, 15 alarms). The
+      precision–recall curve sits next to the ROC curve, with the share of defects as baseline and AP = 0.92 (traced in
+      the sweep too). Python variant with argmin for cost and both curves; glossary terms for the PR curve/AP and
+      misclassification cost
 
 ## Additional examples (backlog)
 
@@ -270,7 +276,6 @@ move here.
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
 
-- _Confusion matrix & threshold:_ unequal costs (a missed defect costs ten false alarms) as a fourth goal; the precision–recall curve next to the ROC curve.
 - _Cross-validation:_ choosing the degree by CV (CV error over degree), and grouped or time-ordered data where random folds leak.
 - _Bias–variance:_ a truth that is not a polynomial (e.g. a saturating curve), so bias never reaches zero.
 - _Hyperparameter search:_ random search with the same budget, and nested CV for an honest score of the search itself.

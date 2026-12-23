@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CRESCENT_BOUNDS, crescentsTest, crescentsTrain } from './crescents.ts';
 import { inspections } from './inspections.ts';
 import { fuelConsumption, fuelSample, SPEED_DOMAIN } from './synthetic.ts';
+import { averagePrecision, bestThreshold, f1, misclassificationCost } from '#lib/ml/evaluation.ts';
 
 describe('evaluation datasets', () => {
 	it('inspections: 80 good and 20 defective parts with scores in (0, 1)', () => {
@@ -14,6 +15,23 @@ describe('evaluation datasets', () => {
 		}
 	});
 
+	it('inspections, numbers quoted in the threshold text: cost goal and AP', () => {
+		const d = inspections();
+		const y = d.map((p) => p.label);
+		const s = d.map((p) => p.score);
+		const cost = (k: number) => (c: Parameters<typeof f1>[0]) =>
+			-misclassificationCost(c, { fp: 1, fn: k });
+		const b10 = bestThreshold(y, s, cost(10));
+		expect([b10.threshold, -b10.value, b10.fp, b10.fn]).toEqual([0.5, 15, 5, 1]);
+		const b1 = bestThreshold(y, s, cost(1));
+		expect([b1.threshold, -b1.value]).toEqual([0.57, 5]);
+		const b20 = bestThreshold(y, s, cost(20));
+		expect([b20.threshold, b20.fn, b20.fp]).toEqual([0.41, 0, 15]);
+		const bf = bestThreshold(y, s, f1);
+		expect(bf.threshold).toBe(0.57);
+		expect(misclassificationCost(bf, { fn: 10 })).toBe(32);
+		expect(averagePrecision(y, s)).toBeCloseTo(0.92, 2);
+	});
 	it('crescents: 80 training and 100 test points inside the plot range', () => {
 		expect(crescentsTrain).toHaveLength(80);
 		expect(crescentsTest).toHaveLength(100);

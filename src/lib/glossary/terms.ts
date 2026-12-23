@@ -663,7 +663,30 @@ export const terms: GlossaryTerm[] = [
 			de: 'Die Fläche unter der ROC-Kurve. Sie entspricht der Wahrscheinlichkeit, dass eine zufällige positive Zeile einen höheren Score erhält als eine zufällige negative: 1 ist perfekt, 0,5 ist Raten.'
 		},
 		modules: ['evaluation/threshold'],
-		see: ['roc-curve']
+		see: ['roc-curve', 'precision-recall-curve']
+	},
+	{
+		id: 'precision-recall-curve',
+		term: {
+			en: 'Precision–recall curve and average precision (AP)',
+			de: 'Precision-Recall-Kurve und Average Precision (AP)'
+		},
+		definition: {
+			en: 'Precision against recall for every possible threshold. It ignores the true negatives, so with a rare positive class it shows false alarms that the ROC curve hides. Its baseline is the share of positives; the average precision summarises it in one number.',
+			de: 'Präzision gegen Recall für jeden möglichen Schwellenwert. Sie ignoriert die richtig Negativen und zeigt bei einer seltenen positiven Klasse daher Fehlalarme, die die ROC-Kurve verbirgt. Ihre Grundlinie ist der Anteil der Positiven; die Average Precision fasst sie in einer Zahl zusammen.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['roc-curve', 'precision', 'recall']
+	},
+	{
+		id: 'misclassification-cost',
+		term: { en: 'Misclassification cost', de: 'Fehlklassifikationskosten' },
+		definition: {
+			en: 'A price for each kind of mistake, e.g. a missed defect worth ten false alarms. The best threshold is then the one with the lowest total cost, not the best accuracy or F1.',
+			de: 'Ein Preis für jede Fehlerart, etwa ein übersehener Defekt, der zehn Fehlalarme wert ist. Der beste Schwellenwert ist dann der mit den geringsten Gesamtkosten, nicht der mit der besten Genauigkeit oder dem besten F1.'
+		},
+		modules: ['evaluation/threshold'],
+		see: ['threshold', 'confusion-matrix']
 	},
 	{
 		id: 'cross-validation',

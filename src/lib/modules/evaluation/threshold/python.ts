@@ -4,19 +4,29 @@ export interface Params {
 	parts: Inspection[];
 	/** Your threshold: a part is flagged when its score is at least this high. */
 	threshold: number;
-	goal: 'f1' | 'accuracy' | 'youden';
+	goal: 'f1' | 'accuracy' | 'youden' | 'cost';
+	/** How many false alarms one missed defect costs (cost goal). */
+	costRatio: number;
 }
 
-const goalCode = {
+const goalCode = (goal: Params['goal'], k: number) =>
+	goal === 'cost'
+		? `fp + ${k} * fn  # cost: 1 per false alarm, ${k} per missed defect (lower is better)`
+		: goalCodes[goal];
+
+const goalNames = { f1: 'F1', accuracy: 'accuracy', youden: 'Youden J', cost: 'cost' };
+
+const goalCodes = {
 	f1: 'f1_score(y, pred, zero_division=0)',
 	accuracy: 'accuracy_score(y, pred)',
 	youden: 'tp / (tp + fn) - fp / (fp + tn)  # Youden J = recall - false positive rate'
 };
 
-export const python = ({ parts, threshold, goal }: Params) => `import numpy as np
+export const python = ({ parts, threshold, goal, costRatio }: Params) => `import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, precision_score,
-                             recall_score, roc_auc_score, roc_curve)
+from sklearn.metrics import (accuracy_score, average_precision_score, confusion_matrix, f1_score,
+                             precision_recall_curve, precision_score, recall_score, roc_auc_score,
+                             roc_curve)
 
 # The 100 parts shown above: defect score from the quality model, and whether the part really was defective
 scores = np.array([
@@ -37,27 +47,34 @@ print(f"recall    = {recall_score(y, pred, zero_division=0):.3f}")
 print(f"F1        = {f1_score(y, pred, zero_division=0):.3f}")
 print(f"false positive rate = {fp / (fp + tn):.3f}")
 
-# ROC curve and AUC do not depend on the threshold
-fpr, tpr, thresholds = roc_curve(y, scores)
-print(f"AUC = {roc_auc_score(y, scores):.3f}")
+# ROC and precision-recall curves, AUC and AP do not depend on the threshold
+fpr, tpr, _ = roc_curve(y, scores)
+prec, rec, _ = precision_recall_curve(y, scores)
+print(f"AUC = {roc_auc_score(y, scores):.3f}, AP = {average_precision_score(y, scores):.3f}")
 
 # The best threshold for your goal: try every distinct score (and "flag nothing")
 def goal_value(t):
     pred = (scores >= t).astype(int)
     tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
-    return ${goalCode[goal]}
+    return ${goalCode(goal, costRatio)}
 
 candidates = np.r_[np.inf, np.unique(scores)[::-1]]
 values = [goal_value(t) for t in candidates]
-best = candidates[int(np.argmax(values))]  # on ties: the highest threshold
-print(f"best threshold for ${goal === 'f1' ? 'F1' : goal === 'accuracy' ? 'accuracy' : 'Youden J'}: {best} (value {max(values):.3f}); yours: {goal_value(threshold):.3f}")
+pick = ${goal === 'cost' ? 'np.argmin' : 'np.argmax'}  # on ties: the highest threshold
+best = candidates[int(pick(values))]
+print(f"best threshold for ${goalNames[goal]}: {best} (value {values[int(pick(values))]:.3f}); yours: {goal_value(threshold):.3f}")
 
-plt.plot(fpr, tpr, label=f"ROC curve (AUC = {roc_auc_score(y, scores):.2f})")
-plt.plot([0, 1], [0, 1], "k--", label="guessing")
-plt.scatter([fp / (fp + tn)], [tp / (tp + fn)], color="g", zorder=3, label=f"your threshold {threshold}")
-plt.xlabel("false positive rate")
-plt.ylabel("recall (true positive rate)")
-plt.legend()
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.5))
+ax1.plot(fpr, tpr, label=f"ROC curve (AUC = {roc_auc_score(y, scores):.2f})")
+ax1.plot([0, 1], [0, 1], "k--", label="guessing")
+ax1.scatter([fp / (fp + tn)], [tp / (tp + fn)], color="g", zorder=3, label=f"your threshold {threshold}")
+ax1.set(xlabel="false positive rate", ylabel="recall (true positive rate)")
+ax1.legend()
+ax2.plot(rec, prec, label=f"precision-recall (AP = {average_precision_score(y, scores):.2f})")
+ax2.axhline(y.mean(), color="k", linestyle="--", label="guessing (share of defects)")
+ax2.scatter([tp / (tp + fn)], [tp / (tp + fp) if tp + fp else 1], color="g", zorder=3, label=f"your threshold {threshold}")
+ax2.set(xlabel="recall", ylabel="precision")
+ax2.legend()
 plt.show()
 `;
 

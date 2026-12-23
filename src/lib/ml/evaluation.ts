@@ -50,6 +50,10 @@ export const accuracyOf = (c: BinaryCounts) => ratio(c.tp + c.tn, c.tp + c.fp + 
 /** Youden's J = recall + specificity − 1: the height of the ROC point above the diagonal. */
 export const youden = (c: BinaryCounts) => recall(c) - falsePositiveRate(c);
 
+/** Total cost of the mistakes: fp false alarms at `fp` each plus fn misses at `fn` each. Lower is better. */
+export const misclassificationCost = (c: BinaryCounts, { fp = 1, fn = 1 } = {}) =>
+	c.fp * fp + c.fn * fn;
+
 /**
  * Cumulative counts at each distinct score, from the highest score down (sklearn's
  * `_binary_clf_curve`): thresholds[i] is the i-th distinct score, tps/fps count the samples

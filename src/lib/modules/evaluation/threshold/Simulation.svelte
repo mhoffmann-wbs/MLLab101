@@ -4,11 +4,14 @@
 	import { inspections } from '#lib/data/inspections.ts';
 	import {
 		accuracyOf,
+		averagePrecision,
 		bestThreshold,
+		misclassificationCost,
 		countsAt,
 		f1,
 		falsePositiveRate,
 		precision,
+		precisionRecallCurve,
 		recall,
 		rocAuc,
 		rocCurve,
@@ -30,9 +33,10 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
 
-	type Goal = 'f1' | 'accuracy' | 'youden';
+	type Goal = 'f1' | 'accuracy' | 'youden' | 'cost';
 
 	const START_THRESHOLD = 0.5;
+	const START_COST_RATIO = 10;
 	const DOT_R = 3.6;
 
 	const text = {
@@ -41,6 +45,11 @@
 			goalF1: 'F1',
 			goalAccuracy: 'Accuracy',
 			goalYouden: 'Youden J',
+			goalCost: 'Cost',
+			costRatio: 'A missed defect costs as much as … false alarms',
+			costRow: 'Cost ({k} per miss, 1 per false alarm)',
+			costNote:
+				'Cost = false alarms + {k} × missed defects. Lower is better; flagging nothing costs {none}, flagging everything {all}.',
 			threshold: 'Threshold',
 			hint: 'Drag the line (or focus it and use the arrow keys). Parts to its right are flagged as defective.',
 			handle: 'Threshold: parts with a score of {v} or more are flagged',
@@ -88,6 +97,14 @@
 			curveChart:
 				'Line chart of the chosen goal metric against the threshold, with the current threshold marked.',
 			curveX: 'threshold',
+			pr: 'Precision–recall curve',
+			prChart:
+				'Precision–recall curve: recall on the horizontal axis, precision on the vertical axis, with the share of defective parts as the baseline for guessing and the point of the current threshold.',
+			prX: 'recall',
+			prY: 'precision',
+			ap: 'AP = {v}',
+			prNote:
+				'The precision–recall curve leaves out the true negatives, the {n} good parts that pass. Its baseline for guessing is the share of defects ({b}), not the diagonal. The average precision (AP) sums it up, like the AUC for the ROC curve.',
 			infinity: '∞ (nothing flagged)'
 		},
 		de: {
@@ -95,6 +112,11 @@
 			goalF1: 'F1',
 			goalAccuracy: 'Genauigkeit',
 			goalYouden: 'Youden J',
+			goalCost: 'Kosten',
+			costRatio: 'Ein übersehener Fehler kostet so viel wie … Fehlalarme',
+			costRow: 'Kosten ({k} pro Übersehen, 1 pro Fehlalarm)',
+			costNote:
+				'Kosten = Fehlalarme + {k} × übersehene Fehler. Kleiner ist besser; nichts zu markieren kostet {none}, alles zu markieren {all}.',
 			threshold: 'Schwellenwert',
 			hint: 'Zieh die Linie (oder fokussiere sie und nimm die Pfeiltasten). Teile rechts davon werden als fehlerhaft markiert.',
 			handle: 'Schwellenwert: Teile mit einem Wert ab {v} werden markiert',
@@ -142,6 +164,14 @@
 			curveChart:
 				'Liniendiagramm der gewählten Zielgröße über dem Schwellenwert, mit dem aktuellen Schwellenwert markiert.',
 			curveX: 'Schwellenwert',
+			pr: 'Precision-Recall-Kurve',
+			prChart:
+				'Precision-Recall-Kurve: Recall auf der waagerechten Achse, Präzision auf der senkrechten, mit dem Anteil fehlerhafter Teile als Grundlinie für Raten und dem Punkt des aktuellen Schwellenwerts.',
+			prX: 'Recall',
+			prY: 'Präzision',
+			ap: 'AP = {v}',
+			prNote:
+				'Die Precision-Recall-Kurve lässt die richtig Negativen weg, die {n} guten Teile, die durchgehen. Ihre Grundlinie für Raten ist der Anteil der Fehler ({b}), nicht die Diagonale. Die Average Precision (AP) fasst sie zusammen, wie die AUC die ROC-Kurve.',
 			infinity: '∞ (nichts markiert)'
 		}
 	};
@@ -159,22 +189,35 @@
 	const auc = rocAuc(labels, scores);
 	const nPos = labels.filter((l) => l === 1).length;
 	const nNeg = labels.length - nPos;
-
-	const metrics: Record<Goal, (c: BinaryCounts) => number> = {
-		f1,
-		accuracy: accuracyOf,
-		youden
-	};
+	const pr = precisionRecallCurve(labels, scores);
+	const ap = averagePrecision(labels, scores);
+	const prevalence = nPos / labels.length;
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let goal = $state<Goal>('f1');
+	let costRatio = $state(START_COST_RATIO);
+	const cost = (c: BinaryCounts) => misclassificationCost(c, { fn: costRatio, fp: 1 });
+
+	const metrics: Record<Goal, (c: BinaryCounts) => number> = $derived({
+		f1,
+		accuracy: accuracyOf,
+		youden,
+		cost
+	});
+	/** Cost is the only goal where lower is better. */
+	const lower = $derived(goal === 'cost');
+
 	let threshold = $state(START_THRESHOLD);
 	let ran = $state(false);
 	const stepper = new Stepper({ interval: 60 });
 	$effect(() => () => stepper.pause());
 
 	const metric = $derived(metrics[goal]);
-	const best = $derived(bestThreshold(labels, scores, metric));
+	const bestRaw = $derived(bestThreshold(labels, scores, lower ? (c) => -metric(c) : metric));
+	const best = $derived({ ...bestRaw, value: lower ? -bestRaw.value : bestRaw.value });
+	const costNone = $derived(cost(sweep[0]));
+	const costAll = $derived(cost(sweep[sweep.length - 1]));
+	const goalMax = $derived(lower ? Math.max(...sweep.map(cost)) : 1);
 	const showingAlg = $derived(mode === 'model' && ran);
 	const shownT = $derived(showingAlg ? sweep[stepper.index].threshold : threshold);
 	const counts = $derived(countsAt(labels, scores, shownT));
@@ -191,6 +234,13 @@
 	const tracePoints = $derived(
 		sweep.slice(0, stepper.index + 1).map((p) => ({ x: p.fp / nNeg, y: p.tp / nPos }))
 	);
+	/** The PR curve so far; it starts at (recall 0, precision 1) like sklearn's. */
+	const prTrace = $derived([
+		{ x: 0, y: 1 },
+		...sweep.slice(1, stepper.index + 1).map((p) => ({ x: p.tp / nPos, y: precision(p) }))
+	]);
+	/** Nothing flagged: precision is undefined, drawn at the curve's start (1). */
+	const precNow = $derived(counts.tp + counts.fp === 0 ? 1 : precision(counts));
 
 	function run() {
 		ran = true;
@@ -200,6 +250,7 @@
 	function reset() {
 		stepper.pause();
 		threshold = START_THRESHOLD;
+		costRatio = START_COST_RATIO;
 		ran = false;
 		stepper.load(0, { play: false });
 	}
@@ -247,9 +298,12 @@
 	const goalOptions = $derived([
 		{ value: 'f1' as const, label: L.goalF1 },
 		{ value: 'accuracy' as const, label: L.goalAccuracy },
-		{ value: 'youden' as const, label: L.goalYouden }
+		{ value: 'youden' as const, label: L.goalYouden },
+		{ value: 'cost' as const, label: L.goalCost }
 	]);
-	const goalName = $derived({ f1: L.goalF1, accuracy: L.goalAccuracy, youden: L.goalYouden }[goal]);
+	const goalName = $derived(
+		{ f1: L.goalF1, accuracy: L.goalAccuracy, youden: L.goalYouden, cost: L.goalCost }[goal]
+	);
 	const legendItems = $derived([
 		{ label: L.legGood, color: 'var(--series-1)', kind: 'dot' as const },
 		{ label: L.legBad, color: 'var(--series-2)', kind: 'dot' as const },
@@ -260,7 +314,9 @@
 	]);
 	const f2 = (v: number) => fmt(lang, v, 2);
 	const fmtPct = (v: number) => `${fmt(lang, v * 100, 0)} %`;
-	const fmtGoal = $derived(goal === 'accuracy' ? fmtPct : f2);
+	const fmtGoal = $derived(
+		goal === 'accuracy' ? fmtPct : lower ? (v: number) => fmt(lang, v, 0) : f2
+	);
 	const fmtT = (v: number) => (Number.isFinite(v) ? f2(v) : '∞');
 	const accent = $derived(showingAlg ? 'var(--series-2)' : 'var(--series-3)');
 </script>
@@ -276,6 +332,18 @@
 			<SegmentedControl label={L.goalLabel} options={goalOptions} bind:value={goal} />
 		</div>
 	</div>
+	{#if lower}
+		<div class="controls">
+			<Slider
+				label={L.costRatio}
+				bind:value={costRatio}
+				min={1}
+				max={20}
+				step={1}
+				format={(v) => `${fmt(lang, v, 0)}`}
+			/>
+		</div>
+	{/if}
 
 	{#if mode === 'manual'}
 		<div class="controls">
@@ -459,6 +527,12 @@
 					<dt>{L.youden}</dt>
 					<dd>{f2(youden(counts))}</dd>
 				</div>
+				{#if lower}
+					<div class="goal wide">
+						<dt>{fill(L.costRow, { k: costRatio })}</dt>
+						<dd>{fmt(lang, cost(counts), 0)}</dd>
+					</div>
+				{/if}
 			</dl>
 			<Scoreboard
 				metric={goalName}
@@ -468,11 +542,20 @@
 				yours={shownValue}
 				best={best.value}
 				format={fmtGoal}
-				higherIsBetter
+				higherIsBetter={!lower}
 			/>
 			<p class="note">
 				{fill(L.best, { goal: goalName, t: fmtT(best.threshold), value: fmtGoal(best.value) })}
 			</p>
+			{#if lower}
+				<p class="note">
+					{fill(L.costNote, {
+						k: costRatio,
+						none: fmt(lang, costNone, 0),
+						all: fmt(lang, costAll, 0)
+					})}
+				</p>
+			{/if}
 		</div>
 	</div>
 
@@ -522,6 +605,53 @@
 			</Chart>
 		</div>
 		<div>
+			<h3>{L.pr}</h3>
+			<Chart
+				label={L.prChart}
+				height={rocHeight}
+				margin={{ top: 10, right: 16, bottom: 44, left: 52 }}
+			>
+				{#snippet children({ innerWidth, innerHeight })}
+					{@const x = scaleLinear().domain([0, 1]).range([0, innerWidth])}
+					{@const y = scaleLinear().domain([0, 1]).range([innerHeight, 0])}
+					<AxisY scale={y} {innerWidth} grid ticks={5} label={L.prY} format={(v) => f2(v)} />
+					<AxisX scale={x} {innerHeight} ticks={5} label={L.prX} format={(v) => f2(v)} />
+					<Line
+						points={[
+							{ x: 0, y: prevalence },
+							{ x: 1, y: prevalence }
+						]}
+						xScale={x}
+						yScale={y}
+						color="var(--ink-2)"
+						dashed
+						width={1.5}
+					/>
+					{#if showingAlg}
+						<Line points={prTrace} xScale={x} yScale={y} color="var(--series-2)" width={2.5} />
+					{:else}
+						<Line
+							points={pr.recall.map((r, i) => ({ x: r, y: pr.precision[i] }))}
+							xScale={x}
+							yScale={y}
+							color="var(--series-1)"
+							width={2.5}
+						/>
+					{/if}
+					{#if sweepDone}
+						<circle
+							class="mark ring"
+							cx={x(best.tp / nPos)}
+							cy={y(best.tp + best.fp === 0 ? 1 : precision(best))}
+							r="9"
+						/>
+					{/if}
+					<circle class="mark" cx={x(tprNow)} cy={y(precNow)} r="5.5" fill={accent} />
+					<text class="auc" x="6" y={innerHeight - 10}>{fill(L.ap, { v: f2(ap) })}</text>
+				{/snippet}
+			</Chart>
+		</div>
+		<div>
 			<h3>{L.curve}</h3>
 			<Chart
 				label={L.curveChart}
@@ -530,8 +660,15 @@
 			>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain([0, 1]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain([0, 1]).range([innerHeight, 0])}
-					<AxisY scale={y} {innerWidth} grid ticks={5} format={(v) => f2(v)} label={goalName} />
+					{@const y = scaleLinear().domain([0, goalMax]).range([innerHeight, 0])}
+					<AxisY
+						scale={y}
+						{innerWidth}
+						grid
+						ticks={5}
+						format={(v) => (lower ? fmt(lang, v, 0) : f2(v))}
+						label={goalName}
+					/>
 					<AxisX scale={x} {innerHeight} ticks={5} label={L.curveX} format={(v) => f2(v)} />
 					<Line
 						points={curvePoints}
@@ -560,9 +697,10 @@
 		</div>
 	</div>
 	<p class="note">{L.aucNote}</p>
+	<p class="note">{fill(L.prNote, { n: nNeg, b: f2(prevalence) })}</p>
 </div>
 
-<PythonPanel code={python({ parts, threshold: round2(threshold), goal })} />
+<PythonPanel code={python({ parts, threshold: round2(threshold), goal, costRatio })} />
 
 <style>
 	.sim {
@@ -753,6 +891,9 @@
 		margin: 0;
 		font-weight: 600;
 	}
+	.rates .wide {
+		grid-column: 1 / -1;
+	}
 	.rates .goal {
 		background: color-mix(in srgb, var(--series-3) 20%, transparent);
 	}
@@ -763,7 +904,7 @@
 	}
 	.curves {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 1rem 1.5rem;
 	}
 	h3 {
