@@ -306,6 +306,13 @@ move here.
       1358.0, ARI 1 (k = 3: 1376.0, k = 5: 1375.4); spherical, diag and tied still fall at k = 6 (spherical k = 6 has the
       same 23 parameters, misfit 1356.4). Python needs `tol=1e-6`: with sklearn's default tolerance full k = 3 stops at
       1415.9. Sub-component `Survey.svelte`; glossary term "Covariance type"
+- [x] _PCA:_ "Different units" (`heightWeight`: 40 people, height in whole cm, weight in kg, r = 0.66). A units
+      switch (m, kg / cm, kg / mm, kg / standardised) redraws the equal-scaled plot: in metres the cloud is a vertical
+      stripe and PC1 is weight (89.7°, keeps 100.0 % but only 43 % of height = r²), in mm it is height (4.8°), cm gives
+      54.5°, standardised 45° (83 % of each). The plot window is a square around the data that never goes below 0 in
+      raw units; the handle flips to whichever side of the mean stays inside. Algorithm mode adds a table of PC1's
+      angle and the share of each feature it keeps (loading² · λ₁ / Var) for all four choices. Test pins sklearn's PC1
+      for each; glossary "Standardisation" now also points here
 
 ## Additional examples (backlog)
 
@@ -326,7 +333,6 @@ move here.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
-- _PCA:_ two features in different units, where PCA without standardising just picks the feature with the larger numbers.
 
 - _Decomposition:_ a multiplicative season (bike rentals whose summer peak grows with the trend), where the additive split leaves a funnel in the residual.
 - _Forecast baselines:_ a daily series with a weekly season, where the seasonal naive (m = 7) is very hard to beat.

@@ -12,7 +12,7 @@ directions are the **principal components**. If you keep only the first few, you
 
 Both features below are in centimetres, so they are on the same scale and nothing needs to be standardised first. With
 features in different units (say, centimetres and kilograms) you would rescale them first, because PCA would otherwise
-follow whichever feature has the largest numbers.
+follow whichever feature has the largest numbers. The second example, **Different units**, shows what goes wrong.
 
 In the **You** mode, a line runs through the average person. Drag its handle to rotate it. Every person gets a
 perpendicular dashed line down to the axis, and the dot where it lands is that person's **projection**. The more the
@@ -27,11 +27,39 @@ is a sinusoid, with its maximum at the first component (**PC1**) and its minimum
 further. At the end, the two components appear as arrows from the mean, each as long as twice its standard deviation.
 (Real implementations skip the sweep and read both directions off the covariance matrix in one step.)
 
+## Different units
+
+In the example **Different units**, the 40 people come with their height and their weight. Height and weight go together
+too (the correlation is 0.66), but the two features have different units, and PCA has no idea what a unit is. It only
+sees numbers, and the variance of numbers depends on the unit you write them in.
+
+Switch the units and watch the plot. It keeps the same scale on both axes, because that is how PCA measures distances:
+
+- **m, kg:** the heights vary by about 0.08, the weights by about 10 (standard deviations). The cloud is a vertical stripe, and PC1
+  points almost straight up (89.7°). It is simply weight. It keeps 100.0 % of the variance, which sounds perfect, but
+  of height it keeps only the part that weight happens to predict (43 %).
+- **mm, kg:** now the heights vary by about 77 and PC1 lies almost flat (4.8°). It is height, and weight is what gets
+  lost.
+- **cm, kg:** something in between (54.5°), for no better reason than that centimetres and kilograms happen to give
+  numbers of a similar size.
+
+The people did not change, only how their heights were written down. A method whose answer depends on that is
+answering a question about the units, not about the people. **Standardising** fixes this. After subtracting each
+feature's mean and dividing by its standard deviation, both features have variance 1, and PC1 is at 45°. It keeps
+83 % of each feature. (With two standardised features PC1 is always at 45° or 135°; with more features the
+directions start to say something.)
+
+So: when features are in different units, standardise before PCA. In scikit-learn that is
+`make_pipeline(StandardScaler(), PCA())`. Only when all features share one unit and their spreads mean something, as with
+the pixels below, is PCA on the raw values the right choice.
+
 <TryThis>
 
 - In the **You** mode, find the best angle by hand. How close does your share of variance get to PC1's?
 - Look for the worst angle. What share of the variance does it keep, and why is it exactly PC2's direction?
 - Run the sweep and watch the dot on the curve. Where does the curve change slowest, and what does that mean for how precisely you must aim?
+- In **Different units**, set the units to m, kg and rotate your axis by hand. How far can you tilt it away from straight up before you lose much? What does that tell you about the role height plays?
+- Run the sweep once and compare the table for all four choices of units. Which choice treats both features fairly, and what does PC1 keep of each?
 - In the digit example below, how many components do you need to keep 90 % of the variance? Compare that with 64 pixels.
 - Look at the first components as images. What do they seem to detect? Then think about why PCA subtracts the mean first: what would the first component describe if you did not?
 

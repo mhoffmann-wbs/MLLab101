@@ -5,6 +5,71 @@ export interface Params {
 	angle: number;
 }
 
+export type Units = 'm' | 'cm' | 'mm' | 'z';
+
+export interface UnitsParams {
+	/** [height in cm, weight in kg], one row per person. */
+	people: number[][];
+	units: Units;
+	/** The reader's axis, degrees from the horizontal (height) axis. */
+	angle: number;
+}
+
+const UNIT_EXPR: Record<Units, [string, string]> = {
+	m: ['X_cm * [0.01, 1]', 'height in m, weight in kg'],
+	cm: ['X_cm', 'height in cm, weight in kg'],
+	mm: ['X_cm * [10, 1]', 'height in mm, weight in kg'],
+	z: ['StandardScaler().fit_transform(X_cm)', 'both standardised']
+};
+
+export const pythonUnits = ({ people, units, angle }: UnitsParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+# The people shown above: height in cm and weight in kg
+X_cm = np.array([
+${people.map((p) => `    [${p[0]}, ${p[1]}],`).join('\n')}
+])
+
+def pc1_report(X, name):
+    pca = PCA().fit(X)
+    w = pca.components_[0]
+    angle = np.degrees(np.arctan2(w[1], w[0])) % 180
+    # Share of each feature's own variance that PC1 keeps
+    kept = w**2 * pca.explained_variance_[0] / X.var(axis=0, ddof=1)
+    print(f"{name:13} PC1 at {angle:5.1f} degrees, keeps {pca.explained_variance_ratio_[0]:.1%}"
+          f" (height {kept[0]:.0%}, weight {kept[1]:.0%})")
+
+# Same people, four choices of units
+pc1_report(X_cm * [0.01, 1], "m, kg")
+pc1_report(X_cm, "cm, kg")
+pc1_report(X_cm * [10, 1], "mm, kg")
+pc1_report(StandardScaler().fit_transform(X_cm), "standardised")
+
+# Your axis in the units you chose: ${UNIT_EXPR[units][1]}
+X = ${UNIT_EXPR[units][0]}
+angle = np.radians(${Number(angle.toFixed(1))})
+w = np.array([np.cos(angle), np.sin(angle)])
+your_var = np.var(X @ w, ddof=1)
+total_var = X.var(axis=0, ddof=1).sum()
+print(f"your axis:  share {your_var / total_var:.1%}")
+
+# Equal scaling on both axes: the picture PCA works with
+pca = PCA().fit(X)
+mean = pca.mean_
+plt.scatter(X[:, 0], X[:, 1], s=15)
+for comp, var, name in zip(pca.components_, pca.explained_variance_, ["PC1", "PC2"]):
+    plt.annotate("", mean + 2 * np.sqrt(var) * comp, mean,
+                 arrowprops=dict(arrowstyle="->", color="tab:orange", lw=2))
+plt.axline(mean, mean + w, linestyle="--", color="tab:green", label="your axis")
+plt.gca().set_aspect("equal", adjustable="datalim")
+plt.xlabel("height")
+plt.ylabel("weight")
+plt.legend()
+plt.show()
+`;
+
 export interface DigitsParams {
 	k: number;
 }

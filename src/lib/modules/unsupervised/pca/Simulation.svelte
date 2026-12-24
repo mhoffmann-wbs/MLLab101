@@ -2,7 +2,8 @@
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { fitPca, projectedVariance } from '#lib/ml/pca.ts';
-	import { bodySizes, BODY_BOUNDS } from '#lib/data/clusters.ts';
+	import { bodySizes, BODY_BOUNDS, heightWeight } from '#lib/data/clusters.ts';
+	import { standardize } from '#lib/ml/linear.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -16,13 +17,14 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
-	import { python } from './python.ts';
+	import { python, pythonUnits, type Units } from './python.ts';
+
+	type Example = 'body' | 'units';
+	type Bounds = [[number, number], [number, number]];
 
 	const START_ANGLE = 120;
-	/** Distance of the drag handle from the mean, in cm. */
-	const HANDLE_R = 22;
-	const SPAN = BODY_BOUNDS[0][1] - BODY_BOUNDS[0][0];
 	const SWEEP_STEPS = 90;
+	const UNITS: Units[] = ['m', 'cm', 'mm', 'z'];
 
 	const text = {
 		en: {
@@ -54,7 +56,34 @@
 			legMin: 'minimum (PC2)',
 			restart: 'Sweep again',
 			pc1: 'PC1 points at {a}° and keeps {s} % of the variance.',
-			pc2: 'PC2 is at right angles and keeps the remaining {s} %.'
+			pc2: 'PC2 is at right angles and keeps the remaining {s} %.',
+			exBody: 'Body sizes',
+			exUnits: 'Different units',
+			scenarioBody: 'Height and arm span of 40 people, both in centimetres.',
+			scenarioUnits:
+				'Height and weight of 40 people. Choose the unit of height, or standardise both features.',
+			units: 'Units',
+			uM: 'm, kg',
+			uCm: 'cm, kg',
+			uMm: 'mm, kg',
+			uZ: 'standardised',
+			xUnits: { m: 'Height (m)', cm: 'Height (cm)', mm: 'Height (mm)', z: 'Height (standardised)' },
+			yUnits: {
+				m: 'Weight (kg)',
+				cm: 'Weight (kg)',
+				mm: 'Weight (kg)',
+				z: 'Weight (standardised)'
+			},
+			chartUnits:
+				'Scatter plot of height against weight for 40 people in the chosen units, with equal scaling on both axes, your axis through the mean, perpendicular lines to the projections and, after fitting, the two principal components.',
+			mixed: 'mixed units',
+			tableTitle: 'PC1 for each choice of units',
+			tableUnits: 'Units',
+			tableKept: 'PC1 keeps of',
+			tableHeight: 'height',
+			tableWeight: 'weight',
+			tableNote:
+				'Same people, same information: only the unit changed. Standardised, both features count the same.'
 		},
 		de: {
 			angle: 'Winkel deiner Achse (°)',
@@ -85,30 +114,131 @@
 			legMin: 'Minimum (PC2)',
 			restart: 'Noch einmal durchlaufen',
 			pc1: 'PC1 zeigt in Richtung {a}° und erhält {s} % der Varianz.',
-			pc2: 'PC2 steht im rechten Winkel darauf und erhält die übrigen {s} %.'
+			pc2: 'PC2 steht im rechten Winkel darauf und erhält die übrigen {s} %.',
+			exBody: 'Körpergrößen',
+			exUnits: 'Verschiedene Einheiten',
+			scenarioBody: 'Körpergröße und Armspannweite von 40 Personen, beide in Zentimetern.',
+			scenarioUnits:
+				'Körpergröße und Gewicht von 40 Personen. Wähl die Einheit der Größe oder standardisiere beide Merkmale.',
+			units: 'Einheiten',
+			uM: 'm, kg',
+			uCm: 'cm, kg',
+			uMm: 'mm, kg',
+			uZ: 'standardisiert',
+			xUnits: {
+				m: 'Körpergröße (m)',
+				cm: 'Körpergröße (cm)',
+				mm: 'Körpergröße (mm)',
+				z: 'Körpergröße (standardisiert)'
+			},
+			yUnits: {
+				m: 'Gewicht (kg)',
+				cm: 'Gewicht (kg)',
+				mm: 'Gewicht (kg)',
+				z: 'Gewicht (standardisiert)'
+			},
+			chartUnits:
+				'Streudiagramm von Körpergröße gegen Gewicht für 40 Personen in den gewählten Einheiten, mit gleichem Maßstab auf beiden Achsen, deiner Achse durch den Mittelpunkt, Loten auf die Projektionen und nach dem Anpassen den beiden Hauptkomponenten.',
+			mixed: 'gemischte Einheiten',
+			tableTitle: 'PC1 je Wahl der Einheiten',
+			tableUnits: 'Einheiten',
+			tableKept: 'PC1 erhält von',
+			tableHeight: 'Größe',
+			tableWeight: 'Gewicht',
+			tableNote:
+				'Dieselben Personen, dieselbe Information: Nur die Einheit hat sich geändert. Standardisiert zählen beide Merkmale gleich.'
 		}
 	};
 
+	const uid = $props.id();
 	const lang = $derived(currentLang());
 	const L = $derived(text[lang]);
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const X = bodySizes.map((p) => [p.x, p.y]);
-	const pca = fitPca(X);
-	const mean = { x: pca.mean[0], y: pca.mean[1] };
-	const totalVar = pca.explainedVariance.reduce((a, b) => a + b, 0);
 	const rad = (deg: number) => (deg * Math.PI) / 180;
+	const BODY = bodySizes.map((p) => [p.x, p.y]);
+	/** Height in cm and weight in kg; the other units are derived from it. */
+	const HW = heightWeight.map((p) => [p.x, p.y]);
+	const HW_Z = standardize(HW).Z;
+	function inUnits(u: Units): number[][] {
+		if (u === 'z') return HW_Z;
+		const f = u === 'm' ? 0.01 : u === 'mm' ? 10 : 1;
+		return HW.map(([h, w]) => [Number((h * f).toFixed(2)), w]);
+	}
+
+	/** Square plot window (equal scaling) around the data; raw units never go below 0. */
+	function squareBounds(X: number[][], raw: boolean): Bounds {
+		const lo = [0, 1].map((j) => Math.min(...X.map((r) => r[j])));
+		const hi = [0, 1].map((j) => Math.max(...X.map((r) => r[j])));
+		const span = 1.15 * Math.max(hi[0] - lo[0], hi[1] - lo[1]);
+		const side = (j: number): [number, number] => {
+			let a = (lo[j] + hi[j]) / 2 - span / 2;
+			if (raw && a < 0) a = 0;
+			return [a, a + span];
+		};
+		return [side(0), side(1)];
+	}
+
+	/** Everything that depends only on the data shown. */
+	function analyse(X: number[][], bounds: Bounds) {
+		const pca = fitPca(X);
+		const totalVar = pca.explainedVariance.reduce((a, b) => a + b, 0);
+		const pc1Angle =
+			((Math.atan2(pca.components[0][1], pca.components[0][0]) * 180) / Math.PI + 180) % 180;
+		const curve = Array.from({ length: 181 }, (_, a) => ({
+			x: a,
+			y: projectedVariance(X, rad(a))
+		}));
+		const span = bounds[0][1] - bounds[0][0];
+		// Share of each feature's own variance that PC1 keeps: loading² · λ₁ / Var(feature).
+		const kept = [0, 1].map(
+			(j) =>
+				(pca.components[0][j] ** 2 * pca.explainedVariance[0]) /
+				projectedVariance(X, j === 0 ? 0 : Math.PI / 2)
+		);
+		return {
+			X,
+			bounds,
+			span,
+			pca,
+			mean: { x: pca.mean[0], y: pca.mean[1] },
+			totalVar,
+			pc1Angle,
+			pc1Share: pca.explainedVarianceRatio[0],
+			curve,
+			curveMax: Math.max(...curve.map((p) => p.y)),
+			sweep: [...Array.from({ length: SWEEP_STEPS }, (_, i) => (i * 180) / SWEEP_STEPS), pc1Angle],
+			kept
+		};
+	}
+	type Analysis = ReturnType<typeof analyse>;
+
+	const bodyData = analyse(BODY, BODY_BOUNDS);
+	const unitData = Object.fromEntries(
+		UNITS.map((u) => {
+			const X = inUnits(u);
+			return [u, analyse(X, squareBounds(X, u !== 'z'))];
+		})
+	) as Record<Units, Analysis>;
+
+	let example = $state<Example>('body');
+	let units = $state<Units>('cm');
+	const D = $derived(example === 'body' ? bodyData : unitData[units]);
+	const X = $derived(D.X);
+	const pca = $derived(D.pca);
+	const mean = $derived(D.mean);
+	const totalVar = $derived(D.totalVar);
+	const pc1Angle = $derived(D.pc1Angle);
+	const pc1Share = $derived(D.pc1Share);
+	const curve = $derived(D.curve);
+	const curveMax = $derived(D.curveMax);
+	const SPAN = $derived(D.span);
+	const bounds = $derived(D.bounds);
+	/** Distance of the drag handle from the mean. */
+	const handleR = $derived(0.4 * SPAN);
 	const share = (deg: number) => projectedVariance(X, rad(deg)) / totalVar;
-	const pc1Angle =
-		((Math.atan2(pca.components[0][1], pca.components[0][0]) * 180) / Math.PI + 180) % 180;
-	const pc1Share = pca.explainedVarianceRatio[0];
-	const curve = Array.from({ length: 181 }, (_, a) => ({ x: a, y: projectedVariance(X, rad(a)) }));
-	const curveMax = Math.max(...curve.map((p) => p.y));
-	const sweep = [
-		...Array.from({ length: SWEEP_STEPS }, (_, i) => (i * 180) / SWEEP_STEPS),
-		pc1Angle
-	];
+	const varUnit = $derived(example === 'body' ? ' cm²' : units === 'z' ? '' : ` (${L.mixed})`);
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let angle = $state(START_ANGLE);
@@ -122,32 +252,63 @@
 	const shownShare = $derived(share(shownAngle));
 	const shownColor = $derived(sweepAngle !== null ? 'var(--series-2)' : 'var(--series-3)');
 
-	const handles = $derived<Point[]>([
-		{
-			x: mean.x + HANDLE_R * Math.cos(rad(angle)),
-			y: mean.y + HANDLE_R * Math.sin(rad(angle))
-		}
-	]);
+	const inside = (p: Point) =>
+		p.x >= bounds[0][0] && p.x <= bounds[0][1] && p.y >= bounds[1][0] && p.y <= bounds[1][1];
+	/** The handle sits on whichever side of the mean stays inside the plot. */
+	const handles = $derived.by<Point[]>(() => {
+		const d = { x: handleR * Math.cos(rad(angle)), y: handleR * Math.sin(rad(angle)) };
+		const p = { x: mean.x + d.x, y: mean.y + d.y };
+		return [inside(p) ? p : { x: mean.x - d.x, y: mean.y - d.y }];
+	});
 	function setHandles(next: Point[]) {
 		const dx = next[0].x - mean.x;
 		const dy = next[0].y - mean.y;
-		if (Math.hypot(dx, dy) < 0.5) return;
+		if (Math.hypot(dx, dy) < SPAN / 100) return;
 		let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
 		if (deg < 0) deg += 180;
 		if (deg >= 180) deg -= 180;
 		angle = Number(deg.toFixed(1));
 	}
 
+	let sweptOnce = $state(false);
+	$effect(() => {
+		if (done && example === 'units') sweptOnce = true;
+	});
+
 	function runSweep() {
-		path = sweep;
+		path = D.sweep;
 		stepper.load(path.length);
 	}
-	function reset() {
+	function clearPath() {
 		stepper.pause();
-		angle = START_ANGLE;
 		path = [];
 		stepper.load(0, { play: false });
 	}
+	function reset() {
+		clearPath();
+		angle = START_ANGLE;
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		sweptOnce = false;
+		reset();
+	}
+	function setUnits(next: Units) {
+		if (next === units) return;
+		units = next;
+		clearPath();
+	}
+	const exampleOptions = $derived([
+		{ value: 'body' as const, label: L.exBody },
+		{ value: 'units' as const, label: L.exUnits }
+	]);
+	const unitOptions = $derived([
+		{ value: 'm' as const, label: L.uM },
+		{ value: 'cm' as const, label: L.uCm },
+		{ value: 'mm' as const, label: L.uMm },
+		{ value: 'z' as const, label: L.uZ }
+	]);
 
 	/** Parameter range t such that mean + t·d stays inside the plot area. */
 	function reach(deg: number): [number, number] {
@@ -157,8 +318,8 @@
 		let hi = Infinity;
 		for (let c = 0; c < 2; c++) {
 			if (Math.abs(d[c]) < 1e-9) continue;
-			const a = (BODY_BOUNDS[c][0] - m[c]) / d[c];
-			const b = (BODY_BOUNDS[c][1] - m[c]) / d[c];
+			const a = (bounds[c][0] - m[c]) / d[c];
+			const b = (bounds[c][1] - m[c]) / d[c];
 			lo = Math.max(lo, Math.min(a, b));
 			hi = Math.min(hi, Math.max(a, b));
 		}
@@ -189,13 +350,39 @@
 	]);
 	const pct = (v: number) => `${fmt(lang, v * 100, 1)} %`;
 	const fmtNum = (v: number) => v.toLocaleString(lang);
+	const xLabel = $derived(example === 'body' ? L.xAxis : L.xUnits[units]);
+	const yLabel = $derived(example === 'body' ? L.yAxis : L.yUnits[units]);
+	const unitLabel = (u: Units) => unitOptions.find((o) => o.value === u)?.label ?? u;
 	const fmtDeg = (v: number) => `${fmt(lang, v, v % 1 === 0 ? 0 : 1)}°`;
 </script>
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'units' ? L.scenarioUnits : L.scenarioBody}</p>
+	</div>
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
+		{#if example === 'units'}
+			<div class="field">
+				<span class="label">{L.units}</span>
+				<SegmentedControl
+					label={L.units}
+					options={unitOptions}
+					bind:value={() => units, setUnits}
+				/>
+			</div>
+		{/if}
 	</div>
 
 	{#if mode === 'manual'}
@@ -223,19 +410,22 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
+			<Chart label={example === 'units' ? L.chartUnits : L.chart} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const k = Math.min(innerWidth, innerHeight) / SPAN}
 					{@const w = SPAN * k}
-					{@const x = scaleLinear().domain(BODY_BOUNDS[0]).range([0, w])}
+					{@const x = scaleLinear().domain(bounds[0]).range([0, w])}
 					{@const y = scaleLinear()
-						.domain(BODY_BOUNDS[1])
+						.domain(bounds[1])
 						.range([innerHeight, innerHeight - w])}
 					{@const d = [Math.cos(rad(shownAngle)), Math.sin(rad(shownAngle))]}
 					{@const [t0, t1] = reach(shownAngle)}
 					{@const [u0, u1] = reach(angle)}
-					<AxisY scale={y} innerWidth={w} label={L.yAxis} grid format={fmtNum} ticks={6} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
+					<AxisY scale={y} innerWidth={w} label={yLabel} grid format={fmtNum} ticks={6} />
+					<AxisX scale={x} {innerHeight} label={xLabel} ticks={6} format={fmtNum} />
+					<clipPath id="pca-clip-{uid}">
+						<rect y={innerHeight - w} width={w} height={w} />
+					</clipPath>
 					{#if mode === 'model'}
 						<line
 							class="axisline dashed"
@@ -254,30 +444,34 @@
 						y2={y(mean.y + t1 * d[1])}
 						style:stroke={shownColor}
 					/>
-					{#each X as p, i (i)}
-						{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
-						<line
-							class="drop"
-							x1={x(p[0])}
-							y1={y(p[1])}
-							x2={x(mean.x + s * d[0])}
-							y2={y(mean.y + s * d[1])}
-							style:stroke={shownColor}
-						/>
-					{/each}
+					<g clip-path="url(#pca-clip-{uid})">
+						{#each X as p, i (i)}
+							{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
+							<line
+								class="drop"
+								x1={x(p[0])}
+								y1={y(p[1])}
+								x2={x(mean.x + s * d[0])}
+								y2={y(mean.y + s * d[1])}
+								style:stroke={shownColor}
+							/>
+						{/each}
+					</g>
 					{#each X as p, i (i)}
 						<circle class="pt" cx={x(p[0])} cy={y(p[1])} r="4.5" />
 					{/each}
-					{#each X as p, i (i)}
-						{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
-						<circle
-							class="proj"
-							cx={x(mean.x + s * d[0])}
-							cy={y(mean.y + s * d[1])}
-							r="3"
-							style:fill={shownColor}
-						/>
-					{/each}
+					<g clip-path="url(#pca-clip-{uid})">
+						{#each X as p, i (i)}
+							{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
+							<circle
+								class="proj"
+								cx={x(mean.x + s * d[0])}
+								cy={y(mean.y + s * d[1])}
+								r="3"
+								style:fill={shownColor}
+							/>
+						{/each}
+					</g>
 					{#if done}
 						{#each [0, 1] as c (c)}
 							{@const len = 2 * Math.sqrt(pca.explainedVariance[c])}
@@ -296,8 +490,8 @@
 							yScale={y}
 							innerWidth={w}
 							{innerHeight}
-							stepX={0.5}
-							stepY={0.5}
+							stepX={SPAN / 110}
+							stepY={SPAN / 110}
 							radius={9}
 							color="var(--series-3)"
 							describe={() => fill(L.handle, { a: fmt(lang, angle, 1) })}
@@ -324,9 +518,9 @@
 				<dt>{L.angleShort}</dt>
 				<dd>{fmtDeg(shownAngle)}</dd>
 				<dt>{L.varAlong}</dt>
-				<dd>{fmt(lang, projectedVariance(X, rad(shownAngle)), 1)} cm²</dd>
+				<dd>{fmt(lang, projectedVariance(X, rad(shownAngle)), units === 'z' ? 2 : 1)}{varUnit}</dd>
 				<dt>{L.total}</dt>
-				<dd>{fmt(lang, totalVar, 1)} cm²</dd>
+				<dd>{fmt(lang, totalVar, units === 'z' ? 2 : 1)}{varUnit}</dd>
 				<dt>{L.share}</dt>
 				<dd>{pct(shownShare)}</dd>
 			</dl>
@@ -403,17 +597,89 @@
 				<p class="note">{L.curveLabel}</p>
 				{#if done}<p class="note">{L.curveNote}</p>{/if}
 			{/if}
+			{#if mode === 'model' && example === 'units' && sweptOnce}
+				<table class="units tabular">
+					<caption>{L.tableTitle}</caption>
+					<thead>
+						<tr>
+							<th scope="col" rowspan="2">{L.tableUnits}</th>
+							<th scope="col" rowspan="2">PC1</th>
+							<th scope="colgroup" colspan="2">{L.tableKept}</th>
+						</tr>
+						<tr>
+							<th scope="col">{L.tableHeight}</th>
+							<th scope="col">{L.tableWeight}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each UNITS as u (u)}
+							{@const a = unitData[u]}
+							<tr class:current={u === units}>
+								<th scope="row">{unitLabel(u)}</th>
+								<td>{fmtDeg(Number(a.pc1Angle.toFixed(1)))}</td>
+								<td>{fmt(lang, a.kept[0] * 100, 0)} %</td>
+								<td>{fmt(lang, a.kept[1] * 100, 0)} %</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				<p class="note">{L.tableNote}</p>
+			{/if}
 		</div>
 	</div>
 </div>
 
-<PythonPanel code={python({ people: X, angle })} />
+{#if example === 'units'}
+	<PythonPanel code={pythonUnits({ people: HW, units, angle })} />
+{:else}
+	<PythonPanel code={python({ people: X, angle })} />
+{/if}
 
 <style>
 	.sim {
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
+	.units {
+		border-collapse: collapse;
+		font-size: 0.85rem;
+		width: 100%;
+	}
+	.units caption {
+		text-align: left;
+		font-weight: 700;
+		padding-bottom: 0.25rem;
+	}
+	.units th,
+	.units td {
+		padding: 0.15rem 0.4rem;
+		text-align: right;
+		border-bottom: 1px solid var(--border);
+	}
+	.units thead th {
+		color: var(--ink-2);
+		font-weight: 600;
+	}
+	.units tbody th {
+		text-align: left;
+		font-weight: 600;
+	}
+	.units tr.current {
+		background: var(--surface);
+	}
+	.units tr.current th,
+	.units tr.current td {
+		font-weight: 700;
 	}
 	.controls {
 		display: grid;

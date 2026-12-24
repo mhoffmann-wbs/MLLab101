@@ -252,3 +252,18 @@ export const BODY_BOUNDS: [[number, number], [number, number]] = [
 	[145, 200],
 	[145, 200]
 ];
+
+/**
+ * PCA, second example: height (whole cm) and weight (kg, one decimal) of 40 people. The same
+ * data in m, cm or mm gives three different first components; standardised, PC1 sits at 45°.
+ */
+export const heightWeight: Point2[] = (() => {
+	const rng = createRng(37);
+	return Array.from({ length: 40 }, () => {
+		const z = rng.normal(0, 1);
+		return {
+			x: round(172 + 9 * z, 0),
+			y: round(73 + 12 * (0.65 * z + 0.76 * rng.normal(0, 1)), 1)
+		};
+	});
+})();

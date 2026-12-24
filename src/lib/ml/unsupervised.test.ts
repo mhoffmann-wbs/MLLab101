@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	densityFixes,
 	densityGroups,
+	heightWeight,
 	riverSpeciesOf,
 	riverSurvey,
 	settlementHouses,
@@ -10,6 +11,7 @@ import {
 	streetStops
 } from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
+import { standardize } from './linear.ts';
 import {
 	bic,
 	covEllipse,
@@ -320,6 +322,23 @@ describe('PCA', () => {
 		for (const d of [-0.3, 0.1, 1])
 			expect(projectedVariance(X, best + d)).toBeLessThan(m.explainedVariance[0]);
 	});
+});
+
+describe('PCA on features in different units', () => {
+	// sklearn PCA on heightWeight with height in m, cm, mm, and after StandardScaler
+	const H = heightWeight.map((p) => [p.x, p.y]);
+	const cases: [string, number[][], number[], number][] = [
+		['m', H.map(([h, w]) => [h / 100, w]), [0.00526415, 0.99998614], 0.99996387],
+		['cm', H, [0.58102366, 0.81388667], 0.83970853],
+		['mm', H.map(([h, w]) => [h * 10, w]), [0.99655783, 0.08290054], 0.99133118],
+		['z', standardize(H).Z, [Math.SQRT1_2, Math.SQRT1_2], 0.82940972]
+	];
+	for (const [unit, X, pc1, ratio] of cases)
+		it(`PC1 with height in ${unit} matches sklearn`, () => {
+			const m = fitPca(X);
+			closeAll(m.components[0], pc1, 1e-7, 1e-8);
+			expectClose(m.explainedVarianceRatio[0], ratio, 1e-7);
+		});
 });
 
 describe('DBSCAN on groups of different density', () => {

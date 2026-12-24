@@ -13,7 +13,8 @@ stärksten streuen, dann die nächste im rechten Winkel dazu und so weiter. Dies
 
 Beide Merkmale unten sind in Zentimetern angegeben, haben also denselben Maßstab, und es muss nichts standardisiert
 werden. Bei Merkmalen in verschiedenen Einheiten (etwa Zentimeter und Kilogramm) würdest du sie zuerst umskalieren,
-sonst folgt die PCA einfach dem Merkmal mit den größten Zahlen.
+sonst folgt die PCA einfach dem Merkmal mit den größten Zahlen. Das zweite Beispiel, **Verschiedene Einheiten**,
+zeigt, was dabei schiefgeht.
 
 Im Modus **Du** läuft eine Gerade durch den Durchschnittsmenschen. Zieh an ihrem Griff, um sie zu drehen. Von jeder
 Person führt eine gestrichelte Senkrechte auf die Achse, und der Punkt, an dem sie landet, ist die **Projektion** dieser
@@ -30,11 +31,40 @@ zweiten (**PC2**), genau 90° weiter. Am Ende erscheinen die beiden Komponenten 
 doppelt so lang wie ihre Standardabweichung. (Echte Implementierungen sparen sich das Durchdrehen und lesen beide
 Richtungen in einem Schritt aus der Kovarianzmatrix ab.)
 
+## Verschiedene Einheiten
+
+Im Beispiel **Verschiedene Einheiten** kommen die 40 Personen mit Körpergröße und Gewicht. Auch die beiden hängen
+zusammen (die Korrelation ist 0,66), aber sie haben verschiedene Einheiten, und die PCA weiß nicht, was eine Einheit
+ist. Sie sieht nur Zahlen, und die Varianz von Zahlen hängt davon ab, in welcher Einheit du sie aufschreibst.
+
+Wechsle die Einheiten und sieh dir das Diagramm an. Es behält auf beiden Achsen denselben Maßstab, denn so misst die
+PCA Abstände:
+
+- **m, kg:** Die Größen schwanken nur um etwa 0,08, die Gewichte um etwa 10 (Standardabweichungen). Die Wolke ist ein senkrechter
+  Streifen, und PC1 zeigt fast genau nach oben (89,7°). PC1 ist schlicht das Gewicht. Es behält 100,0 % der Varianz,
+  was perfekt klingt, aber von der Körpergröße behält es nur den Teil, den das Gewicht zufällig vorhersagt (43 %).
+- **mm, kg:** Jetzt schwanken die Größen um etwa 77, und PC1 liegt fast flach (4,8°). PC1 ist die Körpergröße, und
+  verloren geht das Gewicht.
+- **cm, kg:** irgendetwas dazwischen (54,5°), aus keinem besseren Grund, als dass Zentimeter und Kilogramm zufällig
+  ähnlich große Zahlen ergeben.
+
+Die Personen haben sich nicht verändert, nur die Schreibweise ihrer Größe. Eine Methode, deren Antwort davon abhängt,
+beantwortet eine Frage über die Einheiten, nicht über die Personen. **Standardisieren** behebt das. Nachdem du von
+jedem Merkmal den Mittelwert abziehst und durch die Standardabweichung teilst, haben beide die Varianz 1, und PC1 liegt
+bei 45°. Es behält von jedem Merkmal 83 %. (Bei zwei standardisierten Merkmalen liegt PC1 immer bei 45° oder 135°; erst
+mit mehr Merkmalen sagen die Richtungen etwas aus.)
+
+Also: Haben die Merkmale verschiedene Einheiten, standardisiere vor der PCA. In scikit-learn ist das
+`make_pipeline(StandardScaler(), PCA())`. Nur wenn alle Merkmale dieselbe Einheit haben und ihre Streuung etwas
+bedeutet, wie bei den Pixeln unten, ist die PCA auf den Rohwerten die richtige Wahl.
+
 <TryThis>
 
 - Finde im Modus **Du** den besten Winkel von Hand. Wie nah kommt dein Varianzanteil an den von PC1?
 - Such den schlechtesten Winkel. Welchen Anteil der Varianz behält er, und warum ist es genau die Richtung von PC2?
 - Lass den Durchlauf laufen und beobachte den Punkt auf der Kurve. Wo ändert sich die Kurve am langsamsten, und was heißt das dafür, wie genau du zielen musst?
+- Stell in **Verschiedene Einheiten** die Einheiten auf m, kg und dreh deine Achse von Hand. Wie weit kannst du sie aus der Senkrechten kippen, bevor du viel verlierst? Was sagt das über die Rolle der Körpergröße?
+- Lass den Durchlauf einmal laufen und vergleiche die Tabelle für alle vier Einheiten. Welche Wahl behandelt beide Merkmale fair, und was behält PC1 von jedem?
 - Wie viele Komponenten brauchst du im Ziffernbeispiel unten, um 90 % der Varianz zu behalten? Vergleiche das mit den 64 Pixeln.
 - Sieh dir die ersten Komponenten als Bilder an. Was scheinen sie zu erkennen? Und überlege, warum die PCA zuerst den Mittelwert abzieht: Was würde die erste Komponente beschreiben, wenn sie es nicht täte?
 

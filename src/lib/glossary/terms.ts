@@ -61,7 +61,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Rescaling a feature to mean 0 and standard deviation 1, so that features in different units count comparably. Compute the mean and spread on the training data only.',
 			de: 'Das Umskalieren eines Features auf Mittelwert 0 und Standardabweichung 1, damit Features in verschiedenen Einheiten vergleichbar zählen. Mittelwert und Streuung werden nur aus den Trainingsdaten berechnet.'
 		},
-		modules: ['features/feature-scaling'],
+		modules: ['features/feature-scaling', 'unsupervised/pca'],
 		see: ['min-max-scaling', 'knn', 'gradient-descent']
 	},
 	{
