@@ -1142,6 +1142,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['differencing', 'acf', 'pacf', 'aic-bic']
 	},
 	{
+		id: 'over-differencing',
+		term: { en: 'Over-differencing', de: 'Überdifferenzierung (Over-differencing)' },
+		definition: {
+			en: 'Differencing a series that is already stationary. It adds noise and leaves a strongly negative autocorrelation at lag 1 (near −0.5 or below), and the MA part of the model is pushed to the edge of invertibility.',
+			de: 'Das Differenzieren einer Reihe, die schon stationär ist. Es fügt Rauschen hinzu und hinterlässt eine stark negative Autokorrelation bei Lag 1 (nahe −0,5 oder darunter), und der MA-Teil des Modells wird an den Rand der Invertierbarkeit gedrückt.'
+		},
+		modules: ['time-series/arima'],
+		see: ['differencing', 'stationarity', 'acf']
+	},
+	{
 		id: 'aic-bic',
 		term: { en: 'AIC and BIC', de: 'AIC und BIC' },
 		definition: {

@@ -168,6 +168,19 @@ describe('autocorrelation and ARIMA', () => {
 		expect(Math.abs(m.theta[0] - a.arma.theta)).toBeLessThan(0.05);
 	});
 
+	it('MA(1): ACF/PACF match statsmodels, CSS is close to MLE, BIC picks the same order', () => {
+		const b = fx.arimaMa1;
+		closeAll(acf(b.y, 10), b.acf, 1e-12);
+		closeAll(pacf(b.y, 10), b.pacf, 1e-10);
+		const m = fitArima(b.y, { p: 0, d: 0, q: 1 });
+		const mle: ArimaModel = { p: 0, d: 0, q: 1, c: b.const, phi: [], theta: [b.theta] };
+		expect(cssObjective(m, b.y)).toBeLessThanOrEqual(cssObjective(mle, b.y) + 1e-9);
+		expect(Math.abs(m.theta[0] - b.theta)).toBeLessThan(0.05);
+		expect(Math.abs(m.c - b.const)).toBeLessThan(1);
+		const best = arimaSearch(b.y, 0, { criterion: 'bic' })[0].model;
+		expect([best.p, best.q]).toEqual(b.bicBest);
+	});
+
 	it('a shared conditioning length makes CSS fits comparable; the search ranks by the criterion', () => {
 		const m = fitArima(a.y, { p: 1, d: 1, q: 0 }, 3);
 		// conditioned on 3 values: the same as AR(1) least squares on rows t ≥ 3

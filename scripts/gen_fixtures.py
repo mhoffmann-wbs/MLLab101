@@ -631,6 +631,22 @@ fixtures["arima"] = {
     "arma": {"y": arma.tolist(), "const": float(sm.params[0]), "phi": float(sm.params[1]), "theta": float(sm.params[2])},
 }
 
+# A pure MA(1) with a negative coefficient: the ACF cuts off after lag 1, the PACF fades out
+ma_e = np.random.default_rng(1601).normal(0, 30, 181)
+ma1 = np.round(500 + ma_e[1:] - 0.6 * ma_e[:-1])[:160]
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    sm1 = SARIMAX(ma1, order=(0, 0, 1), trend="c").fit(disp=False)
+    bics = sorted((SARIMAX(ma1, order=(p_, 0, q_), trend="c").fit(disp=False).bic, p_, q_)
+                  for p_ in range(4) for q_ in range(3))
+fixtures["arimaMa1"] = {
+    "y": ma1.tolist(),
+    "acf": acf(ma1, nlags=10, fft=False).tolist(),
+    "pacf": pacf(ma1, nlags=10, method="ywm").tolist(),
+    "const": float(sm1.params[0]), "theta": float(sm1.params[1]),
+    "bicBest": [bics[0][1], bics[0][2]],
+}
+
 # Additive regression with a piecewise trend, Fourier terms and holidays (Prophet's model, fitted by least squares)
 days = 3 * 365
 dates = pd.date_range("2023-01-01", periods=days, freq="D")

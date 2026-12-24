@@ -337,6 +337,13 @@ move here.
       season frozen at July +14.4 thousand, 2024 July forecast 71 vs 96, test MAE 15.0. Multiplicative: α 0.14,
       β 0.08, γ 0.11, SSE 687, July ×1.47 (truth 1.42), test MAE 4.2. Readout of July's final seasonal state;
       Python uses `seasonal="mul"`. The damped trend stays in the backlog
+- [x] _ARIMA:_ "Parcels (MA)" (`parcelShipments`: 500 + ε_t − 0.6 ε_{t−1}, ε ~ N(0, 30²), seed 160, whole
+      parcels). At d = 0 the ACF cuts off after lag 1 (−0.45, then −0.04) and the PACF fades (−0.45, −0.29, −0.19);
+      BIC and AIC pick ARIMA(0,0,1), θ −0.618 (statsmodels −0.620), BIC 1512.8 vs 1522.5 for the AR(3) the PACF
+      suggests. d = 1 over-differences: lag-1 ACF −0.63, the app's θ stops at the −0.95 margin (statsmodels −0.999),
+      search picks ARIMA(3,1,1). Forecast is the mean from day 162 on, so test MAE barely moves (26.9 vs 27.3).
+      Per-example `World` (series, truth at its d); residual check now also requires lags 1–2 inside the band (the
+      mean-only model had one stem at −0.44 and passed). Fixture `arimaMa1`; glossary term "Over-differencing"
 
 ## Additional examples (backlog)
 
@@ -359,7 +366,7 @@ move here.
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 
 - _Exponential smoothing:_ damped trend.
-- _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12), and a pure MA(1) series where the ACF, not the PACF, cuts off.
+- _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
 - _Prophet by hand:_ automatic changepoints with an L1 penalty (Prophet's own approach), and prediction intervals from trend uncertainty.
 - _Lag features & ML:_ direct multi-step forecasting (one model per horizon) against the recursive forecast; gradient boosting instead of a single tree.
 - _Time series cross-validation:_ a gap between training and test fold (for features that look several days back).

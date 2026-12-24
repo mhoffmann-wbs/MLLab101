@@ -1,4 +1,7 @@
+export type Example = 'lake' | 'parcels';
+
 export interface Params {
+	example: Example;
 	/** The whole series (training days followed by the test window). */
 	values: number[];
 	trainN: number;
@@ -12,7 +15,25 @@ export interface Params {
 /** statsmodels only allows a constant as a drift ('t') once d = 1, and no trend term at all for d = 2. */
 export const trendFor = (d: number) => (d === 0 ? 'c' : d === 1 ? 't' : 'n');
 
-export const python = ({ values, trainN, horizon, p, d, q }: Params) => {
+const SCENES = {
+	lake: {
+		name: 'level',
+		intro: 'The lake level shown above (cm)',
+		label: 'lake level',
+		ylabel: 'level (cm)',
+		unit: 'cm'
+	},
+	parcels: {
+		name: 'parcels',
+		intro: 'Parcels shipped per day, as shown above',
+		label: 'parcels shipped',
+		ylabel: 'parcels per day',
+		unit: 'parcels'
+	}
+};
+
+export const python = ({ example, values, trainN, horizon, p, d, q }: Params) => {
+	const s = SCENES[example];
 	const trend = trendFor(d);
 	const why =
 		d === 0
@@ -29,9 +50,9 @@ from statsmodels.tsa.arima.model import ARIMA
 
 warnings.filterwarnings("ignore")  # keep the output short
 
-# The lake level shown above (cm), 180 days: fit on the first ${trainN}, test on the last ${horizon}
-level = np.array([${values.join(', ')}])
-train, test = level[:${trainN}], level[${trainN}:]
+# ${s.intro}, 180 days: fit on the first ${trainN}, test on the last ${horizon}
+${s.name} = np.array([${values.join(', ')}])
+train, test = ${s.name}[:${trainN}], ${s.name}[${trainN}:]
 
 # Step 1: difference ${d} time(s) and read the orders off the ACF and PACF
 w = np.diff(train, n=${d})
@@ -50,13 +71,13 @@ print(res.params.round(3))
 print(f"BIC = {res.bic:.1f}")
 
 forecast = res.forecast(${horizon})
-print(f"test MAE over ${horizon} days = {np.mean(np.abs(test - forecast)):.2f} cm")
+print(f"test MAE over ${horizon} days = {np.mean(np.abs(test - forecast)):.2f} ${s.unit}")
 
-plt.plot(range(100, 180), level[100:], label="lake level")
+plt.plot(range(100, 180), ${s.name}[100:], label="${s.label}")
 plt.plot(range(${trainN}, 180), forecast, "--", label="forecast")
 plt.axvline(${trainN} - 0.5, color="gray", linewidth=0.8)
 plt.xlabel("day")
-plt.ylabel("level (cm)")
+plt.ylabel("${s.ylabel}")
 plt.legend()
 plt.show()
 

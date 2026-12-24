@@ -108,6 +108,26 @@ export const lakeLevel: number[] = (() => {
 /** True ARIMA(2, 1, 0) parameters behind `lakeLevel`. */
 export const LAKE_TRUTH = { c: 0.04, phi: [0.5, 0.3], sigma: 1 };
 
+/** True ARIMA(0, 0, 1) parameters behind `parcelShipments`. */
+export const PARCEL_TRUTH = { c: 500, theta: [-0.6], sigma: 30 };
+
+/**
+ * Parcels a depot ships per day, 180 days. The number does not wander: it scatters around 500, but
+ * a surprise carries over for one day. When trucks are late, 60 % of the parcels left behind go out
+ * the next day; on a day with extra early pick-ups, 60 % of them are missing the next day. So
+ * y_t = 500 + ε_t − 0.6 ε_{t−1}, ε ~ N(0, 30²), an MA(1) process, i.e. ARIMA(0, 0, 1). Whole parcels.
+ */
+export const parcelShipments: number[] = (() => {
+	const rng = createRng(160);
+	let prev = rng.normal(0, PARCEL_TRUTH.sigma);
+	return Array.from({ length: 180 }, () => {
+		const e = rng.normal(0, PARCEL_TRUTH.sigma);
+		const v = Math.round(PARCEL_TRUTH.c + e + PARCEL_TRUTH.theta[0] * prev);
+		prev = e;
+		return v;
+	});
+})();
+
 /** Changepoints of the zoo series: day index and change of the trend per day. */
 export const ZOO_CHANGEPOINTS = [
 	{ day: 400, delta: 0.06 },

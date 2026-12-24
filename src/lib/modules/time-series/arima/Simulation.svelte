@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { lakeLevel, LAKE_TRUTH } from '#lib/data/series.ts';
+	import { lakeLevel, LAKE_TRUTH, parcelShipments, PARCEL_TRUTH } from '#lib/data/series.ts';
 	import { acf, acfBand, difference, mae, pacf } from '#lib/ml/timeseries.ts';
 	import {
 		arimaBic,
@@ -24,7 +24,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import Stems from './Stems.svelte';
-	import { python } from './python.ts';
+	import { python, type Example } from './python.ts';
 
 	const TRAIN_N = 160;
 	const H = 20;
@@ -36,8 +36,17 @@
 	const CELLS = (P_MAX + 1) * (Q_MAX + 1);
 	const FROM_DAY = 100;
 
-	const train = lakeLevel.slice(0, TRAIN_N);
-	const test = lakeLevel.slice(TRAIN_N);
+	interface World {
+		series: number[];
+		/** The d the series was generated with; the true coefficients apply only there. */
+		truth: { d: number; c: number; phi: number[]; theta: number[] };
+		/** Decimals of the plotted (differenced) series. */
+		dec: number;
+	}
+	const WORLDS: Record<Example, World> = {
+		lake: { series: lakeLevel, truth: { d: 1, theta: [], ...LAKE_TRUTH }, dec: 1 },
+		parcels: { series: parcelShipments, truth: { d: 0, phi: [], ...PARCEL_TRUTH }, dec: 0 }
+	};
 
 	type Crit = 'bic' | 'aic';
 	interface Row {
@@ -46,25 +55,32 @@
 		bic: number;
 	}
 
-	const cache: Record<number, Row[]> = {};
-	/** All (p, q) models for this d in grid order (p outer, q inner). */
-	function searchRows(d: number): Row[] {
-		let rows = cache[d];
+	const cache: Record<string, Row[]> = {};
+	/** All (p, q) models for this example and d in grid order (p outer, q inner). */
+	function searchRows(ex: Example, d: number): Row[] {
+		const key = `${ex}:${d}`;
+		let rows = cache[key];
 		if (!rows) {
-			rows = arimaSearch(train, d, { pMax: P_MAX, qMax: Q_MAX }).sort(
-				(a, b) => a.model.p * 3 + a.model.q - (b.model.p * 3 + b.model.q)
-			);
-			cache[d] = rows;
+			rows = arimaSearch(WORLDS[ex].series.slice(0, TRAIN_N), d, {
+				pMax: P_MAX,
+				qMax: Q_MAX
+			}).sort((a, b) => a.model.p * 3 + a.model.q - (b.model.p * 3 + b.model.q));
+			cache[key] = rows;
 		}
 		return rows;
 	}
 	const bestOf = (rows: Row[], crit: Crit): Row | null =>
 		rows.reduce<Row | null>((b, r) => (b === null || r[crit] < b[crit] ? r : b), null);
-	const maeOf = (m: ArimaModel) => mae(test, arimaForecast(m, train, H));
 	const name = (m: { p: number; d: number; q: number }) => `ARIMA(${m.p},${m.d},${m.q})`;
 
 	const text = {
 		en: {
+			exLake: 'Lake level',
+			exParcels: 'Parcels (MA)',
+			scenarioLake: '180 days of a lake’s water level, which wanders.',
+			scenarioParcels:
+				'180 days of parcels shipped by a depot. A surprise carries over to the next day, then it is gone.',
+			unit: 'cm',
 			stepD: '1. How often to difference (d)',
 			stepP: '2. Autoregressive order (p)',
 			stepQ: 'Moving-average order (q)',
@@ -109,9 +125,9 @@
 			fitted: 'Fitted',
 			truth: 'True',
 			mae: 'Test MAE over the last 20 days',
-			maeYours: 'yours {a} cm',
-			maeBest: '· best {b} cm',
-			maeAlgo: 'algorithm {a} cm · yours {b} cm',
+			maeYours: 'yours {a} {u}',
+			maeBest: '· best {b} {u}',
+			maeAlgo: 'algorithm {a} {u} · yours {b} {u}',
 			resCount:
 				'{k} of {n} residual autocorrelations lie outside the band (about 1 is expected by chance).',
 			resOk: 'Your residuals look like white noise: the model has taken out the structure.',
@@ -134,6 +150,12 @@
 			pending: 'Run the search to see the forecast of the best model.'
 		},
 		de: {
+			exLake: 'Seepegel',
+			exParcels: 'Pakete (MA)',
+			scenarioLake: '180 Tage Wasserstand eines Sees, der wandert.',
+			scenarioParcels:
+				'180 Tage versandte Pakete eines Depots. Eine Überraschung wirkt am nächsten Tag nach, dann ist sie vorbei.',
+			unit: 'cm',
 			stepD: '1. Wie oft differenzieren (d)',
 			stepP: '2. Autoregressive Ordnung (p)',
 			stepQ: 'Moving-Average-Ordnung (q)',
@@ -179,9 +201,9 @@
 			fitted: 'Angepasst',
 			truth: 'Wahr',
 			mae: 'Test-MAE über die letzten 20 Tage',
-			maeYours: 'deins {a} cm',
-			maeBest: '· bestes {b} cm',
-			maeAlgo: 'Algorithmus {a} cm · deins {b} cm',
+			maeYours: 'deins {a} {u}',
+			maeBest: '· bestes {b} {u}',
+			maeAlgo: 'Algorithmus {a} {u} · deins {b} {u}',
 			resCount:
 				'{k} von {n} Residuen-Autokorrelationen liegen außerhalb des Bandes (etwa 1 ist zufällig zu erwarten).',
 			resOk:
@@ -206,8 +228,53 @@
 		}
 	};
 
+	/** What changes for the parcel example. */
+	const parcelText: Record<'en' | 'de', Partial<(typeof text)['en']>> = {
+		en: {
+			unit: 'parcels',
+			seriesTitle: 'Parcels after d = {d} difference(s), training days',
+			seriesTitle0: 'Parcels shipped per day, training days',
+			seriesChart:
+				'Line chart of the parcels shipped after {d} differences over the 160 training days.',
+			level: 'parcels per day',
+			fcChart:
+				'Line chart of the parcels shipped from day 100 to 180. The last 20 days are held out; the forecast of the model starts at day 160.',
+			legTruth: 'parcels shipped',
+			noteD0:
+				'The ACF is {a1} at lag 1 and then stays inside the band ({a2} at lag 2): it cuts off after lag 1. The PACF fades out instead ({p1}, {p2}, {p3}, then inside). That points to an MA(1). The series returns to its mean, so d = 0 is enough.',
+			noteD1:
+				'After one difference the ACF at lag 1 is {a1}, close to −0.5 or below: the sign of over-differencing. The shipments already returned to their mean; a difference only adds noise. Go back to d = 0.',
+			noteD2:
+				'The ACF at lag 1 is {a1}: two differences make the over-differencing worse. Go back to d = 0.',
+			truthNote: 'The “true” values are the ones the series was generated with, for d = 0.'
+		},
+		de: {
+			unit: 'Pakete',
+			seriesTitle: 'Pakete nach d = {d} Differenz(en), Trainingstage',
+			seriesTitle0: 'Versandte Pakete pro Tag, Trainingstage',
+			seriesChart:
+				'Liniendiagramm der versandten Pakete nach {d} Differenzen über die 160 Trainingstage.',
+			level: 'Pakete pro Tag',
+			fcChart:
+				'Liniendiagramm der versandten Pakete von Tag 100 bis 180. Die letzten 20 Tage sind zurückgehalten; die Prognose des Modells beginnt bei Tag 160.',
+			legTruth: 'versandte Pakete',
+			noteD0:
+				'Die ACF beträgt {a1} bei Lag 1 und bleibt danach im Band ({a2} bei Lag 2): Sie bricht nach Lag 1 ab. Die PACF klingt dagegen aus ({p1}, {p2}, {p3}, dann innerhalb). Das spricht für ein MA(1). Die Reihe kehrt zu ihrem Mittelwert zurück, also genügt d = 0.',
+			noteD1:
+				'Nach einer Differenz ist die ACF bei Lag 1 {a1}, nahe −0,5 oder darunter: das Zeichen für Überdifferenzierung. Die Versandmengen kehrten schon zu ihrem Mittelwert zurück; eine Differenz fügt nur Rauschen hinzu. Geh zurück zu d = 0.',
+			noteD2:
+				'Die ACF bei Lag 1 ist {a1}: Zwei Differenzen verstärken die Überdifferenzierung. Geh zurück zu d = 0.',
+			truthNote: 'Die „wahren“ Werte sind die, mit denen die Reihe erzeugt wurde, für d = 0.'
+		}
+	};
+
 	const lang = $derived(currentLang());
-	const L = $derived(text[lang]);
+	let example = $state<Example>('lake');
+	const world = $derived(WORLDS[example]);
+	const train = $derived(world.series.slice(0, TRAIN_N));
+	const test = $derived(world.series.slice(TRAIN_N));
+	const maeOf = (m: ArimaModel) => mae(test, arimaForecast(m, train, H));
+	const L = $derived(example === 'parcels' ? { ...text[lang], ...parcelText[lang] } : text[lang]);
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 	const f1 = (v: number) => fmt(lang, v, 1);
@@ -236,7 +303,7 @@
 	const yourBic = $derived(arimaBic(yours, train, COND));
 	const yourScore = $derived(
 		crit === 'aic' && mode === 'model'
-			? searchRows(d).find((r) => r.model.p === p && r.model.q === q)!.aic
+			? searchRows(example, d).find((r) => r.model.p === p && r.model.q === q)!.aic
 			: yourBic
 	);
 	const yourForecast = $derived(arimaForecast(yours, train, H));
@@ -245,8 +312,12 @@
 	const residAcf = $derived(acf(resid, LAGS).slice(1));
 	const residBand = $derived(acfBand(resid.length));
 	const residOut = $derived(residAcf.filter((v) => Math.abs(v) > residBand).length);
+	/** White noise: at most 2 of 20 stems outside by chance, but none at the first two lags. */
+	const residOk = $derived(
+		residOut <= 2 && residAcf.slice(0, 2).every((v) => Math.abs(v) <= residBand)
+	);
 
-	const rows = $derived(searchRows(d));
+	const rows = $derived(searchRows(example, d));
 	const bestBic = $derived(bestOf(rows, 'bic'));
 
 	// Algorithm: the search fills the grid cell by cell (p outer, q inner)
@@ -271,6 +342,11 @@
 		q = START.q;
 		crit = 'bic';
 		ran = false;
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
 	}
 	// Which model's forecast and coefficients are on display
 	const shownModel = $derived<ArimaModel | null>(
@@ -299,23 +375,31 @@
 	const maeText = $derived(
 		mode === 'manual'
 			? [
-					fill(L.maeYours, { a: f2(yourMae) }),
-					...(bestMae !== null ? [fill(L.maeBest, { b: f2(bestMae) })] : [])
+					fill(L.maeYours, { a: f2(yourMae), u: L.unit }),
+					...(bestMae !== null ? [fill(L.maeBest, { b: f2(bestMae), u: L.unit })] : [])
 				].join(' ')
-			: fill(L.maeAlgo, { a: f2(shownMae ?? 0), b: f2(yourMae) })
+			: fill(L.maeAlgo, { a: f2(shownMae ?? 0), b: f2(yourMae), u: L.unit })
 	);
 
-	const noteD = $derived(
-		d === 0
-			? fill(L.noteD0, { a1: f2(acfs[0]), a5: f2(acfs[4]) })
-			: d === 1
-				? fill(L.noteD1, { a1: f2(acfs[0]), p1: f2(pacfs[0]), p2: f2(pacfs[1]) })
-				: fill(L.noteD2, { a1: f2(acfs[0]) })
-	);
+	const noteD = $derived.by(() => {
+		const vars = {
+			a1: f2(acfs[0]),
+			a2: f2(acfs[1]),
+			a5: f2(acfs[4]),
+			p1: f2(pacfs[0]),
+			p2: f2(pacfs[1]),
+			p3: f2(pacfs[2])
+		};
+		return fill(d === 0 ? L.noteD0 : d === 1 ? L.noteD1 : L.noteD2, vars);
+	});
 
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.55, 230), 320)));
 
+	const exampleOptions = $derived([
+		{ value: 'lake' as const, label: L.exLake },
+		{ value: 'parcels' as const, label: L.exParcels }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -342,14 +426,13 @@
 	const coefRows = $derived.by(() => {
 		const m = shownModel;
 		if (!m) return [];
-		const truthOn = m.d === 1;
+		const truth = world.truth;
+		const truthOn = m.d === truth.d;
 		const out: { key: string; fitted: number; truth: string }[] = [];
 		const tv = (v: number | undefined) => (truthOn ? f3(v ?? 0) : '–');
-		m.phi.forEach((v, i) =>
-			out.push({ key: `φ${i + 1}`, fitted: v, truth: tv(LAKE_TRUTH.phi[i]) })
-		);
-		m.theta.forEach((v, i) => out.push({ key: `θ${i + 1}`, fitted: v, truth: tv(0) }));
-		out.push({ key: 'c', fitted: m.c, truth: tv(LAKE_TRUTH.c) });
+		m.phi.forEach((v, i) => out.push({ key: `φ${i + 1}`, fitted: v, truth: tv(truth.phi[i]) }));
+		m.theta.forEach((v, i) => out.push({ key: `θ${i + 1}`, fitted: v, truth: tv(truth.theta[i]) }));
+		out.push({ key: 'c', fitted: m.c, truth: tv(truth.c) });
 		return out;
 	});
 
@@ -372,11 +455,24 @@
 				{/each}
 			</tbody>
 		</table>
-		{#if shownModel.d === 1}<p class="note">{L.truthNote}</p>{/if}
+		{#if shownModel.d === world.truth.d}<p class="note">{L.truthNote}</p>{/if}
 	{/if}
 {/snippet}
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">
+			{example === 'parcels' ? L.scenarioParcels : L.scenarioLake}
+		</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -432,7 +528,7 @@
 					{@const y = scaleLinear()
 						.domain([lo0 - pad, hi0 + pad])
 						.range([innerHeight, 0])}
-					<AxisY scale={y} {innerWidth} ticks={4} grid format={(v) => f1(v)} />
+					<AxisY scale={y} {innerWidth} ticks={4} grid format={(v) => fmt(lang, v, world.dec)} />
 					<AxisX scale={x} {innerHeight} ticks={8} label={L.day} format={(v) => String(v)} />
 					<Line points={dayLine(w, d + 1)} xScale={x} yScale={y} color="var(--series-1)" />
 				{/snippet}
@@ -540,7 +636,7 @@
 		<div class="plot" bind:clientWidth={boxWidth}>
 			<Chart label={L.fcChart} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
-					{@const truth = lakeLevel.slice(FROM_DAY - 1)}
+					{@const truth = world.series.slice(FROM_DAY - 1)}
 					{@const tlo = Math.min(...truth)}
 					{@const thi = Math.max(...truth)}
 					{@const pad = (thi - tlo) * 0.15}
@@ -607,7 +703,7 @@
 				/>
 				<p class="note">
 					{fill(L.resCount, { k: residOut, n: LAGS })}
-					{residOut <= 2 ? L.resOk : L.resBad}
+					{residOk ? L.resOk : L.resBad}
 				</p>
 			{/if}
 		</div>
@@ -632,13 +728,24 @@
 	</div>
 </div>
 
-<PythonPanel code={python({ values: lakeLevel, trainN: TRAIN_N, horizon: H, p, d, q })} />
+<PythonPanel
+	code={python({ example, values: world.series, trainN: TRAIN_N, horizon: H, p, d, q })}
+/>
 
 <style>
 	.sim {
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: flex;

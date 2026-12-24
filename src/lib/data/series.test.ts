@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { fitAdditive } from '#lib/ml/additive.ts';
 import { arimaSearch, isInvertible } from '#lib/ml/arima.ts';
-import { baselineForecast, decompose, difference, mae, pacf, acfBand } from '#lib/ml/timeseries.ts';
+import {
+	acf,
+	acfBand,
+	baselineForecast,
+	decompose,
+	difference,
+	mae,
+	pacf
+} from '#lib/ml/timeseries.ts';
 import {
 	BIKE_SEASON,
 	BIKE_TEST_MONTHS,
 	bikeRentals,
 	lakeLevel,
+	parcelShipments,
 	zooVisitors,
 	ZOO_CHANGEPOINTS
 } from './series.ts';
@@ -38,6 +47,25 @@ describe('time-series datasets', () => {
 			// no fit sits on the invertibility boundary (the CSS artefact exact MLE does not have)
 			ranked.forEach((r) => expect(isInvertible(r.model.theta)).toBe(true));
 		}
+	});
+
+	it('parcels: the ACF cuts off after lag 1, the PACF fades, BIC and AIC pick ARIMA(0,0,1)', () => {
+		const train = parcelShipments.slice(0, 160);
+		const band = acfBand(train.length);
+		const a = acf(train, 20);
+		expect(a[1]).toBeLessThan(-band);
+		a.slice(2).forEach((v) => expect(Math.abs(v)).toBeLessThan(band));
+		const p = pacf(train, 6);
+		[1, 2, 3].forEach((k) => expect(p[k]).toBeLessThan(-band));
+		expect(Math.abs(p[4])).toBeLessThan(band);
+		for (const criterion of ['bic', 'aic'] as const)
+			for (const n of [160, 180]) {
+				const best = arimaSearch(parcelShipments.slice(0, n), 0, { criterion })[0].model;
+				expect([best.p, best.q]).toEqual([0, 1]);
+				expect(best.theta[0]).toBeCloseTo(-0.6, 1);
+			}
+		// over-differenced: the lag-1 ACF of the changes is near −0.5 and lower
+		expect(acf(difference(train), 1)[1]).toBeLessThan(-0.55);
 	});
 
 	it('zoo visitors: the additive fit finds both changepoints and the holidays', () => {

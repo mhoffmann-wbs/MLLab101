@@ -33,6 +33,28 @@ One note: this app fits by _conditional least squares_ (it starts from the first
 uses _exact maximum likelihood_. The two give slightly different coefficients; the Python snippet shows the
 statsmodels numbers.
 
+## A one-day echo: the MA(1)
+
+In the example **Parcels (MA)**, a depot ships about 500 parcels a day. The number does not wander, but a surprise
+carries over for one day: when the trucks are late, 60 % of the parcels left behind go out the next day, and after a
+day with extra early pick-ups the next day is short by the same share. So each day is today's surprise plus −0.6 times
+yesterday's, an MA(1) process.
+
+Read it with **d = 0**. The ACF is −0.45 at lag 1 and then stays inside the band: it **cuts off** after lag 1. The PACF
+**fades out** instead (−0.45, −0.29, −0.19, then inside). That is the mirror image of the lake, and it points to an
+MA(1). If you go by the PACF alone, you might choose an AR(3): it needs three coefficients to imitate what a single MA
+term says, and BIC charges for them (1522.5 against 1512.8 for ARIMA(0,0,1)). The fitted θ is −0.62, the same value
+statsmodels finds.
+
+Set **d = 1** and the ACF at lag 1 drops to −0.63. A value near −0.5 or below is the mark of **over-differencing**: the
+series already returned to its mean, and the difference adds a factor (1 − B) to the MA part that no invertible model can
+undo. statsmodels' ARIMA(0,1,1) puts θ at −0.999, right on the boundary; this app keeps MA terms a little inside it, so
+it stops at −0.95 and the residuals still show −0.43 at lag 1.
+
+The forecast shows how short the MA(1) memory is: for day 161 it adds −0.62 times the last surprise (506.6 parcels),
+from day 162 on it is the mean, 499.3. So the test MAE over 20 days hardly differs between the models (26.9 against
+27.3 for the mean alone). The BIC rewards the better one-day forecasts on the training days.
+
 <TryThis>
 
 - Look at the ACF with **d = 0**. Why does it hardly fall, even after 20 lags?
@@ -43,6 +65,11 @@ statsmodels numbers.
   larger?
 - Compare the fitted φ with the true values in the table (0.5 and 0.3, for d = 1). How close does the algorithm get,
   and what does a third AR term come out as?
+- Switch to **Parcels (MA)** with **d = 0**. Which chart cuts off and which fades out? Choose p and q from that, then
+  compare your BIC with ARIMA(3,0,0), the model the PACF alone suggests.
+- Still in **Parcels (MA)**, try ARIMA(0,0,0), the mean alone. Which residual stem gives it away?
+- Set **d = 1** and fit ARIMA(0,1,1). Where does θ end up, and why is the lag-1 stem of the residuals still outside the
+  band?
 
 </TryThis>
 
@@ -66,5 +93,5 @@ and the same observations, because differencing changes the data the likelihood 
 
 **Takeaway:** ARIMA models a series as its own past plus its own past errors, after differencing away a wandering
 level. The ACF and PACF narrow down the orders, an information criterion settles the rest, and the residuals tell you
-whether anything is left. For a series with a seasonal pattern, seasonal ARIMA adds the same three ideas at the season's
+whether anything is left. A difference too many shows up as a strongly negative lag-1 autocorrelation. For a series with a seasonal pattern, seasonal ARIMA adds the same three ideas at the season's
 lag.
