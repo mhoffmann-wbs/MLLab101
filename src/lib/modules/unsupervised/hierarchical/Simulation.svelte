@@ -22,6 +22,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import Settlements from './Settlements.svelte';
 
 	const text = {
 		en: {
@@ -55,7 +56,12 @@
 			km: 'km',
 			distance: 'Merge distance',
 			again: 'Run again',
-			all: 'all'
+			all: 'all',
+			exVillages: 'Twelve villages',
+			exSettlements: 'Three settlements',
+			scenarioVillages: 'Twelve villages on a map, few enough to merge by hand.',
+			scenarioSettlements:
+				'Forty houses: a long village along a river, a town, a hamlet and two lone farms. Which linkage finds the three settlements?'
 		},
 		de: {
 			linkage: 'Linkage',
@@ -88,7 +94,13 @@
 			km: 'km',
 			distance: 'Verschmelzungsabstand',
 			again: 'Neu abspielen',
-			all: 'alle'
+			all: 'alle',
+			exVillages: 'Zwölf Dörfer',
+			exSettlements: 'Drei Siedlungen',
+			scenarioVillages:
+				'Zwölf Dörfer auf einer Karte, wenige genug, um sie von Hand zu verschmelzen.',
+			scenarioSettlements:
+				'Vierzig Häuser: ein langes Dorf entlang eines Flusses, eine Stadt, ein Weiler und zwei einzelne Höfe. Welches Linkage findet die drei Siedlungen?'
 		}
 	};
 
@@ -102,6 +114,19 @@
 	const X = villages.map((v) => [v.x, v.y]);
 	const PALETTE = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--series-${i})`);
 	const METHODS: Linkage[] = ['single', 'complete', 'average', 'ward'];
+
+	type Example = 'villages' | 'settlements';
+	let example = $state<Example>('villages');
+	let settlementsCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'villages' as const, label: L.exVillages },
+		{ value: 'settlements' as const, label: L.exSettlements }
+	]);
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let method = $state<Linkage>('average');
@@ -300,173 +325,199 @@
 </script>
 
 <div class="panel sim">
-	<div class="controls">
+	<div class="top">
 		<div class="field">
-			<span class="label">{L.linkage}</span>
-			<SegmentedControl label={L.linkage} options={methodOptions} bind:value={method} />
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
 		</div>
-		<div class="field">
-			<span class="label">{t(lang, 'fit.mode')}</span>
-			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-		</div>
-	</div>
-
-	<div class="buttons">
-		{#if mode === 'manual'}
-			<Button onclick={undo} disabled={picks.length === 0}>{L.undo}</Button>
-		{:else}
-			<Button variant="primary" onclick={run}
-				>{stepper.length ? L.again : t(lang, 'fit.run')}</Button
-			>
-		{/if}
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
-	{#if mode === 'model'}<PlayControls {stepper} />{/if}
-
-	<p class="msg">
-		{message}
-	</p>
-
-	{#if mode === 'manual' && last}
-		<p class="msg" class:warn={!last.ok}>
-			{fill(last.ok ? L.ok : L.bad, {
-				n: you.steps.length,
-				a: last.a,
-				b: last.b,
-				d: dist(last.merge.distance),
-				link: methodLabel,
-				ca: last.ca,
-				cb: last.cb,
-				cd: dist(last.cd)
-			})}
+		<p class="note scenario">
+			{example === 'settlements' ? L.scenarioSettlements : L.scenarioVillages}
 		</p>
-	{/if}
-
-	<div class="main">
-		<div class="plot" bind:clientWidth={mapWidth}>
-			<Chart label={L.map} height={mapHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(VILLAGE_BOUNDS[0]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(VILLAGE_BOUNDS[1]).range([innerHeight, 0])}
-					<AxisY scale={y} {innerWidth} label={L.km} grid ticks={5} />
-					<AxisX scale={x} {innerHeight} label={L.km} ticks={5} />
-					{#each groups as g (g.id)}
-						{@const c = colorOf(g)}
-						{@const hl = emphasis === g.id}
-						{#if g.members.length > 1}
-							<path class="blob" class:hl d={blob(g.members, x, y)} style:--c={c} />
-						{:else if hl}
-							<circle
-								class="ring"
-								cx={x(villages[g.members[0]].x)}
-								cy={y(villages[g.members[0]].y)}
-								r="13"
-							/>
-						{/if}
-					{/each}
-					{#each villages as v, i (i)}
-						{@const c = colorOf(groups.find((g) => g.id === labels[i])!)}
-						{#if mode === 'manual'}
-							<g
-								class="village act"
-								role="button"
-								tabindex="0"
-								aria-pressed={selected === you.clusterOf[i]}
-								aria-label={fill(L.village, {
-									n: v.name,
-									c: label(you.members.get(you.clusterOf[i])!)
-								})}
-								onclick={() => clickVillage(i)}
-								onkeydown={(e) => keyVillage(e, i)}
-							>
-								<circle class="hit" cx={x(v.x)} cy={y(v.y)} r="15" />
-								<circle class="focus" cx={x(v.x)} cy={y(v.y)} r="11" />
-								<circle class="pt" cx={x(v.x)} cy={y(v.y)} r="6" fill={c} />
-								<text class="name" x={x(v.x) + 9} y={y(v.y) - 8}>{v.name}</text>
-							</g>
-						{:else}
-							<g class="village">
-								<circle class="pt" cx={x(v.x)} cy={y(v.y)} r="6" fill={c} />
-								<text class="name" x={x(v.x) + 9} y={y(v.y) - 8}>{v.name}</text>
-							</g>
-						{/if}
-					{/each}
-				{/snippet}
-			</Chart>
-		</div>
-
-		<div class="plot" bind:clientWidth={treeWidth}>
-			<Chart
-				label={L.tree}
-				height={mapHeight}
-				margin={{ top: 12, right: 16, bottom: 36, left: 48 }}
-			>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear()
-						.domain([-0.5, n - 0.5])
-						.range([0, innerWidth])}
-					{@const y = scaleLinear().domain([0, yMax]).range([innerHeight, 0]).nice()}
-					<AxisY scale={y} {innerWidth} label={L.distance} grid ticks={5} />
-					<Dendrogram
-						merges={treeMerges}
-						{n}
-						xScale={x}
-						yScale={y}
-						{innerWidth}
-						{innerHeight}
-						leafLabels={names}
-						colors={PALETTE}
-						cut={showCut ? cut : undefined}
-						oncut={showCut ? (h) => (cutOverride = h) : undefined}
-						cutLabel={L.cutLabel}
-						highlight={treeHighlight}
-					/>
-				{/snippet}
-			</Chart>
-		</div>
 	</div>
-
-	{#if mode === 'manual' || showCut}
-		<div class="readout">
-			{#if mode === 'manual'}
-				{#if you.steps.length}
-					<Scoreboard
-						metric={L.metric}
-						yours={correct / you.steps.length}
-						best={1}
-						bestLabel={t(lang, 'fit.model')}
-						format={pct}
-						higherIsBetter
-						showGap={false}
-					/>
-					<p class="note">{fill(L.tally, { k: correct, m: you.steps.length })}</p>
-					<h3>{L.yourMerges}</h3>
-					<ol class="list">
-						{#each you.steps as s, i (i)}
-							<li>
-								{s.a} + {s.b}, {dist(s.merge.distance)}
-								<span class="tag" class:warn={!s.ok}>{s.ok ? L.closest : L.notClosest}</span>
-							</li>
-						{/each}
-					</ol>
-				{:else}
-					<p class="note">{L.noMerges}</p>
-				{/if}
-			{:else if showCut}
-				<p class="msg">{fill(L.cutInfo, { h: dist(cut), k: cutK })}</p>
-				<p class="note">{L.cutHint}</p>
-			{/if}
+	{#if example === 'settlements'}
+		<Settlements bind:code={settlementsCode} />
+	{:else}
+		<div class="controls">
+			<div class="field">
+				<span class="label">{L.linkage}</span>
+				<SegmentedControl label={L.linkage} options={methodOptions} bind:value={method} />
+			</div>
+			<div class="field">
+				<span class="label">{t(lang, 'fit.mode')}</span>
+				<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+			</div>
 		</div>
+
+		<div class="buttons">
+			{#if mode === 'manual'}
+				<Button onclick={undo} disabled={picks.length === 0}>{L.undo}</Button>
+			{:else}
+				<Button variant="primary" onclick={run}
+					>{stepper.length ? L.again : t(lang, 'fit.run')}</Button
+				>
+			{/if}
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+		</div>
+		{#if mode === 'model'}<PlayControls {stepper} />{/if}
+
+		<p class="msg">
+			{message}
+		</p>
+
+		{#if mode === 'manual' && last}
+			<p class="msg" class:warn={!last.ok}>
+				{fill(last.ok ? L.ok : L.bad, {
+					n: you.steps.length,
+					a: last.a,
+					b: last.b,
+					d: dist(last.merge.distance),
+					link: methodLabel,
+					ca: last.ca,
+					cb: last.cb,
+					cd: dist(last.cd)
+				})}
+			</p>
+		{/if}
+
+		<div class="main">
+			<div class="plot" bind:clientWidth={mapWidth}>
+				<Chart label={L.map} height={mapHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(VILLAGE_BOUNDS[0]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(VILLAGE_BOUNDS[1]).range([innerHeight, 0])}
+						<AxisY scale={y} {innerWidth} label={L.km} grid ticks={5} />
+						<AxisX scale={x} {innerHeight} label={L.km} ticks={5} />
+						{#each groups as g (g.id)}
+							{@const c = colorOf(g)}
+							{@const hl = emphasis === g.id}
+							{#if g.members.length > 1}
+								<path class="blob" class:hl d={blob(g.members, x, y)} style:--c={c} />
+							{:else if hl}
+								<circle
+									class="ring"
+									cx={x(villages[g.members[0]].x)}
+									cy={y(villages[g.members[0]].y)}
+									r="13"
+								/>
+							{/if}
+						{/each}
+						{#each villages as v, i (i)}
+							{@const c = colorOf(groups.find((g) => g.id === labels[i])!)}
+							{#if mode === 'manual'}
+								<g
+									class="village act"
+									role="button"
+									tabindex="0"
+									aria-pressed={selected === you.clusterOf[i]}
+									aria-label={fill(L.village, {
+										n: v.name,
+										c: label(you.members.get(you.clusterOf[i])!)
+									})}
+									onclick={() => clickVillage(i)}
+									onkeydown={(e) => keyVillage(e, i)}
+								>
+									<circle class="hit" cx={x(v.x)} cy={y(v.y)} r="15" />
+									<circle class="focus" cx={x(v.x)} cy={y(v.y)} r="11" />
+									<circle class="pt" cx={x(v.x)} cy={y(v.y)} r="6" fill={c} />
+									<text class="name" x={x(v.x) + 9} y={y(v.y) - 8}>{v.name}</text>
+								</g>
+							{:else}
+								<g class="village">
+									<circle class="pt" cx={x(v.x)} cy={y(v.y)} r="6" fill={c} />
+									<text class="name" x={x(v.x) + 9} y={y(v.y) - 8}>{v.name}</text>
+								</g>
+							{/if}
+						{/each}
+					{/snippet}
+				</Chart>
+			</div>
+
+			<div class="plot" bind:clientWidth={treeWidth}>
+				<Chart
+					label={L.tree}
+					height={mapHeight}
+					margin={{ top: 12, right: 16, bottom: 36, left: 48 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear()
+							.domain([-0.5, n - 0.5])
+							.range([0, innerWidth])}
+						{@const y = scaleLinear().domain([0, yMax]).range([innerHeight, 0]).nice()}
+						<AxisY scale={y} {innerWidth} label={L.distance} grid ticks={5} />
+						<Dendrogram
+							merges={treeMerges}
+							{n}
+							xScale={x}
+							yScale={y}
+							{innerWidth}
+							{innerHeight}
+							leafLabels={names}
+							colors={PALETTE}
+							cut={showCut ? cut : undefined}
+							oncut={showCut ? (h) => (cutOverride = h) : undefined}
+							cutLabel={L.cutLabel}
+							highlight={treeHighlight}
+						/>
+					{/snippet}
+				</Chart>
+			</div>
+		</div>
+
+		{#if mode === 'manual' || showCut}
+			<div class="readout">
+				{#if mode === 'manual'}
+					{#if you.steps.length}
+						<Scoreboard
+							metric={L.metric}
+							yours={correct / you.steps.length}
+							best={1}
+							bestLabel={t(lang, 'fit.model')}
+							format={pct}
+							higherIsBetter
+							showGap={false}
+						/>
+						<p class="note">{fill(L.tally, { k: correct, m: you.steps.length })}</p>
+						<h3>{L.yourMerges}</h3>
+						<ol class="list">
+							{#each you.steps as s, i (i)}
+								<li>
+									{s.a} + {s.b}, {dist(s.merge.distance)}
+									<span class="tag" class:warn={!s.ok}>{s.ok ? L.closest : L.notClosest}</span>
+								</li>
+							{/each}
+						</ol>
+					{:else}
+						<p class="note">{L.noMerges}</p>
+					{/if}
+				{:else if showCut}
+					<p class="msg">{fill(L.cutInfo, { h: dist(cut), k: cutK })}</p>
+					<p class="note">{L.cutHint}</p>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 </div>
 
-<PythonPanel code={pythonCode} />
+<PythonPanel code={example === 'settlements' ? settlementsCode : pythonCode} />
 
 <style>
 	.sim {
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: flex;

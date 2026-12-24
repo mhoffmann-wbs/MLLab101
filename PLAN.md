@@ -291,6 +291,13 @@ move here.
       all noise); the pair merges from ε 0.17, the meadow is whole only from 0.37 (0.72). sklearn's
       `HDBSCAN(min_cluster_size=5)` finds all three (ARI 0.98, 9 noise), shown in the text and the Python variant, not
       reimplemented in TS. Glossary term "HDBSCAN"
+- [x] _Hierarchical clustering:_ "Three settlements" (`settlementHouses`: a river village of 14 houses on an 8.5 km
+      arc, a town of 16, a hamlet of 8, two lone farms). In You the algorithm builds the tree for your linkage and you
+      drag the cut (scoreboard: adjusted Rand index against the best linkage and cut, 1). Algorithm grows all four trees
+      side by side (2 × 2) and cuts them into 2–6 clusters. At k = 3: single 0.63 (town and hamlet merge at 2.41 km,
+      before the farms at 2.62/2.96, so no cut finds them), complete 0.68 (the river is split, its halves join town and
+      hamlet), average and Ward 1. Matches scipy (test pins the ARIs and top heights); Python loops over the four
+      linkages. Sub-component `Settlements.svelte`
 
 ## Additional examples (backlog)
 
@@ -311,7 +318,6 @@ move here.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
-- _Hierarchical clustering:_ more points (e.g. 40) where clicking is replaced by the algorithm only, plus a comparison of the four linkages side by side.
 - _Gaussian mixtures:_ a k control (2–5) with BIC, and a covariance-type switch (spherical, diagonal, full).
 - _PCA:_ two features in different units, where PCA without standardising just picks the feature with the larger numbers.
 

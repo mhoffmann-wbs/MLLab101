@@ -953,7 +953,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'How well a clustering agrees with a known grouping of the same points, counted over all pairs and corrected for chance. 1 is the same grouping, whatever the cluster numbers; about 0 is no better than random.',
 			de: 'Wie gut ein Clustering mit einer bekannten Gruppierung derselben Punkte übereinstimmt, gezählt über alle Paare und um den Zufall bereinigt. 1 ist dieselbe Gruppierung, egal wie die Cluster nummeriert sind; etwa 0 ist nicht besser als Zufall.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/dbscan'],
+		modules: ['unsupervised/k-means', 'unsupervised/dbscan', 'unsupervised/hierarchical'],
 		see: ['k-means', 'gaussian-mixture']
 	},
 	{

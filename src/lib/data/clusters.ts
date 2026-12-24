@@ -137,6 +137,40 @@ export const VILLAGE_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 /**
+ * Hierarchical clustering, second example: 40 houses on a map (km) in three settlements. A long
+ * village of 14 houses strung along a river (an arc 8.4 km wide, about 0.65 km between houses),
+ * a round town of 16 houses, a small hamlet of 8, and two lone farms, one belonging to the town
+ * and one to the hamlet. Too many to merge by hand; the four linkages disagree on it.
+ */
+export const settlementHouses: Point2[] = (() => {
+	const rng = createRng(18);
+	const out: Point2[] = [];
+	for (let i = 0; i < 14; i++) {
+		const t = i / 13;
+		out.push({
+			x: round(0.8 + 8.4 * t + rng.normal(0, 0.1)),
+			y: round(8 - Math.sin(t * Math.PI) + rng.normal(0, 0.1))
+		});
+	}
+	for (let i = 0; i < 16; i++)
+		out.push({ x: round(rng.normal(2.8, 0.55)), y: round(rng.normal(3, 0.55)) });
+	for (let i = 0; i < 8; i++)
+		out.push({ x: round(rng.normal(7.2, 0.4)), y: round(rng.normal(3.2, 0.4)) });
+	out.push({ x: 0.4, y: 0.3 }, { x: 9.6, y: 0.4 });
+	return out;
+})();
+
+/** The settlement of each of `settlementHouses`: 0 = river village, 1 = town, 2 = hamlet. */
+export const settlementOf: number[] = settlementHouses.map((_, i) =>
+	i < 14 ? 0 : i < 30 || i === 38 ? 1 : 2
+);
+
+export const SETTLEMENT_BOUNDS: [[number, number], [number, number]] = [
+	[0, 10],
+	[0, 9]
+];
+
+/**
  * Gaussian mixture: length (cm) and weight (dag, 10 g) of fish of three species caught in a lake.
  * Within a species, longer fish are heavier, so each cloud is a tilted ellipse; two of them
  * overlap.

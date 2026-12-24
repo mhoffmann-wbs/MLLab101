@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { densityFixes, densityGroups, streetOf, streetStops } from '#lib/data/clusters.ts';
+import {
+	densityFixes,
+	densityGroups,
+	settlementHouses,
+	settlementOf,
+	streetOf,
+	streetStops
+} from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
 import {
 	covEllipse,
@@ -163,6 +170,24 @@ describe('hierarchical clustering', () => {
 		const B = [1, 7];
 		const d = clusterDistance(X, A, B, 'ward');
 		expectClose(d ** 2 / 2, sse([...A, ...B]) - sse(A) - sse(B), 1e-12);
+	});
+
+	it('on the three settlements, only average and Ward find them at k = 3 (as scipy)', () => {
+		const H = settlementHouses.map((p) => [p.x, p.y]);
+		// Adjusted Rand index at k = 3, 4, 5 and the last merge height, from scipy's linkage/fcluster
+		const want: Record<Linkage, { ari: number[]; top: number }> = {
+			single: { ari: [0.631, 0.603, 0.93], top: 3.291 },
+			complete: { ari: [0.683, 0.853, 0.802], top: 11.734 },
+			average: { ari: [1, 0.865, 0.814], top: 5.695 },
+			ward: { ari: [1, 0.865, 0.802], top: 19.658 }
+		};
+		for (const [method, w] of Object.entries(want)) {
+			const merges = linkage(H, method as Linkage);
+			expectClose(merges.at(-1)!.distance, w.top, 1e-3);
+			[3, 4, 5].forEach((k, i) =>
+				expectClose(adjustedRandIndex(settlementOf, cutTree(merges, H.length, k)), w.ari[i], 1e-3)
+			);
+		}
 	});
 });
 
