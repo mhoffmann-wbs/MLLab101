@@ -1,4 +1,5 @@
 import { fitKMeans } from './kmeans.ts';
+import { createRng } from './rng.ts';
 import type { Matrix } from './linalg.ts';
 import type { ModelSpec } from './types.ts';
 
@@ -149,6 +150,43 @@ export function kmeansStart(X: Matrix, k: number, seed = 0): Mixture {
 
 export function fitGmm(X: Matrix, k: number, seed = 0): Mixture {
 	return emPath(X, kmeansStart(X, k, seed), { maxIter: 500, tol: 1e-6 }).at(-1)!;
+}
+
+/**
+ * sklearn's `init_params='random_from_data'`: k distinct random points get responsibility 1 for
+ * one component each and every other point 0, so one M-step puts the means on those points with
+ * tiny covariances.
+ */
+export function randomDataStart(X: Matrix, k: number, rng: { next(): number }): Mixture {
+	const picks: number[] = [];
+	while (picks.length < k) {
+		const i = Math.floor(rng.next() * X.length);
+		if (!picks.includes(i)) picks.push(i);
+	}
+	return mStep(
+		X,
+		X.map((_, i) => Array.from({ length: k }, (_, j) => (picks[j] === i ? 1 : 0)))
+	);
+}
+
+/**
+ * Best of `nInit` EM runs from random data points (highest mean log-likelihood), like
+ * `GaussianMixture(init_params='random_from_data', n_init=nInit)`. Useful where the k-means
+ * start already sits in the wrong basin, e.g. long thin clusters that k-means cuts across.
+ */
+export function fitGmmRestarts(
+	X: Matrix,
+	k: number,
+	{ seed = 0, nInit = 10 }: { seed?: number; nInit?: number } = {}
+): { mixture: Mixture; logLikelihood: number } {
+	const rng = createRng(seed);
+	let best: { mixture: Mixture; logLikelihood: number } | null = null;
+	for (let r = 0; r < nInit; r++) {
+		const mixture = emPath(X, randomDataStart(X, k, rng), { maxIter: 500, tol: 1e-6 }).at(-1)!;
+		const logLikelihood = meanLogLikelihood(X, mixture);
+		if (!best || logLikelihood > best.logLikelihood) best = { mixture, logLikelihood };
+	}
+	return best!;
 }
 
 /**

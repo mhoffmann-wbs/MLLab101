@@ -8,10 +8,12 @@
 		inertia,
 		kmeansPath,
 		silhouette,
+		adjustedRandIndex,
 		type KMeansState,
 		type KMeansStep
 	} from '#lib/ml/kmeans.ts';
-	import { deliveryStops, STOP_BOUNDS } from '#lib/data/clusters.ts';
+	import { covEllipse, fitGmmRestarts, predictComponent } from '#lib/ml/gmm.ts';
+	import { deliveryStops, streetOf, streetStops, STOP_BOUNDS } from '#lib/data/clusters.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -36,6 +38,14 @@
 		{ x: 8.5, y: 2 },
 		{ x: 9, y: 5 },
 		{ x: 0.8, y: 5.5 }
+	];
+	/** Streets example: the depots start in a row along the northern and southern edge. */
+	const START_STREETS: Point[] = [
+		{ x: 3, y: 8.5 },
+		{ x: 7, y: 8.5 },
+		{ x: 5, y: 1 },
+		{ x: 1.5, y: 1 },
+		{ x: 8.5, y: 1 }
 	];
 	const [XB, YB] = STOP_BOUNDS;
 	const clusterColor = (i: number) => `var(--series-${(i % 5) + 1})`;
@@ -69,7 +79,17 @@
 			elbow: 'Inertia of the best fit for k = 1…8',
 			elbowChart: 'Line chart of the best inertia for k from 1 to 8; the current k is marked.',
 			elbowK: 'k',
-			emptyDepots: 'A depot without stops stays where it is.'
+			emptyDepots: 'A depot without stops stays where it is.',
+			exTown: 'Neighbourhoods',
+			exStreets: 'Two long streets',
+			scenarioTown: 'Stops in three neighbourhoods of different size: where do the depots go?',
+			scenarioStreets:
+				'50 stops along two long parallel streets. One delivery route per street would be natural: does K-Means find the streets?',
+			gmm: 'Gaussian mixture (best of 10 random starts)',
+			gmmNote:
+				'Two Gaussians with their own shape, fitted by EM from 10 random starts; the highest likelihood wins. Ellipses: 2 standard deviations.',
+			legEllipse: 'Gaussian (2 standard deviations)',
+			ari: 'Agreement with the two streets (adjusted Rand index): {a}. 1 = exactly the streets, 0 = no better than chance.'
 		},
 		de: {
 			k: 'Anzahl Depots (k)',
@@ -100,7 +120,17 @@
 			elbowChart:
 				'Liniendiagramm der besten Inertia für k von 1 bis 8; das aktuelle k ist markiert.',
 			elbowK: 'k',
-			emptyDepots: 'Ein Depot ohne Stopps bleibt, wo es ist.'
+			emptyDepots: 'Ein Depot ohne Stopps bleibt, wo es ist.',
+			exTown: 'Stadtviertel',
+			exStreets: 'Zwei lange Straßen',
+			scenarioTown: 'Stopps in drei unterschiedlich großen Vierteln: Wohin kommen die Depots?',
+			scenarioStreets:
+				'50 Stopps entlang zweier langer, paralleler Straßen. Eine Lieferroute pro Straße wäre naheliegend: Findet K-Means die Straßen?',
+			gmm: 'Gaußsche Mischung (beste von 10 zufälligen Starts)',
+			gmmNote:
+				'Zwei Gaußverteilungen mit eigener Form, per EM von 10 zufälligen Starts aus angepasst; die höchste Likelihood gewinnt. Ellipsen: 2 Standardabweichungen.',
+			legEllipse: 'Gaußverteilung (2 Standardabweichungen)',
+			ari: 'Übereinstimmung mit den zwei Straßen (Adjusted Rand Index): {a}. 1 = genau die Straßen, 0 = nicht besser als Zufall.'
 		}
 	};
 
@@ -109,21 +139,49 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, key) => String(vars[key]));
 
-	const stops = deliveryStops;
-	const X = stops.map((p) => [p.x, p.y]);
-	const elbow = elbowCurve(X, ELBOW_MAX, { seed: 0, nInit: 20 });
-	const bestByK: Record<number, KMeansState & { inertia: number }> = {};
+	type Example = 'town' | 'streets';
+	const EXAMPLES = {
+		town: { stops: deliveryStops, start: START, k: 3 },
+		streets: { stops: streetStops, start: START_STREETS, k: 2 }
+	};
+	let example = $state<Example>('town');
+	const ex = $derived(EXAMPLES[example]);
+	const stops = $derived(ex.stops);
+	const X = $derived(stops.map((p) => [p.x, p.y]));
+	// 50 restarts: on the streets 20 can still miss the lowest inertia (133.10 vs 133.21)
+	const FIT = { seed: 0, nInit: 50 };
+	const elbows: Partial<Record<Example, number[]>> = {};
+	const elbow = $derived((elbows[example] ??= elbowCurve(X, ELBOW_MAX, FIT)));
+	const bestByK: Record<string, KMeansState & { inertia: number }> = {};
 	function bestFor(k: number) {
-		return (bestByK[k] ??= fitKMeans(X, k, { seed: 0, nInit: 20 }));
+		return (bestByK[`${example}${k}`] ??= fitKMeans(X, k, FIT));
 	}
 
 	type Run =
 		| { kind: 'lloyd'; k: number; start: string; path: KMeansStep[] }
-		| { kind: 'restarts'; k: number; fit: KMeansState & { inertia: number } };
+		| { kind: 'restarts'; k: number; fit: KMeansState & { inertia: number } }
+		| { kind: 'gmm'; k: number; fit: KMeansState; ellipses: Ellipse[] };
+	interface Ellipse {
+		cx: number;
+		cy: number;
+		rx: number;
+		ry: number;
+		angle: number;
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let k = $state(3);
 	let depotsAll = $state<Point[]>(START.map((p) => ({ ...p })));
+
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
+	const exampleOptions = $derived([
+		{ value: 'town' as const, label: L.exTown },
+		{ value: 'streets' as const, label: L.exStreets }
+	]);
 	let run = $state<Run | null>(null);
 	const stepper = new Stepper({ interval: 600 });
 
@@ -131,7 +189,7 @@
 	const startKey = $derived(JSON.stringify(depots));
 	const yourCentroids = $derived(depots.map((p) => [p.x, p.y]));
 	const active = $derived(
-		mode === 'model' && run && run.k === k && (run.kind === 'restarts' || run.start === startKey)
+		mode === 'model' && run && run.k === k && (run.kind !== 'lloyd' || run.start === startKey)
 			? run
 			: null
 	);
@@ -139,13 +197,18 @@
 
 	/** What the map shows: centroids and (possibly not yet assigned) labels. */
 	const shown = $derived.by(() => {
-		if (active?.kind === 'restarts') return active.fit;
+		if (active?.kind === 'restarts' || active?.kind === 'gmm') return active.fit;
 		if (step) return step;
 		return { centroids: yourCentroids, labels: assignLabels(X, yourCentroids) };
 	});
 	const unassigned = $derived(shown.labels.some((l) => l < 0));
 	const drawLabels = $derived(shown.labels);
-	const shownInertia = $derived(inertia(X, shown.centroids));
+	const shownInertia = $derived(
+		unassigned ? inertia(X, shown.centroids) : inertia(X, shown.centroids, shown.labels)
+	);
+	const ari = $derived(
+		example === 'streets' && !unassigned ? adjustedRandIndex(streetOf, shown.labels) : NaN
+	);
 	const best = $derived(bestFor(k));
 	const sil = $derived(unassigned ? NaN : silhouette(X, shown.labels));
 
@@ -189,12 +252,26 @@
 		stepper.pause();
 		run = { kind: 'restarts', k, fit: fitKMeans(X, k, { seed: 3, nInit: 10 }) };
 	}
+	function runGmm() {
+		stepper.pause();
+		const { mixture } = fitGmmRestarts(X, k, { seed: 0, nInit: 10 });
+		run = {
+			kind: 'gmm',
+			k,
+			fit: { centroids: mixture.map((g) => g.mean), labels: predictComponent(X, mixture) },
+			ellipses: mixture.map((g) => ({
+				cx: g.mean[0],
+				cy: g.mean[1],
+				...covEllipse(g.cov)
+			}))
+		};
+	}
 	function reset() {
 		stepper.pause();
 		stepper.load(0, { play: false });
 		run = null;
-		k = 3;
-		depotsAll = START.map((p) => ({ ...p }));
+		k = ex.k;
+		depotsAll = ex.start.map((p) => ({ ...p }));
 	}
 
 	function setHandles(next: Point[]) {
@@ -214,16 +291,46 @@
 	const legendItems = $derived([
 		{ label: L.legStops, color: 'var(--series-1)', kind: 'dot' as const },
 		{ label: L.legDepot, color: 'var(--ink)', kind: 'swatch' as const },
-		...(trail.length ? [{ label: L.legTrail, color: 'var(--ink-2)', dashed: true }] : [])
+		...(trail.length ? [{ label: L.legTrail, color: 'var(--ink-2)', dashed: true }] : []),
+		...(active?.kind === 'gmm'
+			? [{ label: L.legEllipse, color: 'var(--ink-2)', kind: 'ring' as const }]
+			: [])
 	]);
 	const fmtI = (v: number) => fmt(lang, v, 1);
 	const fmtNum = (v: number) => v.toLocaleString(lang);
 	const algoText = $derived(active !== null);
+	/** Closed 2-σ outline of a Gaussian, sampled in data space and mapped through the scales. */
+	function outline(e: Ellipse, x: (v: number) => number, y: (v: number) => number): string {
+		const c = Math.cos(e.angle);
+		const s = Math.sin(e.angle);
+		let d = '';
+		for (let i = 0; i < 72; i++) {
+			const t0 = (i / 72) * 2 * Math.PI;
+			const u = 2 * e.rx * Math.cos(t0);
+			const v = 2 * e.ry * Math.sin(t0);
+			d += `${i ? 'L' : 'M'}${x(e.cx + u * c - v * s).toFixed(1)},${y(e.cy + u * s + v * c).toFixed(1)}`;
+		}
+		return d + 'Z';
+	}
 	const yoursScore = $derived(inertia(X, yourCentroids));
-	const maxElbow = Math.max(...elbow);
+	const yoursAri = $derived(
+		example === 'streets' ? adjustedRandIndex(streetOf, assignLabels(X, yourCentroids)) : NaN
+	);
+	const maxElbow = $derived(Math.max(...elbow));
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'streets' ? L.scenarioStreets : L.scenarioTown}</p>
+	</div>
 	<div class="controls">
 		<div class="field">
 			<span class="label">{t(lang, 'fit.mode')}</span>
@@ -239,11 +346,12 @@
 					>{active?.kind === 'lloyd' ? L.restart : t(lang, 'fit.run')}</Button
 				>
 				<Button onclick={runRestarts}>{L.restarts}</Button>
+				{#if example === 'streets'}<Button onclick={runGmm}>{L.gmm}</Button>{/if}
 			</div>
 		</div>
 		<PlayControls {stepper} />
 		<p class="phase" role="status">
-			{#if active?.kind === 'restarts'}{L.restartsNote}{:else}{phaseText}{/if}
+			{#if active?.kind === 'restarts'}{L.restartsNote}{:else if active?.kind === 'gmm'}{L.gmmNote}{:else}{phaseText}{/if}
 		</p>
 	{/if}
 	<div class="buttons">
@@ -271,6 +379,11 @@
 							/>
 						{/if}
 					{/each}
+					{#if active?.kind === 'gmm'}
+						{#each active.ellipses as e, i (i)}
+							<path class="ell" d={outline(e, x, y)} style="--c: {clusterColor(i)}" />
+						{/each}
+					{/if}
 					{#each trail as pts, c (c)}
 						{#if pts.length > 1}
 							<polyline
@@ -346,6 +459,12 @@
 			<p class="note">
 				{Number.isFinite(sil) ? fill(L.silhouette, { s: fmt(lang, sil, 2) }) : L.silNone}
 			</p>
+			{#if example === 'streets'}
+				{@const a = algoText ? ari : yoursAri}
+				{#if Number.isFinite(a)}
+					<p class="note strong">{fill(L.ari, { a: fmt(lang, a, 2) })}</p>
+				{/if}
+			{/if}
 			<Chart
 				label={L.elbowChart}
 				height={170}
@@ -384,13 +503,29 @@
 	</div>
 </div>
 
-<PythonPanel code={python({ stops, k, depots: depots.map((p) => [p.x, p.y]) })} />
+<PythonPanel
+	code={python({
+		stops,
+		k,
+		depots: depots.map((p) => [p.x, p.y]),
+		streets: example === 'streets' ? streetOf : undefined
+	})}
+/>
 
 <style>
 	.sim {
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;
@@ -452,6 +587,11 @@
 		stroke: var(--c);
 		stroke-width: 2;
 	}
+	.ell {
+		fill: color-mix(in srgb, var(--c) 10%, transparent);
+		stroke: var(--c);
+		stroke-width: 2;
+	}
 	.depot {
 		fill: var(--c);
 		stroke: var(--ink);
@@ -478,6 +618,10 @@
 		font-size: 0.85rem;
 		color: var(--ink-2);
 		margin: 0;
+	}
+	.note.strong {
+		color: var(--ink);
+		font-weight: 600;
 	}
 	@media (max-width: 720px) {
 		.main {

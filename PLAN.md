@@ -279,6 +279,12 @@ move here.
       (24 × 24, computed one row per frame). The landscape is flat: seed 12 ties the grid at 0.938 (test 0.89 vs 0.88);
       16 % of the box reaches 0.925, so 1 − 0.84²⁰ = 97 %. Python reproduces the draws with GridSearchCV over single
       points (RandomizedSearchCV in a comment). Glossary term "Random search"
+- [x] _K-Means:_ "Two long streets" (`streetStops`: 2 × 25 stops along parallel streets 8 km long, 2.4 km apart).
+      Depots on the streets give an adjusted Rand index of 1 but inertia ≥ 233.5; the lowest inertia (133.10, needs 50
+      restarts, 20 stop at 133.21) cuts both streets west/east, ARI ≈ 0. New `fitGmmRestarts` / `randomDataStart` in
+      `gmm.ts` (sklearn's `random_from_data`): 10 starts find the streets (log-likelihood −2.796 vs −3.667 from the
+      k-means start, matching sklearn), drawn as 2σ ellipses. Best fit and elbow now use 50 restarts in both examples
+      (town elbow at k = 7: 41.9 → 40.5). Glossary term "Adjusted Rand index"
 
 ## Additional examples (backlog)
 
@@ -298,7 +304,7 @@ move here.
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _K-Means:_ elongated or unequal-size clusters where k-means' round, equal-variance assumption fails (bridge to Gaussian mixtures); unscaled features.
+- _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 - _DBSCAN:_ clusters of different density, where no single ε fits all (motivates HDBSCAN/OPTICS).
 - _Hierarchical clustering:_ more points (e.g. 40) where clicking is replaced by the algorithm only, plus a comparison of the four linkages side by side.
 - _Gaussian mixtures:_ a k control (2–5) with BIC, and a covariance-type switch (spherical, diagonal, full).

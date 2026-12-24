@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { streetOf, streetStops } from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
 import {
 	covEllipse,
 	ellipseCov,
 	emPath,
 	fitGmm,
+	fitGmmRestarts,
 	gmm,
 	meanLogLikelihood,
+	predictComponent,
 	responsibilities,
 	type Mixture
 } from './gmm.ts';
@@ -194,6 +197,19 @@ describe('Gaussian mixture', () => {
 	it('the fit from a k-means start is at least as good as the sklearn run', () => {
 		const fit = fitGmm(X, 3);
 		expect(-gmm.loss(fit, { X, k: 3 })).toBeGreaterThan(fx.gmm.runs[2].score - 1e-3);
+	});
+
+	it('on two long streets, K-Means cuts across them and random-data GMM restarts find them', () => {
+		// sklearn on the same 50 stops: KMeans(2, n_init=200).inertia_ = 133.0998;
+		// GaussianMixture(2, n_init=10) scores -3.667 with init 'kmeans', -2.796 with 'random_from_data'
+		const S = streetStops.map((p) => [p.x, p.y]);
+		const km = fitKMeans(S, 2, { seed: 0, nInit: 50 });
+		expect(km.inertia).toBeCloseTo(133.0998, 3);
+		expect(Math.abs(adjustedRandIndex(streetOf, km.labels))).toBeLessThan(0.05);
+		expect(meanLogLikelihood(S, fitGmm(S, 2))).toBeCloseTo(-3.667, 3);
+		const g = fitGmmRestarts(S, 2, { seed: 0, nInit: 10 });
+		expect(g.logLikelihood).toBeCloseTo(-2.796, 3);
+		expect(adjustedRandIndex(streetOf, predictComponent(S, g.mixture))).toBe(1);
 	});
 
 	it('ellipse axes and covariance convert both ways', () => {

@@ -30,6 +30,25 @@ export const STOP_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 /**
+ * K-Means, second example: 50 stops along two long parallel streets (km east, km north), 25
+ * per street, slightly tilted. The streets are 2.4 km apart but 8 km long, so the lowest
+ * inertia for k = 2 cuts both streets in half (west / east) instead of separating them.
+ */
+export const streetStops: Point2[] = (() => {
+	const rng = createRng(71);
+	const out: Point2[] = [];
+	for (const base of [3.2, 5.6])
+		for (let i = 0; i < 25; i++) {
+			const x = 1 + 8 * rng.next();
+			out.push({ x: round(x), y: round(base + 0.2 * (x - 5) + rng.normal(0, 0.3)) });
+		}
+	return out;
+})();
+
+/** The street of each of `streetStops`: 0 = southern street, 1 = northern street. */
+export const streetOf: number[] = streetStops.map((_, i) => (i < 25 ? 0 : 1));
+
+/**
  * DBSCAN: GPS fixes of walkers on two curved paths in a park (km), plus stray fixes scattered
  * over the park. K-Means cuts the curves apart; density-based clustering follows them.
  */

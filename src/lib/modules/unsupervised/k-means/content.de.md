@@ -11,7 +11,8 @@ Depot gehören. Die beste Aufstellung ist die, bei der die Stopps insgesamt mög
 
 Zieh im Modus **Du** die Depots. Jeder Stopp bekommt die Farbe seines nächsten Depots, die feinen Linien zeigen die
 Abstände. Die **Inertia** ist die Summe der quadrierten Längen dieser Linien. Die Anzeige vergleicht deinen Wert mit der
-besten gefundenen Aufstellung.
+besten gefundenen Aufstellung. Das zweite Beispiel, **Zwei lange Straßen**, legt die Stopps entlang zweier Straßen
+statt in runde Viertel.
 
 <Simulation />
 
@@ -24,6 +25,23 @@ Das heißt nicht, dass er die _beste_ Aufstellung findet. Er findet das nächstg
 ist, hängt vom Start ab. Darum lässt man K-Means mehrmals von zufälligen Startpunkten laufen (k-means++ streut sie
 weit auseinander) und behält das beste Ergebnis. Probier es mit dem zweiten Knopf aus.
 
+## Lange, schmale Gruppen
+
+Im Beispiel **Zwei lange Straßen** liegen 50 Stopps entlang zweier paralleler Straßen, 8 km lang und 2,4 km
+voneinander entfernt. Eine Route pro Straße wäre die naheliegende Aufteilung. Setz in die Mitte jeder Straße ein Depot:
+Dann gehört jeder Stopp zu seiner eigenen Straße (die Übereinstimmung mit den Straßen, der Adjusted Rand Index, ist 1),
+aber die Inertia beträgt mindestens 233 km². Stopps an den Enden einer Straße sind 4 km von ihrem Depot entfernt.
+
+K-Means zählt nur quadrierte Abstände zu einem Zentrum und schneidet darum lieber beide Straßen in der Mitte durch, West
+gegen Ost. Diese Inertia beträgt 133 km², viel weniger, und die Gruppierung hat mit den Straßen nichts zu tun (Adjusted
+Rand Index etwa 0). Der Algorithmus hat keinen Fehler gemacht: Er hat gefunden, was er optimiert. Runde Gruppen
+ähnlicher Größe stecken in der Zielfunktion, und lange oder ungleiche Gruppen passen nicht dazu.
+
+Eine **Gaußsche Mischung** gibt jeder Gruppe ihre eigene Form, wenn nötig eine lange, schmale Ellipse. Im Modus
+Algorithmus passt der dritte Knopf eine von 10 zufälligen Starts aus an und findet die beiden Straßen. Vom K-Means-Split
+aus gestartet, wie es scikit-learn standardmäßig tut, bleibt EM in diesem Split hängen; auch hier kommt es also auf die
+Neustarts an.
+
 <TryThis>
 
 - Setz bei k = 3 zwei Depots ins südliche Viertel und eins in die Mitte zwischen die beiden nördlichen, und starte den Algorithmus. Landet er bei einem Depot pro Viertel? Vergleiche seine Inertia mit der besten Lösung.
@@ -31,6 +49,8 @@ weit auseinander) und behält das beste Ergebnis. Probier es mit dem zweiten Kno
 - Geh langsam Schritt für Schritt durch und beobachte die Inertia. Warum kann keiner der beiden Schritte sie vergrößern?
 - Schau auf die Ellbogenkurve, während du k von 2 auf 5 stellst. Ab wann lohnt sich ein weiteres Depot kaum noch, und was sagt die Silhouette dort?
 - Stell k = 5 ein. Welche Depots teilen sich ein echtes Viertel, und ist das Ergebnis dadurch nützlicher?
+- Setz in **Zwei lange Straßen** in die Mitte jeder Straße ein Depot. Vergleiche Inertia und Übereinstimmung mit den Straßen mit der besten Lösung. Starte dann den Algorithmus von dort: Bewegt er sich?
+- Drück bei den Straßen „Beste von 10 zufälligen k-means++-Starts“ und danach die Gaußsche Mischung. Welche findet die Straßen, und warum schafft es die Mischung?
 
 </TryThis>
 

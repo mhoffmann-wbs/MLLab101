@@ -933,8 +933,18 @@ export const terms: GlossaryTerm[] = [
 			en: 'A model that describes the data as a blend of several bell-shaped clusters, each with its own centre, spread and tilt. Every point gets a probability of belonging to each cluster.',
 			de: 'Ein Modell, das die Daten als Mischung mehrerer glockenförmiger Cluster beschreibt, jeder mit eigenem Zentrum, eigener Streuung und Neigung. Jeder Punkt erhält eine Wahrscheinlichkeit für jeden Cluster.'
 		},
-		modules: ['unsupervised/gaussian-mixture'],
+		modules: ['unsupervised/gaussian-mixture', 'unsupervised/k-means'],
 		see: ['em-algorithm', 'k-means', 'aic-bic']
+	},
+	{
+		id: 'adjusted-rand-index',
+		term: { en: 'Adjusted Rand index', de: 'Adjusted Rand Index' },
+		definition: {
+			en: 'How well a clustering agrees with a known grouping of the same points, counted over all pairs and corrected for chance. 1 is the same grouping, whatever the cluster numbers; about 0 is no better than random.',
+			de: 'Wie gut ein Clustering mit einer bekannten Gruppierung derselben Punkte übereinstimmt, gezählt über alle Paare und um den Zufall bereinigt. 1 ist dieselbe Gruppierung, egal wie die Cluster nummeriert sind; etwa 0 ist nicht besser als Zufall.'
+		},
+		modules: ['unsupervised/k-means', 'unsupervised/dbscan'],
+		see: ['k-means', 'gaussian-mixture']
 	},
 	{
 		id: 'em-algorithm',

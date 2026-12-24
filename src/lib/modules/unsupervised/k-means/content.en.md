@@ -11,7 +11,8 @@ where the stops are, in total, as close to their depots as possible.
 
 In the **You** mode, drag the depots. Every stop takes the colour of its nearest depot, and the faint lines show the
 distances. **Inertia** is the sum of the squared lengths of those lines. The scoreboard compares yours with the best
-placement found.
+placement found. The second example, **Two long streets**, puts the stops along two streets instead of in round
+neighbourhoods.
 
 <Simulation />
 
@@ -24,6 +25,22 @@ That does not mean it finds the _best_ placement. It finds the nearest local opt
 where you started. That is why K-Means is run several times from random starts (k-means++ spreads them out) and the best
 result is kept. Press the second button to see it.
 
+## Long, thin groups
+
+In the example **Two long streets**, 50 stops lie along two parallel streets, 8 km long and 2.4 km apart. One route per
+street would be the natural split. Put one depot in the middle of each street: every stop then belongs to its own
+street (the agreement with the streets, the adjusted Rand index, is 1), but the inertia is at least 233 km². Stops at the ends
+of a street are 4 km from their depot.
+
+K-Means only counts squared distances to one centre, so it prefers to cut both streets in half, west against east. That
+inertia is 133 km², much lower, and the grouping has nothing to do with the streets (adjusted Rand index about 0). The
+algorithm has not made a mistake: it found what it optimises. Round groups of similar size are built into the
+objective, and long or unequal groups do not fit it.
+
+A **Gaussian mixture** gives every group its own shape, a long thin ellipse if needed. In Algorithm mode the third
+button fits one from 10 random starts and finds the two streets. Started from the K-Means split, which is
+scikit-learn's default, EM stays stuck in that split, so the restarts matter here too.
+
 <TryThis>
 
 - With k = 3, put two depots in the southern neighbourhood and one in the middle between the two northern ones, then run the algorithm. Does it end up with one depot per neighbourhood? Compare its inertia with the best fit.
@@ -31,6 +48,8 @@ result is kept. Press the second button to see it.
 - Step through slowly and watch the inertia. Why can neither step make it larger?
 - Look at the elbow chart while you change k from 2 to 5. Where does adding a depot stop paying off, and what does the silhouette say there?
 - Set k = 5. Which depots end up sharing one real neighbourhood, and is the result any more useful?
+- In **Two long streets**, put one depot in the middle of each street. Compare the inertia and the agreement with the streets with the best fit. Then run the algorithm from there: does it move?
+- Still on the streets, press "Best of 10 random k-means++ starts" and then the Gaussian mixture. Which one finds the streets, and why can the mixture do it?
 
 </TryThis>
 
