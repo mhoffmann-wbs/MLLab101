@@ -1,9 +1,17 @@
 <script lang="ts">
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { etsForecast, etsHeuristicInit, etsRun, fitEts, type EtsParams } from '#lib/ml/ets.ts';
+	import {
+		etsForecast,
+		etsHeuristicInit,
+		etsHeuristicInitSm,
+		etsRun,
+		fitEts,
+		type EtsInit,
+		type EtsParams
+	} from '#lib/ml/ets.ts';
 	import { mae } from '#lib/ml/timeseries.ts';
-	import { BIKE_TEST_MONTHS, bikeRentals } from '#lib/data/series.ts';
+	import { BIKE_TEST_MONTHS, bikeRentals, bikeRentalsGrowing } from '#lib/data/series.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -18,16 +26,49 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
 
-	type Model = 'ses' | 'holt' | 'hw';
-	const MODELS: Record<Model, { trend: boolean; seasonal: boolean }> = {
+	type Model = 'ses' | 'holt' | 'hw' | 'hwm';
+	const MODELS: Record<Model, { trend: boolean; seasonal: boolean; mul?: boolean }> = {
 		ses: { trend: false, seasonal: false },
 		holt: { trend: true, seasonal: false },
-		hw: { trend: true, seasonal: true }
+		hw: { trend: true, seasonal: true },
+		hwm: { trend: true, seasonal: true, mul: true }
 	};
 	const PERIOD = 12;
 	const SWEEP_STEPS = 50;
 	const WEIGHTS_SHOWN = 12;
-	const Y_DOMAIN = [0, 100] as const;
+	const JULY = 6;
+
+	type Example = 'steady' | 'growing';
+	interface World {
+		y: number[];
+		models: Model[];
+		yDomain: readonly [number, number];
+		/** Start states for a model: simple ones from the first years, or statsmodels' heuristic. */
+		init: (train: number[], model: Model) => EtsInit;
+	}
+	const worlds: Record<Example, World> = {
+		steady: {
+			y: bikeRentals.map((d) => d.y),
+			models: ['ses', 'holt', 'hw'],
+			yDomain: [0, 100],
+			init: (train, m) =>
+				etsHeuristicInit(train, {
+					trend: MODELS[m].trend,
+					period: MODELS[m].seasonal ? PERIOD : 0
+				})
+		},
+		growing: {
+			y: bikeRentalsGrowing.map((d) => d.y),
+			models: ['hw', 'hwm'],
+			yDomain: [0, 110],
+			init: (train, m) =>
+				etsHeuristicInitSm(train, {
+					trend: true,
+					period: PERIOD,
+					seasonType: MODELS[m].mul ? 'mul' : 'add'
+				})
+		}
+	};
 
 	const text = {
 		en: {
@@ -35,6 +76,17 @@
 			ses: 'SES',
 			holt: 'Holt',
 			hw: 'Holt-Winters',
+			hwAdd: 'Holt-Winters +',
+			hwMul: 'Holt-Winters ×',
+			exSteady: 'Steady growth',
+			exGrowing: 'Growing season',
+			scenarioSteady:
+				'A city scheme that grows steadily: the summer swing stays the same size every year.',
+			scenarioGrowing:
+				'A scheme that expands into new districts: rentals grow about fivefold, and the summer swing grows with them.',
+			julyAdd:
+				'July in the season at the end of 2023: {a} thousand (yours), {b} thousand (fitted).',
+			julyMul: 'July in the season at the end of 2023: {a} (yours), {b} (fitted).',
 			alpha: 'α (level)',
 			beta: 'β (trend)',
 			gamma: 'γ (season)',
@@ -66,6 +118,17 @@
 			ses: 'SES',
 			holt: 'Holt',
 			hw: 'Holt-Winters',
+			hwAdd: 'Holt-Winters +',
+			hwMul: 'Holt-Winters ×',
+			exSteady: 'Stetiges Wachstum',
+			exGrowing: 'Wachsendes Muster',
+			scenarioSteady:
+				'Ein städtisches Verleihsystem, das stetig wächst: Der Sommerausschlag ist jedes Jahr gleich groß.',
+			scenarioGrowing:
+				'Ein System, das in neue Stadtteile expandiert: Die Ausleihen wachsen etwa auf das Fünffache, und der Sommerausschlag wächst mit.',
+			julyAdd:
+				'Juli im Jahresmuster am Ende von 2023: {a} Tausend (deins), {b} Tausend (angepasst).',
+			julyMul: 'Juli im Jahresmuster am Ende von 2023: {a} (deins), {b} (angepasst).',
 			alpha: 'α (Niveau)',
 			beta: 'β (Trend)',
 			gamma: 'γ (Saison)',
@@ -99,10 +162,12 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const y = bikeRentals.map((d) => d.y);
-	const train = y.slice(0, y.length - BIKE_TEST_MONTHS);
-	const test = y.slice(y.length - BIKE_TEST_MONTHS);
-	const nTrain = train.length;
+	let example = $state<Example>('steady');
+	const W = $derived(worlds[example]);
+	const y = $derived(W.y);
+	const train = $derived(y.slice(0, y.length - BIKE_TEST_MONTHS));
+	const test = $derived(y.slice(y.length - BIKE_TEST_MONTHS));
+	const nTrain = $derived(train.length);
 
 	let model = $state<Model>('ses');
 	let mode = $state<'manual' | 'model'>('manual');
@@ -115,9 +180,7 @@
 	const stepper = new Stepper({ interval: 90 });
 
 	const spec = $derived(MODELS[model]);
-	const init = $derived(
-		etsHeuristicInit(train, { trend: spec.trend, period: spec.seasonal ? PERIOD : 0 })
-	);
+	const init = $derived(W.init(train, model));
 
 	function evaluate(p: EtsParams) {
 		const run = etsRun(train, p, init);
@@ -151,6 +214,7 @@
 
 	$effect(() => {
 		void model;
+		void example;
 		stepper.pause();
 	});
 	$effect(() => () => stepper.pause());
@@ -167,6 +231,12 @@
 		beta = 0.1;
 		gamma = 0.1;
 	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		model = worlds[next].models[0];
+		reset();
+	}
 
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.6, 260), 380)));
@@ -175,10 +245,15 @@
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
-	const modelOptions = $derived([
-		{ value: 'ses' as const, label: L.ses },
-		{ value: 'holt' as const, label: L.holt },
-		{ value: 'hw' as const, label: L.hw }
+	const modelLabels = $derived<Record<Model, string>>(
+		example === 'steady'
+			? { ses: L.ses, holt: L.holt, hw: L.hw, hwm: L.hwMul }
+			: { ses: L.ses, holt: L.holt, hw: L.hwAdd, hwm: L.hwMul }
+	);
+	const modelOptions = $derived(W.models.map((m) => ({ value: m, label: modelLabels[m] })));
+	const exampleOptions = $derived([
+		{ value: 'steady' as const, label: L.exSteady },
+		{ value: 'growing' as const, label: L.exGrowing }
 	]);
 	const algo = $derived(mode === 'model');
 	const legendItems = $derived([
@@ -188,8 +263,8 @@
 		...(algo ? [{ label: L.legModel, color: 'var(--series-2)' }] : [])
 	]);
 
-	const xDomain = [0, y.length - 1] as const;
-	const januaries = Array.from({ length: y.length / 12 }, (_, i) => i * 12);
+	const xDomain = $derived([0, y.length - 1] as const);
+	const januaries = $derived(Array.from({ length: y.length / 12 }, (_, i) => i * 12));
 	const fmtSse = (v: number) => fmt(lang, v, 0);
 	const fmtP = (v: number) => fmt(lang, v, 2);
 	const fitPoints = (r: Result) => r.run.fitted.map((v, i) => ({ x: i, y: v }));
@@ -208,9 +283,26 @@
 		].join(', ')
 	);
 	const shownMae = $derived(sweepActive ? current.mae : yours.mae);
+	/** July's seasonal state after the last training month (the one the forecast repeats). */
+	const julyOf = (r: Result) => r.run.last.seasonal[(JULY - (nTrain % PERIOD) + PERIOD) % PERIOD];
+	const fmtJuly = (v: number) => {
+		const d = spec.mul ? (v - 1) * 100 : v;
+		return `${d >= 0 ? '+' : '−'}${fmt(lang, Math.abs(d), spec.mul ? 0 : 1)}${spec.mul ? ' %' : ''}`;
+	};
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'growing' ? L.scenarioGrowing : L.scenarioSteady}</p>
+	</div>
 	<div class="top">
 		<div class="field">
 			<span class="label">{L.model}</span>
@@ -268,7 +360,7 @@
 			<Chart label={L.chart} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain(xDomain).range([0, innerWidth])}
-					{@const sy = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
+					{@const sy = scaleLinear().domain(W.yDomain).range([innerHeight, 0])}
 					<rect
 						class="testwin"
 						x={x(nTrain - 0.5)}
@@ -343,6 +435,14 @@
 				})}
 			</p>
 			<p class="eq tabular">{fill(L.fitted, { p: paramText })}</p>
+			{#if example === 'growing'}
+				<p class="note tabular">
+					{fill(spec.mul ? L.julyMul : L.julyAdd, {
+						a: fmtJuly(julyOf(yours)),
+						b: fmtJuly(julyOf(best))
+					})}
+				</p>
+			{/if}
 			{#if sweepActive}
 				<p class="note tabular">{fill(L.stepAlpha, { a: fmtP(current.p.alpha) })}</p>
 			{/if}
@@ -411,6 +511,7 @@
 	code={python({
 		y,
 		test: BIKE_TEST_MONTHS,
+		example,
 		model,
 		alpha,
 		beta,
@@ -425,7 +526,15 @@
 		display: grid;
 		gap: 1rem;
 	}
-	.top,
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
 	.controls {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

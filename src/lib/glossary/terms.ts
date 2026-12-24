@@ -1046,7 +1046,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Das Aufteilen einer Zeitreihe in Trend, saisonalen Anteil und Rest. Additiv werden sie summiert, multiplikativ multipliziert, was zu Saisonmustern passt, die mit dem Niveau wachsen.'
 		},
 		modules: ['time-series/decomposition'],
-		see: ['trend', 'seasonality', 'residual']
+		see: ['trend', 'seasonality', 'residual', 'holt-winters']
 	},
 	{
 		id: 'naive-forecast',
@@ -1085,11 +1085,11 @@ export const terms: GlossaryTerm[] = [
 		id: 'holt-winters',
 		term: { en: 'Holt–Winters', de: 'Holt-Winters' },
 		definition: {
-			en: 'Exponential smoothing extended with a trend and a seasonal part, each with its own smoothing weight. It updates level, trend and season with every new value.',
-			de: 'Exponentielle Glättung, erweitert um einen Trend und einen saisonalen Anteil, jeweils mit eigenem Glättungsgewicht. Bei jedem neuen Wert werden Niveau, Trend und Saison aktualisiert.'
+			en: 'Exponential smoothing extended with a trend and a seasonal part, each with its own smoothing weight. It updates level, trend and season with every new value. The season is either an amount added to the level or, when the swing grows with the level, a factor it is multiplied by.',
+			de: 'Exponentielle Glättung, erweitert um einen Trend und einen saisonalen Anteil, jeweils mit eigenem Glättungsgewicht. Bei jedem neuen Wert werden Niveau, Trend und Saison aktualisiert. Die Saison ist entweder ein Betrag, der zum Niveau addiert wird, oder, wenn der Ausschlag mit dem Niveau wächst, ein Faktor, mit dem es multipliziert wird.'
 		},
 		modules: ['time-series/exponential-smoothing'],
-		see: ['exponential-smoothing', 'trend', 'seasonality']
+		see: ['exponential-smoothing', 'trend', 'seasonality', 'decomposition']
 	},
 	{
 		id: 'stationarity',

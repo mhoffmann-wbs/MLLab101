@@ -569,7 +569,40 @@ for name, kw, params, known in [
                       "gamma": float(opt.params.get("smoothing_seasonal", np.nan)) if "seasonal" in kw else None,
                       "sse": float(opt.sse)},
     })
+# Holt-Winters with a multiplicative season on the growing series (known start states)
+gtrain = growing[:84]
+g_level = float(gtrain[:12].mean())
+model = ExponentialSmoothing(gtrain, trend="add", seasonal="mul", seasonal_periods=12, initialization_method="known",
+                             initial_level=g_level, initial_trend=0.6,
+                             initial_seasonal=(gtrain[:12] / g_level).round(4).tolist())
+params = {"smoothing_level": 0.2, "smoothing_trend": 0.05, "smoothing_seasonal": 0.15}
+fixed, opt = model.fit(**params, optimized=False), model.fit()
+ets_cases.append({
+    "name": "holtWintersMul", "seasonal": "mul", "y": gtrain.tolist(),
+    "known": {"initial_level": g_level, "initial_trend": 0.6,
+              "initial_seasonal": (gtrain[:12] / g_level).round(4).tolist()},
+    "params": params, "fitted": fixed.fittedvalues.tolist(), "forecast": fixed.forecast(12).tolist(),
+    "sse": float(fixed.sse),
+    "optimized": {"alpha": float(opt.params["smoothing_level"]), "beta": float(opt.params["smoothing_trend"]),
+                  "gamma": float(opt.params["smoothing_seasonal"]), "sse": float(opt.sse)},
+})
 fixtures["ets"] = ets_cases
+
+# statsmodels' heuristic start states (FPP3 section 2.6), and the fits that start from them
+from statsmodels.tsa.exponential_smoothing.initialization import _initialization_heuristic
+ets_heuristic = []
+for y_h, trend, seasonal, period in [(train, "add", "add", 12), (gtrain, "add", "add", 12), (gtrain, "add", "mul", 12),
+                                     (weekly_like, "add", "add", 7), (train, "add", None, None), (train, None, None, None)]:
+    lvl, tr, seas = _initialization_heuristic(y_h, trend=trend, seasonal=seasonal, seasonal_periods=period)
+    case = {"y": y_h.tolist(), "trend": trend is not None, "seasonal": seasonal, "period": period or 0,
+            "level": float(lvl), "initTrend": None if tr is None else float(tr),
+            "initSeasonal": None if seas is None else seas.tolist()}
+    if seasonal and len(y_h) == 84:
+        res = ExponentialSmoothing(y_h, trend=trend, seasonal=seasonal, seasonal_periods=period,
+                                   initialization_method="heuristic").fit()
+        case["optimized"] = {"alpha": float(res.params["smoothing_level"]), "sse": float(res.sse)}
+    ets_heuristic.append(case)
+fixtures["etsHeuristic"] = ets_heuristic
 
 # ACF / PACF, AR by OLS on the differenced series, ARMA(1,1) by maximum likelihood
 n_ar = 160

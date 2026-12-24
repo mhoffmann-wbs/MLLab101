@@ -329,6 +329,14 @@ move here.
       only 53–58 % against those averages, so seed 108 was picked to show the wandering-level case. The simulation now
       builds a `world` per example; weekly date ticks, every second Monday on narrow charts. New fixture
       `baselinesWeekly` (h = 14 > m = 7)
+- [x] _Exponential smoothing:_ "Growing season" (`bikeRentalsGrowing`, as in decomposition) with Holt-Winters + and
+      Holt-Winters ×. `ets.ts` gains a multiplicative season (`EtsInit.seasonType`, fixture `holtWintersMul`) and
+      `etsHeuristicInitSm`, statsmodels' heuristic start states (centred 2×12 MA over five years; fixtures
+      `etsHeuristic`); `fitEts` now starts Nelder–Mead from the 3^d grid of 0.1/0.5/0.9 (one start per value missed
+      the additive optimum on this series; steady-example fits unchanged). Additive: α = 1, β = γ = 0, SSE 1405, the
+      season frozen at July +14.4 thousand, 2024 July forecast 71 vs 96, test MAE 15.0. Multiplicative: α 0.14,
+      β 0.08, γ 0.11, SSE 687, July ×1.47 (truth 1.42), test MAE 4.2. Readout of July's final seasonal state;
+      Python uses `seasonal="mul"`. The damped trend stays in the backlog
 
 ## Additional examples (backlog)
 
@@ -350,7 +358,7 @@ move here.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 
-- _Exponential smoothing:_ damped trend, and a multiplicative Holt-Winters season.
+- _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12), and a pure MA(1) series where the ACF, not the PACF, cuts off.
 - _Prophet by hand:_ automatic changepoints with an L1 penalty (Prophet's own approach), and prediction intervals from trend uncertainty.
 - _Lag features & ML:_ direct multi-step forecasting (one model per horizon) against the recursive forecast; gradient boosting instead of a single tree.

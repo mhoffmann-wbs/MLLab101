@@ -17,7 +17,7 @@ import {
 	isInvertible,
 	type ArimaModel
 } from './arima.ts';
-import { etsForecast, etsRun, fitEts } from './ets.ts';
+import { etsForecast, etsHeuristicInitSm, etsRun, fitEts } from './ets.ts';
 import { buildFeatures, featureRow, recursiveForecast } from './lagFeatures.ts';
 import { fitLinear, predictRow } from './linear.ts';
 import { nelderMead } from './optimize.ts';
@@ -73,7 +73,8 @@ describe('exponential smoothing', () => {
 		const init = {
 			level: c.known.initial_level,
 			trend: 'initial_trend' in c.known ? (c.known.initial_trend as number) : undefined,
-			seasonal: 'initial_seasonal' in c.known ? (c.known.initial_seasonal as number[]) : undefined
+			seasonal: 'initial_seasonal' in c.known ? (c.known.initial_seasonal as number[]) : undefined,
+			seasonType: 'seasonal' in c && c.seasonal === 'mul' ? ('mul' as const) : undefined
 		};
 		const params = {
 			alpha: c.params.smoothing_level,
@@ -91,7 +92,9 @@ describe('exponential smoothing', () => {
 				// At h = m statsmodels reuses the seasonal state from before the last update (it copies
 				// s[n−1] over s[n+m−1]); we use the textbook s_{n+h−m}, the latest state.
 				closeAll(f.slice(0, 11), c.forecast.slice(0, 11), 1e-10);
-				expectClose(f[11], run.last.level + 12 * run.last.trend + run.last.seasonal[11], 1e-12);
+				const base = run.last.level + 12 * run.last.trend;
+				const s12 = run.last.seasonal[11];
+				expectClose(f[11], init.seasonType === 'mul' ? base * s12 : base + s12, 1e-12);
 				expectClose(run.last.seasonal[11], run.season.at(-1)!, 1e-12);
 			}
 			expectClose(run.sse, c.sse, 1e-10);
@@ -102,6 +105,30 @@ describe('exponential smoothing', () => {
 			expect(fit.sse).toBeLessThanOrEqual(c.optimized.sse * (1 + 1e-6));
 			expect(Math.abs(fit.alpha - c.optimized.alpha)).toBeLessThan(0.02);
 		});
+	}
+});
+
+describe("exponential smoothing: statsmodels' heuristic start states", () => {
+	for (const [i, c] of fx.etsHeuristic.entries()) {
+		const seasonType = c.seasonal === 'mul' ? ('mul' as const) : ('add' as const);
+		const label = `case ${i}: n = ${c.y.length}, trend ${c.trend}, season ${c.seasonal ?? 'none'}`;
+		const init = etsHeuristicInitSm(c.y, { trend: c.trend, period: c.period, seasonType });
+
+		it(`${label}: level, trend and season match`, () => {
+			expectClose(init.level, c.level, 1e-10);
+			if (c.initTrend === null) expect(init.trend).toBeUndefined();
+			else expectClose(init.trend!, c.initTrend, 1e-10);
+			if (c.initSeasonal === null) expect(init.seasonal).toBeUndefined();
+			else closeAll(init.seasonal!, c.initSeasonal, 1e-10);
+			expect(init.seasonType).toBe(c.seasonal === 'mul' ? 'mul' : undefined);
+		});
+
+		if ('optimized' in c && c.optimized)
+			it(`${label}: the fit from these states reaches statsmodels' SSE`, () => {
+				const fit = fitEts(c.y, init, { trend: true, seasonal: true });
+				expect(fit.sse).toBeLessThanOrEqual(c.optimized!.sse * (1 + 1e-6));
+				expect(Math.abs(fit.alpha - c.optimized!.alpha)).toBeLessThan(0.02);
+			});
 	}
 });
 
