@@ -30,6 +30,13 @@ Now switch to **Algorithm**. It sweeps the degree from 0 to 7, fits all twenty t
 point to the chart: bias² falls, variance rises, and their sum, the expected error, is U-shaped. The last step jumps to
 the degree with the lowest expected error.
 
+In the fuel example the truth is itself a parabola, so from degree 2 on the bias is gone. Real curves are rarely that
+kind. The second example, **Fast charging (corner)**, uses a phone on a fast charger: the charge climbs in a straight
+line to 80 % in 40 minutes, then the charger slows down and the last 20 % creep up ever more slowly. That corner at
+40 minutes is something no polynomial has, so every degree misses it a little, even on average. Bias² drops quickly up to
+degree 3 and then stays well above zero. The best degree is the one where the remaining bias and the growing variance
+balance, and its error is a mix of all three parts instead of almost pure noise.
+
 <TryThis>
 
 - Compare degrees 0, 2 and 7 with all 20 curves drawn. Which of them has the most bias, which the most variance, and which has the lowest total?
@@ -37,6 +44,9 @@ the degree with the lowest expected error.
 - Read the noise bar at every degree. Can any degree get the expected error below it?
 - Pick degree 2 in the _Learning curve_ view. Where do the two curves meet, and why at that height?
 - Pick degree 7 in the _Learning curve_ view. How much data does it take until the training and the true error come close? What does it say about flexible models and small data?
+- Switch to **Fast charging** and show all 20 curves at degree 3. Where does the green average miss the dashed truth? Does it get better at degree 5?
+- In **Fast charging**, find the best degree. How large is its bias² compared with the noise? Compare with the best degree of the fuel example.
+- In **Fast charging**, open the _Learning curve_ at degree 2. Does the error on new data come down to the noise line as n grows? What would help more: more data or another model?
 
 </TryThis>
 
@@ -47,10 +57,13 @@ on the training set. Averaging over training sets (written E), the expected squa
 
 <Formula tex={String.raw`E\bigl[(y - \hat f(x))^2\bigr] = \underbrace{\bigl(E[\hat f(x)] - f(x)\bigr)^2}_{\text{bias}^2} + \underbrace{E\bigl[(\hat f(x) - E[\hat f(x)])^2\bigr]}_{\text{variance}} + \underbrace{\sigma^2}_{\text{noise}}`} />
 
-The numbers on the scoreboard average this over 41 speeds and over the 20 training sets. In real life you do not know f,
+The numbers on the scoreboard average this over 41 points along the x-axis (speeds or minutes) and over the 20 training sets. In real life you do not know f,
 so you cannot compute bias and variance this way. The idea still guides the practice: a model that is too simple
 underfits (bias), one that is too flexible overfits (variance), and the best model sits in between. Cross-validation
-estimates the total from data you actually have.
+estimates the total from data you actually have. And when the true curve is not in the model family, as with the corner
+of the charging curve, the bias has a floor of its own: more data shrinks the variance, but only a different model can
+remove that floor.
 
 **Takeaway:** the error on new data is bias² plus variance plus noise. Flexibility trades the first for the second, and the noise is a floor nobody
-can get below. More data shrinks the variance, which is why flexible models need a lot of it.
+can get below. More data shrinks the variance, which is why flexible models need a lot of it. When the truth lies outside the model family, the bias never reaches zero,
+and the best model accepts a little of it.

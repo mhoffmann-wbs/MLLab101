@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CRESCENT_BOUNDS, crescentsTest, crescentsTrain } from './crescents.ts';
 import { inspections } from './inspections.ts';
-import { fuelConsumption, fuelSample, SPEED_DOMAIN } from './synthetic.ts';
+import {
+	CHARGE_TIME_DOMAIN,
+	fastChargeSample,
+	fastChargeTruth,
+	fuelConsumption,
+	fuelSample,
+	SPEED_DOMAIN
+} from './synthetic.ts';
 import { averagePrecision, bestThreshold, f1, misclassificationCost } from '#lib/ml/evaluation.ts';
 
 describe('evaluation datasets', () => {
@@ -51,6 +58,22 @@ describe('evaluation datasets', () => {
 		for (const p of fuelSample(99, 15)) {
 			expect(p.speed).toBeGreaterThanOrEqual(SPEED_DOMAIN[0]);
 			expect(p.speed).toBeLessThanOrEqual(SPEED_DOMAIN[1]);
+		}
+	});
+
+	it('fast-charge samples follow a curve with a corner at 40 minutes', () => {
+		expect(fastChargeTruth(0)).toBe(5);
+		expect(fastChargeTruth(40)).toBeCloseTo(80, 12);
+		expect(fastChargeTruth(40 + 1e-9)).toBeCloseTo(80, 6);
+		expect(fastChargeTruth(120)).toBeLessThan(100);
+		const a = fastChargeSample(3);
+		expect(a).toEqual(fastChargeSample(3));
+		expect(a).toHaveLength(15);
+		for (const p of a) {
+			expect(Number.isInteger(p.minutes)).toBe(true);
+			expect(p.minutes).toBeGreaterThanOrEqual(CHARGE_TIME_DOMAIN[0]);
+			expect(p.minutes).toBeLessThanOrEqual(CHARGE_TIME_DOMAIN[1]);
+			expect(p.charge).toBe(Number(p.charge.toFixed(1)));
 		}
 	});
 });

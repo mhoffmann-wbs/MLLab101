@@ -266,6 +266,12 @@ move here.
       already picks degree 12 (true error 2.67); over 200 splits a single split picks degree 2 only 47 % of the time.
       Algorithm mode sweeps the degree with K = 5/10/30 (fold errors as dots, all pick 2). Glossary term
       "Validation curve"
+- [x] _Bias–variance:_ "Fast charging (corner)" (`fastChargeSample`: straight to 80 % in 40 min, then
+      100 − 20·e^(−(t−40)/20), noise sd 2, 15 readings per set). The smooth saturating curve was dropped: its bias² is
+      0.6 at degree 3 and practically gone at 4, while the corner keeps it at 8–14 from degree 3 on (20 sets). Best
+      degree 3: 8.2 bias² + 8.3 variance + 4 noise = 20.5. At degree 2 the learning curve levels off near 17, far above
+      the noise line. The simulation now takes a `World` (truth, noise, domains, sampler) per example; the Python
+      template likewise
 
 ## Additional examples (backlog)
 
@@ -283,7 +289,6 @@ move here.
 - _Decision tree:_ a regression tree on 1-D data.
 
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
-- _Bias–variance:_ a truth that is not a polynomial (e.g. a saturating curve), so bias never reaches zero.
 - _Hyperparameter search:_ random search with the same budget, and nested CV for an honest score of the search itself.
 
 - _K-Means:_ elongated or unequal-size clusters where k-means' round, equal-variance assumption fails (bridge to Gaussian mixtures); unscaled features.

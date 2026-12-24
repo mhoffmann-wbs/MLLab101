@@ -202,6 +202,27 @@ export function phoneCharging(seed = 21, n = 30): ChargePoint[] {
 	return pts.map((p, i) => ({ ...p, set: isTest.has(i) ? 'test' : 'train' }));
 }
 
+/**
+ * The true charge curve (%) of a fast charger: constant current up to 80 % after 40 minutes
+ * (a straight line from 5 %), then constant voltage, which closes the last 20 % ever more slowly.
+ * The corner at 40 minutes is something no polynomial can follow exactly.
+ */
+export const fastChargeTruth = (minutes: number) =>
+	minutes <= 40 ? 5 + 1.875 * minutes : 100 - 20 * Math.exp(-(minutes - 40) / 20);
+export const FAST_CHARGE_NOISE_SD = 2;
+
+/** A fresh sample of n charge readings from `fastChargeTruth` (one seed per resample). */
+export function fastChargeSample(seed: number, n = 15): { minutes: number; charge: number }[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => {
+		const minutes = Math.round(CHARGE_TIME_DOMAIN[1] * rng.next());
+		return {
+			minutes,
+			charge: round(fastChargeTruth(minutes) + rng.normal(0, FAST_CHARGE_NOISE_SD), 1)
+		};
+	});
+}
+
 export const HOUR_DOMAIN: [number, number] = [0, 24];
 export const TEMP_DOMAIN: [number, number] = [0, 24];
 /** The true temperature (°C) behind `dayTemperatures`: coldest at 3 am, warmest at 3 pm. */

@@ -31,6 +31,14 @@ Wechsle nun zu **Algorithmus**. Er durchläuft die Grade von 0 bis 7, passt bei 
 und fügt dem Diagramm einen Punkt hinzu: Der Bias² fällt, die Varianz steigt, und ihre Summe, der erwartete Fehler, ist
 U-förmig. Der letzte Schritt springt zum Grad mit dem kleinsten erwarteten Fehler.
 
+Im Verbrauchsbeispiel ist die Wahrheit selbst eine Parabel, deshalb ist der Bias ab Grad 2 verschwunden. Echte Kurven
+sind selten so freundlich. Das zweite Beispiel, **Schnellladen (Knick)**, zeigt ein Handy am Schnellladegerät: Der
+Ladestand steigt in 40 Minuten geradlinig bis 80 %, dann bremst das Ladegerät, und die letzten 20 % kriechen immer
+langsamer hinterher. Diesen Knick bei 40 Minuten hat kein Polynom, also verfehlt ihn jeder Grad ein wenig, selbst im
+Durchschnitt. Der Bias² fällt bis Grad 3 schnell und bleibt dann deutlich über null. Der beste Grad ist der, bei dem sich
+der verbleibende Bias und die wachsende Varianz die Waage halten, und sein Fehler ist eine Mischung aus allen drei Teilen
+statt fast reines Rauschen.
+
 <TryThis>
 
 - Vergleiche die Grade 0, 2 und 7 mit allen 20 Kurven. Welcher hat den meisten Bias, welcher die meiste Varianz und welcher die kleinste Summe?
@@ -38,6 +46,9 @@ U-förmig. Der letzte Schritt springt zum Grad mit dem kleinsten erwarteten Fehl
 - Lies bei jedem Grad den Rauschanteil ab. Kann irgendein Grad den erwarteten Fehler unter ihn drücken?
 - Wähle in der Ansicht _Lernkurve_ den Grad 2. Wo treffen sich die beiden Kurven, und warum auf dieser Höhe?
 - Wähle in der Ansicht _Lernkurve_ den Grad 7. Wie viele Daten braucht es, bis Trainingsfehler und wahrer Fehler nah beieinander liegen? Was sagt das über flexible Modelle bei wenig Daten?
+- Wechsle zu **Schnellladen** und zeig bei Grad 3 alle 20 Kurven. Wo verfehlt der grüne Durchschnitt die gestrichelte Wahrheit? Wird es bei Grad 5 besser?
+- Such in **Schnellladen** den besten Grad. Wie groß ist sein Bias² im Vergleich zum Rauschen? Vergleiche mit dem besten Grad im Verbrauchsbeispiel.
+- Öffne in **Schnellladen** bei Grad 2 die _Lernkurve_. Sinkt der Fehler auf neuen Daten mit wachsendem n bis zur Rauschlinie? Was hilft mehr: mehr Daten oder ein anderes Modell?
 
 </TryThis>
 
@@ -49,10 +60,13 @@ neuen Punkt:
 
 <Formula tex={String.raw`E\bigl[(y - \hat f(x))^2\bigr] = \underbrace{\bigl(E[\hat f(x)] - f(x)\bigr)^2}_{\text{Bias}^2} + \underbrace{E\bigl[(\hat f(x) - E[\hat f(x)])^2\bigr]}_{\text{Varianz}} + \underbrace{\sigma^2}_{\text{Rauschen}}`} />
 
-Die Zahlen auf der Anzeigetafel mitteln das über 41 Tempowerte und über die 20 Trainingssets. Im echten Leben kennst du f
+Die Zahlen auf der Anzeigetafel mitteln das über 41 Stellen der x-Achse (Tempo oder Minuten) und über die 20 Trainingssets. Im echten Leben kennst du f
 nicht und kannst Bias und Varianz so nicht berechnen. Die Idee leitet trotzdem die Praxis: Ein zu einfaches Modell
 passt zu wenig an (Bias), ein zu flexibles passt zu stark an (Varianz), und das beste liegt dazwischen. Die
-Kreuzvalidierung schätzt die Summe aus Daten, die du wirklich hast.
+Kreuzvalidierung schätzt die Summe aus Daten, die du wirklich hast. Und wenn die wahre Kurve nicht in der Modellfamilie liegt, wie beim
+Knick der Ladekurve, hat der Bias einen eigenen Boden: Mehr Daten verkleinern die Varianz, aber nur ein anderes Modell
+beseitigt diesen Boden.
 
 **Fazit:** Der Fehler auf neuen Daten ist Bias² plus Varianz plus Rauschen. Flexibilität tauscht das Erste gegen das Zweite, und das Rauschen ist ein Boden, unter den niemand kommt. Mehr Daten
-verkleinern die Varianz, deshalb brauchen flexible Modelle viele davon.
+verkleinern die Varianz, deshalb brauchen flexible Modelle viele davon. Liegt die Wahrheit außerhalb der Modellfamilie, erreicht der Bias nie
+null, und das beste Modell nimmt ein wenig davon in Kauf.

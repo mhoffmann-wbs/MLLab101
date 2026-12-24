@@ -2,11 +2,17 @@
 	import { scaleLinear, scaleSymlog } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import {
+		CHARGE_DOMAIN,
+		CHARGE_TIME_DOMAIN,
 		CONSUMPTION_DOMAIN,
+		FAST_CHARGE_NOISE_SD,
 		FUEL_NOISE_SD,
 		SPEED_DOMAIN,
+		fastChargeSample,
+		fastChargeTruth,
 		fuelSample,
 		fuelTruth,
+		minutesToU,
 		speedToU
 	} from '#lib/data/synthetic.ts';
 	import { fitPoly, msePoly, predictPoly } from '#lib/ml/poly.ts';
@@ -32,18 +38,57 @@
 	const MAX_DEGREE = 7;
 	const SEEDS = Array.from({ length: R }, (_, i) => i + 1);
 	const DEGREES = Array.from({ length: MAX_DEGREE + 1 }, (_, i) => i);
-	const GRID = Array.from(
-		{ length: 41 },
-		(_, i) => SPEED_DOMAIN[0] + (i * (SPEED_DOMAIN[1] - SPEED_DOMAIN[0])) / 40
-	);
-	const TRUTH = GRID.map(fuelTruth);
-	const NOISE_VAR = FUEL_NOISE_SD ** 2;
+	type Example = 'fuel' | 'charge';
+	/** Everything that differs between the two examples: the world the training sets come from. */
+	interface World {
+		truth: (x: number) => number;
+		noiseSd: number;
+		xDomain: [number, number];
+		yDomain: [number, number];
+		toU: (x: number) => number;
+		sample: (seed: number, n: number) => { x: number; y: number }[];
+		/** Top of the learning-curve axis. */
+		learnMax: number;
+	}
+	const WORLDS: Record<Example, World> = {
+		fuel: {
+			truth: fuelTruth,
+			noiseSd: FUEL_NOISE_SD,
+			xDomain: SPEED_DOMAIN,
+			yDomain: CONSUMPTION_DOMAIN,
+			toU: speedToU,
+			sample: (seed, n) => fuelSample(seed, n).map((p) => ({ x: p.speed, y: p.consumption })),
+			learnMax: 3
+		},
+		charge: {
+			truth: fastChargeTruth,
+			noiseSd: FAST_CHARGE_NOISE_SD,
+			xDomain: CHARGE_TIME_DOMAIN,
+			yDomain: CHARGE_DOMAIN,
+			toU: minutesToU,
+			sample: (seed, n) => fastChargeSample(seed, n).map((p) => ({ x: p.minutes, y: p.charge })),
+			learnMax: 60
+		}
+	};
 	const SIZES = Array.from({ length: 26 }, (_, i) => i + 5);
 	const DEFAULT_DEGREE = 1;
 	const clipId = 'bv-clip';
 
 	const text = {
 		en: {
+			exFuel: 'Fuel (parabola)',
+			exCharge: 'Fast charging (corner)',
+			scenarioFuel: 'Training sets of 15 cars; the true curve is a parabola.',
+			scenarioCharge:
+				'Training sets of 15 charge readings; the true curve runs straight to 80 % and then bends away at a corner.',
+			xAxisCharge: 'Minutes on the charger',
+			yAxisCharge: 'Battery charge (%)',
+			chartCharge:
+				'Chart of minutes on the charger against battery charge: the true curve, the fitted curves of the training sets drawn so far, their average and the points of the latest training set.',
+			degNoteCharge:
+				'Vertical axis compressed (symlog). Bias² falls fast up to degree 3 and then stays clearly above zero: no polynomial has a corner. Part of what remains at high degrees is the unsteady average of 20 wild curves.',
+			learnNoteCharge:
+				'Average over the same 20 training-set seeds for every n; sizes below degree + 2 and degenerate fits are skipped. The vertical axis is cut at 60.',
 			degree: 'Degree of the polynomial',
 			bestLabel: 'Best degree ({d})',
 			view: 'View',
@@ -65,7 +110,7 @@
 			variance: 'variance',
 			noise: 'noise',
 			total: 'expected error',
-			decomp: 'Expected error on new cars, split up',
+			decomp: 'Expected error on new data, split up',
 			decompBar: 'Stacked bar: bias², variance and noise add up to the expected error.',
 			degChart:
 				'Line chart over the polynomial degree of bias², variance and expected error, on a compressed vertical axis.',
@@ -90,6 +135,19 @@
 			clipNote: 'Curves are clipped to the plot; high degrees leave it at the edges.'
 		},
 		de: {
+			exFuel: 'Verbrauch (Parabel)',
+			exCharge: 'Schnellladen (Knick)',
+			scenarioFuel: 'Trainingssets aus 15 Autos; die wahre Kurve ist eine Parabel.',
+			scenarioCharge:
+				'Trainingssets aus 15 Ladeständen; die wahre Kurve steigt gerade bis 80 % und knickt dann ab.',
+			xAxisCharge: 'Minuten am Ladegerät',
+			yAxisCharge: 'Akkustand (%)',
+			chartCharge:
+				'Diagramm von Minuten am Ladegerät gegen Akkustand: die wahre Kurve, die angepassten Kurven der bisher gezogenen Trainingssets, ihr Durchschnitt und die Punkte des letzten Trainingssets.',
+			degNoteCharge:
+				'Senkrechte Achse gestaucht (Symlog). Der Bias² fällt bis Grad 3 schnell und bleibt dann deutlich über null: Kein Polynom hat einen Knick. Ein Teil des Rests bei hohen Graden ist der unruhige Durchschnitt von 20 wilden Kurven.',
+			learnNoteCharge:
+				'Mittel über dieselben 20 Seeds für jedes n; Größen unter Grad + 2 und entartete Anpassungen fehlen. Die senkrechte Achse ist bei 60 abgeschnitten.',
 			degree: 'Grad des Polynoms',
 			bestLabel: 'Bester Grad ({d})',
 			view: 'Ansicht',
@@ -111,7 +169,7 @@
 			variance: 'Varianz',
 			noise: 'Rauschen',
 			total: 'erwarteter Fehler',
-			decomp: 'Erwarteter Fehler bei neuen Autos, aufgeteilt',
+			decomp: 'Erwarteter Fehler bei neuen Daten, aufgeteilt',
 			decompBar: 'Gestapelter Balken: Bias², Varianz und Rauschen ergeben den erwarteten Fehler.',
 			degChart:
 				'Liniendiagramm über den Polynomgrad von Bias², Varianz und erwartetem Fehler auf einer gestauchten senkrechten Achse.',
@@ -143,19 +201,52 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	// --- The twenty training sets and every fit, computed once -------------------------------
-	const sets = SEEDS.map((seed) => fuelSample(seed, N_TRAIN));
-	const setU = sets.map((s) => s.map((p) => speedToU(p.speed)));
-	const setY = sets.map((s) => s.map((p) => p.consumption));
-	const gridU = GRID.map(speedToU);
-	const preds = DEGREES.map((d) =>
-		sets.map((_, s) => {
-			const m = fitPoly(setU[s], setY[s], d);
-			return gridU.map((u) => predictPoly(m, u));
-		})
-	);
-	const stats = preds.map((p) => biasVariance(p, TRUTH, NOISE_VAR));
-	const best = stats.reduce((b, s, d) => (s.total < stats[b].total ? d : b), 0);
+	// --- The twenty training sets and every fit, computed once per example -------------------
+	function prepare(w: World) {
+		const [x0, x1] = w.xDomain;
+		const grid = Array.from({ length: 41 }, (_, i) => x0 + (i * (x1 - x0)) / 40);
+		const truth = grid.map(w.truth);
+		const noiseVar = w.noiseSd ** 2;
+		const sets = SEEDS.map((seed) => w.sample(seed, N_TRAIN));
+		const gridU = grid.map(w.toU);
+		const preds = DEGREES.map((d) =>
+			sets.map((set) => {
+				const m = fitPoly(
+					set.map((p) => w.toU(p.x)),
+					set.map((p) => p.y),
+					d
+				);
+				return gridU.map((u) => predictPoly(m, u));
+			})
+		);
+		const stats = preds.map((p) => biasVariance(p, truth, noiseVar));
+		const best = stats.reduce((b, s, d) => (s.total < stats[b].total ? d : b), 0);
+		return { w, grid, truth, noiseVar, sets, preds, stats, best };
+	}
+	const prepared: Partial<Record<Example, ReturnType<typeof prepare>>> = {};
+	const prep = (e: Example) => (prepared[e] ??= prepare(WORLDS[e]));
+
+	let example = $state<Example>('fuel');
+	const P = $derived(prep(example));
+	const W = $derived(P.w);
+	const GRID = $derived(P.grid);
+	const TRUTH = $derived(P.truth);
+	const NOISE_VAR = $derived(P.noiseVar);
+	const sets = $derived(P.sets);
+	const preds = $derived(P.preds);
+	const stats = $derived(P.stats);
+	const best = $derived(P.best);
+	const exampleOptions = $derived([
+		{ value: 'fuel' as const, label: L.exFuel },
+		{ value: 'charge' as const, label: L.exCharge }
+	]);
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+		mode = 'manual';
+		view = 'resampling';
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let view = $state<'resampling' | 'learning'>('resampling');
@@ -196,14 +287,15 @@
 	// --- Learning curve for the chosen degree ------------------------------------------------
 	const learning = $derived.by(() => {
 		const d = degree;
+		const w = W;
 		const rows: { n: number; train: number; truth: number }[] = [];
 		for (const n of SIZES.filter((n) => n >= d + 2)) {
 			const train: number[] = [];
 			const truth: number[] = [];
 			for (const seed of SEEDS) {
-				const s = fuelSample(seed, n);
-				const u = s.map((p) => speedToU(p.speed));
-				const y = s.map((p) => p.consumption);
+				const s = w.sample(seed, n);
+				const u = s.map((p) => w.toU(p.x));
+				const y = s.map((p) => p.y);
 				let m;
 				try {
 					m = fitPoly(u, y, d);
@@ -212,13 +304,7 @@
 				}
 				train.push(msePoly(m, u, y));
 				truth.push(
-					expectedTestMse(
-						(x) => predictPoly(m, speedToU(x)),
-						fuelTruth,
-						FUEL_NOISE_SD,
-						SPEED_DOMAIN,
-						300
-					)
+					expectedTestMse((x) => predictPoly(m, w.toU(x)), w.truth, w.noiseSd, w.xDomain, 300)
 				);
 			}
 			if (train.length >= R / 2) rows.push({ n, train: meanOf(train), truth: meanOf(truth) });
@@ -279,6 +365,17 @@
 </script>
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'charge' ? L.scenarioCharge : L.scenarioFuel}</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -327,12 +424,22 @@
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
 			{#if effView === 'resampling'}
-				<Chart label={L.chart} height={chartHeight}>
+				<Chart label={example === 'charge' ? L.chartCharge : L.chart} height={chartHeight}>
 					{#snippet children({ innerWidth, innerHeight })}
-						{@const x = scaleLinear().domain(SPEED_DOMAIN).range([0, innerWidth])}
-						{@const y = scaleLinear().domain(CONSUMPTION_DOMAIN).range([innerHeight, 0])}
-						<AxisY scale={y} {innerWidth} label={L.yAxis} grid />
-						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} />
+						{@const x = scaleLinear().domain(W.xDomain).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(W.yDomain).range([innerHeight, 0])}
+						<AxisY
+							scale={y}
+							{innerWidth}
+							label={example === 'charge' ? L.yAxisCharge : L.yAxis}
+							grid
+						/>
+						<AxisX
+							scale={x}
+							{innerHeight}
+							label={example === 'charge' ? L.xAxisCharge : L.xAxis}
+							ticks={6}
+						/>
 						<clipPath id={clipId}><rect width={innerWidth} height={innerHeight} /></clipPath>
 						<g clip-path="url(#{clipId})">
 							<g opacity="0.3">
@@ -372,7 +479,7 @@
 							/>
 						</g>
 						{#each latest as d, i (i)}
-							<circle class="pt" cx={x(d.speed)} cy={y(d.consumption)} r="4.5" />
+							<circle class="pt" cx={x(d.x)} cy={y(d.y)} r="4.5" />
 						{/each}
 					{/snippet}
 				</Chart>
@@ -386,8 +493,14 @@
 						{@const x = scaleLinear()
 							.domain([SIZES[0], SIZES[SIZES.length - 1]])
 							.range([0, innerWidth])}
-						{@const y = scaleLinear().domain([0, 3]).range([innerHeight, 0])}
-						<AxisY scale={y} {innerWidth} label={L.learnY} grid format={(v) => fmt(lang, v, 1)} />
+						{@const y = scaleLinear().domain([0, W.learnMax]).range([innerHeight, 0])}
+						<AxisY
+							scale={y}
+							{innerWidth}
+							label={L.learnY}
+							grid
+							format={(v) => fmt(lang, v, W.learnMax < 10 ? 1 : 0)}
+						/>
 						<AxisX scale={x} {innerHeight} label={L.learnX} ticks={6} />
 						<clipPath id={clipId}><rect width={innerWidth} height={innerHeight} /></clipPath>
 						<g clip-path="url(#{clipId})">
@@ -409,7 +522,7 @@
 						</g>
 					{/snippet}
 				</Chart>
-				<p class="hint">{L.learnNote}</p>
+				<p class="hint">{example === 'charge' ? L.learnNoteCharge : L.learnNote}</p>
 				<Legend items={learnLegend} />
 			{/if}
 		</div>
@@ -489,7 +602,7 @@
 					{/snippet}
 				</Chart>
 				<Legend items={decompLegend} />
-				<p class="note">{L.degNote}</p>
+				<p class="note">{example === 'charge' ? L.degNoteCharge : L.degNote}</p>
 				<p class="note">{fill(L.bestNote, { d: best, v: fmtV(stats[best].total) })}</p>
 			{:else}
 				<Scoreboard
@@ -515,13 +628,11 @@
 
 <PythonPanel
 	code={python({
-		sets: sets.map((s) => ({
-			speed: s.map((p) => p.speed),
-			consumption: s.map((p) => p.consumption)
-		})),
+		example,
+		sets: sets.map((s) => ({ x: s.map((p) => p.x), y: s.map((p) => p.y) })),
 		shown: activeShown,
 		degree: activeDeg,
-		noiseSd: FUEL_NOISE_SD
+		noiseSd: W.noiseSd
 	})}
 />
 
@@ -530,6 +641,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;
