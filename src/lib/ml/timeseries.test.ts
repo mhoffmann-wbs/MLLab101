@@ -3,8 +3,11 @@ import {
 	additiveDesign,
 	additiveMse,
 	additivePredict,
+	changepointCandidates,
+	changepointLasso,
 	fitAdditive,
 	fromAmplitude,
+	priorScaleToAlpha,
 	toAmplitude,
 	trendFromKnots
 } from './additive.ts';
@@ -230,6 +233,32 @@ describe('additive (Prophet-style) model', () => {
 			ad.intercept + ad.coef.reduce((s, c, j) => s + c * ad.row800[j], 0),
 			1e-9
 		);
+	});
+
+	it('automatic changepoints: Prophet candidates and a lasso on the slope changes match sklearn', () => {
+		const cl = fx.changepointLasso;
+		expect(changepointCandidates(ad.y.length)).toEqual(cl.candidates);
+		const auto = { ...spec, changepoints: cl.candidates };
+		const fit = changepointLasso(auto, ad.y);
+		let start: number[] | undefined;
+		for (const f of cl.fits) {
+			const p = fit(f.alpha, start);
+			start = p.deltas;
+			// Neighbouring hinges are nearly collinear, so the objective is flat along them; started
+			// from sklearn's δ our descent returns to the same point, the gap is sklearn's 1e4 trick.
+			closeAll(p.deltas, f.deltas, 1e-3, 1e-3);
+			expectClose(p.slope, f.slope, 1e-3);
+			expectClose(p.intercept, f.intercept, 1e-3);
+		}
+		// α = 0 is ordinary least squares with all 25 changepoints
+		const ols = fitAdditive(auto, ad.y);
+		closeAll(fit(0).deltas, ols.deltas, 1e-6, 1e-6);
+	});
+
+	it('the prior scale τ maps to α = σ²·T / (n·yMax·τ)', () => {
+		const a = priorScaleToAlpha(0.05, { sigma2: 16, n: 1007, yMax: 140 });
+		expectClose(a, (16 * (1006 / 365.25)) / (1007 * 140 * 0.05), 1e-12);
+		expectClose(priorScaleToAlpha(0.1, { sigma2: 16, n: 1007, yMax: 140 }), a / 2, 1e-12);
 	});
 
 	it('a piecewise line through knots becomes intercept, slope and changepoint deltas', () => {

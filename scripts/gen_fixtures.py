@@ -670,6 +670,27 @@ fixtures["additive"] = {
     "mse": float(np.mean((lr.predict(Xp) - yr) ** 2)),
 }
 
+# Automatic changepoints: lasso on the slope changes only. sklearn cannot leave columns out of the
+# penalty, so the unpenalised columns are scaled by 1e4: their coefficients shrink by the same
+# factor and their share of the penalty becomes negligible.
+n_hist = int(np.floor(days * 0.8))
+cand = [int(round((j + 1) * (n_hist - 1) / 25)) for j in range(25)]
+hinges = [np.maximum(0, d - c) / 365.25 for c in cand]
+free = [d / 365.25]
+for k in (1, 2, 3):
+    free += [np.sin(2 * np.pi * k * d / 365.25), np.cos(2 * np.pi * k * d / 365.25)]
+for k in (1, 2):
+    free += [np.sin(2 * np.pi * k * d / 7), np.cos(2 * np.pi * k * d / 7)]
+free.append(hol)
+BIG = 1e4
+Xl = np.column_stack([free[0] * BIG] + hinges + [c * BIG for c in free[1:]])
+cp_lasso = []
+for alpha in (0.002, 0.01, 0.05):
+    las = Lasso(alpha=alpha, tol=1e-12, max_iter=1_000_000).fit(Xl, yr)
+    cp_lasso.append({"alpha": alpha, "intercept": float(las.intercept_), "slope": float(las.coef_[0] * BIG),
+                     "deltas": las.coef_[1:26].tolist()})
+fixtures["changepointLasso"] = {"candidates": cand, "fits": cp_lasso}
+
 # Lag, rolling and calendar features; recursive forecast with a linear model
 ser = pd.Series(yr[:200], index=dates[:200])
 feat = pd.DataFrame({

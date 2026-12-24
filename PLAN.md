@@ -344,6 +344,17 @@ move here.
       search picks ARIMA(3,1,1). Forecast is the mean from day 162 on, so test MAE barely moves (26.9 vs 27.3).
       Per-example `World` (series, truth at its d); residual check now also requires lags 1–2 inside the band (the
       mean-only model had one stem at −0.44 and passed). Fixture `arimaMa1`; glossary term "Over-differencing"
+- [x] _Prophet by hand:_ "Automatic changepoints" on the zoo series, last 90 days held out. Prophet's 25 candidates
+      over the first 80 % (`changepointCandidates`), slope changes shrunk by an L1 penalty only on them
+      (`changepointLasso`: free columns partialled out, Gram-form coordinate descent `gramLasso`; fixture
+      `changepointLasso` against sklearn's Lasso with the free columns scaled by 1e4). The slider is Prophet's prior
+      scale τ (0.001–0.5, grid 0.05·10^(k/20)), turned into α = σ²T/(n·yMax·τ) (`priorScaleToAlpha`). Score: RMSE of the
+      fitted against the true trend (`zooTrueTrend`), best τ ≈ 0.11 (0.42). τ = 0.5: 10 active, 1.09; default 0.05:
+      days 385 (+20.3/yr, true +21.9 at 400) and 771 + 803 (−25.1, true −29.2 at 800), 0.46, forecast MSE 19.4; τ = 0.001:
+      only day 385, 3.17, forecast MSE 61. Real Prophet 1.6 (checked in a scratch venv) gives the same totals but spreads
+      each bend over neighbouring candidates (L-BFGS, no exact zeros). Algorithm sweeps τ loose → tight with a
+      trend-error curve. Sub-component `AutoChangepoints.svelte`, helper `auto.ts` (+ test); Python reproduces the fit
+      with Frisch–Waugh + `Lasso`. Glossary term "Changepoint prior scale"
 
 ## Additional examples (backlog)
 
@@ -367,7 +378,7 @@ move here.
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
-- _Prophet by hand:_ automatic changepoints with an L1 penalty (Prophet's own approach), and prediction intervals from trend uncertainty.
+- _Prophet by hand:_ prediction intervals from trend uncertainty.
 - _Lag features & ML:_ direct multi-step forecasting (one model per horizon) against the recursive forecast; gradient boosting instead of a single tree.
 - _Time series cross-validation:_ a gap between training and test fold (for features that look several days back).
 

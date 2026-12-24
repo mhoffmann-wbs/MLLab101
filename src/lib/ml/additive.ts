@@ -1,4 +1,4 @@
-import type { Matrix } from './linalg.ts';
+import { dot, lstsq, type Matrix } from './linalg.ts';
 import { fitLinear } from './linear.ts';
 
 /**
@@ -154,3 +154,97 @@ export function trendFromKnots(knots: { day: number; value: number }[]) {
 		deltas: slopes.slice(1).map((s, i) => s - slopes[i])
 	};
 }
+
+/**
+ * Prophet's candidate changepoints: `count` days spread evenly over the first `range` share of
+ * the n training days (Prophet: n_changepoints = 25, changepoint_range = 0.8).
+ */
+export function changepointCandidates(n: number, count = 25, range = 0.8): number[] {
+	const hist = Math.floor(n * range);
+	return Array.from({ length: count }, (_, j) => Math.round(((j + 1) * (hist - 1)) / count));
+}
+
+/**
+ * Least squares with an L1 penalty on the slope changes only (sklearn's lasso scale):
+ *
+ *   SSE / (2n) + α Σ_j |δ_j|.
+ *
+ * Intercept, slope, seasons and holidays are not penalised. They are partialled out first
+ * (Frisch–Waugh): the δ columns and y are replaced by their residuals on the unpenalised
+ * columns, a plain lasso gives δ, and least squares on y − Σ δ_j·hinge_j gives the rest.
+ * Returns a fit function for any α; pass the previous δ as `start` to warm-start a path.
+ */
+export function changepointLasso(spec: AdditiveSpec, y: ArrayLike<number>) {
+	const X = additiveDesign(spec, y.length);
+	const yv = Array.from(y);
+	const nCp = spec.changepoints.length;
+	const pen = Array.from({ length: nCp }, (_, j) => 1 + j);
+	const free = X[0].map((_, j) => j).filter((j) => j < 1 || j > nCp);
+	const U = X.map((r) => [1, ...free.map((j) => r[j])]);
+	const project = (v: number[]) => {
+		const b = lstsq(U, v);
+		return v.map((x, i) => x - dot(U[i], b));
+	};
+	const resCols = pen.map((j) => project(X.map((r) => r[j])));
+	const ry = project(yv);
+	const n = yv.length;
+	// Coordinate descent on the Gram matrix: with 25 columns and ~1000 rows a sweep costs 25²
+	// instead of 25·n operations, and neighbouring hinges are so collinear that it needs many.
+	const G = resCols.map((a) => resCols.map((b) => dot(a, b) / n));
+	const c = resCols.map((a) => dot(a, ry) / n);
+	const ols = lstsq(G, c);
+	return (alpha: number, start?: number[]): AdditiveParams => {
+		const delta = alpha > 0 ? gramLasso(G, c, alpha, start) : ols;
+		const rest = yv.map((v, i) => v - pen.reduce((s, j, k) => s + X[i][j] * delta[k], 0));
+		const b = lstsq(U, rest);
+		const w = new Array<number>(X[0].length).fill(0);
+		free.forEach((j, k) => (w[j] = b[k + 1]));
+		pen.forEach((j, k) => (w[j] = delta[k]));
+		return unpackAdditive(spec, b[0], w);
+	};
+}
+
+/**
+ * Lasso by cyclic coordinate descent on the Gram form: minimises ½ wᵀGw − cᵀw + α‖w‖₁ (with
+ * G = XᵀX/n, c = Xᵀy/n this is SSE/(2n) + α‖w‖₁ up to a constant), until no weight moves more
+ * than `tol`.
+ */
+export function gramLasso(
+	G: Matrix,
+	c: number[],
+	alpha: number,
+	start?: number[],
+	{ tol = 1e-10, maxIter = 200_000 } = {}
+): number[] {
+	const p = c.length;
+	const w = start ? start.slice() : new Array<number>(p).fill(0);
+	const g = G.map((row) => dot(row, w));
+	for (let it = 0; it < maxIter; it++) {
+		let maxDelta = 0;
+		for (let j = 0; j < p; j++) {
+			const gjj = G[j][j];
+			if (gjj === 0) continue;
+			const rho = c[j] - g[j] + gjj * w[j];
+			const next = (Math.sign(rho) * Math.max(Math.abs(rho) - alpha, 0)) / gjj;
+			const d = next - w[j];
+			if (d !== 0) {
+				for (let k = 0; k < p; k++) g[k] += G[k][j] * d;
+				w[j] = next;
+				maxDelta = Math.max(maxDelta, Math.abs(d));
+			}
+		}
+		if (maxDelta <= tol) break;
+	}
+	return w;
+}
+
+/**
+ * Prophet's changepoint prior scale τ as a lasso α. Prophet scales y by its maximum and time to
+ * [0, 1] over the history and puts a Laplace(0, τ) prior on the scaled slope changes; its MAP fit
+ * then minimises SSE/(2σ²) + Σ|δ|·T/(yMax·τ) in our units (δ per year, T = n − 1 days in years).
+ * Multiplied by σ²/n this is the lasso objective with α = σ²·T / (n·yMax·τ).
+ */
+export const priorScaleToAlpha = (
+	tau: number,
+	{ sigma2, n, yMax }: { sigma2: number; n: number; yMax: number }
+) => (sigma2 * ((n - 1) / YEAR)) / (n * yMax * tau);

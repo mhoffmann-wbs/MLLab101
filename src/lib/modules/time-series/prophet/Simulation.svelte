@@ -26,6 +26,7 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
+	import AutoChangepoints from './AutoChangepoints.svelte';
 	import { python } from './python.ts';
 
 	const START = '2023-01-01';
@@ -62,6 +63,11 @@
 
 	const text = {
 		en: {
+			exHand: 'Changepoints by hand',
+			exAuto: 'Automatic changepoints',
+			scenarioHand: 'Three years of daily zoo visitors. You choose the changepoints.',
+			scenarioAuto:
+				'The same zoo, the last 90 days held out. 25 candidate changepoints, and a penalty decides which ones stay.',
 			stepNames: ['Trend', '+ yearly season', '+ weekly season', '+ holidays'],
 			trend: 'Trend',
 			trendHint:
@@ -114,6 +120,11 @@
 			weekdayNote: 'Day of the week'
 		},
 		de: {
+			exHand: 'Changepoints von Hand',
+			exAuto: 'Automatische Changepoints',
+			scenarioHand: 'Drei Jahre tägliche Zoobesucher. Du wählst die Changepoints.',
+			scenarioAuto:
+				'Derselbe Zoo, die letzten 90 Tage zurückgehalten. 25 Kandidaten-Changepoints, und eine Strafe entscheidet, welche bleiben.',
 			stepNames: ['Trend', '+ Jahressaison', '+ Wochensaison', '+ Feiertage'],
 			trend: 'Trend',
 			trendHint:
@@ -199,6 +210,19 @@
 			timeZone: 'UTC'
 		});
 
+	let example = $state<'hand' | 'auto'>('hand');
+	let autoCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'hand' as const, label: L.exHand },
+		{ value: 'auto' as const, label: L.exAuto }
+	]);
+	function setExample(next: 'hand' | 'auto') {
+		if (next === example) return;
+		example = next;
+		stepper.pause();
+		path = [];
+		stepper.load(0, { play: false });
+	}
 	let mode = $state<'manual' | 'model'>('manual');
 	let knots = $state<{ day: number; value: number }[]>([
 		{ day: 0, value: mean },
@@ -413,321 +437,338 @@
 {/snippet}
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'auto' ? L.scenarioAuto : L.scenarioHand}</p>
 	</div>
+	{#if example === 'auto'}
+		<AutoChangepoints bind:code={autoCode} />
+	{:else}
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
 
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain([0, xMax]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
-					<clipPath id="{cid}-m"><rect width={innerWidth} height={innerHeight} /></clipPath>
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid ticks={5} />
-					<AxisX
-						scale={x}
-						{innerHeight}
-						tickValues={yearStarts(xMax)}
-						format={yearOf}
-						label={L.xAxis}
-					/>
-					{#if mode === 'model'}
-						<rect
-							class="future"
-							x={x(LAST)}
-							width={Math.max(0, innerWidth - x(LAST))}
-							height={innerHeight}
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={L.chart} height={chartHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain([0, xMax]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
+						<clipPath id="{cid}-m"><rect width={innerWidth} height={innerHeight} /></clipPath>
+						<AxisY scale={y} {innerWidth} label={L.yAxis} grid ticks={5} />
+						<AxisX
+							scale={x}
+							{innerHeight}
+							tickValues={yearStarts(xMax)}
+							format={yearOf}
+							label={L.xAxis}
 						/>
-					{/if}
-					{#each dataPts as p (p.x)}
-						<circle class="pt" cx={x(p.x)} cy={y(p.y)} r="1.8" />
-					{/each}
-					<g clip-path="url(#{cid}-m)">
-						<Line
-							points={linePts(myPred)}
-							xScale={x}
-							yScale={y}
-							color="var(--series-3)"
-							dashed={mode === 'model'}
-							width={mode === 'model' ? 1.5 : 2}
-						/>
-						{#if mode === 'model' && cur}
+						{#if mode === 'model'}
+							<rect
+								class="future"
+								x={x(LAST)}
+								width={Math.max(0, innerWidth - x(LAST))}
+								height={innerHeight}
+							/>
+						{/if}
+						{#each dataPts as p (p.x)}
+							<circle class="pt" cx={x(p.x)} cy={y(p.y)} r="1.8" />
+						{/each}
+						<g clip-path="url(#{cid}-m)">
 							<Line
-								points={linePts(curPred.slice(0, DAYS))}
+								points={linePts(myPred)}
 								xScale={x}
 								yScale={y}
-								color="var(--series-2)"
-								width={2}
+								color="var(--series-3)"
+								dashed={mode === 'model'}
+								width={mode === 'model' ? 1.5 : 2}
 							/>
-							{#if showForecast}
+							{#if mode === 'model' && cur}
 								<Line
-									points={linePts(curPred).slice(LAST)}
+									points={linePts(curPred.slice(0, DAYS))}
 									xScale={x}
 									yScale={y}
 									color="var(--series-2)"
-									dashed
 									width={2}
 								/>
+								{#if showForecast}
+									<Line
+										points={linePts(curPred).slice(LAST)}
+										xScale={x}
+										yScale={y}
+										color="var(--series-2)"
+										dashed
+										width={2}
+									/>
+								{/if}
 							{/if}
+						</g>
+						{#if mode === 'manual'}
+							<DraggablePoints
+								bind:points={() => handles, setHandles}
+								xScale={x}
+								yScale={y}
+								{innerWidth}
+								{innerHeight}
+								stepX={5}
+								stepY={0.5}
+								radius={8}
+								color="var(--series-3)"
+								describe={(p) => fill(L.knot, { d: fmtDate(p.x), y: fmt(lang, p.y, 1) })}
+							/>
 						{/if}
-					</g>
-					{#if mode === 'manual'}
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
-							xScale={x}
-							yScale={y}
-							{innerWidth}
-							{innerHeight}
-							stepX={5}
-							stepY={0.5}
-							radius={8}
-							color="var(--series-3)"
-							describe={(p) => fill(L.knot, { d: fmtDate(p.x), y: fmt(lang, p.y, 1) })}
-						/>
-					{/if}
-				{/snippet}
-			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.trendHint}</p>{/if}
-			<Legend items={legendItems} />
-		</div>
+					{/snippet}
+				</Chart>
+				{#if mode === 'manual'}<p class="hint">{L.trendHint}</p>{/if}
+				<Legend items={legendItems} />
+			</div>
 
-		<div class="readout">
-			<Scoreboard
-				metric="MSE"
-				yoursLabel={mode === 'model' && cur ? t(lang, 'fit.current') : undefined}
-				yoursColor={mode === 'model' && cur ? 'var(--series-2)' : undefined}
-				yours={shownMse}
-				best={mode === 'model' ? (final?.mse ?? null) : bestMse}
-				bestLabel={mode === 'model' ? L.finalFit : undefined}
-				matchedText={mode === 'model' ? '' : undefined}
-				format={fmtMse}
-			/>
-			<p class="note">{fill(L.mseNote, { r: fmt(lang, Math.sqrt(shownMse), 1) })}</p>
-			{#if mode === 'manual'}
-				<p class="note">{L.fitNote}</p>
-				<p class="note">{fill(L.trueNote, { m: fmtMse(trueMse) })}</p>
-			{:else if cur}
-				<p class="note">{fill(L.yourNow, { m: fmtMse(myMse) })}</p>
-				{#if showForecast}<p class="note">{L.forecastNote}</p>{/if}
-			{/if}
-		</div>
-	</div>
-
-	{#if mode === 'manual'}
-		<div class="controls">
-			<fieldset>
-				<legend>1 · {L.trend}</legend>
-				<div class="buttons">
-					<Button disabled={!canAdd} onclick={addChangepoint}>{L.addCp}</Button>
-					<Button disabled={knots.length <= 2} onclick={removeChangepoint}>{L.removeCp}</Button>
-				</div>
-				<p class="note">{fill(L.cpCount, { n: knots.length - 2, m: MAX_CHANGEPOINTS })}</p>
-			</fieldset>
-			<fieldset>
-				<legend>2 · {L.yearly}</legend>
-				{@render termControls(yearlyTerms, (v) => (yearlyTerms = v), YEARLY_MAX, L.yearly)}
-			</fieldset>
-			<fieldset>
-				<legend>3 · {L.weekly}</legend>
-				{@render termControls(weeklyTerms, (v) => (weeklyTerms = v), WEEKLY_MAX, L.weekly)}
-			</fieldset>
-			<fieldset>
-				<legend>4 · {L.holidays}</legend>
-				{#each HOLS.keys() as i (i)}
-					<Slider
-						label={fill(L.holEffect, { name: holName(i) })}
-						bind:value={holidayEffects[i]}
-						min={HOL_RANGE[0]}
-						max={HOL_RANGE[1]}
-						step={1}
-						format={(v) => fmt(lang, v, 0)}
-					/>
-				{/each}
-			</fieldset>
-		</div>
-	{:else}
-		<div class="controls">
-			<Slider
-				label={L.algoYearly}
-				bind:value={algoYearly}
-				min={0}
-				max={MAX_TERMS}
-				step={1}
-				format={(v) => String(v)}
-			/>
-			<Slider
-				label={L.algoWeekly}
-				bind:value={algoWeekly}
-				min={0}
-				max={MAX_TERMS}
-				step={1}
-				format={(v) => String(v)}
-			/>
-			<div class="buttons">
-				<Button variant="primary" onclick={runFit}
-					>{path.length ? L.restart : t(lang, 'fit.run')}</Button
-				>
+			<div class="readout">
+				<Scoreboard
+					metric="MSE"
+					yoursLabel={mode === 'model' && cur ? t(lang, 'fit.current') : undefined}
+					yoursColor={mode === 'model' && cur ? 'var(--series-2)' : undefined}
+					yours={shownMse}
+					best={mode === 'model' ? (final?.mse ?? null) : bestMse}
+					bestLabel={mode === 'model' ? L.finalFit : undefined}
+					matchedText={mode === 'model' ? '' : undefined}
+					format={fmtMse}
+				/>
+				<p class="note">{fill(L.mseNote, { r: fmt(lang, Math.sqrt(shownMse), 1) })}</p>
+				{#if mode === 'manual'}
+					<p class="note">{L.fitNote}</p>
+					<p class="note">{fill(L.trueNote, { m: fmtMse(trueMse) })}</p>
+				{:else if cur}
+					<p class="note">{fill(L.yourNow, { m: fmtMse(myMse) })}</p>
+					{#if showForecast}<p class="note">{L.forecastNote}</p>{/if}
+				{/if}
 			</div>
 		</div>
-		<PlayControls {stepper} />
-		{#if cur}<p class="note">
-				<strong>{fill(L.stepLabel, { s: L.stepNames[stepper.index] })}</strong>
-			</p>{/if}
-	{/if}
-	<div class="buttons">
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
 
-	<div class="panels">
-		<div>
-			<p class="part-title">{L.pTrend}</p>
-			<Chart label={L.chTrend} height={150} margin={panelMargin}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain([0, xMax]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
-					<clipPath id="{cid}-t"><rect width={innerWidth} height={innerHeight} /></clipPath>
-					<AxisY scale={y} {innerWidth} ticks={3} grid />
-					<AxisX scale={x} {innerHeight} tickValues={yearStarts(xMax)} format={yearOf} />
-					<g clip-path="url(#{cid}-t)">
-						{#if mode === 'model' && cur}
-							<Line
-								points={trendPts(mySpec, myParams, LAST)}
-								xScale={x}
-								yScale={y}
-								color="var(--series-3)"
-								dashed
-							/>
-						{/if}
-						<Line
-							points={trendPts(shownSpec, shownParams, showForecast ? xMax : LAST)}
-							xScale={x}
-							yScale={y}
-							color={mode === 'model' && cur ? 'var(--series-2)' : 'var(--series-3)'}
-							width={2}
-						/>
-					</g>
-				{/snippet}
-			</Chart>
-		</div>
-		<div>
-			<p class="part-title">{L.pYearly}</p>
-			<Chart label={L.chYearly} height={150} margin={panelMargin}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain([0, 365]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain([-40, 40]).range([innerHeight, 0])}
-					<clipPath id="{cid}-y"><rect width={innerWidth} height={innerHeight} /></clipPath>
-					<AxisY scale={y} {innerWidth} tickValues={[-40, -20, 0, 20, 40]} grid />
-					<AxisX
-						scale={x}
-						{innerHeight}
-						tickValues={[0, 91, 182, 274]}
-						format={(v) => monthName(Math.round(v / 30.5), 'short')}
-					/>
-					<g clip-path="url(#{cid}-y)">
-						{#if mode === 'model' && cur}
-							<Line
-								points={yearlyPts(mySpec, myParams)}
-								xScale={x}
-								yScale={y}
-								color="var(--series-3)"
-								dashed
-							/>
-						{/if}
-						<Line
-							points={yearlyPts(shownSpec, shownParams)}
-							xScale={x}
-							yScale={y}
-							color={mode === 'model' && cur ? 'var(--series-2)' : 'var(--series-3)'}
-							width={2}
-						/>
-					</g>
-				{/snippet}
-			</Chart>
-		</div>
-		<div>
-			<p class="part-title">{L.pWeekly}</p>
-			<Chart label={L.chWeekly} height={150} margin={panelMargin}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain([-0.3, 6.3]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain([-20, 20]).range([innerHeight, 0])}
-					<clipPath id="{cid}-w"><rect width={innerWidth} height={innerHeight} /></clipPath>
-					<AxisY scale={y} {innerWidth} tickValues={[-20, -10, 0, 10, 20]} grid />
-					<AxisX
-						scale={x}
-						{innerHeight}
-						tickValues={[0, 1, 2, 3, 4, 5, 6]}
-						format={(v) => weekdayName(v)}
-					/>
-					<g clip-path="url(#{cid}-w)">
-						{#if mode === 'model' && cur}
-							<Line
-								points={weeklyPts(mySpec, myParams)}
-								xScale={x}
-								yScale={y}
-								color="var(--series-3)"
-								dashed
-							/>
-						{/if}
-						<Line
-							points={weeklyPts(shownSpec, shownParams)}
-							xScale={x}
-							yScale={y}
-							color={mode === 'model' && cur ? 'var(--series-2)' : 'var(--series-3)'}
-							width={2}
-						/>
-						{#each weeklyPts(shownSpec, shownParams) as p (p.x)}
-							<circle
-								class="wd"
-								class:model={mode === 'model' && cur}
-								cx={x(p.x)}
-								cy={y(p.y)}
-								r="3.5"
-							/>
-						{/each}
-					</g>
-				{/snippet}
-			</Chart>
-		</div>
-		<div>
-			<p class="part-title">{L.pHolidays}</p>
-			<Chart label={L.chHolidays} height={150} margin={panelMargin}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain([0, HOLS.length]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain([-60, 30]).range([innerHeight, 0])}
-					{@const eff = shownParams.holidays}
-					<AxisY scale={y} {innerWidth} tickValues={[-60, -30, 0, 30]} grid />
-					<g class="axis" transform="translate(0,{innerHeight})">
-						<line x1="0" x2={innerWidth} class="baseline" />
-						{#each HOLS.keys() as i (i)}
-							<text class="tick" x={x(i + 0.5)} y="18" text-anchor="middle">{holName(i)}</text>
-						{/each}
-					</g>
+		{#if mode === 'manual'}
+			<div class="controls">
+				<fieldset>
+					<legend>1 · {L.trend}</legend>
+					<div class="buttons">
+						<Button disabled={!canAdd} onclick={addChangepoint}>{L.addCp}</Button>
+						<Button disabled={knots.length <= 2} onclick={removeChangepoint}>{L.removeCp}</Button>
+					</div>
+					<p class="note">{fill(L.cpCount, { n: knots.length - 2, m: MAX_CHANGEPOINTS })}</p>
+				</fieldset>
+				<fieldset>
+					<legend>2 · {L.yearly}</legend>
+					{@render termControls(yearlyTerms, (v) => (yearlyTerms = v), YEARLY_MAX, L.yearly)}
+				</fieldset>
+				<fieldset>
+					<legend>3 · {L.weekly}</legend>
+					{@render termControls(weeklyTerms, (v) => (weeklyTerms = v), WEEKLY_MAX, L.weekly)}
+				</fieldset>
+				<fieldset>
+					<legend>4 · {L.holidays}</legend>
 					{#each HOLS.keys() as i (i)}
-						{@const v = clamp(eff[i] ?? 0, -60, 30)}
-						<rect
-							class="bar"
-							class:model={mode === 'model' && cur}
-							x={x(i + 0.2)}
-							width={x(0.6)}
-							y={Math.min(y(0), y(v))}
-							height={Math.abs(y(0) - y(v))}
+						<Slider
+							label={fill(L.holEffect, { name: holName(i) })}
+							bind:value={holidayEffects[i]}
+							min={HOL_RANGE[0]}
+							max={HOL_RANGE[1]}
+							step={1}
+							format={(v) => fmt(lang, v, 0)}
 						/>
 					{/each}
-				{/snippet}
-			</Chart>
+				</fieldset>
+			</div>
+		{:else}
+			<div class="controls">
+				<Slider
+					label={L.algoYearly}
+					bind:value={algoYearly}
+					min={0}
+					max={MAX_TERMS}
+					step={1}
+					format={(v) => String(v)}
+				/>
+				<Slider
+					label={L.algoWeekly}
+					bind:value={algoWeekly}
+					min={0}
+					max={MAX_TERMS}
+					step={1}
+					format={(v) => String(v)}
+				/>
+				<div class="buttons">
+					<Button variant="primary" onclick={runFit}
+						>{path.length ? L.restart : t(lang, 'fit.run')}</Button
+					>
+				</div>
+			</div>
+			<PlayControls {stepper} />
+			{#if cur}<p class="note">
+					<strong>{fill(L.stepLabel, { s: L.stepNames[stepper.index] })}</strong>
+				</p>{/if}
+		{/if}
+		<div class="buttons">
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
 		</div>
-	</div>
+
+		<div class="panels">
+			<div>
+				<p class="part-title">{L.pTrend}</p>
+				<Chart label={L.chTrend} height={150} margin={panelMargin}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain([0, xMax]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
+						<clipPath id="{cid}-t"><rect width={innerWidth} height={innerHeight} /></clipPath>
+						<AxisY scale={y} {innerWidth} ticks={3} grid />
+						<AxisX scale={x} {innerHeight} tickValues={yearStarts(xMax)} format={yearOf} />
+						<g clip-path="url(#{cid}-t)">
+							{#if mode === 'model' && cur}
+								<Line
+									points={trendPts(mySpec, myParams, LAST)}
+									xScale={x}
+									yScale={y}
+									color="var(--series-3)"
+									dashed
+								/>
+							{/if}
+							<Line
+								points={trendPts(shownSpec, shownParams, showForecast ? xMax : LAST)}
+								xScale={x}
+								yScale={y}
+								color={mode === 'model' && cur ? 'var(--series-2)' : 'var(--series-3)'}
+								width={2}
+							/>
+						</g>
+					{/snippet}
+				</Chart>
+			</div>
+			<div>
+				<p class="part-title">{L.pYearly}</p>
+				<Chart label={L.chYearly} height={150} margin={panelMargin}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain([0, 365]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain([-40, 40]).range([innerHeight, 0])}
+						<clipPath id="{cid}-y"><rect width={innerWidth} height={innerHeight} /></clipPath>
+						<AxisY scale={y} {innerWidth} tickValues={[-40, -20, 0, 20, 40]} grid />
+						<AxisX
+							scale={x}
+							{innerHeight}
+							tickValues={[0, 91, 182, 274]}
+							format={(v) => monthName(Math.round(v / 30.5), 'short')}
+						/>
+						<g clip-path="url(#{cid}-y)">
+							{#if mode === 'model' && cur}
+								<Line
+									points={yearlyPts(mySpec, myParams)}
+									xScale={x}
+									yScale={y}
+									color="var(--series-3)"
+									dashed
+								/>
+							{/if}
+							<Line
+								points={yearlyPts(shownSpec, shownParams)}
+								xScale={x}
+								yScale={y}
+								color={mode === 'model' && cur ? 'var(--series-2)' : 'var(--series-3)'}
+								width={2}
+							/>
+						</g>
+					{/snippet}
+				</Chart>
+			</div>
+			<div>
+				<p class="part-title">{L.pWeekly}</p>
+				<Chart label={L.chWeekly} height={150} margin={panelMargin}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain([-0.3, 6.3]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain([-20, 20]).range([innerHeight, 0])}
+						<clipPath id="{cid}-w"><rect width={innerWidth} height={innerHeight} /></clipPath>
+						<AxisY scale={y} {innerWidth} tickValues={[-20, -10, 0, 10, 20]} grid />
+						<AxisX
+							scale={x}
+							{innerHeight}
+							tickValues={[0, 1, 2, 3, 4, 5, 6]}
+							format={(v) => weekdayName(v)}
+						/>
+						<g clip-path="url(#{cid}-w)">
+							{#if mode === 'model' && cur}
+								<Line
+									points={weeklyPts(mySpec, myParams)}
+									xScale={x}
+									yScale={y}
+									color="var(--series-3)"
+									dashed
+								/>
+							{/if}
+							<Line
+								points={weeklyPts(shownSpec, shownParams)}
+								xScale={x}
+								yScale={y}
+								color={mode === 'model' && cur ? 'var(--series-2)' : 'var(--series-3)'}
+								width={2}
+							/>
+							{#each weeklyPts(shownSpec, shownParams) as p (p.x)}
+								<circle
+									class="wd"
+									class:model={mode === 'model' && cur}
+									cx={x(p.x)}
+									cy={y(p.y)}
+									r="3.5"
+								/>
+							{/each}
+						</g>
+					{/snippet}
+				</Chart>
+			</div>
+			<div>
+				<p class="part-title">{L.pHolidays}</p>
+				<Chart label={L.chHolidays} height={150} margin={panelMargin}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain([0, HOLS.length]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain([-60, 30]).range([innerHeight, 0])}
+						{@const eff = shownParams.holidays}
+						<AxisY scale={y} {innerWidth} tickValues={[-60, -30, 0, 30]} grid />
+						<g class="axis" transform="translate(0,{innerHeight})">
+							<line x1="0" x2={innerWidth} class="baseline" />
+							{#each HOLS.keys() as i (i)}
+								<text class="tick" x={x(i + 0.5)} y="18" text-anchor="middle">{holName(i)}</text>
+							{/each}
+						</g>
+						{#each HOLS.keys() as i (i)}
+							{@const v = clamp(eff[i] ?? 0, -60, 30)}
+							<rect
+								class="bar"
+								class:model={mode === 'model' && cur}
+								x={x(i + 0.2)}
+								width={x(0.6)}
+								y={Math.min(y(0), y(v))}
+								height={Math.abs(y(0) - y(v))}
+							/>
+						{/each}
+					{/snippet}
+				</Chart>
+			</div>
+		</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		y: ys,
-		spec: mySpec,
-		yours: myParams,
-		holidayNames: DEFAULT_HOLIDAYS.map((h) => h.name.en)
-	})}
+	code={example === 'auto'
+		? autoCode
+		: python({
+				y: ys,
+				spec: mySpec,
+				yours: myParams,
+				holidayNames: DEFAULT_HOLIDAYS.map((h) => h.name.en)
+			})}
 />
 
 <style>
@@ -735,6 +776,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;

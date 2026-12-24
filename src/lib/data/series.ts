@@ -139,14 +139,22 @@ export const ZOO_CHANGEPOINTS = [
  * at two changepoints (a new enclosure opens, then a nearby attraction competes), a yearly
  * season with the peak in July, more visitors at weekends, and quiet holidays.
  */
+export const ZOO_LEVEL = 60;
+export const ZOO_TREND = 0.02;
 export const zooVisitors: SeriesPoint[] = seasonalSeries(95, {
 	start: '2023-01-01',
 	days: 1096,
-	level: 60,
-	trend: 0.02,
+	level: ZOO_LEVEL,
+	trend: ZOO_TREND,
 	yearly: 18,
 	weekend: 14,
 	holidays: DEFAULT_HOLIDAYS,
 	noise: 4,
 	changepoints: ZOO_CHANGEPOINTS
 });
+
+/** The true trend of `zooVisitors` at day d (hundreds), without season, weekends and holidays. */
+export const zooTrueTrend = (d: number) =>
+	ZOO_LEVEL +
+	ZOO_TREND * d +
+	ZOO_CHANGEPOINTS.reduce((s, c) => s + c.delta * Math.max(0, d - c.day), 0);

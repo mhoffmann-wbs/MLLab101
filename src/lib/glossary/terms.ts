@@ -1169,7 +1169,20 @@ export const terms: GlossaryTerm[] = [
 			de: 'Ein Zeitpunkt, an dem sich die Steigung des Trends ändern darf. Mit einigen Changepoints wird der Trend zu einer biegsamen Linie aus verbundenen Stücken.'
 		},
 		modules: ['time-series/prophet'],
-		see: ['trend', 'fourier-terms']
+		see: ['trend', 'fourier-terms', 'changepoint-prior-scale']
+	},
+	{
+		id: 'changepoint-prior-scale',
+		term: {
+			en: 'Changepoint prior scale',
+			de: 'Changepoint-Prior-Skala (changepoint prior scale)'
+		},
+		definition: {
+			en: 'Prophet’s knob for how much the trend may bend. Prophet places many candidate changepoints and puts a Laplace prior with this scale on their slope changes, which works like a lasso penalty: a small scale switches most of them off. The default is 0.05.',
+			de: 'Prophets Regler dafür, wie stark der Trend knicken darf. Prophet setzt viele Kandidaten-Changepoints und legt auf ihre Steigungsänderungen einen Laplace-Prior mit dieser Skala, der wie eine Lasso-Strafe wirkt: Eine kleine Skala schaltet die meisten ab. Der Standard ist 0,05.'
+		},
+		modules: ['time-series/prophet'],
+		see: ['changepoint', 'lasso']
 	},
 	{
 		id: 'fourier-terms',

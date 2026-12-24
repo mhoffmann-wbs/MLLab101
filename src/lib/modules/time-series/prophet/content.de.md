@@ -22,6 +22,30 @@ Wechsle zu **Algorithmus**: Er passt alle Spalten auf einmal mit kleinsten Quadr
 Changepoint-Tagen. Das Modell erscheint in vier Schritten: erst nur der Trend, dann mit der Jahressaison, dann mit der
 Wochensaison, dann mit den Feiertagen. Im letzten Schritt schaut das Modell außerdem 90 Tage über die Daten hinaus.
 
+## Automatische Changepoints
+
+Das echte Prophet fragt dich nicht, wo der Trend knickt. Im Beispiel **Automatische Changepoints** verteilt es 25
+Kandidaten-Changepoints gleichmäßig über die ersten 80 % der Historie (hier die ersten 1006 Tage; die letzten 90 sind
+zurückgehalten) und gibt jedem eine Steigungsänderung δ. Mit 25 freien Steigungsänderungen würden die kleinsten
+Quadrate den Trend an jedem Wackler der Daten knicken. Deshalb fügt Prophet eine Strafe hinzu: einen Laplace-Prior auf
+jedes δ, der in der Anpassung eine **L1-Strafe** ist, dieselbe wie beim Lasso. Ihr Regler ist die
+_Changepoint-Prior-Skala_ τ. Ein kleines τ ist eine starke Strafe.
+
+Wie beim Lasso setzt die Strafe die meisten δ exakt auf null und übernimmt so die Auswahl für dich. Bei τ = 0,5, dem
+lockersten Wert, den Prophets Dokumentation vorschlägt, bleiben 10 Kandidaten aktiv und der Trend läuft im Zickzack
+(Trendfehler 1,09). Bei Prophets Standard **τ = 0,05** bleiben drei: Tag 385 mit +20,3 Besuchern (Hunderte) pro Jahr,
+wo der wahre Knick bei Tag 400 +21,9 beträgt, und die Tage 771 und 803 mit zusammen −25,1, wo der wahre Knick bei Tag 800
+−29,2 beträgt. Der Trendfehler ist 0,46, der Prognose-MSE auf den zurückgehaltenen Tagen 19,4, nah am Rauschen allein
+(16). Das beste τ für den Trend liegt bei etwa 0,11 (Fehler 0,42; sechs Kandidaten, drei davon klein). Unter τ ≈ 0,01
+beginnt die Strafe, echte Knicke zu entfernen: Bei τ = 0,001 bleibt nur Tag 385, der Trend verpasst die Abflachung nach
+Tag 800, und der Prognose-MSE steigt auf 61.
+
+Der Trendfehler vergleicht deine Anpassung mit dem wahren Trend, den du nur kennst, weil die Daten erfunden sind. Bei
+echten Daten würdest du beim Standard bleiben oder τ wählen, indem du Prognosen auf zurückgehaltenen Abschnitten prüfst
+(siehe Kreuzvalidierung für Zeitreihen). Prophet selbst findet dieselben Summen mit einem allgemeinen Optimierer, der
+nicht exakt auf null landet: Bei τ = 0,05 verteilt es den Knick nahe Tag 400 auf fünf Kandidaten (+4,5, +8,0, +4,8,
++2,6 und +1,0) statt auf einen.
+
 <TryThis>
 
 - Setze einen Changepoint dorthin, wo sich das Wachstum sichtbar ändert. Sinkt der MSE deiner Linie? Vergleiche ihn mit
@@ -32,6 +56,12 @@ Wochensaison, dann mit den Feiertagen. Im letzten Schritt schaut das Modell auß
 - Setze einen Changepoint an eine falsche Stelle, zum Beispiel in die ersten Monate. Was macht der Algorithmus damit?
 - Geh im Modus **Algorithmus** bis zum letzten Schritt und sieh dir die Prognose an. Warum behält sie die letzte
   Steigung des Trends, und was müsstest du wissen, um ihr zu trauen?
+- Schieb in **Automatische Changepoints** τ von 0,5 bis 0,001 und beobachte die Stängel. Welche Kandidaten schalten
+  zuerst ab, und welcher hält am längsten durch?
+- Drück **Prophets Standard**. Welche Tage bleiben aktiv, und wie nah liegen sie an den wahren Knicken bei Tag 400 und
+  Tag 800?
+- Lass im Modus **Algorithmus** den Durchlauf laufen. Wo hat der Trendfehler seinen tiefsten Punkt, und ab welchem τ
+  steigt der Prognose-MSE?
 
 </TryThis>
 
@@ -59,8 +89,14 @@ Indikatorspalten:
 
 Das alles sind einfach Spalten, die Anpassung ist also gewöhnliche lineare Regression.
 
+Bei automatischen Changepoints bekommen die Steigungsänderungen eine L1-Strafe, und nur sie. Mit n Trainingstagen, einer
+Historie von T Jahren, dem größten Wert y<sub>max</sub> und der Rauschvarianz σ² entspricht Prophets Prior-Skala τ einer
+Lasso-Strafe α:
+
+<Formula tex={String.raw`\frac{1}{2n}\sum_t \bigl(y_t - \hat y_t\bigr)^2 + \alpha \sum_j |\delta_j|, \qquad \alpha = \frac{\sigma^2\, T}{n\, y_{\max}\, \tau}`} />
+
 **Fazit:** Ein Prognosemodell kann eine schlichte Regression auf gut gewählten Spalten für Trend, Saisons und Feiertage
 sein. Das echte Prophet legt Priors auf die Steigungsänderungen und die Fourier-Koeffizienten, was wie eine Ridge- oder
-Lasso-Strafe wirkt, und setzt selbst viele mögliche Changepoints, von denen die Strafe die meisten abschaltet. Hier hast
-du ein paar von Hand gewählt und einfache kleinste Quadrate benutzt, deshalb kann ein falsch gesetzter Changepoint
-schaden.
+Lasso-Strafe wirkt, und setzt selbst viele mögliche Changepoints, von denen die Strafe die meisten abschaltet. Im ersten
+Beispiel hast du ein paar von Hand gewählt und einfache kleinste Quadrate benutzt, deshalb kann ein falsch gesetzter
+Changepoint schaden; im zweiten hat die Strafe sie gewählt.
