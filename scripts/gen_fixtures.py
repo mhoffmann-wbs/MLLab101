@@ -716,6 +716,21 @@ fixtures["lagFeatures"] = {
     "intercept": float(lin.intercept_), "coef": lin.coef_.tolist(), "recursive": rec,
 }
 
+# Direct multi-step: one model per horizon h. Lags and rolling means come from the origin
+# t - h + 1 (shift by h - 1), the day of week from the target day t.
+past = feat[["lag1", "lag7", "roll7"]]
+direct, direct_fc = [], []
+origin_row = [ser.iloc[-1], ser.iloc[-7], ser.iloc[-7:].mean()]
+future = pd.date_range(dates[200], periods=14, freq="D")
+for h in range(1, 15):
+    Xd = past.shift(h - 1).assign(dow=ser.index.day_of_week).dropna()
+    mh = LinearRegression().fit(Xd.to_numpy(), ser.loc[Xd.index].to_numpy())
+    direct_fc.append(float(mh.predict([origin_row + [future[h - 1].day_of_week]])[0]))
+    if h in (1, 3, 14):
+        direct.append({"h": h, "n": len(Xd), "intercept": float(mh.intercept_), "coef": mh.coef_.tolist()})
+fixtures["lagFeatures"]["direct"] = direct
+fixtures["lagFeatures"]["directForecast"] = direct_fc
+
 # TimeSeriesSplit: expanding, with a gap and a fixed test size, and sliding (max_train_size)
 tss = lambda **kw: [{"train": tr.tolist(), "test": te.tolist()} for tr, te in TimeSeriesSplit(**kw).split(np.zeros(30))]
 fixtures["tsSplit"] = {

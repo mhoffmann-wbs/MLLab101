@@ -355,6 +355,15 @@ move here.
       each bend over neighbouring candidates (L-BFGS, no exact zeros). Algorithm sweeps τ loose → tight with a
       trend-error curve. Sub-component `AutoChangepoints.svelte`, helper `auto.ts` (+ test); Python reproduces the fit
       with Frisch–Waugh + `Lasso`. Glossary term "Changepoint prior scale"
+- [x] _Lag features & ML:_ "Direct (one model per day)" on the zoo series (linear models only). New
+      `buildDirectFeatures` / `directForecast` in `lagFeatures.ts` (`featureRow` takes the calendar day separately: lags
+      from the origin, calendar of the target day; fixtures `lagFeatures.direct` against sklearn). You choose the
+      features and see your recursive forecast; Algorithm fits the 28 direct models one horizon at a time (start step,
+      weights of model h, scoreboard over days 1–h). Error-by-horizon backtest: both fitted on 2023–2024, 49 weekly
+      origins in 2025 (`horizonErrors`). Lag 1 + weekend: one-step weight 0.88 (0.88²⁸ ≈ 3 % of the level left), test
+      MAE 7.75 recursive vs 4.68 direct, backtest 24.5 vs 8.7; lag 1 + lag 7: recursive wins (6.6 vs 10.3, lag 7 matches
+      the target's weekday only at h = 1, 8, 15, 22); lag 7 + roll 7 + weekend: a tie (5.1 vs 5.2). Sub-component
+      `DirectForecast.svelte`; glossary term "Direct forecast"
 
 ## Additional examples (backlog)
 
@@ -379,7 +388,7 @@ move here.
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
 - _Prophet by hand:_ prediction intervals from trend uncertainty.
-- _Lag features & ML:_ direct multi-step forecasting (one model per horizon) against the recursive forecast; gradient boosting instead of a single tree.
+- _Lag features & ML:_ gradient boosting instead of a single tree.
 - _Time series cross-validation:_ a gap between training and test fold (for features that look several days back).
 
 - _The perceptron:_ unscaled vs standardised features (the first updates throw the line off the plot), and the averaged perceptron.

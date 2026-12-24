@@ -36,13 +36,15 @@ const dateOf = (start: string, t: number) =>
 
 /**
  * The features for predicting position t from `values` (values[t] is read only by leaky
- * features). null if a lag or window reaches before the start.
+ * features). null if a lag or window reaches before the start. The calendar columns describe
+ * day `calendarT` (default t); the direct forecast sets it to the target day further ahead.
  */
 export function featureRow(
 	values: ArrayLike<number>,
 	t: number,
 	start: string,
-	spec: FeatureSpec
+	spec: FeatureSpec,
+	calendarT = t
 ): number[] | null {
 	const need = Math.max(
 		0,
@@ -56,7 +58,7 @@ export function featureRow(
 		for (let i = from; i <= to; i++) s += values[i];
 		return s / (to - from + 1);
 	};
-	const date = dateOf(start, t);
+	const date = dateOf(start, calendarT);
 	const dow = (date.getUTCDay() + 6) % 7;
 	return [
 		...spec.lags.map((k) => values[t - k]),
@@ -112,4 +114,50 @@ export function recursiveForecast(
 		values.push(yhat);
 	}
 	return out;
+}
+
+/**
+ * Training table of the direct model for horizon h (h = 1 is the ordinary one-step table): the
+ * target is y_t, the lags and rolling means are those known at the origin t − h + 1 (so lag k
+ * reads y_{t−h+1−k}), the calendar columns describe the target day t.
+ */
+export function buildDirectFeatures(
+	y: ArrayLike<number>,
+	start: string,
+	spec: FeatureSpec,
+	h: number,
+	from = 0,
+	to = y.length
+) {
+	if (spec.leakyRolling?.length)
+		throw new Error('buildDirectFeatures: leaky features need the value being forecast');
+	const X: Matrix = [];
+	const target: number[] = [];
+	const index: number[] = [];
+	for (let t = Math.max(from, h - 1); t < to; t++) {
+		const row = featureRow(y, t - h + 1, start, spec, t);
+		if (!row) continue;
+		X.push(row);
+		target.push(y[t]);
+		index.push(t);
+	}
+	return { X, y: target, index };
+}
+
+/**
+ * Direct multi-step forecast: one model per horizon, `predictors[h − 1]` for the day h steps
+ * after `history`. Every model reads only the known history, never another model's prediction.
+ */
+export function directForecast(
+	history: ArrayLike<number>,
+	start: string,
+	spec: FeatureSpec,
+	predictors: ((row: number[]) => number)[]
+): number[] {
+	const origin = history.length;
+	return predictors.map((predict, i) => {
+		const row = featureRow(history, origin, start, spec, origin + i);
+		if (!row) throw new Error('directForecast: history too short for the features');
+		return predict(row);
+	});
 }

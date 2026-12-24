@@ -1222,7 +1222,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Mehrere Schritte vorauszusagen, indem man einen Schritt vorhersagt und diese Vorhersage als nächsten Lag wieder einspeist. Fehler können sich aufschaukeln, je weiter man vorausschaut.'
 		},
 		modules: ['time-series/lag-features'],
-		see: ['lag-feature', 'backtest']
+		see: ['lag-feature', 'direct-forecast', 'backtest']
+	},
+	{
+		id: 'direct-forecast',
+		term: { en: 'Direct forecast', de: 'Direkte Prognose (Direct Forecast)' },
+		definition: {
+			en: 'Forecasting several steps ahead with one model per horizon: the model for h days ahead is trained on what was known h days before each target. No prediction is fed back, so errors cannot pile up, but every model has to learn its own horizon.',
+			de: 'Mehrere Schritte vorauszusagen mit einem Modell pro Horizont: Das Modell für h Tage im Voraus lernt aus dem, was h Tage vor jedem Zieltag bekannt war. Keine Vorhersage wird zurückgeführt, Fehler können sich also nicht aufschaukeln, aber jedes Modell muss seinen Horizont selbst lernen.'
+		},
+		modules: ['time-series/lag-features'],
+		see: ['recursive-forecast', 'lag-feature']
 	},
 	{
 		id: 'backtest',

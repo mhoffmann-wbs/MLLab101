@@ -17,6 +17,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import DirectForecast from './DirectForecast.svelte';
 	import {
 		FEATURE_IDS,
 		HORIZON,
@@ -52,6 +53,12 @@
 
 	const text = {
 		en: {
+			recursiveEx: 'Recursive',
+			directEx: 'Direct (one model per day)',
+			scenarioRec:
+				'Daily zoo visitors. One model predicts tomorrow; for 28 days its predictions are fed back as lags.',
+			scenarioDir:
+				'The same zoo series. 28 linear models, one for each day ahead, all reading only the known past.',
 			model: 'Model',
 			linear: 'Linear regression',
 			tree: 'Regression tree',
@@ -111,6 +118,12 @@
 			leakyYours: 'Your feature set uses the trap, so it has no honest forecast.'
 		},
 		de: {
+			recursiveEx: 'Rekursiv',
+			directEx: 'Direkt (ein Modell pro Tag)',
+			scenarioRec:
+				'Tägliche Zoobesucher. Ein Modell sagt morgen voraus; für 28 Tage werden seine Vorhersagen als Lags zurückgeführt.',
+			scenarioDir:
+				'Dieselbe Zoo-Reihe. 28 lineare Modelle, eins für jeden Tag im Voraus, die alle nur die bekannte Vergangenheit lesen.',
 			model: 'Modell',
 			linear: 'Lineare Regression',
 			tree: 'Regressionsbaum',
@@ -176,6 +189,12 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
+	let example = $state<'recursive' | 'direct'>('recursive');
+	let directCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'recursive' as const, label: L.recursiveEx },
+		{ value: 'direct' as const, label: L.directEx }
+	]);
 	let model = $state<ModelKind>('linear');
 	let mode = $state<'manual' | 'model'>('manual');
 	let selected = $state<FeatureId[]>([...DEFAULT]);
@@ -302,6 +321,11 @@
 		mode = 'manual';
 		stepper.seek(0);
 	}
+	function setExample(next: 'recursive' | 'direct') {
+		if (next === example) return;
+		reset();
+		example = next;
+	}
 </script>
 
 {#snippet featureTable(fitted: Fitted)}
@@ -339,213 +363,239 @@
 {/snippet}
 
 <div class="panel sim">
-	<div class="controls">
+	<div class="top">
 		<div class="field">
-			<span class="label">{L.model}</span>
-			<SegmentedControl label={L.model} options={modelOptions} bind:value={model} />
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
 		</div>
-		<div class="field">
-			<span class="label">{t(lang, 'fit.mode')}</span>
-			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-		</div>
+		<p class="note scenario">{example === 'direct' ? L.scenarioDir : L.scenarioRec}</p>
 	</div>
-
-	{#if mode === 'manual'}
-		<fieldset class="features">
-			<legend>{L.features}</legend>
-			{#each FEATURE_IDS as id (id)}
-				<label class:trap={id === LEAKY}>
-					<input type="checkbox" value={id} bind:group={selected} />
-					<span>{L.f[id]}</span>
-				</label>
-			{/each}
-		</fieldset>
+	{#if example === 'direct'}
+		<DirectForecast bind:code={directCode} />
 	{:else}
-		<PlayControls {stepper} />
-	{/if}
-	<div class="buttons">
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
-	<p class="note">{windows}</p>
+		<div class="controls">
+			<div class="field">
+				<span class="label">{L.model}</span>
+				<SegmentedControl label={L.model} options={modelOptions} bind:value={model} />
+			</div>
+			<div class="field">
+				<span class="label">{t(lang, 'fit.mode')}</span>
+				<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+			</div>
+		</div>
 
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear()
-						.domain([X_FROM, N - 1])
-						.range([0, innerWidth])}
-					{@const sy = scaleLinear().domain([yLo, yHi]).range([innerHeight, 0]).clamp(true)}
-					<rect
-						class="win"
-						x={x(VAL_FROM)}
-						y="0"
-						width={x(TEST_FROM) - x(VAL_FROM)}
-						height={innerHeight}
-					/>
-					<rect
-						class="win test"
-						x={x(TEST_FROM)}
-						y="0"
-						width={x(N - 1) - x(TEST_FROM)}
-						height={innerHeight}
-					/>
-					<text class="winlabel" x={x(VAL_FROM) + 4} y="12">{L.validation}</text>
-					<text class="winlabel" x={x(TEST_FROM) + 4} y="12">{L.test}</text>
-					<AxisY scale={sy} {innerWidth} label={L.yAxis} grid ticks={5} />
-					<AxisX scale={x} {innerHeight} tickValues={ticks} format={dateShort} />
-					<RuleX value={TEST_FROM} xScale={x} {innerHeight} dashed={false} />
-					<Line points={actualPoints} xScale={x} yScale={sy} color="var(--series-1)" width={2} />
-					{#if mode === 'manual'}
-						<Line
-							points={points(yours.one, TEST_FROM)}
-							xScale={x}
-							yScale={sy}
-							color="var(--ink-2)"
-							dashed
-							width={2}
+		{#if mode === 'manual'}
+			<fieldset class="features">
+				<legend>{L.features}</legend>
+				{#each FEATURE_IDS as id (id)}
+					<label class:trap={id === LEAKY}>
+						<input type="checkbox" value={id} bind:group={selected} />
+						<span>{L.f[id]}</span>
+					</label>
+				{/each}
+			</fieldset>
+		{:else}
+			<PlayControls {stepper} />
+		{/if}
+		<div class="buttons">
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+		</div>
+		<p class="note">{windows}</p>
+
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={L.chart} height={chartHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear()
+							.domain([X_FROM, N - 1])
+							.range([0, innerWidth])}
+						{@const sy = scaleLinear().domain([yLo, yHi]).range([innerHeight, 0]).clamp(true)}
+						<rect
+							class="win"
+							x={x(VAL_FROM)}
+							y="0"
+							width={x(TEST_FROM) - x(VAL_FROM)}
+							height={innerHeight}
 						/>
-						{#if yours.rec}
+						<rect
+							class="win test"
+							x={x(TEST_FROM)}
+							y="0"
+							width={x(N - 1) - x(TEST_FROM)}
+							height={innerHeight}
+						/>
+						<text class="winlabel" x={x(VAL_FROM) + 4} y="12">{L.validation}</text>
+						<text class="winlabel" x={x(TEST_FROM) + 4} y="12">{L.test}</text>
+						<AxisY scale={sy} {innerWidth} label={L.yAxis} grid ticks={5} />
+						<AxisX scale={x} {innerHeight} tickValues={ticks} format={dateShort} />
+						<RuleX value={TEST_FROM} xScale={x} {innerHeight} dashed={false} />
+						<Line points={actualPoints} xScale={x} yScale={sy} color="var(--series-1)" width={2} />
+						{#if mode === 'manual'}
 							<Line
-								points={points(yours.rec, TEST_FROM)}
+								points={points(yours.one, TEST_FROM)}
 								xScale={x}
 								yScale={sy}
-								color="var(--series-3)"
-								width={2.5}
-							/>
-						{/if}
-					{:else}
-						{#if yours.rec}
-							<Line
-								points={points(yours.rec, TEST_FROM)}
-								xScale={x}
-								yScale={sy}
-								color="var(--series-3)"
+								color="var(--ink-2)"
 								dashed
 								width={2}
 							/>
+							{#if yours.rec}
+								<Line
+									points={points(yours.rec, TEST_FROM)}
+									xScale={x}
+									yScale={sy}
+									color="var(--series-3)"
+									width={2.5}
+								/>
+							{/if}
+						{:else}
+							{#if yours.rec}
+								<Line
+									points={points(yours.rec, TEST_FROM)}
+									xScale={x}
+									yScale={sy}
+									color="var(--series-3)"
+									dashed
+									width={2}
+								/>
+							{/if}
+							{#if algo}
+								<Line
+									points={points(algo.rec, TEST_FROM)}
+									xScale={x}
+									yScale={sy}
+									color="var(--series-2)"
+									width={2.5}
+								/>
+							{/if}
 						{/if}
-						{#if algo}
-							<Line
-								points={points(algo.rec, TEST_FROM)}
-								xScale={x}
-								yScale={sy}
-								color="var(--series-2)"
-								width={2.5}
-							/>
-						{/if}
-					{/if}
-				{/snippet}
-			</Chart>
-			<Legend items={legendItems} />
-			{#if mode === 'manual' && leaky}
-				<p class="warn" role="alert">{L.leakWarn}</p>
-			{/if}
-		</div>
-
-		<div class="readout">
-			{#if searching}
-				<p class="note" role="status">{L.searching}</p>
-			{:else if board.yours === null}
-				<p class="note">{mode === 'manual' ? L.leakyYours : ''}</p>
-			{:else}
-				<Scoreboard
-					metric={L.metric}
-					yours={board.yours}
-					best={board.best}
-					bestLabel={board.bestLabel}
-					yoursLabel={board.yoursLabel}
-					yoursColor={board.yoursColor}
-					showGap={false}
-					matchedText=""
-					format={fmt2}
-				/>
-			{/if}
-			<p class="note">{L.unit}</p>
-
-			{#if mode === 'manual'}
-				<p class="note tabular">{fill(L.oneStepMae, { v: fmt2(yours.oneMae) })}</p>
-				<p class="note tabular">{fill(L.naiveLine, { v: fmt2(naiveMae) })}</p>
-				<p class="note">
-					{final ? fill(L.algoChose, { list: names(final.features) }) : L.algoHint}
-				</p>
-				{@render featureTable(yours.fitted)}
-			{:else if cur}
-				<p class="step" role="status">
-					{#if cur.stopped}
-						{L.stepStop}
-					{:else if cur.added}
-						{fill(L.stepAdd, { f: L.f[cur.added] })}
-					{:else}
-						{L.stepStart}
-					{/if}
-				</p>
-				<p class="note"><strong>{L.chosenSoFar}:</strong> {names(cur.features)}</p>
-				{#if cur.tried.length}
-					<div class="tablewrap">
-						<table class="tabular">
-							<caption>{L.tried}</caption>
-							<tbody>
-								{#each cur.tried as c, i (c.id)}
-									<tr class:pick={i === 0 && !cur.stopped}>
-										<td>{L.f[c.id]}</td>
-										<td class="num">
-											{fmt2(c.mae)}{i === 0 && !cur.stopped ? ` ✓ ${L.chosen}` : ''}
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{/if}
-				<Chart label={L.valChart} height={150} margin={{ top: 8, right: 12, bottom: 32, left: 40 }}>
-					{#snippet children({ innerWidth, innerHeight })}
-						{@const vals = search!.map((s) => s.validationMae)}
-						{@const sx = scaleLinear()
-							.domain([0, Math.max(1, search!.length - 1)])
-							.range([0, innerWidth])}
-						{@const sy = scaleLinear()
-							.domain([0, Math.max(...vals) * 1.1])
-							.range([innerHeight, 0])}
-						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, 0)} grid />
-						<AxisX scale={sx} {innerHeight} tickValues={vals.map((_, i) => i)} label={L.stepAxis} />
-						<Line
-							points={vals.slice(0, stepper.index + 1).map((v, i) => ({ x: i, y: v }))}
-							xScale={sx}
-							yScale={sy}
-							color="var(--series-2)"
-						/>
-						{#each vals.slice(0, stepper.index + 1) as v, i (i)}
-							<circle class="valdot" cx={sx(i)} cy={sy(v)} r="4" />
-						{/each}
 					{/snippet}
 				</Chart>
-				<p class="note">{L.valTitle}</p>
-				<p class="note">{L.algoNote}</p>
-				<p class="note">
-					{yours.recMae === null
-						? L.leakyYours
-						: fill(L.yoursNote, { v: `${names(selected)} (MAE ${fmt2(yours.recMae)})` })}
-				</p>
-				{#if algo}{@render featureTable(algo.fitted)}{/if}
-			{/if}
-			{#if model === 'tree'}
-				<p class="note">
-					{fill(L.treeNote, { lo: fmt(lang, trainMin, 0), hi: fmt(lang, trainMax, 0) })}
-				</p>
-			{/if}
+				<Legend items={legendItems} />
+				{#if mode === 'manual' && leaky}
+					<p class="warn" role="alert">{L.leakWarn}</p>
+				{/if}
+			</div>
+
+			<div class="readout">
+				{#if searching}
+					<p class="note" role="status">{L.searching}</p>
+				{:else if board.yours === null}
+					<p class="note">{mode === 'manual' ? L.leakyYours : ''}</p>
+				{:else}
+					<Scoreboard
+						metric={L.metric}
+						yours={board.yours}
+						best={board.best}
+						bestLabel={board.bestLabel}
+						yoursLabel={board.yoursLabel}
+						yoursColor={board.yoursColor}
+						showGap={false}
+						matchedText=""
+						format={fmt2}
+					/>
+				{/if}
+				<p class="note">{L.unit}</p>
+
+				{#if mode === 'manual'}
+					<p class="note tabular">{fill(L.oneStepMae, { v: fmt2(yours.oneMae) })}</p>
+					<p class="note tabular">{fill(L.naiveLine, { v: fmt2(naiveMae) })}</p>
+					<p class="note">
+						{final ? fill(L.algoChose, { list: names(final.features) }) : L.algoHint}
+					</p>
+					{@render featureTable(yours.fitted)}
+				{:else if cur}
+					<p class="step" role="status">
+						{#if cur.stopped}
+							{L.stepStop}
+						{:else if cur.added}
+							{fill(L.stepAdd, { f: L.f[cur.added] })}
+						{:else}
+							{L.stepStart}
+						{/if}
+					</p>
+					<p class="note"><strong>{L.chosenSoFar}:</strong> {names(cur.features)}</p>
+					{#if cur.tried.length}
+						<div class="tablewrap">
+							<table class="tabular">
+								<caption>{L.tried}</caption>
+								<tbody>
+									{#each cur.tried as c, i (c.id)}
+										<tr class:pick={i === 0 && !cur.stopped}>
+											<td>{L.f[c.id]}</td>
+											<td class="num">
+												{fmt2(c.mae)}{i === 0 && !cur.stopped ? ` ✓ ${L.chosen}` : ''}
+											</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					{/if}
+					<Chart
+						label={L.valChart}
+						height={150}
+						margin={{ top: 8, right: 12, bottom: 32, left: 40 }}
+					>
+						{#snippet children({ innerWidth, innerHeight })}
+							{@const vals = search!.map((s) => s.validationMae)}
+							{@const sx = scaleLinear()
+								.domain([0, Math.max(1, search!.length - 1)])
+								.range([0, innerWidth])}
+							{@const sy = scaleLinear()
+								.domain([0, Math.max(...vals) * 1.1])
+								.range([innerHeight, 0])}
+							<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, 0)} grid />
+							<AxisX
+								scale={sx}
+								{innerHeight}
+								tickValues={vals.map((_, i) => i)}
+								label={L.stepAxis}
+							/>
+							<Line
+								points={vals.slice(0, stepper.index + 1).map((v, i) => ({ x: i, y: v }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--series-2)"
+							/>
+							{#each vals.slice(0, stepper.index + 1) as v, i (i)}
+								<circle class="valdot" cx={sx(i)} cy={sy(v)} r="4" />
+							{/each}
+						{/snippet}
+					</Chart>
+					<p class="note">{L.valTitle}</p>
+					<p class="note">{L.algoNote}</p>
+					<p class="note">
+						{yours.recMae === null
+							? L.leakyYours
+							: fill(L.yoursNote, { v: `${names(selected)} (MAE ${fmt2(yours.recMae)})` })}
+					</p>
+					{#if algo}{@render featureTable(algo.fitted)}{/if}
+				{/if}
+				{#if model === 'tree'}
+					<p class="note">
+						{fill(L.treeNote, { lo: fmt(lang, trainMin, 0), hi: fmt(lang, trainMax, 0) })}
+					</p>
+				{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		values: y,
-		start: START,
-		model,
-		features: mode === 'model' && cur ? cur.features : selected,
-		horizon: HORIZON
-	})}
+	code={example === 'direct'
+		? directCode
+		: python({
+				values: y,
+				start: START,
+				model,
+				features: mode === 'model' && cur ? cur.features : selected,
+				horizon: HORIZON
+			})}
 />
 
 <style>
@@ -553,6 +603,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: flex;

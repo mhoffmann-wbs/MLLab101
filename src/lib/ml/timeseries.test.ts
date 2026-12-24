@@ -21,7 +21,13 @@ import {
 	type ArimaModel
 } from './arima.ts';
 import { etsForecast, etsHeuristicInitSm, etsRun, fitEts } from './ets.ts';
-import { buildFeatures, featureRow, recursiveForecast } from './lagFeatures.ts';
+import {
+	buildDirectFeatures,
+	buildFeatures,
+	directForecast,
+	featureRow,
+	recursiveForecast
+} from './lagFeatures.ts';
 import { fitLinear, predictRow } from './linear.ts';
 import { nelderMead } from './optimize.ts';
 import { expectClose, fx } from './testing.ts';
@@ -318,6 +324,39 @@ describe('lag features', () => {
 			1e-9
 		);
 		expect(() => recursiveForecast(lf.y, lf.start, 1, spec, () => 0)).toThrow();
+	});
+
+	it('direct models (one per horizon) and their forecast match sklearn', () => {
+		const honest = { lags: [1, 7], rolling: [7], dayOfWeek: true };
+		const models = Array.from({ length: 14 }, (_, i) => {
+			const { X, y } = buildDirectFeatures(lf.y, lf.start, honest, i + 1);
+			return { m: fitLinear(X, y), n: X.length };
+		});
+		for (const c of lf.direct) {
+			const { m, n } = models[c.h - 1];
+			expect(n).toBe(c.n);
+			expectClose(m.intercept, c.intercept, 1e-9);
+			closeAll(m.weights, c.coef, 1e-9);
+		}
+		closeAll(
+			directForecast(
+				lf.y,
+				lf.start,
+				honest,
+				models.map(
+					({ m }) =>
+						(row: number[]) =>
+							predictRow(m, row)
+				)
+			),
+			lf.directForecast,
+			1e-9
+		);
+		// h = 1 is the ordinary one-step table
+		expect(buildDirectFeatures(lf.y, lf.start, honest, 1)).toEqual(
+			buildFeatures(lf.y, lf.start, honest)
+		);
+		expect(() => buildDirectFeatures(lf.y, lf.start, spec, 2)).toThrow();
 	});
 });
 

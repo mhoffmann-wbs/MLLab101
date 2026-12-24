@@ -1,5 +1,7 @@
 import {
+	buildDirectFeatures,
 	buildFeatures,
+	directForecast,
 	featureNames,
 	featureRow,
 	recursiveForecast,
@@ -203,4 +205,90 @@ export function greedySearch(
 		path.push(state(chosen, tried[0].id, current, tried));
 	}
 	return path;
+}
+
+/* ---------- Second example: direct multi-step forecasting (linear models only) ---------- */
+
+/** Linear model for horizon h, fitted on target days before `trainEnd`. */
+function fitDirectModel(
+	spec: FeatureSpec,
+	y: ArrayLike<number>,
+	start: string,
+	h: number,
+	trainEnd: number
+): Fitted {
+	const names = featureNames(spec);
+	const { X, y: target } = buildDirectFeatures(y, start, spec, h, 0, trainEnd);
+	if (!names.length) {
+		const m = mean(target);
+		return { predict: () => m, names, intercept: m };
+	}
+	const model = fitLinear(X, target);
+	return {
+		predict: (row) => predictRow(model, row),
+		names,
+		coef: model.weights,
+		intercept: model.intercept
+	};
+}
+
+/** One linear model per horizon 1 … steps, each fitted on target days before `trainEnd`. */
+export function fitDirect(
+	spec: FeatureSpec,
+	y: ArrayLike<number>,
+	start: string,
+	trainEnd: number,
+	steps: number
+): Fitted[] {
+	return Array.from({ length: steps }, (_, i) => fitDirectModel(spec, y, start, i + 1, trainEnd));
+}
+
+/** The direct forecast of the days `origin` … origin + models.length − 1. */
+export function forecastDirect(
+	models: Fitted[],
+	spec: FeatureSpec,
+	y: ArrayLike<number>,
+	start: string,
+	origin: number
+): number[] {
+	return directForecast(
+		Array.from(y).slice(0, origin),
+		start,
+		spec,
+		models.map((m) => m.predict)
+	);
+}
+
+/**
+ * Backtest by horizon: fit both strategies once on the days before `fitEnd`, forecast `steps`
+ * days from every origin fitEnd, fitEnd + every, … (as long as the window fits), and average
+ * the absolute error separately for each horizon h.
+ */
+export function horizonErrors(
+	spec: FeatureSpec,
+	y: ArrayLike<number>,
+	start: string,
+	fitEnd: number,
+	steps: number,
+	every = 7
+): { recursive: number[]; direct: number[]; origins: number } {
+	const rec = fitModel('linear', spec, y, start, fitEnd);
+	const dir = fitDirect(spec, y, start, fitEnd, steps);
+	const recursive = new Array<number>(steps).fill(0);
+	const direct = new Array<number>(steps).fill(0);
+	let origins = 0;
+	for (let o = fitEnd; o + steps <= y.length; o += every) {
+		origins++;
+		const r = recursiveForecast(Array.from(y).slice(0, o), start, steps, spec, rec.predict);
+		const d = forecastDirect(dir, spec, y, start, o);
+		for (let h = 0; h < steps; h++) {
+			recursive[h] += Math.abs(r[h] - y[o + h]);
+			direct[h] += Math.abs(d[h] - y[o + h]);
+		}
+	}
+	return {
+		recursive: recursive.map((v) => v / origins),
+		direct: direct.map((v) => v / origins),
+		origins
+	};
 }
