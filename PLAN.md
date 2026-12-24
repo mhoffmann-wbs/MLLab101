@@ -260,6 +260,12 @@ move here.
       precision–recall curve sits next to the ROC curve, with the share of defects as baseline and AP = 0.92 (traced in
       the sweep too). Python variant with argmin for cost and both curves; glossary terms for the PR curve/AP and
       misclassification cost
+- [x] _Cross-validation:_ "Choosing the degree" (same 30 cars, degree 1–12, new `validationCurve` in `evaluation.ts`
+      with fixtures `cvDegree` against sklearn's `validation_curve`). You pick the degree from one split's validation
+      curve; the scoreboard compares true errors with 5-fold CV's pick (degree 2, 0.129). The second random split
+      already picks degree 12 (true error 2.67); over 200 splits a single split picks degree 2 only 47 % of the time.
+      Algorithm mode sweeps the degree with K = 5/10/30 (fold errors as dots, all pick 2). Glossary term
+      "Validation curve"
 
 ## Additional examples (backlog)
 
@@ -276,7 +282,7 @@ move here.
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
 
-- _Cross-validation:_ choosing the degree by CV (CV error over degree), and grouped or time-ordered data where random folds leak.
+- _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Bias–variance:_ a truth that is not a polynomial (e.g. a saturating curve), so bias never reaches zero.
 - _Hyperparameter search:_ random search with the same budget, and nested CV for an honest score of the search itself.
 

@@ -26,6 +26,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import Degree from './Degree.svelte';
 
 	const MAX_DEGREE = 8;
 	const START_DEGREE = 2;
@@ -91,7 +92,12 @@
 			cvPending: 'Press “Run cross-validation” to step through the folds.',
 			cvFold: 'Fold {i} of {k}: {nTest} test cars, {nTrain} training cars',
 			cvLoo: 'With K = 30 every car is a test set of its own (leave-one-out).',
-			rowFold: 'Test MSE of this fold'
+			rowFold: 'Test MSE of this fold',
+			exEstimate: 'Error estimate',
+			exDegree: 'Choosing the degree',
+			scenarioEstimate: '30 cars: how close does one split, or K folds, get to the true error?',
+			scenarioDegree:
+				'The same 30 cars: which degree should the polynomial have? Training error always says “higher”.'
 		},
 		de: {
 			degree: 'Grad des Polynoms',
@@ -148,7 +154,13 @@
 			cvPending: 'Drück „Kreuzvalidierung starten“, um die Folds durchzugehen.',
 			cvFold: 'Fold {i} von {k}: {nTest} Testautos, {nTrain} Trainingsautos',
 			cvLoo: 'Bei K = 30 ist jedes Auto einmal allein die Testmenge (Leave-one-out).',
-			rowFold: 'Test-MSE dieses Folds'
+			rowFold: 'Test-MSE dieses Folds',
+			exEstimate: 'Fehlerschätzung',
+			exDegree: 'Grad wählen',
+			scenarioEstimate:
+				'30 Autos: Wie nah kommt ein einzelner Split, wie nah kommen K Folds an den wahren Fehler?',
+			scenarioDegree:
+				'Dieselben 30 Autos: Welchen Grad soll das Polynom haben? Der Trainingsfehler sagt immer „höher“.'
 		}
 	};
 
@@ -210,6 +222,18 @@
 
 	// --- state -----------------------------------------------------------------------------
 	const first = randomTest(1);
+	let example = $state<'estimate' | 'degree'>('estimate');
+	let degreeCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'estimate' as const, label: L.exEstimate },
+		{ value: 'degree' as const, label: L.exDegree }
+	]);
+	function setExample(next: 'estimate' | 'degree') {
+		if (next === example) return;
+		example = next;
+		reset();
+		mode = 'manual';
+	}
 	let mode = $state<'manual' | 'model'>('manual');
 	let degree = $state(START_DEGREE);
 	let seed = $state(1);
@@ -390,381 +414,404 @@
 </script>
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-	</div>
-
-	<div class="controls">
-		<Slider
-			label={L.degree}
-			bind:value={() => degree, setDegree}
-			min={1}
-			max={MAX_DEGREE}
-			step={1}
-			format={(v) => String(v)}
-		/>
+	<div class="top">
 		<div class="field">
-			<span class="label">{L.truthShow}</span>
-			<SegmentedControl label={L.truthShow} options={onOff} bind:value={showTruth} />
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
 		</div>
+		<p class="note scenario">{example === 'degree' ? L.scenarioDegree : L.scenarioEstimate}</p>
 	</div>
-
-	{#if mode === 'manual'}
-		<div class="buttons">
-			<Button variant="primary" onclick={randomSplit}>{L.random}</Button>
-			<Button onclick={record} disabled={!canRecord}>{L.record}</Button>
-		</div>
-		<p class="hint">{L.hint}</p>
+	{#if example === 'degree'}
+		<Degree bind:code={degreeCode} />
 	{:else}
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
+
 		<div class="controls">
+			<Slider
+				label={L.degree}
+				bind:value={() => degree, setDegree}
+				min={1}
+				max={MAX_DEGREE}
+				step={1}
+				format={(v) => String(v)}
+			/>
 			<div class="field">
-				<span class="label">{L.folds}</span>
-				<SegmentedControl label={L.folds} options={kOptions} bind:value={() => k, setK} />
-			</div>
-			<div class="buttons">
-				<Button variant="primary" onclick={run}>{ran ? L.runAgain : L.run}</Button>
+				<span class="label">{L.truthShow}</span>
+				<SegmentedControl label={L.truthShow} options={onOff} bind:value={showTruth} />
 			</div>
 		</div>
-		{#if ran}<PlayControls {stepper} />{/if}
-	{/if}
-	<div class="buttons">
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
 
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(SPEED_DOMAIN).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(CONSUMPTION_DOMAIN).range([innerHeight, 0])}
-					{@const shownModel = mode === 'manual' ? youModel : (fold?.model ?? null)}
-					{@const testIdx = mode === 'manual' ? testSet : (fold?.test ?? [])}
-					<defs>
-						<clipPath id={clipId}>
-							<rect x="0" y="0" width={innerWidth} height={innerHeight} />
-						</clipPath>
-					</defs>
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtAxis} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtAxis} />
-					<g clip-path="url(#{clipId})">
-						{#if showTruth === 'on'}
-							<Line
-								points={truthCurve}
-								xScale={x}
-								yScale={y}
-								color="var(--ink-2)"
-								dashed
-								width={2}
-							/>
-						{/if}
-						{#if mode === 'model'}
-							{#each cvRun.folds.slice(0, Math.max(foldIndex, 0)) as f, i (i)}
-								<g opacity="0.3">
-									<Line
-										points={curve(f.model)}
-										xScale={x}
-										yScale={y}
-										color="var(--series-2)"
-										width={1.5}
+		{#if mode === 'manual'}
+			<div class="buttons">
+				<Button variant="primary" onclick={randomSplit}>{L.random}</Button>
+				<Button onclick={record} disabled={!canRecord}>{L.record}</Button>
+			</div>
+			<p class="hint">{L.hint}</p>
+		{:else}
+			<div class="controls">
+				<div class="field">
+					<span class="label">{L.folds}</span>
+					<SegmentedControl label={L.folds} options={kOptions} bind:value={() => k, setK} />
+				</div>
+				<div class="buttons">
+					<Button variant="primary" onclick={run}>{ran ? L.runAgain : L.run}</Button>
+				</div>
+			</div>
+			{#if ran}<PlayControls {stepper} />{/if}
+		{/if}
+		<div class="buttons">
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+		</div>
+
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={L.chart} height={chartHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(SPEED_DOMAIN).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(CONSUMPTION_DOMAIN).range([innerHeight, 0])}
+						{@const shownModel = mode === 'manual' ? youModel : (fold?.model ?? null)}
+						{@const testIdx = mode === 'manual' ? testSet : (fold?.test ?? [])}
+						<defs>
+							<clipPath id={clipId}>
+								<rect x="0" y="0" width={innerWidth} height={innerHeight} />
+							</clipPath>
+						</defs>
+						<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtAxis} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtAxis} />
+						<g clip-path="url(#{clipId})">
+							{#if showTruth === 'on'}
+								<Line
+									points={truthCurve}
+									xScale={x}
+									yScale={y}
+									color="var(--ink-2)"
+									dashed
+									width={2}
+								/>
+							{/if}
+							{#if mode === 'model'}
+								{#each cvRun.folds.slice(0, Math.max(foldIndex, 0)) as f, i (i)}
+									<g opacity="0.3">
+										<Line
+											points={curve(f.model)}
+											xScale={x}
+											yScale={y}
+											color="var(--series-2)"
+											width={1.5}
+										/>
+									</g>
+								{/each}
+							{/if}
+							{#if shownModel}
+								{#each testIdx as i (i)}
+									{@const pred = predictPoly(shownModel, us[i])}
+									<line
+										class="miss"
+										x1={x(speeds[i])}
+										x2={x(speeds[i])}
+										y1={y(cons[i])}
+										y2={y(pred)}
+									/>
+								{/each}
+								<Line
+									points={curve(shownModel)}
+									xScale={x}
+									yScale={y}
+									color="var(--series-2)"
+									width={2.5}
+								/>
+							{/if}
+						</g>
+						{#each data as d, i (i)}
+							{@const isTest = testIdx.includes(i)}
+							{#if mode === 'manual'}
+								<g
+									class="hit"
+									role="checkbox"
+									aria-checked={isTest}
+									tabindex="0"
+									aria-label={fill(L.pointLabel, {
+										i: i + 1,
+										s: d.speed,
+										c: fmt(lang, d.consumption, 2),
+										role: isTest ? L.roleTest : L.roleTrain
+									})}
+									onclick={() => toggle(i)}
+									onkeydown={(e) => {
+										if (e.key === ' ' || e.key === 'Enter') {
+											e.preventDefault();
+											toggle(i);
+										}
+									}}
+								>
+									<circle class="halo" cx={x(d.speed)} cy={y(d.consumption)} r="11" />
+									<circle
+										class={isTest ? 'ring' : 'pt'}
+										cx={x(d.speed)}
+										cy={y(d.consumption)}
+										r="4.5"
 									/>
 								</g>
-							{/each}
-						{/if}
-						{#if shownModel}
-							{#each testIdx as i (i)}
-								{@const pred = predictPoly(shownModel, us[i])}
-								<line
-									class="miss"
-									x1={x(speeds[i])}
-									x2={x(speeds[i])}
-									y1={y(cons[i])}
-									y2={y(pred)}
-								/>
-							{/each}
-							<Line
-								points={curve(shownModel)}
-								xScale={x}
-								yScale={y}
-								color="var(--series-2)"
-								width={2.5}
-							/>
-						{/if}
-					</g>
-					{#each data as d, i (i)}
-						{@const isTest = testIdx.includes(i)}
-						{#if mode === 'manual'}
-							<g
-								class="hit"
-								role="checkbox"
-								aria-checked={isTest}
-								tabindex="0"
-								aria-label={fill(L.pointLabel, {
-									i: i + 1,
-									s: d.speed,
-									c: fmt(lang, d.consumption, 2),
-									role: isTest ? L.roleTest : L.roleTrain
-								})}
-								onclick={() => toggle(i)}
-								onkeydown={(e) => {
-									if (e.key === ' ' || e.key === 'Enter') {
-										e.preventDefault();
-										toggle(i);
-									}
-								}}
-							>
-								<circle class="halo" cx={x(d.speed)} cy={y(d.consumption)} r="11" />
+							{:else}
 								<circle
 									class={isTest ? 'ring' : 'pt'}
 									cx={x(d.speed)}
 									cy={y(d.consumption)}
 									r="4.5"
 								/>
-							</g>
-						{:else}
-							<circle
-								class={isTest ? 'ring' : 'pt'}
-								cx={x(d.speed)}
-								cy={y(d.consumption)}
-								r="4.5"
-							/>
-						{/if}
-					{/each}
-				{/snippet}
-			</Chart>
-			<Legend items={mainLegend} />
-			<ul class="keys">
-				<li>
-					<svg width="18" height="12" aria-hidden="true"
-						><circle cx="9" cy="6" r="4.5" class="pt" /></svg
-					>{L.legTrain}
-				</li>
-				<li>
-					<svg width="18" height="12" aria-hidden="true"
-						><circle cx="9" cy="6" r="4.5" class="ring" /></svg
-					>{L.legTest}
-				</li>
-			</ul>
-		</div>
+							{/if}
+						{/each}
+					{/snippet}
+				</Chart>
+				<Legend items={mainLegend} />
+				<ul class="keys">
+					<li>
+						<svg width="18" height="12" aria-hidden="true"
+							><circle cx="9" cy="6" r="4.5" class="pt" /></svg
+						>{L.legTrain}
+					</li>
+					<li>
+						<svg width="18" height="12" aria-hidden="true"
+							><circle cx="9" cy="6" r="4.5" class="ring" /></svg
+						>{L.legTest}
+					</li>
+				</ul>
+			</div>
 
-		<div class="readout">
-			{#if mode === 'manual'}
-				{#if youOk}
+			<div class="readout">
+				{#if mode === 'manual'}
+					{#if youOk}
+						<Scoreboard
+							metric={L.metricDist}
+							yoursLabel={L.yourSplit}
+							bestLabel={L.cv5}
+							matchedText=""
+							showGap={false}
+							yours={Math.abs((youTestMse ?? 0) - trueErr)}
+							best={Math.abs(cv5.mean - trueErr)}
+							format={fmtMse}
+						/>
+						<p class="note">{L.scoreNote}</p>
+						<dl class="rows tabular">
+							<dt>{fill(L.rowTest, { n: testSet.length })}</dt>
+							<dd>{fmtMse(youTestMse ?? 0)}</dd>
+							<dt>{fill(L.rowTrain, { n: trainSet.length })}</dt>
+							<dd>{fmtMse(youTrainMse ?? 0)}</dd>
+							<dt>{L.rowTrue}</dt>
+							<dd>{fmtMse(trueErr)}</dd>
+							<dt>{L.rowTrainAll}</dt>
+							<dd>{fmtMse(trainAll[degree - 1])}</dd>
+						</dl>
+						<p class="note">{L.trueHelp}</p>
+					{:else}
+						<p class="note">{fill(L.invalid, { m: degree + 1 })}</p>
+					{/if}
+				{:else if done}
 					<Scoreboard
 						metric={L.metricDist}
-						yoursLabel={L.yourSplit}
-						bestLabel={L.cv5}
+						yoursLabel={fill(L.cvK, { k })}
+						yoursColor="var(--series-2)"
+						bestLabel={L.typical}
 						matchedText=""
 						showGap={false}
-						yours={Math.abs((youTestMse ?? 0) - trueErr)}
-						best={Math.abs(cv5.mean - trueErr)}
+						yours={Math.abs(cvRun.mean - trueErr)}
+						best={typical}
 						format={fmtMse}
 					/>
 					<p class="note">{L.scoreNote}</p>
 					<dl class="rows tabular">
-						<dt>{fill(L.rowTest, { n: testSet.length })}</dt>
-						<dd>{fmtMse(youTestMse ?? 0)}</dd>
-						<dt>{fill(L.rowTrain, { n: trainSet.length })}</dt>
-						<dd>{fmtMse(youTrainMse ?? 0)}</dd>
+						<dt>{fill(L.cvResult, { k })}</dt>
+						<dd>{fmtMse(cvRun.mean)} ± {fmtMse(cvRun.sd)}</dd>
 						<dt>{L.rowTrue}</dt>
 						<dd>{fmtMse(trueErr)}</dd>
 						<dt>{L.rowTrainAll}</dt>
 						<dd>{fmtMse(trainAll[degree - 1])}</dd>
 					</dl>
 					<p class="note">{L.trueHelp}</p>
+				{:else if fold}
+					<p class="eq">
+						{fill(L.cvFold, {
+							i: foldIndex + 1,
+							k,
+							nTest: fold.test.length,
+							nTrain: fold.train.length
+						})}
+					</p>
+					<dl class="rows tabular">
+						<dt>{L.rowFold}</dt>
+						<dd>{fmtMse(fold.mse)}</dd>
+						<dt>{L.rowTrue}</dt>
+						<dd>{fmtMse(trueErr)}</dd>
+					</dl>
+					{#if k === 30}<p class="note">{L.cvLoo}</p>{/if}
 				{:else}
-					<p class="note">{fill(L.invalid, { m: degree + 1 })}</p>
+					<p class="note">{L.cvPending}</p>
+					<dl class="rows tabular">
+						<dt>{L.rowTrue}</dt>
+						<dd>{fmtMse(trueErr)}</dd>
+						<dt>{L.rowTrainAll}</dt>
+						<dd>{fmtMse(trainAll[degree - 1])}</dd>
+					</dl>
+					<p class="note">{L.trueHelp}</p>
 				{/if}
-			{:else if done}
-				<Scoreboard
-					metric={L.metricDist}
-					yoursLabel={fill(L.cvK, { k })}
-					yoursColor="var(--series-2)"
-					bestLabel={L.typical}
-					matchedText=""
-					showGap={false}
-					yours={Math.abs(cvRun.mean - trueErr)}
-					best={typical}
-					format={fmtMse}
-				/>
-				<p class="note">{L.scoreNote}</p>
-				<dl class="rows tabular">
-					<dt>{fill(L.cvResult, { k })}</dt>
-					<dd>{fmtMse(cvRun.mean)} ± {fmtMse(cvRun.sd)}</dd>
-					<dt>{L.rowTrue}</dt>
-					<dd>{fmtMse(trueErr)}</dd>
-					<dt>{L.rowTrainAll}</dt>
-					<dd>{fmtMse(trainAll[degree - 1])}</dd>
-				</dl>
-				<p class="note">{L.trueHelp}</p>
-			{:else if fold}
-				<p class="eq">
-					{fill(L.cvFold, {
-						i: foldIndex + 1,
-						k,
-						nTest: fold.test.length,
-						nTrain: fold.train.length
-					})}
-				</p>
-				<dl class="rows tabular">
-					<dt>{L.rowFold}</dt>
-					<dd>{fmtMse(fold.mse)}</dd>
-					<dt>{L.rowTrue}</dt>
-					<dd>{fmtMse(trueErr)}</dd>
-				</dl>
-				{#if k === 30}<p class="note">{L.cvLoo}</p>{/if}
-			{:else}
-				<p class="note">{L.cvPending}</p>
-				<dl class="rows tabular">
-					<dt>{L.rowTrue}</dt>
-					<dd>{fmtMse(trueErr)}</dd>
-					<dt>{L.rowTrainAll}</dt>
-					<dd>{fmtMse(trainAll[degree - 1])}</dd>
-				</dl>
-				<p class="note">{L.trueHelp}</p>
-			{/if}
+			</div>
 		</div>
-	</div>
 
-	<div class="estbox">
-		<p class="note title">{mode === 'manual' ? L.estTitleYou : L.estTitleAlgo}</p>
-		{#if mode === 'manual'}
-			<Chart
-				label={L.estChartYou}
-				height={230}
-				margin={{ top: 10, right: 16, bottom: 40, left: 60 }}
-			>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const n = estimates.length}
-					{@const sx = scaleLinear()
-						.domain([0.5, Math.max(8, n) + 0.5])
-						.range([0, innerWidth])}
-					{@const dom = logDomain([...estimates, trueErr, cv5.mean])}
-					{@const sy = scaleLog().domain(dom).range([innerHeight, 0]).clamp(true)}
-					<AxisY scale={sy} {innerWidth} tickValues={logTicks(dom)} format={fmtAxis} />
-					<AxisX
-						scale={sx}
-						{innerHeight}
-						label={L.xSplit}
-						tickValues={Array.from({ length: Math.max(8, n) }, (_, i) => i + 1).filter(
-							(v) => n <= 12 || v % 5 === 0 || v === 1
-						)}
-						format={fmtInt}
-					/>
-					<Line
-						points={[
-							{ x: sx.domain()[0], y: cv5.mean },
-							{ x: sx.domain()[1], y: cv5.mean }
-						]}
-						xScale={sx}
-						yScale={sy}
-						color="var(--series-2)"
-						width={2}
-					/>
-					<Line
-						points={[
-							{ x: sx.domain()[0], y: trueErr },
-							{ x: sx.domain()[1], y: trueErr }
-						]}
-						xScale={sx}
-						yScale={sy}
-						color="var(--ink-2)"
-						dashed
-						width={2}
-					/>
-					{#each estimates as v, i (i)}
-						<circle
-							class="est"
-							class:latest={i === n - 1}
-							cx={sx(i + 1)}
-							cy={sy(Number.isFinite(v) ? v : dom[1])}
-							r="5.5"
-						>
-							<title>{fill(L.splitTitle, { n: i + 1, v: fmtMse(v) })}</title>
-						</circle>
-					{/each}
-				{/snippet}
-			</Chart>
-			<Legend items={estLegendYou} />
-		{:else}
-			<Chart
-				label={L.estChartAlgo}
-				height={230}
-				margin={{ top: 10, right: 16, bottom: 40, left: 60 }}
-			>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const sx = scaleLinear()
-						.domain([0.5, k + 0.5])
-						.range([0, innerWidth])}
-					{@const dom = logDomain([...cvRun.mses, trueErr])}
-					{@const sy = scaleLog().domain(dom).range([innerHeight, 0]).clamp(true)}
-					{@const bw = innerWidth / k}
-					{@const shown = cvRun.mses.slice(0, foldIndex + 1)}
-					<AxisY scale={sy} {innerWidth} tickValues={logTicks(dom)} format={fmtAxis} />
-					<AxisX scale={sx} {innerHeight} label={L.xFold} tickValues={foldTicks} format={fmtInt} />
-					{#if done}
-						<rect
-							class="band"
-							x="0"
-							width={innerWidth}
-							y={sy(cvRun.mean + cvRun.sd)}
-							height={Math.max(
-								0,
-								sy(Math.max(cvRun.mean - cvRun.sd, dom[0])) - sy(cvRun.mean + cvRun.sd)
+		<div class="estbox">
+			<p class="note title">{mode === 'manual' ? L.estTitleYou : L.estTitleAlgo}</p>
+			{#if mode === 'manual'}
+				<Chart
+					label={L.estChartYou}
+					height={230}
+					margin={{ top: 10, right: 16, bottom: 40, left: 60 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const n = estimates.length}
+						{@const sx = scaleLinear()
+							.domain([0.5, Math.max(8, n) + 0.5])
+							.range([0, innerWidth])}
+						{@const dom = logDomain([...estimates, trueErr, cv5.mean])}
+						{@const sy = scaleLog().domain(dom).range([innerHeight, 0]).clamp(true)}
+						<AxisY scale={sy} {innerWidth} tickValues={logTicks(dom)} format={fmtAxis} />
+						<AxisX
+							scale={sx}
+							{innerHeight}
+							label={L.xSplit}
+							tickValues={Array.from({ length: Math.max(8, n) }, (_, i) => i + 1).filter(
+								(v) => n <= 12 || v % 5 === 0 || v === 1
 							)}
+							format={fmtInt}
 						/>
-					{/if}
-					{#each shown as v, i (i)}
-						<rect
-							class="bar"
-							class:current={i === foldIndex && !done}
-							x={sx(i + 1) - bw * 0.4}
-							width={bw * 0.8}
-							y={sy(v)}
-							height={innerHeight - sy(v)}
-						>
-							<title>{fill(L.foldTitle, { n: i + 1, v: fmtMse(v) })}</title>
-						</rect>
-					{/each}
-					{#if shown.length}
 						<Line
 							points={[
-								{ x: sx.domain()[0], y: meanOf(shown) },
-								{ x: sx.domain()[1], y: meanOf(shown) }
+								{ x: sx.domain()[0], y: cv5.mean },
+								{ x: sx.domain()[1], y: cv5.mean }
 							]}
 							xScale={sx}
 							yScale={sy}
 							color="var(--series-2)"
 							width={2}
 						/>
-					{/if}
-					<Line
-						points={[
-							{ x: sx.domain()[0], y: trueErr },
-							{ x: sx.domain()[1], y: trueErr }
-						]}
-						xScale={sx}
-						yScale={sy}
-						color="var(--ink-2)"
-						dashed
-						width={2}
-					/>
-				{/snippet}
-			</Chart>
-			<Legend items={estLegendAlgo} />
-		{/if}
-	</div>
+						<Line
+							points={[
+								{ x: sx.domain()[0], y: trueErr },
+								{ x: sx.domain()[1], y: trueErr }
+							]}
+							xScale={sx}
+							yScale={sy}
+							color="var(--ink-2)"
+							dashed
+							width={2}
+						/>
+						{#each estimates as v, i (i)}
+							<circle
+								class="est"
+								class:latest={i === n - 1}
+								cx={sx(i + 1)}
+								cy={sy(Number.isFinite(v) ? v : dom[1])}
+								r="5.5"
+							>
+								<title>{fill(L.splitTitle, { n: i + 1, v: fmtMse(v) })}</title>
+							</circle>
+						{/each}
+					{/snippet}
+				</Chart>
+				<Legend items={estLegendYou} />
+			{:else}
+				<Chart
+					label={L.estChartAlgo}
+					height={230}
+					margin={{ top: 10, right: 16, bottom: 40, left: 60 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const sx = scaleLinear()
+							.domain([0.5, k + 0.5])
+							.range([0, innerWidth])}
+						{@const dom = logDomain([...cvRun.mses, trueErr])}
+						{@const sy = scaleLog().domain(dom).range([innerHeight, 0]).clamp(true)}
+						{@const bw = innerWidth / k}
+						{@const shown = cvRun.mses.slice(0, foldIndex + 1)}
+						<AxisY scale={sy} {innerWidth} tickValues={logTicks(dom)} format={fmtAxis} />
+						<AxisX
+							scale={sx}
+							{innerHeight}
+							label={L.xFold}
+							tickValues={foldTicks}
+							format={fmtInt}
+						/>
+						{#if done}
+							<rect
+								class="band"
+								x="0"
+								width={innerWidth}
+								y={sy(cvRun.mean + cvRun.sd)}
+								height={Math.max(
+									0,
+									sy(Math.max(cvRun.mean - cvRun.sd, dom[0])) - sy(cvRun.mean + cvRun.sd)
+								)}
+							/>
+						{/if}
+						{#each shown as v, i (i)}
+							<rect
+								class="bar"
+								class:current={i === foldIndex && !done}
+								x={sx(i + 1) - bw * 0.4}
+								width={bw * 0.8}
+								y={sy(v)}
+								height={innerHeight - sy(v)}
+							>
+								<title>{fill(L.foldTitle, { n: i + 1, v: fmtMse(v) })}</title>
+							</rect>
+						{/each}
+						{#if shown.length}
+							<Line
+								points={[
+									{ x: sx.domain()[0], y: meanOf(shown) },
+									{ x: sx.domain()[1], y: meanOf(shown) }
+								]}
+								xScale={sx}
+								yScale={sy}
+								color="var(--series-2)"
+								width={2}
+							/>
+						{/if}
+						<Line
+							points={[
+								{ x: sx.domain()[0], y: trueErr },
+								{ x: sx.domain()[1], y: trueErr }
+							]}
+							xScale={sx}
+							yScale={sy}
+							color="var(--ink-2)"
+							dashed
+							width={2}
+						/>
+					{/snippet}
+				</Chart>
+				<Legend items={estLegendAlgo} />
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		speeds,
-		consumptions: cons,
-		mode,
-		degree,
-		testIdx: testSet,
-		k
-	})}
+	code={example === 'degree'
+		? degreeCode
+		: python({
+				speeds,
+				consumptions: cons,
+				mode,
+				degree,
+				testIdx: testSet,
+				k
+			})}
 />
 
 <style>
@@ -772,6 +819,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;

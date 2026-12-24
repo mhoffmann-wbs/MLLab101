@@ -292,6 +292,28 @@ export function learningCurve(
 	return { sizes, train, test };
 }
 
+/**
+ * sklearn's `validation_curve` with a fixed CV: for each hyperparameter value and each split,
+ * the model is trained on the training rows and scored on those rows and on the test fold.
+ * Returns train[valueIndex][split] and test[valueIndex][split].
+ */
+export function validationCurve<V>(
+	splits: Split[],
+	values: V[],
+	fitScore: (value: V, train: number[], test: number[]) => { train: number; test: number }
+): { values: V[]; train: number[][]; test: number[][] } {
+	const train = values.map(() => [] as number[]);
+	const test = values.map(() => [] as number[]);
+	values.forEach((v, i) => {
+		for (const split of splits) {
+			const r = fitScore(v, split.train, split.test);
+			train[i].push(r.train);
+			test[i].push(r.test);
+		}
+	});
+	return { values, train, test };
+}
+
 // --- Grid search ------------------------------------------------------------------------
 
 export interface GridResult<P> {

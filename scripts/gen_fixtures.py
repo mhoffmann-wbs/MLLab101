@@ -871,6 +871,19 @@ fixtures["nbShells"] = {
     "mvnLogPdf": float(_mvn(_q.means_[0], _q.covariance_[0]).logpdf(qs[0])),
 }
 
+# Validation curve over the polynomial degree (1-12) with KFold(5): fold MSEs on training and
+# test folds, up to the ill-conditioned degree 12. Own generator, appended last.
+from sklearn.model_selection import validation_curve as _vc
+vrng = np.random.default_rng(404)
+u_vc = np.round(vrng.uniform(-1, 1, 30), 2)
+y_vc = np.round(4.2 + 2.25 * u_vc**2 + vrng.normal(0, 0.35, 30), 2)
+_degs = list(range(1, 13))
+_tr, _te = _vc(make_pipeline(PolynomialFeatures(include_bias=False), LinearRegression()), u_vc.reshape(-1, 1), y_vc,
+               param_name="polynomialfeatures__degree", param_range=_degs, cv=KFold(5),
+               scoring="neg_mean_squared_error")
+fixtures["cvDegree"] = {"u": u_vc.tolist(), "y": y_vc.tolist(), "degrees": _degs,
+                        "trainMse": (-_tr).tolist(), "testMse": (-_te).tolist()}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

@@ -26,6 +26,15 @@ through the folds: each step highlights that fold's test cars, draws its fit (ea
 its error as a bar. At the end the mean of the K bars is the estimate, and their standard deviation tells you how much the
 folds disagree. With K = 30 every car is a test set of its own (_leave-one-out_).
 
+The second example, **Choosing the degree**, uses the same 30 cars for the question cross-validation answers most often
+in practice: which setting should the model have? The lower chart now has the degree from 1 to 12 on its x-axis. The
+blue training error falls at every step, so it would always vote for the highest degree. In the **You** mode the six
+ring cars are a _validation set_: for every degree the polynomial is fitted on the other 24 cars and scored on these six,
+and the green curve shows the result. Pick the degree you trust with the slider. The scoreboard then reveals the true
+error of your degree next to the degree that 5-fold cross-validation picks. In the **Algorithm** mode cross-validation
+runs once for every degree: each step draws the K fold fits of that degree, the small dots are the errors of the single
+folds and the orange line their mean. The lowest point of that line is the chosen degree.
+
 <TryThis>
 
 - In the **You** mode, pick the six test cars that lie closest to the curve. What does the test error say about the model? Then pick the six that lie furthest away.
@@ -34,6 +43,9 @@ folds disagree. With K = 30 every car is a test set of its own (_leave-one-out_)
 - Move cars until only one test car is left. How reliable is that estimate?
 - In the **Algorithm** mode, compare K = 2 with K = 30. Which has the larger spread between folds, which is closer to the true error, and what does each fit lose by training on fewer cars?
 - Look at the standard deviation of the folds. If one fold is far above the others, what does it tell you about the data?
+- In **Choosing the degree**, press the random split button twice. Which degree has the lowest green point now, and what is its true error? Keep pressing: how often does the lowest point move?
+- Choose the degree by the training error alone. Where do you end up, and what does the scoreboard say?
+- In the **Algorithm** mode, sweep with K = 5 and with K = 30. Do both pick the same degree? Why are the fold dots at degree 11 so far apart?
 
 </TryThis>
 
@@ -48,6 +60,15 @@ Report it together with the spread of the folds, sd(MSE_1, …, MSE_K).
 A single train/test split is the special case of using one fold only, which is why its estimate is so jumpy. Larger K
 trains on more data and so is less pessimistic, but costs K fits and gives fold errors that are strongly correlated.
 
+To choose a setting, such as the degree d, compute the CV estimate for every candidate and take the smallest:
+
+<Formula tex={String.raw`d^{*} = \arg\min_{d}\ \widehat{\mathrm{Err}}_{\mathrm{CV}}(d)`} />
+
+The model with degree d* is then fitted once more on all the data. A single validation split can do the same job, but
+its curve is as jumpy as its estimate, so its lowest point jumps too. And the CV estimate of the winner is a little too
+optimistic, because it won partly by luck: for an honest score, keep a test set that the choice never saw.
+
 **Takeaway:** the training error is too optimistic, and one test set is a lottery. Cross-validation scores every car as a
 test car exactly once and averages, so the estimate no longer depends on a lucky split. Always look at the spread of the
-folds as well as at their mean.
+folds as well as at their mean. The same averaging makes choosing a setting stable: the training error always wants
+more, one split picks by luck, the lowest point of the CV curve is a sound choice.

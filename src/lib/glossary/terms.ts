@@ -719,7 +719,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Trainings- und Validierungsfehler aufgetragen über der Menge an Trainingsdaten. Eine große, bleibende Lücke deutet auf Überanpassung, zwei hohe, eng beieinander liegende Kurven auf Unteranpassung.'
 		},
 		modules: ['evaluation/bias-variance'],
-		see: ['overfitting', 'underfitting']
+		see: ['overfitting', 'underfitting', 'validation-curve']
+	},
+	{
+		id: 'validation-curve',
+		term: { en: 'Validation curve', de: 'Validierungskurve' },
+		definition: {
+			en: 'Training and cross-validated error plotted against one hyperparameter, such as the degree of a polynomial. The training error keeps falling; the lowest point of the validation error is the setting to choose.',
+			de: 'Trainings- und kreuzvalidierter Fehler aufgetragen über einem Hyperparameter, etwa dem Grad eines Polynoms. Der Trainingsfehler fällt immer weiter, der tiefste Punkt des Validierungsfehlers ist die Einstellung, die du wählst.'
+		},
+		modules: ['evaluation/cross-validation', 'classification/svm'],
+		see: ['hyperparameter', 'cross-validation', 'learning-curve']
 	},
 	{
 		id: 'hyperparameter',

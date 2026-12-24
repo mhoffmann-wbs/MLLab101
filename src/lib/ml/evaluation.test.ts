@@ -15,7 +15,8 @@ import {
 	rocAuc,
 	rocCurve,
 	stratifiedKFold,
-	thresholdSweep
+	thresholdSweep,
+	validationCurve
 } from './evaluation.ts';
 import { accuracy } from './metrics.ts';
 import { fitPoly, msePoly, predictPoly } from './poly.ts';
@@ -109,6 +110,20 @@ describe('cross-validation', () => {
 			lc.train.forEach((row, s) => closeAll(row, d.trainMse[s], 1e-8, 1e-12));
 			lc.test.forEach((row, s) => closeAll(row, d.testMse[s], 1e-8));
 		}
+	});
+
+	it('validation curve over the degree (1–12) matches validation_curve', () => {
+		const c = fx.cvDegree;
+		const vc = validationCurve(kFold(c.u.length, 5), c.degrees, (d, train, test) => {
+			const m = fitPoly(pick(train, c.u), pick(train, c.y), d);
+			return {
+				train: msePoly(m, pick(train, c.u), pick(train, c.y)),
+				test: msePoly(m, pick(test, c.u), pick(test, c.y))
+			};
+		});
+		// Degree 12 on 24 points is ill-conditioned, so allow for solver differences
+		vc.train.forEach((row, i) => closeAll(row, c.trainMse[i], 1e-6, 1e-9));
+		vc.test.forEach((row, i) => closeAll(row, c.testMse[i], 1e-6));
 	});
 });
 
