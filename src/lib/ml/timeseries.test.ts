@@ -53,16 +53,19 @@ describe('decomposition', () => {
 });
 
 describe('baselines and metrics', () => {
-	const b = fx.baselines;
-	for (const method of ['naive', 'seasonalNaive', 'mean', 'drift'] as Baseline[])
-		it(`${method} forecast and its errors`, () => {
-			const f = baselineForecast(b.train, 12, method, b.m);
-			closeAll(f, b.forecasts[method], 1e-12);
-			expectClose(mae(b.test, f), b.mae[method], 1e-12);
-			expectClose(rmse(b.test, f), b.rmse[method], 1e-12);
-			expectClose(mape(b.test, f), b.mape[method], 1e-12);
-			expectClose(mase(b.test, f, b.train, b.m), b.mase[method], 1e-12);
-		});
+	for (const [name, b] of [
+		['monthly', fx.baselines],
+		['weekly, h > m', fx.baselinesWeekly]
+	] as const)
+		for (const method of ['naive', 'seasonalNaive', 'mean', 'drift'] as Baseline[])
+			it(`${name}: ${method} forecast and its errors`, () => {
+				const f = baselineForecast(b.train, b.test.length, method, b.m);
+				closeAll(f, b.forecasts[method], 1e-12);
+				expectClose(mae(b.test, f), b.mae[method], 1e-12);
+				expectClose(rmse(b.test, f), b.rmse[method], 1e-12);
+				expectClose(mape(b.test, f), b.mape[method], 1e-12);
+				expectClose(mase(b.test, f, b.train, b.m), b.mase[method], 1e-12);
+			});
 });
 
 describe('exponential smoothing', () => {

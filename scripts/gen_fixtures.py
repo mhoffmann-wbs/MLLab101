@@ -528,6 +528,25 @@ fixtures["baselines"] = {
     "mase": {k: float(mean_absolute_error(test, v) / scale) for k, v in base.items()},
 }
 
+# The same with a weekly season and a horizon longer than one season (train 36 days, test 14, m = 7)
+wtrain, wtest = weekly_like[:36], weekly_like[36:]
+wh = np.arange(1, 15)
+wbase = {
+    "naive": np.repeat(wtrain[-1], 14),
+    "seasonalNaive": np.tile(wtrain[-7:], 2),
+    "mean": np.repeat(wtrain.mean(), 14),
+    "drift": wtrain[-1] + wh * (wtrain[-1] - wtrain[0]) / (len(wtrain) - 1),
+}
+wscale = np.mean(np.abs(wtrain[7:] - wtrain[:-7]))
+fixtures["baselinesWeekly"] = {
+    "train": wtrain.tolist(), "test": wtest.tolist(), "m": 7,
+    "forecasts": {k: v.tolist() for k, v in wbase.items()},
+    "mae": {k: float(mean_absolute_error(wtest, v)) for k, v in wbase.items()},
+    "rmse": {k: float(np.sqrt(np.mean((wtest - v) ** 2))) for k, v in wbase.items()},
+    "mape": {k: float(mean_absolute_percentage_error(wtest, v)) for k, v in wbase.items()},
+    "mase": {k: float(mean_absolute_error(wtest, v) / wscale) for k, v in wbase.items()},
+}
+
 # Exponential smoothing: known parameters and states, then optimised smoothing parameters
 init_season = (monthly[:12] - monthly[:12].mean()).round(2)
 ets_cases = []

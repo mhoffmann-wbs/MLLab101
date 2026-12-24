@@ -321,6 +321,14 @@ move here.
       autocorrelation 0.40; the funnel is in step 2 (detrended July dots spread out). Multiplicative: MSE 25.3 → 6.3
       (noise variance 6.25), July +47 % (true 42 %). The log-y route is only a comment in Python: with additive noise
       and small early values it bends the season (July +55 %)
+- [x] _Forecast baselines:_ "Bakery, daily" (`bakeryLoaves`: 12 weeks from Monday 2 September 2024, a level that
+      wanders as a random walk with step sd 3, a fixed weekday pattern with Saturday as market day, noise sd 2; test
+      window the last 14 days, m = 7, so the seasonal naive repeats last week twice). Seasonal naive MAE 5.7 (MASE
+      0.73); naive copies a Sunday (22.4), mean 24.5, drift 23.2. Averaging old weeks lags the level: last 2 weeks 8.1,
+      last 4 weeks 12.0 (the Python variant prints the four-week average). Over 2000 seeds of the generator it wins
+      only 53–58 % against those averages, so seed 108 was picked to show the wandering-level case. The simulation now
+      builds a `world` per example; weekly date ticks, every second Monday on narrow charts. New fixture
+      `baselinesWeekly` (h = 14 > m = 7)
 
 ## Additional examples (backlog)
 
@@ -342,7 +350,6 @@ move here.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 
-- _Forecast baselines:_ a daily series with a weekly season, where the seasonal naive (m = 7) is very hard to beat.
 - _Exponential smoothing:_ damped trend, and a multiplicative Holt-Winters season.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12), and a pure MA(1) series where the ACF, not the PACF, cuts off.
 - _Prophet by hand:_ automatic changepoints with an L1 penalty (Prophet's own approach), and prediction intervals from trend uncertainty.

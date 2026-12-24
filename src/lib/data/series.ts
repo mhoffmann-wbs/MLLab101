@@ -65,6 +65,30 @@ export const bikeRentalsGrowing: MonthPoint[] = (() => {
 /** The last 12 months are the test window of the forecasting modules. */
 export const BIKE_TEST_MONTHS = 12;
 
+/** Weekday effect of `bakeryLoaves` in loaves (Monday … Sunday); sums to 0. Saturday is market day. */
+export const BAKERY_WEEKDAY = [-28, -24, -14, -8, 14, 52, 8];
+/** Day-to-day step sd of the wandering level, and the sd of the daily noise around it. */
+export const BAKERY_LEVEL_SD = 3;
+export const BAKERY_NOISE_SD = 2;
+/** First day of `bakeryLoaves`, a Monday. */
+export const BAKERY_START = '2024-09-02';
+/** The last 14 days (two full weeks) are the test window. */
+export const BAKERY_TEST_DAYS = 14;
+
+/**
+ * Loaves sold per day by a bakery, Monday 2 September to Sunday 24 November 2024 (84 days):
+ * a level that wanders like a random walk (it starts at 180), a fixed weekday pattern, and a little
+ * noise. Because the level wanders, last week says more about next week than any older week. Whole loaves.
+ */
+export const bakeryLoaves: number[] = (() => {
+	const rng = createRng(108);
+	let level = 180;
+	return Array.from({ length: 84 }, (_, t) => {
+		level += rng.normal(0, BAKERY_LEVEL_SD);
+		return Math.round(level + BAKERY_WEEKDAY[t % 7] + rng.normal(0, BAKERY_NOISE_SD));
+	});
+})();
+
 /**
  * Daily water level of a lake (cm above a gauge mark), 180 days. The level itself wanders like a
  * random walk; its daily *changes* follow an AR(2) process,
