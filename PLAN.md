@@ -313,6 +313,14 @@ move here.
       raw units; the handle flips to whichever side of the mean stays inside. Algorithm mode adds a table of PC1's
       angle and the share of each feature it keeps (loading² · λ₁ / Var) for all four choices. Test pins sklearn's PC1
       for each; glossary "Standardisation" now also points here
+- [x] _Decomposition:_ "Growing season" (`bikeRentalsGrowing`: trend 15 + 0.6·t, season 42 % of the trend in July,
+      additive noise sd 2.5). A Model switch (additive / multiplicative) in both modes; in the multiplicative model your
+      twelve dots are % of the trend. `decompose(y, period, 'multiplicative')` matches `seasonal_decompose` (new fixture).
+      Both models are scored by series − fit in thousands. The additive split does not leave a funnel but an hourglass:
+      its July (+18) is too big early and too small late, mean summer residual −6.7 in 2017–19, +6.9 in 2022–24, lag-12
+      autocorrelation 0.40; the funnel is in step 2 (detrended July dots spread out). Multiplicative: MSE 25.3 → 6.3
+      (noise variance 6.25), July +47 % (true 42 %). The log-y route is only a comment in Python: with additive noise
+      and small early values it bends the season (July +55 %)
 
 ## Additional examples (backlog)
 
@@ -334,7 +342,6 @@ move here.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 
-- _Decomposition:_ a multiplicative season (bike rentals whose summer peak grows with the trend), where the additive split leaves a funnel in the residual.
 - _Forecast baselines:_ a daily series with a weekly season, where the seasonal naive (m = 7) is very hard to beat.
 - _Exponential smoothing:_ damped trend, and a multiplicative Holt-Winters season.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12), and a pure MA(1) series where the ACF, not the PACF, cuts off.

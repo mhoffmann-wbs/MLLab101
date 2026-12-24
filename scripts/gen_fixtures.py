@@ -500,9 +500,12 @@ monthly = np.round(200 + 1.5 * months + 30 * np.sin(2 * np.pi * (months - 3) / 1
 nan_null = lambda v: [None if np.isnan(x) else float(x) for x in v]
 weekly_like = np.round(50 + 0.2 * np.arange(50) + 5 * np.sin(2 * np.pi * np.arange(50) / 7) + trng.normal(0, 1, 50), 2)
 decomp = []
-for series, period in [(monthly, 12), (weekly_like, 7)]:
-    d = seasonal_decompose(series, model="additive", period=period)
-    decomp.append({"y": series.tolist(), "period": period, "trend": nan_null(d.trend),
+# A season that grows with the level, for the multiplicative model (own generator: keeps trng's draws)
+mrng = np.random.default_rng(67)
+growing = np.round((20 + 0.6 * months) * (1 + 0.4 * np.sin(2 * np.pi * (months - 3) / 12)) + mrng.normal(0, 2, 96), 1)
+for series, period, model in [(monthly, 12, "additive"), (weekly_like, 7, "additive"), (growing, 12, "multiplicative")]:
+    d = seasonal_decompose(series, model=model, period=period)
+    decomp.append({"y": series.tolist(), "period": period, "model": model, "trend": nan_null(d.trend),
                    "seasonal": d.seasonal.tolist(), "resid": nan_null(d.resid)})
 fixtures["decompose"] = decomp
 

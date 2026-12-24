@@ -35,6 +35,33 @@ export const bikeRentals: MonthPoint[] = (() => {
 	});
 })();
 
+/**
+ * True parts of `bikeRentalsGrowing`: the scheme expands into new districts, so the level rises
+ * steeply and the summer peak grows with it (a multiplicative season).
+ */
+export const GROWING_LEVEL = 15;
+export const GROWING_TREND = 0.6;
+/** Seasonal effect by calendar month in % of the trend (Jan … Dec); sums to 0. */
+export const GROWING_SEASON = [-42, -37, -20, 2, 22, 35, 42, 37, 20, -2, -22, -35];
+export const GROWING_NOISE_SD = 2.5;
+export const growingTrend = (t: number) => GROWING_LEVEL + GROWING_TREND * t;
+
+/**
+ * Monthly bike rentals of a growing scheme (thousands), January 2017 to December 2024 (96 months):
+ * trend · (1 + season) + noise, so the swing grows with the level. Rounded to 0.1.
+ */
+export const bikeRentalsGrowing: MonthPoint[] = (() => {
+	const rng = createRng(97);
+	return Array.from({ length: 96 }, (_, t) => {
+		const year = 2017 + Math.floor(t / 12);
+		const m = t % 12;
+		return {
+			month: `${year}-${String(m + 1).padStart(2, '0')}-01`,
+			y: round(growingTrend(t) * (1 + GROWING_SEASON[m] / 100) + rng.normal(0, GROWING_NOISE_SD))
+		};
+	});
+})();
+
 /** The last 12 months are the test window of the forecasting modules. */
 export const BIKE_TEST_MONTHS = 12;
 

@@ -1,8 +1,16 @@
 <script lang="ts">
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { acf, acfBand, decompose } from '#lib/ml/timeseries.ts';
-	import { BIKE_SEASON, bikeRentals, bikeTrend } from '#lib/data/series.ts';
+	import { acf, acfBand, decompose, type Decomposition } from '#lib/ml/timeseries.ts';
+	import {
+		BIKE_SEASON,
+		GROWING_SEASON,
+		bikeRentals,
+		bikeRentalsGrowing,
+		bikeTrend,
+		growingTrend,
+		type MonthPoint
+	} from '#lib/data/series.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -16,17 +24,14 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
-	import { python } from './python.ts';
+	import { python, pythonGrowing } from './python.ts';
 
 	const PERIOD = 12;
 	const START_YEAR = 2017;
-	const y = bikeRentals.map((d) => d.y);
-	const N = y.length;
+	const N = bikeRentals.length;
 	const LAST = N - 1;
 	const HALF = PERIOD / 2;
 	const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
-	const meanY = Number(mean(y).toFixed(1));
-	const dec = decompose(y, PERIOD);
 	const ids = Array.from({ length: N }, (_, i) => i);
 	/** Months where the centred moving average exists, so both models can be scored fairly. */
 	const scored = ids.filter((i) => i >= HALF && i < N - HALF);
@@ -42,11 +47,100 @@
 			PERIOD
 		)[PERIOD];
 	const band = acfBand(scored.length);
-	const algoMse = mseOf(dec.resid);
+
+	type Example = 'steady' | 'growing';
+	type Model = 'add' | 'mult';
+	/** One fitted classical decomposition, with everything the panels draw. */
+	interface Algo {
+		dec: Decomposition;
+		/** Trend and season combined (sum or product). */
+		fit: number[];
+		/** Series − fit, in thousands for both models, so they are scored alike. */
+		resid: number[];
+		/** Step 2: series − trend (additive) or series ÷ trend − 1 in % (multiplicative). */
+		detrended: number[];
+		/** The seasonal pattern as drawn: thousands (additive) or % of the trend (multiplicative). */
+		pattern: number[];
+		mse: number;
+		sd: number;
+		ac: number;
+	}
+	function algo(y: number[], model: Model): Algo {
+		const mult = model === 'mult';
+		const dec = decompose(y, PERIOD, mult ? 'multiplicative' : 'additive');
+		const fit = ids.map((i) =>
+			mult ? dec.trend[i] * dec.seasonal[i] : dec.trend[i] + dec.seasonal[i]
+		);
+		const resid = ids.map((i) => y[i] - fit[i]);
+		return {
+			dec,
+			fit,
+			resid,
+			detrended: ids.map((i) => (mult ? (y[i] / dec.trend[i] - 1) * 100 : y[i] - dec.trend[i])),
+			pattern: dec.pattern.map((v) => (mult ? (v - 1) * 100 : v)),
+			mse: mseOf(resid),
+			sd: sdOf(resid),
+			ac: acf12(resid)
+		};
+	}
+	interface World {
+		data: MonthPoint[];
+		y: number[];
+		meanY: number;
+		trueTrend: number[];
+		/** True season per calendar month: thousands (steady) or % of the trend (growing). */
+		trueSeason: number[];
+		trueFit: number[];
+		algos: Partial<Record<Model, Algo>>;
+		/** Value range of the middle panel per model. */
+		sDomain: Partial<Record<Model, readonly [number, number]>>;
+	}
+	function world(
+		data: MonthPoint[],
+		models: Model[],
+		trendAt: (t: number) => number,
+		season: number[],
+		mult: boolean
+	): World {
+		const y = data.map((d) => d.y);
+		const trueTrend = ids.map(trendAt);
+		const algos = Object.fromEntries(models.map((m) => [m, algo(y, m)])) as World['algos'];
+		const sDomain = Object.fromEntries(
+			models.map((m) => {
+				const a = algos[m]!;
+				const ext = Math.max(
+					...scored.map((i) => Math.abs(a.detrended[i])),
+					...(m === 'mult' && mult ? season.map(Math.abs) : [])
+				);
+				const r = Math.max(30, Math.ceil(ext / 10) * 10);
+				return [m, [-r, r] as const];
+			})
+		) as World['sDomain'];
+		return {
+			data,
+			y,
+			meanY: Number(mean(y).toFixed(1)),
+			trueTrend,
+			trueSeason: season,
+			trueFit: ids.map((i) =>
+				mult ? trueTrend[i] * (1 + season[i % PERIOD] / 100) : trueTrend[i] + season[i % PERIOD]
+			),
+			algos,
+			sDomain
+		};
+	}
+	const worlds: Record<Example, World> = {
+		steady: world(bikeRentals, ['add'], bikeTrend, BIKE_SEASON, false),
+		growing: world(bikeRentalsGrowing, ['add', 'mult'], growingTrend, GROWING_SEASON, true)
+	};
+	/** Scored summer months (June–August) of the first and the last three years. */
+	const summer = (from: number, to: number) =>
+		scored.filter((i) => [5, 6, 7].includes(i % PERIOD) && i >= from * PERIOD && i < to * PERIOD);
+	const summerEarly = summer(0, 3);
+	const summerLate = summer(5, 8);
 
 	const X_DOMAIN = [0, LAST] as const;
 	const Y_DOMAIN = [0, 110] as const;
-	const S_DOMAIN = [-30, 30] as const;
 	const yearTicks = Array.from({ length: N / PERIOD }, (_, i) => i * PERIOD);
 	const monthNames = (lang: 'en' | 'de', style: 'long' | 'short') =>
 		Array.from({ length: PERIOD }, (_, m) =>
@@ -98,7 +192,40 @@
 			pattern: 'seasonal pattern',
 			note: 'The data is synthetic, so the true trend and season are known; the dashed lines show them.',
 			restart: 'Start again',
-			notStarted: 'Let the algorithm fit to see its steps.'
+			notStarted: 'Let the algorithm fit to see its steps.',
+			exSteady: 'Steady growth',
+			exGrowing: 'Growing season',
+			scenarioSteady:
+				'A city scheme that grows steadily: the summer swing stays the same size every year.',
+			scenarioGrowing:
+				'A scheme that expands into new districts: rentals grow about fivefold, and the summer swing grows with them.',
+			model: 'Model',
+			modelAdd: 'additive (+)',
+			modelMult: 'multiplicative (×)',
+			hintModel:
+				'Under Model you choose whether the season is added to the trend (in thousands) or multiplies it (in % of the trend).',
+			pSeasonMult: 'Seasonal pattern (in % of the trend, one value per calendar month)',
+			ySeasonMult: 'Season (%)',
+			pResidMult: 'Residual = series − trend · (1 + season)',
+			seasonDotMult: 'Seasonal value for {m}: {v} % of the trend',
+			chartSeasonMult:
+				'Your seasonal pattern in percent of the trend: twelve draggable values, one per calendar month.',
+			legSeriesMult: 'trend · (1 + season)',
+			algoLabelAdd: 'Classical, additive',
+			algoLabelMult: 'Classical, multiplicative',
+			stageMult: [
+				'Step 2: divide the series by the trend. What is left is the season as a factor (times noise), shown here in % above or below the trend.',
+				'Step 3: average the ratios of each calendar month and scale the twelve averages so that they average 100 % of the trend. That is the seasonal pattern.',
+				'Step 4: the fit is trend × seasonal factor; whatever it does not explain is the residual (shown in thousands, so both models compare).'
+			],
+			detrendedMult: 'Series ÷ trend, in % above or below it, one dot per year and calendar month',
+			summer: 'Mean summer residual (June–August): {a} in 2017–19, {b} in 2022–24.',
+			summerBad:
+				'The residual is the season itself: upside down in the early years, the right way up in the late ones.',
+			summerGood: 'The summers fit at both ends.',
+			both: 'Classical decomposition, mean squared residual: additive {a}, multiplicative {b}.',
+			noteGrowing:
+				'The true model is trend · (1 + season) + noise. statsmodels reports the multiplicative residual as the ratio series ÷ (trend · season); here it is shown as a difference in thousands.'
 		},
 		de: {
 			hint: 'Zieh die beiden Griffe der Trendgeraden und dann die zwölf Punkte im mittleren Diagramm (einer pro Kalendermonat, sie wiederholen sich jedes Jahr). Mit der Tastatur: Pfeiltasten, mit Umschalt größere Schritte.',
@@ -144,7 +271,41 @@
 			pattern: 'Jahresmuster',
 			note: 'Die Daten sind synthetisch, daher sind wahrer Trend und wahres Jahresmuster bekannt; die gestrichelten Linien zeigen sie.',
 			restart: 'Neu starten',
-			notStarted: 'Lass den Algorithmus anpassen, um seine Schritte zu sehen.'
+			notStarted: 'Lass den Algorithmus anpassen, um seine Schritte zu sehen.',
+			exSteady: 'Stetiges Wachstum',
+			exGrowing: 'Wachsendes Muster',
+			scenarioSteady:
+				'Ein städtisches Verleihsystem, das stetig wächst: Der Sommerausschlag ist jedes Jahr gleich groß.',
+			scenarioGrowing:
+				'Ein System, das in neue Stadtteile expandiert: Die Ausleihen wachsen etwa auf das Fünffache, und der Sommerausschlag wächst mit.',
+			model: 'Modell',
+			modelAdd: 'additiv (+)',
+			modelMult: 'multiplikativ (×)',
+			hintModel:
+				'Unter Modell wählst du, ob das Jahresmuster zum Trend addiert wird (in Tausend) oder ihn multipliziert (in % des Trends).',
+			pSeasonMult: 'Jahresmuster (in % des Trends, ein Wert pro Kalendermonat)',
+			ySeasonMult: 'Muster (%)',
+			pResidMult: 'Rest = Reihe − Trend · (1 + Jahresmuster)',
+			seasonDotMult: 'Jahresmuster-Wert für {m}: {v} % des Trends',
+			chartSeasonMult:
+				'Dein Jahresmuster in Prozent des Trends: zwölf verschiebbare Werte, einer pro Kalendermonat.',
+			legSeriesMult: 'Trend · (1 + Jahresmuster)',
+			algoLabelAdd: 'Klassisch, additiv',
+			algoLabelMult: 'Klassisch, multiplikativ',
+			stageMult: [
+				'Schritt 2: Teil die Reihe durch den Trend. Übrig bleibt das Jahresmuster als Faktor (mal Rauschen), hier in % über oder unter dem Trend.',
+				'Schritt 3: Mittle die Verhältnisse jedes Kalendermonats und skaliere die zwölf Mittelwerte so, dass sie im Schnitt 100 % des Trends ergeben. Das ist das Jahresmuster.',
+				'Schritt 4: Die Anpassung ist Trend × Saisonfaktor; was sie nicht erklärt, ist der Rest (in Tausend gezeigt, damit beide Modelle vergleichbar sind).'
+			],
+			detrendedMult:
+				'Reihe ÷ Trend, in % darüber oder darunter, ein Punkt je Jahr und Kalendermonat',
+			summer: 'Mittlerer Rest im Sommer (Juni–August): {a} in 2017–19, {b} in 2022–24.',
+			summerBad:
+				'Der Rest ist das Jahresmuster selbst: in den frühen Jahren auf dem Kopf, in den späten richtig herum.',
+			summerGood: 'Die Sommer passen an beiden Enden.',
+			both: 'Klassische Zerlegung, mittleres quadratisches Residuum: additiv {a}, multiplikativ {b}.',
+			noteGrowing:
+				'Das wahre Modell ist Trend · (1 + Jahresmuster) + Rauschen. statsmodels gibt den multiplikativen Rest als Verhältnis Reihe ÷ (Trend · Muster) aus; hier ist er als Differenz in Tausend gezeigt.'
 		}
 	};
 
@@ -154,9 +315,21 @@
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
 	let mode = $state<'manual' | 'model'>('manual');
-	let trendStart = $state(meanY);
-	let trendEnd = $state(meanY);
-	let pattern = $state<number[]>(Array(PERIOD).fill(0));
+	let example = $state<Example>('steady');
+	let model = $state<Model>('add');
+	const W = $derived(worlds[example]);
+	const y = $derived(W.y);
+	const mult = $derived(model === 'mult');
+	const A = $derived(W.algos[model]!);
+	const S_DOMAIN = $derived(W.sDomain[model]!);
+	let trendStart = $state(worlds.steady.meanY);
+	let trendEnd = $state(worlds.steady.meanY);
+	/** Your twelve seasonal values per model: thousands (additive) or % of the trend (multiplicative). */
+	let patterns = $state<Record<Model, number[]>>({
+		add: Array(PERIOD).fill(0),
+		mult: Array(PERIOD).fill(0)
+	});
+	const pattern = $derived(patterns[model]);
 	let showTrue = $state<'on' | 'off'>('off');
 	const trueOn = $derived(showTrue === 'on');
 
@@ -183,22 +356,30 @@
 	}
 	function reset() {
 		stepper.pause();
-		trendStart = meanY;
-		trendEnd = meanY;
-		pattern = Array(PERIOD).fill(0);
+		trendStart = W.meanY;
+		trendEnd = W.meanY;
+		patterns = { add: Array(PERIOD).fill(0), mult: Array(PERIOD).fill(0) };
 		started = false;
 		stepper.load(0, { play: false });
 		showTrue = 'off';
 	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		model = 'add';
+		reset();
+	}
 
 	const yourTrend = $derived(ids.map((i) => trendStart + ((trendEnd - trendStart) * i) / LAST));
-	const yourSeason = $derived(ids.map((i) => pattern[i % PERIOD]));
-	const yourResid = $derived(ids.map((i) => y[i] - yourTrend[i] - yourSeason[i]));
+	const yourFit = $derived(
+		ids.map((i) =>
+			mult ? yourTrend[i] * (1 + pattern[i % PERIOD] / 100) : yourTrend[i] + pattern[i % PERIOD]
+		)
+	);
+	const yourResid = $derived(ids.map((i) => y[i] - yourFit[i]));
 	const yourMse = $derived(mseOf(yourResid));
 	const yourSd = $derived(sdOf(yourResid));
 	const yourAc = $derived(acf12(yourResid));
-	const algoSd = sdOf(dec.resid);
-	const algoAc = acf12(dec.resid);
 
 	const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
 
@@ -214,22 +395,20 @@
 	}
 	const seasonHandles = $derived<Point[]>(pattern.map((v, i) => ({ x: i, y: v })));
 	function setSeasonHandles(next: Point[]) {
-		pattern = pattern.map((old, i) =>
+		patterns[model] = pattern.map((old, i) =>
 			next[i].y === old ? old : Math.round(clamp(next[i].y, S_DOMAIN))
 		);
 	}
 
 	const pts = (vals: number[], upTo = N) =>
 		ids.filter((i) => i < upTo && Number.isFinite(vals[i])).map((i) => ({ x: i, y: vals[i] }));
-	const seriesPts = pts(y);
-	const trueTrend = ids.map((i) => bikeTrend(i));
-	const trueFit = ids.map((i) => trueTrend[i] + BIKE_SEASON[i % PERIOD]);
-	const detrended = ids.map((i) => y[i] - dec.trend[i]);
+	const seriesPts = $derived(pts(y));
 
 	const algoTrendPts = $derived(
-		pts(dec.trend, stage === 1 && frame ? frame.at + 1 : stage > 1 ? N : 0)
+		pts(A.dec.trend, stage === 1 && frame ? frame.at + 1 : stage > 1 ? N : 0)
 	);
-	const algoFit = ids.map((i) => dec.trend[i] + dec.seasonal[i]);
+	/** The true season is only drawn where it is on the same scale as the model's. */
+	const trueSeasonShown = $derived(example === 'steady' || mult);
 
 	let boxWidth = $state(0);
 	const mainH = $derived(Math.round(Math.min(Math.max(boxWidth * 0.5, 220), 300)));
@@ -237,7 +416,7 @@
 	const margin = { top: 8, right: 16, bottom: 26, left: 52 };
 	const marginLast = { top: 8, right: 16, bottom: 46, left: 52 };
 
-	const residShown = $derived(mode === 'model' ? dec.resid : yourResid);
+	const residShown = $derived(mode === 'model' ? A.resid : yourResid);
 	const residExtent = $derived(
 		Math.max(8, Math.ceil(Math.max(...residShown.filter(Number.isFinite).map(Math.abs)) / 5) * 5)
 	);
@@ -245,6 +424,14 @@
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
+	]);
+	const exampleOptions = $derived([
+		{ value: 'steady' as const, label: L.exSteady },
+		{ value: 'growing' as const, label: L.exGrowing }
+	]);
+	const modelOptions = $derived([
+		{ value: 'add' as const, label: L.modelAdd },
+		{ value: 'mult' as const, label: L.modelMult }
 	]);
 	const onOff = $derived([
 		{ value: 'on' as const, label: lang === 'de' ? 'an' : 'on' },
@@ -254,25 +441,57 @@
 	const legendItems = $derived([
 		{ label: L.legData, color: 'var(--series-1)' },
 		{ label: L.legTrend, color, dashed: true },
-		{ label: L.legSeries, color },
+		{ label: mult ? L.legSeriesMult : L.legSeries, color },
 		...(mode === 'model' && trueOn
 			? [{ label: L.legTrue, color: 'var(--ink-2)', dashed: true }]
 			: [])
 	]);
 	const fmt1 = (v: number) => fmt(lang, v, 0);
 	const fmtMse = (v: number) => fmt(lang, v, 1);
+	const fmtSigned = (v: number) => (v > 0 ? '+' : '') + fmt(lang, v, 1);
 	const longNames = $derived(monthNames(lang, 'long'));
 	const shortNames = $derived(monthNames(lang, 'short'));
 	const yearLabel = (v: number) => String(START_YEAR + Math.round(v / PERIOD));
-	const sdShown = $derived(mode === 'model' ? algoSd : yourSd);
-	const acShown = $derived(mode === 'model' ? algoAc : yourAc);
 	const showResid = $derived(mode === 'manual' || stage === 4);
+	const stageText = $derived(mult && stage >= 2 ? L.stageMult[stage - 2] : L.stage[stage]);
+	const algoLabel = $derived(
+		example === 'steady' ? L.algoLabel : mult ? L.algoLabelMult : L.algoLabelAdd
+	);
+	const residSummer = (r: number[], months: number[]) => mean(months.map((i) => r[i]));
+	const summerShown = $derived(
+		mode === 'manual' || stage === 4
+			? [residSummer(residShown, summerEarly), residSummer(residShown, summerLate)]
+			: null
+	);
+	/** The summers are off when early and late mean residuals differ by more than the noise allows. */
+	const summerOff = $derived(summerShown ? Math.abs(summerShown[1] - summerShown[0]) > 6 : false);
+	const sdShown = $derived(mode === 'model' ? A.sd : yourSd);
+	const acShown = $derived(mode === 'model' ? A.ac : yourAc);
 </script>
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'growing' ? L.scenarioGrowing : L.scenarioSteady}</p>
+	</div>
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
+		{#if example === 'growing'}
+			<div class="field">
+				<span class="label">{L.model}</span>
+				<SegmentedControl label={L.model} options={modelOptions} bind:value={model} />
+			</div>
+		{/if}
 	</div>
 
 	{#if mode === 'model'}
@@ -288,9 +507,9 @@
 			</div>
 		</div>
 		<PlayControls {stepper} />
-		<p class="stage" aria-live="polite">{started ? L.stage[stage] : L.notStarted}</p>
+		<p class="stage" aria-live="polite">{started ? stageText : L.notStarted}</p>
 	{:else}
-		<p class="hint">{L.hint}</p>
+		<p class="hint">{L.hint}{example === 'growing' ? ` ${L.hintModel}` : ''}</p>
 	{/if}
 	<div class="buttons">
 		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
@@ -320,8 +539,8 @@
 						/>
 					{/if}
 					{#if mode === 'model' && trueOn}
-						<Line points={pts(trueTrend)} xScale={x} yScale={sy} color="var(--ink-2)" dashed />
-						<Line points={pts(trueFit)} xScale={x} yScale={sy} color="var(--ink-2)" width={1.5} />
+						<Line points={pts(W.trueTrend)} xScale={x} yScale={sy} color="var(--ink-2)" dashed />
+						<Line points={pts(W.trueFit)} xScale={x} yScale={sy} color="var(--ink-2)" width={1.5} />
 					{/if}
 					<Line points={seriesPts} xScale={x} yScale={sy} color="var(--series-1)" width={1.5} />
 					{#each seriesPts as p (p.x)}
@@ -329,13 +548,7 @@
 					{/each}
 					{#if mode === 'manual'}
 						<Line points={pts(yourTrend)} xScale={x} yScale={sy} {color} dashed width={2.5} />
-						<Line
-							points={pts(ids.map((i) => yourTrend[i] + yourSeason[i]))}
-							xScale={x}
-							yScale={sy}
-							{color}
-							width={2.5}
-						/>
+						<Line points={pts(yourFit)} xScale={x} yScale={sy} {color} width={2.5} />
 						<DraggablePoints
 							bind:points={() => trendHandles, setTrendHandles}
 							xScale={x}
@@ -354,21 +567,36 @@
 					{:else}
 						<Line points={algoTrendPts} xScale={x} yScale={sy} {color} dashed width={2.5} />
 						{#if stage >= 3}
-							<Line points={pts(algoFit)} xScale={x} yScale={sy} {color} width={2.5} />
+							<Line points={pts(A.fit)} xScale={x} yScale={sy} {color} width={2.5} />
 						{/if}
 					{/if}
 				{/snippet}
 			</Chart>
 
-			<p class="ptitle">{mode === 'model' && stage === 2 ? L.detrended : L.pSeason}</p>
-			<Chart label={L.chartSeason} height={smallH + 10} {margin}>
+			<p class="ptitle">
+				{mode === 'model' && stage === 2
+					? mult
+						? L.detrendedMult
+						: L.detrended
+					: mult
+						? L.pSeasonMult
+						: L.pSeason}
+			</p>
+			<Chart label={mult ? L.chartSeasonMult : L.chartSeason} height={smallH + 10} {margin}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear()
 						.domain([-0.5, PERIOD - 0.5])
 						.range([0, innerWidth])}
 					{@const sy = scaleLinear().domain(S_DOMAIN).range([innerHeight, 0])}
 					{@const seasonPts = ids.slice(0, PERIOD)}
-					<AxisY scale={sy} {innerWidth} label={L.ySeason} grid ticks={3} format={fmt1} />
+					<AxisY
+						scale={sy}
+						{innerWidth}
+						label={mult ? L.ySeasonMult : L.ySeason}
+						grid
+						ticks={3}
+						format={fmt1}
+					/>
 					<AxisX
 						scale={x}
 						{innerHeight}
@@ -376,9 +604,9 @@
 						format={(v) => (innerWidth < 380 ? shortNames[v][0] : shortNames[v])}
 					/>
 					<RuleY value={0} yScale={sy} {innerWidth} />
-					{#if mode === 'model' && trueOn}
+					{#if mode === 'model' && trueOn && trueSeasonShown}
 						<Line
-							points={seasonPts.map((m) => ({ x: m, y: BIKE_SEASON[m] }))}
+							points={seasonPts.map((m) => ({ x: m, y: W.trueSeason[m] }))}
 							xScale={x}
 							yScale={sy}
 							color="var(--ink-2)"
@@ -396,21 +624,25 @@
 							stepY={1}
 							radius={7}
 							{color}
-							describe={(p) => fill(L.seasonDot, { m: longNames[p.x], v: fmt(lang, p.y, 0) })}
+							describe={(p) =>
+								fill(mult ? L.seasonDotMult : L.seasonDot, {
+									m: longNames[p.x],
+									v: fmt(lang, p.y, 0)
+								})}
 						/>
 					{:else if stage >= 2}
 						{#each scored as i (i)}
-							<circle class="pt" cx={x(i % PERIOD)} cy={sy(detrended[i])} r="2.5" />
+							<circle class="pt" cx={x(i % PERIOD)} cy={sy(A.detrended[i])} r="2.5" />
 						{/each}
 						{#if stage >= 3}
 							<Line
-								points={dec.pattern.map((v, m) => ({ x: m, y: v }))}
+								points={A.pattern.map((v, m) => ({ x: m, y: v }))}
 								xScale={x}
 								yScale={sy}
 								{color}
 								width={2.5}
 							/>
-							{#each dec.pattern as v, m (m)}
+							{#each A.pattern as v, m (m)}
 								<circle class="pat" cx={x(m)} cy={sy(v)} r="5" />
 							{/each}
 						{/if}
@@ -418,7 +650,7 @@
 				{/snippet}
 			</Chart>
 
-			<p class="ptitle">{L.pResid}</p>
+			<p class="ptitle">{mult ? L.pResidMult : L.pResid}</p>
 			<Chart label={L.chartResid} height={smallH + 20} margin={marginLast}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain(X_DOMAIN).range([0, innerWidth])}
@@ -458,15 +690,17 @@
 				{/snippet}
 			</Chart>
 			<Legend items={legendItems} />
-			{#if mode === 'model' && trueOn}<p class="note">{L.note}</p>{/if}
+			{#if mode === 'model' && trueOn}
+				<p class="note">{L.note}{example === 'growing' ? ` ${L.noteGrowing}` : ''}</p>
+			{/if}
 		</div>
 
 		<div class="readout">
 			<Scoreboard
 				metric={L.scoreMetric}
 				yours={yourMse}
-				best={algoMse}
-				bestLabel={L.algoLabel}
+				best={A.mse}
+				bestLabel={algoLabel}
 				format={fmtMse}
 			/>
 			<p class="note">{L.scoreNote}</p>
@@ -479,11 +713,37 @@
 			{:else if stage === 4}
 				<p class="note">{fill(L.algoSd, { v: fmt(lang, sdShown, 1), r: fmt(lang, acShown, 2) })}</p>
 			{/if}
+			{#if example === 'growing'}
+				{#if summerShown}
+					<p class="note">
+						{fill(L.summer, { a: fmtSigned(summerShown[0]), b: fmtSigned(summerShown[1]) })}
+						<strong>{summerOff ? L.summerBad : L.summerGood}</strong>
+					</p>
+				{/if}
+				{#if mode === 'model' && stage === 4}
+					<p class="note">
+						{fill(L.both, { a: fmtMse(W.algos.add!.mse), b: fmtMse(W.algos.mult!.mse) })}
+					</p>
+				{/if}
+			{/if}
 		</div>
 	</div>
 </div>
 
-<PythonPanel code={python({ y, startYear: START_YEAR, trendStart, trendEnd, pattern })} />
+{#if example === 'growing'}
+	<PythonPanel
+		code={pythonGrowing({
+			y,
+			startYear: START_YEAR,
+			trendStart,
+			trendEnd,
+			pattern,
+			model: mult ? 'multiplicative' : 'additive'
+		})}
+	/>
+{:else}
+	<PythonPanel code={python({ y, startYear: START_YEAR, trendStart, trendEnd, pattern })} />
+{/if}
 
 <style>
 	.sim {
@@ -496,6 +756,15 @@
 		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 		gap: 0.75rem 1.5rem;
 		align-items: end;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.field {
 		display: grid;

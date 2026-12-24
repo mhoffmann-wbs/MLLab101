@@ -26,6 +26,7 @@ import {
 	acf,
 	baselineForecast,
 	decompose,
+	type DecompositionModel,
 	difference,
 	mae,
 	mape,
@@ -43,8 +44,8 @@ const closeAll = (a: number[], b: (number | null)[], rel = 1e-9, abs = 1e-10) =>
 
 describe('decomposition', () => {
 	for (const c of fx.decompose)
-		it(`matches seasonal_decompose (period ${c.period})`, () => {
-			const d = decompose(c.y, c.period);
+		it(`matches seasonal_decompose (${c.model}, period ${c.period})`, () => {
+			const d = decompose(c.y, c.period, c.model as DecompositionModel);
 			closeAll(d.trend, c.trend, 1e-12);
 			closeAll(d.seasonal, c.seasonal, 1e-10, 1e-10);
 			closeAll(d.resid, c.resid, 1e-9, 1e-9);

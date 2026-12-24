@@ -33,24 +33,40 @@ export interface Decomposition {
 	trend: number[];
 	/** One full-length seasonal series, repeating `pattern`. */
 	seasonal: number[];
-	/** Seasonal effect per position in the period (sums to 0); position 0 = the first observation. */
+	/**
+	 * Seasonal effect per position in the period; position 0 = the first observation. Additive: sums
+	 * to 0. Multiplicative: factors with mean 1.
+	 */
 	pattern: number[];
+	/** Additive: y − trend − seasonal. Multiplicative: the ratio y / (trend · seasonal). */
 	resid: number[];
 }
 
-/** Classical additive decomposition y = trend + seasonal + residual (statsmodels `seasonal_decompose`). */
-export function decompose(y: ArrayLike<number>, period: number): Decomposition {
+export type DecompositionModel = 'additive' | 'multiplicative';
+
+/**
+ * Classical decomposition (statsmodels `seasonal_decompose`): additive y = trend + seasonal + residual,
+ * or multiplicative y = trend · seasonal · residual.
+ */
+export function decompose(
+	y: ArrayLike<number>,
+	period: number,
+	model: DecompositionModel = 'additive'
+): Decomposition {
+	const mult = model === 'multiplicative';
 	const trend = centredMovingAverage(y, period);
 	const raw = Array.from({ length: period }, (_, i) => {
 		const vals: number[] = [];
 		for (let t = i; t < y.length; t += period)
-			if (!Number.isNaN(trend[t])) vals.push(y[t] - trend[t]);
+			if (!Number.isNaN(trend[t])) vals.push(mult ? y[t] / trend[t] : y[t] - trend[t]);
 		return mean(vals);
 	});
 	const m = mean(raw);
-	const pattern = raw.map((v) => v - m);
+	const pattern = raw.map((v) => (mult ? v / m : v - m));
 	const seasonal = Array.from({ length: y.length }, (_, t) => pattern[t % period]);
-	const resid = Array.from({ length: y.length }, (_, t) => y[t] - trend[t] - seasonal[t]);
+	const resid = Array.from({ length: y.length }, (_, t) =>
+		mult ? y[t] / (trend[t] * seasonal[t]) : y[t] - trend[t] - seasonal[t]
+	);
 	return { trend, seasonal, pattern, resid };
 }
 
