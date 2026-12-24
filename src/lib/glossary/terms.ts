@@ -884,7 +884,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Ein Clustering-Verfahren, das Cluster durch dichte Bereiche wachsen lässt: Punkte innerhalb eines Radius zueinander schließen sich an. Es findet gekrümmte Cluster und markiert dünn besiedelte Punkte als Rauschen.'
 		},
 		modules: ['unsupervised/dbscan'],
-		see: ['core-point', 'k-means']
+		see: ['core-point', 'k-means', 'hdbscan']
+	},
+	{
+		id: 'hdbscan',
+		term: { en: 'HDBSCAN', de: 'HDBSCAN' },
+		definition: {
+			en: 'A hierarchical version of DBSCAN: it builds the clusters for every radius at once, as a tree, and keeps those that stay stable over the widest range of radii. So dense and sparse groups can both be found, and no ε has to be chosen.',
+			de: 'Eine hierarchische Variante von DBSCAN: Sie baut die Cluster für alle Radien zugleich als Baum auf und behält die, die über den größten Bereich von Radien stabil bleiben. So werden dichte und dünne Gruppen gefunden, und kein ε muss gewählt werden.'
+		},
+		modules: ['unsupervised/dbscan'],
+		see: ['dbscan', 'hierarchical-clustering']
 	},
 	{
 		id: 'core-point',

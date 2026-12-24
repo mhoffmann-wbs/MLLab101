@@ -4,7 +4,14 @@
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { dbscan, dbscanEvents, epsNeighborhoods, kDistances } from '#lib/ml/dbscan.ts';
 	import { adjustedRandIndex, fitKMeans } from '#lib/ml/kmeans.ts';
-	import { PATH_BOUNDS, pathFixGroups, pathFixes } from '#lib/data/clusters.ts';
+	import {
+		DENSITY_BOUNDS,
+		densityFixes,
+		densityGroups,
+		PATH_BOUNDS,
+		pathFixGroups,
+		pathFixes
+	} from '#lib/data/clusters.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -19,8 +26,19 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
 
-	const START_EPS = 0.12;
-	const START_MIN = 4;
+	type Example = 'paths' | 'densities';
+	const EXAMPLES = {
+		paths: { fixes: pathFixes, groups: pathFixGroups, bounds: PATH_BOUNDS, eps: 0.12, min: 4 },
+		densities: {
+			fixes: densityFixes,
+			groups: densityGroups,
+			bounds: DENSITY_BOUNDS,
+			eps: 0.08,
+			min: 5
+		}
+	};
+	/** ε values of the agreement curve in the densities example. */
+	const EPS_GRID = Array.from({ length: 48 }, (_, i) => Number((0.03 + 0.01 * i).toFixed(2)));
 
 	const text = {
 		en: {
@@ -52,6 +70,7 @@
 			noise: 'Noise points',
 			cores: 'Core points',
 			metric: 'Adjusted Rand index (1 = the true paths)',
+			metricGroups: 'Adjusted Rand index (1 = the true groups)',
 			kmeans: 'K-Means (k = 2)',
 			capStart: 'Press play: DBSCAN starts at the first core point it finds.',
 			capSeed: 'Cluster {c} starts at a core point.',
@@ -66,7 +85,19 @@
 			kdistX: 'fixes, sorted',
 			kdistY: 'distance (km)',
 			kdistNote:
-				'Fixes below the ε rule are core points ({n} of {total}). The knee, where the curve turns steeply upward, suggests an ε.'
+				'Fixes below the ε rule are core points ({n} of {total}). The knee, where the curve turns steeply upward, suggests an ε.',
+			exPaths: 'Two paths',
+			exDensities: 'Different densities',
+			scenarioPaths: 'GPS fixes along two curved paths in a park, plus stray fixes.',
+			scenarioDensities:
+				'A crowded playground right next to a café terrace, a wide meadow with fewer people, and stray fixes. Can one ε find all three?',
+			bestEps: 'Best single ε (min. samples {m})',
+			sweep: 'Agreement for every ε (min. samples {m})',
+			sweepChart:
+				'Line chart of the adjusted Rand index of DBSCAN against ε at your minimum number of samples, with your ε marked.',
+			sweepY: 'adj. Rand index',
+			sweepNote:
+				'The best any single ε reaches here is {best}, at ε = {eps}. Small ε keeps playground and café apart but calls the meadow noise; large ε holds the meadow together but merges the two.'
 		},
 		de: {
 			eps: 'Radius ε (km)',
@@ -99,6 +130,7 @@
 			noise: 'Rauschpunkte',
 			cores: 'Kernpunkte',
 			metric: 'Adjusted Rand Index (1 = die wahren Wege)',
+			metricGroups: 'Adjusted Rand Index (1 = die wahren Gruppen)',
 			kmeans: 'K-Means (k = 2)',
 			capStart: 'Drück auf Start: DBSCAN beginnt beim ersten Kernpunkt, den es findet.',
 			capSeed: 'Cluster {c} beginnt an einem Kernpunkt.',
@@ -114,7 +146,20 @@
 			kdistX: 'Punkte, sortiert',
 			kdistY: 'Abstand (km)',
 			kdistNote:
-				'Punkte unter der ε-Linie sind Kernpunkte ({n} von {total}). Das Knie, wo die Kurve steil ansteigt, deutet auf ein passendes ε.'
+				'Punkte unter der ε-Linie sind Kernpunkte ({n} von {total}). Das Knie, wo die Kurve steil ansteigt, deutet auf ein passendes ε.',
+			exPaths: 'Zwei Wege',
+			exDensities: 'Unterschiedliche Dichte',
+			scenarioPaths:
+				'GPS-Punkte entlang zweier geschwungener Wege in einem Park, dazu verstreute Punkte.',
+			scenarioDensities:
+				'Ein voller Spielplatz direkt neben einer Café-Terrasse, eine weite Wiese mit weniger Leuten und verstreute Punkte. Findet ein einziges ε alle drei?',
+			bestEps: 'Bestes einzelnes ε (Mindestanzahl {m})',
+			sweep: 'Übereinstimmung für jedes ε (Mindestanzahl {m})',
+			sweepChart:
+				'Liniendiagramm des Adjusted Rand Index von DBSCAN gegen ε bei deiner Mindestanzahl, mit deinem ε markiert.',
+			sweepY: 'Adj. Rand Index',
+			sweepNote:
+				'Das Beste, was ein einzelnes ε hier erreicht, ist {best}, bei ε = {eps}. Kleines ε hält Spielplatz und Café getrennt, erklärt die Wiese aber zu Rauschen; großes ε hält die Wiese zusammen, verschmilzt aber die beiden.'
 		}
 	};
 
@@ -123,16 +168,51 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const X = pathFixes.map((p) => [p.x, p.y]);
-	const N = X.length;
-	const [XD, YD] = PATH_BOUNDS;
-	const kmAri = adjustedRandIndex(fitKMeans(X, 2, { seed: 0, nInit: 10 }).labels, pathFixGroups);
+	let example = $state<Example>('paths');
+	const ex = $derived(EXAMPLES[example]);
+	const groups = $derived(ex.groups);
+	const X = $derived(ex.fixes.map((p) => [p.x, p.y]));
+	const N = $derived(X.length);
+	const XD = $derived(ex.bounds[0]);
+	const YD = $derived(ex.bounds[1]);
+	const kmAri = adjustedRandIndex(
+		fitKMeans(
+			pathFixes.map((p) => [p.x, p.y]),
+			2,
+			{ seed: 0, nInit: 10 }
+		).labels,
+		pathFixGroups
+	);
 	/** Point indices ordered left to right, for arrow-key navigation. */
-	const order = X.map((_, i) => i).sort((a, b) => X[a][0] - X[b][0] || X[a][1] - X[b][1]);
+	const order = $derived(X.map((_, i) => i).sort((a, b) => X[a][0] - X[b][0] || X[a][1] - X[b][1]));
 
 	let mode = $state<'manual' | 'model'>('manual');
-	let eps = $state(START_EPS);
-	let minSamples = $state(START_MIN);
+	let eps = $state(EXAMPLES.paths.eps);
+	let minSamples = $state(EXAMPLES.paths.min);
+
+	const exampleOptions = $derived([
+		{ value: 'paths' as const, label: L.exPaths },
+		{ value: 'densities' as const, label: L.exDensities }
+	]);
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
+
+	/** Densities example: agreement with the true groups for every ε, at the current minimum. */
+	const sweep = $derived(
+		example === 'densities'
+			? EPS_GRID.map((e) => adjustedRandIndex(dbscan(X, e, minSamples).labels, groups))
+			: []
+	);
+	const sweepBest = $derived.by(() => {
+		let b = 0;
+		sweep.forEach((v, i) => {
+			if (v > sweep[b] + 1e-12) b = i;
+		});
+		return { ari: sweep[b] ?? NaN, eps: EPS_GRID[b] };
+	});
 	let selected = $state<number | null>(null);
 	const stepper = new Stepper({ interval: 90 });
 	$effect(() => () => stepper.pause());
@@ -170,7 +250,7 @@
 		return v;
 	});
 	const viewLabels = $derived(view.map((v) => v.label ?? -1));
-	const yourAri = $derived(adjustedRandIndex(viewLabels, pathFixGroups));
+	const yourAri = $derived(adjustedRandIndex(viewLabels, groups));
 	const nClusters = $derived(new Set(viewLabels.filter((l) => l >= 0)).size);
 	const nNoise = $derived(view.filter((v) => v.kind === 'noise').length);
 	const labelled = $derived(view.filter((v) => v.label !== null).length);
@@ -194,14 +274,14 @@
 
 	function reset() {
 		stepper.pause();
-		eps = START_EPS;
-		minSamples = START_MIN;
+		eps = ex.eps;
+		minSamples = ex.min;
 		selected = null;
 		stepper.load(events.length + 1, { play: false });
 	}
 
 	// Plot geometry: equal km per pixel on both axes, so ε circles are true circles.
-	const ASPECT = (XD[1] - XD[0]) / (YD[1] - YD[0]);
+	const ASPECT = $derived((XD[1] - XD[0]) / (YD[1] - YD[0]));
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round((Math.max(boxWidth, 280) - 68) / ASPECT + 60));
 
@@ -281,6 +361,19 @@
 {/snippet}
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">
+			{example === 'densities' ? L.scenarioDensities : L.scenarioPaths}
+		</p>
+	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
@@ -410,12 +503,12 @@
 
 		<div class="readout">
 			<Scoreboard
-				metric={L.metric}
+				metric={example === 'densities' ? L.metricGroups : L.metric}
 				yours={yourAri}
 				yoursLabel={mode === 'model' ? t(lang, 'fit.current') : undefined}
 				yoursColor={mode === 'model' ? 'var(--series-2)' : undefined}
-				best={kmAri}
-				bestLabel={L.kmeans}
+				best={example === 'densities' ? sweepBest.ari : kmAri}
+				bestLabel={example === 'densities' ? fill(L.bestEps, { m: minSamples }) : L.kmeans}
 				higherIsBetter
 				matchedText=""
 				showGap={false}
@@ -435,6 +528,40 @@
 					<dd>{nCore}</dd>
 				</div>
 			</dl>
+			{#if example === 'densities'}
+				<p class="label">{fill(L.sweep, { m: minSamples })}</p>
+				<Chart
+					label={L.sweepChart}
+					height={150}
+					margin={{ top: 8, right: 10, bottom: 34, left: 44 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const sx = scaleLinear()
+							.domain([EPS_GRID[0], EPS_GRID.at(-1)!])
+							.range([0, innerWidth])}
+						{@const sy = scaleLinear().domain([0, 1]).range([innerHeight, 0])}
+						<AxisY
+							scale={sy}
+							{innerWidth}
+							ticks={3}
+							label={L.sweepY}
+							format={(v) => fmt(lang, v, 1)}
+						/>
+						<AxisX scale={sx} {innerHeight} ticks={4} label="ε (km)" format={fmtKm} />
+						<Line
+							points={sweep.map((v, i) => ({ x: EPS_GRID[i], y: v }))}
+							xScale={sx}
+							yScale={sy}
+							color="var(--series-1)"
+						/>
+						<line class="epsmark" x1={sx(eps)} x2={sx(eps)} y1={0} y2={innerHeight} />
+						<circle class="best" cx={sx(sweepBest.eps)} cy={sy(sweepBest.ari)} r="4.5" />
+					{/snippet}
+				</Chart>
+				<p class="note">
+					{fill(L.sweepNote, { best: fmt(lang, sweepBest.ari, 2), eps: fmtKm(sweepBest.eps) })}
+				</p>
+			{/if}
 			<p class="label">{L.kdist}</p>
 			<Chart label={L.kdistChart} height={170} margin={{ top: 8, right: 10, bottom: 34, left: 44 }}>
 				{#snippet children({ innerWidth, innerHeight })}
@@ -461,11 +588,12 @@
 
 <PythonPanel
 	code={python({
-		x: pathFixes.map((p) => p.x),
-		y: pathFixes.map((p) => p.y),
-		groups: pathFixGroups,
+		x: ex.fixes.map((p) => p.x),
+		y: ex.fixes.map((p) => p.y),
+		groups,
 		eps,
-		minSamples
+		minSamples,
+		densities: example === 'densities'
 	})}
 />
 
@@ -474,6 +602,25 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
+	.epsmark {
+		stroke: var(--series-2);
+		stroke-width: 1.5;
+		stroke-dasharray: 4 3;
+	}
+	.best {
+		fill: var(--series-2);
+		stroke: var(--surface);
+		stroke-width: 1;
 	}
 	.controls {
 		display: grid;

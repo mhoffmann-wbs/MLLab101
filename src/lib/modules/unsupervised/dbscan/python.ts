@@ -6,18 +6,20 @@ export interface Params {
 	groups: number[];
 	eps: number;
 	minSamples: number;
+	/** Second example: groups of different density (0 playground, 1 café, 2 meadow, 3 stray). */
+	densities?: boolean;
 }
 
-export const python = ({ x, y, groups, eps, minSamples }: Params) => `import numpy as np
+export const python = ({ x, y, groups, eps, minSamples, densities }: Params) => `import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.cluster import DBSCAN, KMeans
+from sklearn.cluster import ${densities ? 'DBSCAN, HDBSCAN' : 'DBSCAN, KMeans'}
 from sklearn.metrics import adjusted_rand_score
 from sklearn.neighbors import NearestNeighbors
 
 # The GPS fixes shown above (km east, km north) and where they really come from
 x = [${x.join(', ')}]
 y = [${y.join(', ')}]
-true_groups = [${groups.join(', ')}]  # 0, 1 = the two paths, 2 = stray fix
+true_groups = [${groups.join(', ')}]  # ${densities ? '0 = playground, 1 = café terrace, 2 = meadow, 3 = stray fix' : '0, 1 = the two paths, 2 = stray fix'}
 X = np.column_stack([x, y])
 
 # Your settings
@@ -30,11 +32,28 @@ n_clusters = len(set(labels) - {-1})
 print(f"clusters: {n_clusters}, noise points: {(labels == -1).sum()}")
 print(f"core points: {len(db.core_sample_indices_)}")
 
-# K-Means has to cut the plane into k = 2 compact pieces
+${
+	densities
+		? `print(f"adjusted Rand index, your eps: {adjusted_rand_score(true_groups, labels):.2f}")
+
+# Every single eps at this min_samples: none finds all three groups
+grid = np.round(np.arange(0.03, 0.505, 0.01), 2)
+scores = [adjusted_rand_score(true_groups, DBSCAN(eps=e, min_samples=min_samples).fit(X).labels_) for e in grid]
+best = int(np.argmax(scores))
+print(f"best single eps: {grid[best]}  adjusted Rand index {scores[best]:.2f}")
+
+# HDBSCAN builds the clusters for all eps at once and keeps the most stable ones,
+# so each group may have its own density
+hdb = HDBSCAN(min_cluster_size=5).fit(X)
+print(f"HDBSCAN: {len(set(hdb.labels_) - {-1})} clusters, {(hdb.labels_ == -1).sum()} noise points,"
+      f" adjusted Rand index {adjusted_rand_score(true_groups, hdb.labels_):.2f}")
+`
+		: `# K-Means has to cut the plane into k = 2 compact pieces
 km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(X)
 print(f"adjusted Rand index  DBSCAN: {adjusted_rand_score(true_groups, labels):.2f}"
       f"   K-Means: {adjusted_rand_score(true_groups, km.labels_):.2f}")
-
+`
+}
 # k-distance plot: distance to the min_samples-th nearest fix (the fix itself counts as the first)
 dist, _ = NearestNeighbors(n_neighbors=min_samples).fit(X).kneighbors(X)
 k_dist = np.sort(dist[:, -1])

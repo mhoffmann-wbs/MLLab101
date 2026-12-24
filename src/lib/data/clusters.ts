@@ -73,6 +73,46 @@ export const PATH_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 /**
+ * DBSCAN, second example: GPS fixes in a park with groups of different density (km). A crowded
+ * playground and a café terrace right next to it (25 fixes each, sd 50 m, centres 320 m apart),
+ * a wide meadow (40 fixes, sd 350 m) and 8 stray fixes. No single ε separates the two crowded
+ * groups and still holds the meadow together.
+ */
+export const densityFixes: Point2[] = (() => {
+	const crowded = blobs(83, {
+		centers: [
+			[0.9, 1.6],
+			[1.22, 1.6]
+		],
+		n: 25,
+		sd: 0.05
+	});
+	const meadow = blobs(133, { centers: [[2.8, 0.9]], n: 40, sd: 0.35 });
+	const pts = [...crowded, ...meadow].map((p) => ({ x: p.x1, y: p.x2 }));
+	const rng = createRng(84);
+	let strays = 0;
+	while (strays < 8) {
+		const s = { x: round(0.1 + rng.next() * 3.8), y: round(0.1 + rng.next() * 2.3) };
+		// Strays lie at least 350 m from every other fix.
+		if (pts.every((c) => Math.hypot(c.x - s.x, c.y - s.y) >= 0.35)) {
+			pts.push(s);
+			strays++;
+		}
+	}
+	return pts;
+})();
+
+/** The true group of `densityFixes`: 0 = playground, 1 = café terrace, 2 = meadow, 3 = stray fix. */
+export const densityGroups: number[] = densityFixes.map((_, i) =>
+	i < 50 ? (i < 25 ? 0 : 1) : i < 90 ? 2 : 3
+);
+
+export const DENSITY_BOUNDS: [[number, number], [number, number]] = [
+	[0, 4],
+	[0, 2.5]
+];
+
+/**
  * Hierarchical clustering: twelve villages on a map (km), named A–L. Two valleys with a few
  * villages each and one village on its own; small enough to merge by hand.
  */

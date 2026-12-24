@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { streetOf, streetStops } from '#lib/data/clusters.ts';
+import { densityFixes, densityGroups, streetOf, streetStops } from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
 import {
 	covEllipse,
@@ -248,5 +248,21 @@ describe('PCA', () => {
 		expectClose(projectedVariance(X, best), m.explainedVariance[0], 1e-10);
 		for (const d of [-0.3, 0.1, 1])
 			expect(projectedVariance(X, best + d)).toBeLessThan(m.explainedVariance[0]);
+	});
+});
+
+describe('DBSCAN on groups of different density', () => {
+	// sklearn: DBSCAN(0.08, min_samples=5) → ARI 0.849, 48 noise; HDBSCAN(min_cluster_size=5) → ARI 0.976
+	it('no single ε or minimum finds all three groups', () => {
+		const D = densityFixes.map((p) => [p.x, p.y]);
+		let best = 0;
+		for (let m = 2; m <= 10; m++)
+			for (let i = 0; i < 48; i++) {
+				const r = dbscan(D, Number((0.03 + 0.01 * i).toFixed(2)), m);
+				best = Math.max(best, adjustedRandIndex(densityGroups, r.labels));
+			}
+		expect(best).toBeCloseTo(0.8485, 3);
+		const r = dbscan(D, 0.08, 5);
+		expect(r.labels.filter((l) => l < 0).length).toBe(48);
 	});
 });

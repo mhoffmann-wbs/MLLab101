@@ -21,7 +21,7 @@ In the **You** mode you are the algorithm's two knobs. Drag the radius and the m
 filled shapes are core points, rings are border points, grey crosses are noise, and each cluster has its own colour and
 shape. Click a fix (or move between fixes with the arrow keys) to draw its ε circle and see how many fixes it holds. The
 scoreboard compares your result with the true grouping (adjusted Rand index) and with K-Means. The default ε is too
-small on purpose.
+small on purpose. The second example, **Different densities**, puts crowded and sparse groups into one park.
 
 <Simulation />
 
@@ -31,6 +31,24 @@ left. Then it looks for the next unvisited core point. Border points join but do
 cluster reaches stays noise. The **k-distance plot** helps with choosing ε: for each fix it shows the distance to its
 minPts-th nearest fix, sorted. Fixes below the ε rule are core points; the knee of the curve is a good first guess.
 
+## Groups of different density
+
+In the example **Different densities**, a crowded playground sits right next to a café terrace, 320 m apart, with 25
+fixes each. Further away lies a wide meadow with 40 fixes spread over several hundred metres, and 8 stray fixes. A
+single ε has to serve all three groups at once.
+
+At min. samples 5 the best ε is around 0.06 to 0.11 km. Playground and café come out as two clusters, but the meadow is
+too sparse for that radius: all of it becomes noise, and the adjusted Rand index stops at 0.85. Raise ε, and from
+about 0.17 km the radius bridges the short gap between playground and café, which merge into one cluster, long before
+the meadow holds together (most of it from 0.25 km, all of it from 0.37 km, adjusted Rand index 0.72). In between,
+the meadow falls apart into fragments. The small chart shows the agreement for
+every ε: no setting reaches all three groups.
+
+The way out is to stop choosing one ε. **HDBSCAN** builds the clusters for every ε at once, as a tree, and keeps the
+clusters that stay stable over the widest range of radii. A dense group may be stable at a small radius, a sparse one
+at a large radius. scikit-learn's `HDBSCAN(min_cluster_size=5)` finds all three groups here, with 9 noise points and an
+adjusted Rand index of 0.98 (see the Python code). OPTICS follows the same idea.
+
 <TryThis>
 
 - Find the range of ε where both paths come out whole, with every stray fix as noise. How wide is it, and what is the adjusted Rand index inside it?
@@ -38,6 +56,8 @@ minPts-th nearest fix, sorted. Fixes below the ε rule are core points; the knee
 - Switch to **Algorithm** and read ε off the knee of the k-distance plot. Then set it there and check the map.
 - Raise the minimum number of samples while ε stays put. Which points change from core to border or noise first, and why those?
 - Compare with the K-Means bar. Why can no choice of centres follow a curved path?
+- In **Different densities**, find the ε where the meadow first holds together as one cluster. What has happened to playground and café by then?
+- Still there, change the minimum number of samples and watch the agreement chart. Does any combination of ε and minimum find all three groups?
 
 </TryThis>
 

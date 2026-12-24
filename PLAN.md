@@ -285,6 +285,12 @@ move here.
       `gmm.ts` (sklearn's `random_from_data`): 10 starts find the streets (log-likelihood −2.796 vs −3.667 from the
       k-means start, matching sklearn), drawn as 2σ ellipses. Best fit and elbow now use 50 restarts in both examples
       (town elbow at k = 7: 41.9 → 40.5). Glossary term "Adjusted Rand index"
+- [x] _DBSCAN:_ "Different densities" (`densityFixes`: playground and café terrace, 25 fixes each with sd 50 m and
+      320 m apart, a meadow of 40 fixes with sd 350 m, 8 strays). Scoreboard against the best single ε at your
+      minimum, plus an agreement-over-ε chart. Best over all ε and minimums: ARI 0.85 (ε 0.06–0.11, the meadow is
+      all noise); the pair merges from ε 0.17, the meadow is whole only from 0.37 (0.72). sklearn's
+      `HDBSCAN(min_cluster_size=5)` finds all three (ARI 0.98, 9 noise), shown in the text and the Python variant, not
+      reimplemented in TS. Glossary term "HDBSCAN"
 
 ## Additional examples (backlog)
 
@@ -305,7 +311,6 @@ move here.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
-- _DBSCAN:_ clusters of different density, where no single ε fits all (motivates HDBSCAN/OPTICS).
 - _Hierarchical clustering:_ more points (e.g. 40) where clicking is replaced by the algorithm only, plus a comparison of the four linkages side by side.
 - _Gaussian mixtures:_ a k control (2–5) with BIC, and a covariance-type switch (spherical, diagonal, full).
 - _PCA:_ two features in different units, where PCA without standardising just picks the feature with the larger numbers.
