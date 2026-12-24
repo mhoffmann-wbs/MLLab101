@@ -1,6 +1,6 @@
 /**
  * Model evaluation: threshold metrics and curves for binary scores, cross-validation splits,
- * learning curves, grid search and the bias–variance decomposition.
+ * learning curves, grid and random search and the bias–variance decomposition.
  *
  * Conventions follow scikit-learn: a sample counts as positive when score ≥ threshold, and
  * undefined ratios (0 / 0) are 0, like `zero_division=0`.
@@ -341,6 +341,34 @@ export function gridSearch<P>(
 	});
 	return { results, best };
 }
+
+/** Round to `digits` significant digits, so a drawn value can be printed exactly. */
+const roundSig = (v: number, digits: number) => Number(v.toPrecision(digits));
+
+/**
+ * Candidates for a random search, like `RandomizedSearchCV` with `loguniform(lo, hi)` for every
+ * parameter: each draw takes the parameters in the order of `ranges`, uniform in log space and
+ * rounded to `digits` significant digits. Score them with `gridSearch`.
+ */
+export function randomSearchCandidates<K extends string>(
+	rng: { next(): number },
+	n: number,
+	ranges: Record<K, [number, number]>,
+	digits = 3
+): Record<K, number>[] {
+	const keys = Object.keys(ranges) as K[];
+	return Array.from({ length: n }, () => {
+		const draw = {} as Record<K, number>;
+		for (const k of keys) {
+			const [lo, hi] = ranges[k].map(Math.log10);
+			draw[k] = roundSig(10 ** (lo + (hi - lo) * rng.next()), digits);
+		}
+		return draw;
+	});
+}
+
+/** Chance that at least one of n independent draws lands in a region that covers share q of the space. */
+export const hitProbability = (q: number, n: number) => 1 - (1 - q) ** n;
 
 // --- Bias and variance ------------------------------------------------------------------
 

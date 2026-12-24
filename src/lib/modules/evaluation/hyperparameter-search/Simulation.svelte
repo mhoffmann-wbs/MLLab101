@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { fitSvm, svmDecision, type SvmModel } from '#lib/ml/svm.ts';
-	import { gridSearch, stratifiedKFold } from '#lib/ml/evaluation.ts';
-	import { accuracy } from '#lib/ml/metrics.ts';
+	import { svmDecision } from '#lib/ml/svm.ts';
+	import { gridSearch } from '#lib/ml/evaluation.ts';
 	import { crescentsTest, crescentsTrain, CRESCENT_BOUNDS } from '#lib/data/crescents.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
@@ -16,58 +15,16 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
-	import { python, type Cell } from './python.ts';
+	import { python } from './python.ts';
+	import { CELLS, CS, cv, GAMMAS, refit as refitCell } from './search.ts';
+	import Random from './Random.svelte';
 
 	const BUDGET = 5;
-	/** Row labels run from the largest C at the top to the smallest at the bottom. */
-	const CS = [0.1, 1, 10, 100];
-	const GAMMAS = [0.1, 0.3, 1, 3, 10];
-	/** GridSearchCV order: C in the outer loop, gamma in the inner loop. */
-	const CELLS: Cell[] = CS.flatMap((C) => GAMMAS.map((gamma) => ({ C, gamma })));
-
-	const Xtr = crescentsTrain.map((p) => [p.x1, p.x2]);
-	const ytr = crescentsTrain.map((p) => p.label);
-	const Xte = crescentsTest.map((p) => [p.x1, p.x2]);
-	const yte = crescentsTest.map((p) => p.label);
-
-	const predict = (m: SvmModel, X: number[][]) => X.map((r) => (svmDecision(m, r) > 0 ? 1 : 0));
-	const rbf = (c: Cell) => ({ C: c.C, kernel: { type: 'rbf' as const, gamma: c.gamma } });
 
 	// 20 cells x 5 folds, scored once (GridSearchCV with StratifiedKFold(5))
-	const splits = stratifiedKFold(ytr, 5);
-	const search = gridSearch(CELLS, (c) =>
-		splits.map((s) => {
-			const m = fitSvm(
-				s.train.map((i) => Xtr[i]),
-				s.train.map((i) => ytr[i]),
-				rbf(c)
-			);
-			return accuracy(
-				s.test.map((i) => ytr[i]),
-				predict(
-					m,
-					s.test.map((i) => Xtr[i])
-				)
-			);
-		})
-	);
+	const search = gridSearch(CELLS, (c) => cv(c).scores);
 	const BEST = search.best;
-
-	// Models on all training points, fitted on demand
-	const refits: Record<number, { model: SvmModel; train: number; test: number }> = {};
-	function refit(i: number) {
-		let r = refits[i];
-		if (!r) {
-			const model = fitSvm(Xtr, ytr, rbf(CELLS[i]));
-			r = {
-				model,
-				train: accuracy(ytr, predict(model, Xtr)),
-				test: accuracy(yte, predict(model, Xte))
-			};
-			refits[i] = r;
-		}
-		return r;
-	}
+	const refit = (i: number) => refitCell(CELLS[i]);
 
 	const text = {
 		en: {
@@ -116,7 +73,13 @@
 			range: '{lo} to {hi}',
 			algoHint:
 				'The grid search opens the cells in this order: C row by row, γ from left to right.',
-			cur: 'Now fitting: C = {c}, γ = {g}'
+			cur: 'Now fitting: C = {c}, γ = {g}',
+			exGrid: 'Grid of 20 cells',
+			exRandom: 'Random search',
+			scenarioGrid:
+				'An RBF support vector machine on two half moons: which of 20 grid cells of C and γ is best?',
+			scenarioRandom:
+				'The same machine and budget, but the 20 tries may land anywhere in the box instead of on a grid.'
 		},
 		de: {
 			picksLeft: 'Verbleibende Versuche: {n} von {b}',
@@ -165,7 +128,13 @@
 			range: '{lo} bis {hi}',
 			algoHint:
 				'Die Rastersuche öffnet die Zellen in dieser Reihenfolge: C Zeile für Zeile, γ von links nach rechts.',
-			cur: 'Gerade angepasst: C = {c}, γ = {g}'
+			cur: 'Gerade angepasst: C = {c}, γ = {g}',
+			exGrid: 'Raster aus 20 Zellen',
+			exRandom: 'Zufallssuche',
+			scenarioGrid:
+				'Eine RBF-Support-Vector-Machine auf zwei Halbmonden: Welche von 20 Rasterzellen aus C und γ ist die beste?',
+			scenarioRandom:
+				'Dieselbe Maschine und dasselbe Budget, aber die 20 Versuche dürfen irgendwo im Bereich landen statt auf einem Raster.'
 		}
 	};
 
@@ -175,6 +144,19 @@
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 	const num = (v: number) => v.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US');
 	const acc = (v: number, d = 3) => fmt(lang, v, d);
+
+	let example = $state<'grid' | 'random'>('grid');
+	let randomCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'grid' as const, label: L.exGrid },
+		{ value: 'random' as const, label: L.exRandom }
+	]);
+	function setExample(next: 'grid' | 'random') {
+		if (next === example) return;
+		example = next;
+		reset();
+		mode = 'manual';
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let picks = $state<number[]>([]);
@@ -293,188 +275,206 @@
 </script>
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'random' ? L.scenarioRandom : L.scenarioGrid}</p>
 	</div>
-
-	<div class="buttons">
-		{#if mode === 'model'}
-			<Button variant="primary" onclick={runFit}>{ran ? L.again : L.run}</Button>
-		{/if}
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-		{#if final}
-			<div class="field row">
-				<span class="label">{L.testToggle}</span>
-				<SegmentedControl label={L.testToggle} options={onOff} bind:value={testPoints} />
-			</div>
-		{/if}
-	</div>
-	{#if mode === 'model'}<PlayControls {stepper} />{/if}
-
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={shown === null ? L.chartEmpty : L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(CRESCENT_BOUNDS[0]).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(CRESCENT_BOUNDS[1]).range([innerHeight, 0])}
-					{#if shown !== null}
-						<DecisionRegion
-							probabilities={proba}
-							xScale={x}
-							yScale={y}
-							{innerWidth}
-							{innerHeight}
-							cells={40}
-						/>
-					{/if}
-					<AxisY scale={y} {innerWidth} label={L.yAxis} ticks={5} format={num} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={num} />
-					{#each crescentsTrain as p, i (i)}
-						{#if p.label === 0}
-							<circle class="pt c0" cx={x(p.x1)} cy={y(p.x2)} r="4.5" />
-						{:else}
-							<rect class="pt c1" x={x(p.x1) - 4} y={y(p.x2) - 4} width="8" height="8" />
-						{/if}
-					{/each}
-					{#if final && testPoints === 'on'}
-						{#each crescentsTest as p, i (i)}
-							{#if p.label === 0}
-								<circle class="test c0" cx={x(p.x1)} cy={y(p.x2)} r="3" />
-							{:else}
-								<rect class="test c1" x={x(p.x1) - 3} y={y(p.x2) - 3} width="6" height="6" />
-							{/if}
-						{/each}
-					{/if}
-				{/snippet}
-			</Chart>
-			<Legend items={legendItems} />
+	{#if example === 'random'}
+		<Random bind:code={randomCode} />
+	{:else}
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 		</div>
 
-		<div class="readout">
-			{#if mode === 'manual'}
-				<p class="note strong">{fill(L.picksLeft, { n: BUDGET - picks.length, b: BUDGET })}</p>
-			{:else if !ran}
-				<p class="note">{L.algoHint}</p>
-			{:else if !algoDone && stepper.index > 0}
-				<p class="note strong">{fill(L.cur, sel(stepper.index - 1))}</p>
+		<div class="buttons">
+			{#if mode === 'model'}
+				<Button variant="primary" onclick={runFit}>{ran ? L.again : L.run}</Button>
 			{/if}
-
-			<div class="heat" role="group" aria-label={L.gridLabel}>
-				<span class="corner tabular">C ＼ γ</span>
-				{#each GAMMAS as g (g)}
-					<span class="colhead tabular">{num(g)}</span>
-				{/each}
-				{#each [...CS].reverse() as C (C)}
-					<span class="rowhead tabular">{num(C)}</span>
-					{#each GAMMAS as g, gi (g)}
-						{@const i = CS.indexOf(C) * GAMMAS.length + gi}
-						{@const isOpen = opened.has(i)}
-						{@const locked =
-							(mode === 'manual' && !isOpen && budgetSpent) || (mode === 'model' && !algoDone)}
-						<button
-							type="button"
-							class="cell tabular"
-							class:open={isOpen}
-							class:picked={picks.includes(i)}
-							class:current={shown === i}
-							class:best={final && i === BEST}
-							style={isOpen
-								? `background: color-mix(in srgb, var(--series-1) ${mix(search.results[i].mean)}%, var(--surface))`
-								: ''}
-							aria-label={cellText(i)}
-							aria-pressed={shown === i}
-							disabled={locked}
-							onclick={() => click(i)}
-						>
-							{isOpen ? acc(search.results[i].mean, 2) : '?'}{final && i === BEST ? ' ★' : ''}
-						</button>
-					{/each}
-				{/each}
-			</div>
-			<p class="axes note">{L.gammaHead} → · C ↑</p>
-			{#if mode === 'manual'}
-				<p class="note">{budgetSpent ? L.hintDone : L.hint}</p>
-			{/if}
-
-			{#if sbYours === null}
-				<p class="note">{L.noPicks}</p>
-			{:else}
-				<Scoreboard
-					metric={L.metric}
-					higherIsBetter
-					yours={sbYours}
-					yoursLabel={mode === 'manual' ? L.yours : L.soFar}
-					yoursColor={mode === 'manual' ? undefined : 'var(--series-2)'}
-					best={sbBest}
-					bestLabel={L.gridBest}
-					matchedText=""
-					format={(v) => acc(v)}
-				/>
-				{#if !final}<p class="note">{L.closed}</p>{/if}
-			{/if}
-
-			{#if shown !== null && opened.has(shown)}
-				{@const r = search.results[shown]}
-				<div class="detail">
-					<p class="eq">{fill(L.detail, sel(shown))}</p>
-					<dl class="tabular">
-						<dt>{L.folds}</dt>
-						<dd>{r.scores.map((s) => acc(s, 2)).join(' · ')}</dd>
-						<dt>{L.mean}</dt>
-						<dd>{acc(r.mean)} ± {acc(r.std)}</dd>
-						<dt>{L.trainAcc}</dt>
-						<dd>{acc(shownRefit!.train)}</dd>
-					</dl>
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+			{#if final}
+				<div class="field row">
+					<span class="label">{L.testToggle}</span>
+					<SegmentedControl label={L.testToggle} options={onOff} bind:value={testPoints} />
 				</div>
 			{/if}
 		</div>
-	</div>
+		{#if mode === 'model'}<PlayControls {stepper} />{/if}
 
-	{#if final}
-		{@const g = search.results[BEST]}
-		<div class="final">
-			<h3>{L.finalTitle}</h3>
-			<p class="note">{L.finalIntro}</p>
-			<table class="tabular">
-				<thead>
-					<tr
-						><th scope="col"></th><th scope="col">{L.cvCol}</th><th scope="col">{L.testCol}</th></tr
-					>
-				</thead>
-				<tbody>
-					{#if bestPick !== null}
-						<tr>
-							<th scope="row">{fill(L.rowYours, sel(bestPick))}</th>
-							<td>{acc(search.results[bestPick].mean)}</td>
-							<td>{acc(refit(bestPick).test)}</td>
-						</tr>
-					{/if}
-					<tr>
-						<th scope="row">{fill(L.rowGrid, sel(BEST))}</th>
-						<td>{acc(g.mean)}</td>
-						<td>{acc(refit(BEST).test)}</td>
-					</tr>
-				</tbody>
-			</table>
-			<p class="note strong">
-				{fill(L.promise, { cv: acc(g.mean, 2), test: acc(refit(BEST).test, 2) })}
-				{#if bestPick !== null}
-					{bestPick === BEST || search.results[bestPick].mean >= g.mean ? L.youMatch : L.gridWins}
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={shown === null ? L.chartEmpty : L.chart} height={chartHeight}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(CRESCENT_BOUNDS[0]).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(CRESCENT_BOUNDS[1]).range([innerHeight, 0])}
+						{#if shown !== null}
+							<DecisionRegion
+								probabilities={proba}
+								xScale={x}
+								yScale={y}
+								{innerWidth}
+								{innerHeight}
+								cells={40}
+							/>
+						{/if}
+						<AxisY scale={y} {innerWidth} label={L.yAxis} ticks={5} format={num} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={num} />
+						{#each crescentsTrain as p, i (i)}
+							{#if p.label === 0}
+								<circle class="pt c0" cx={x(p.x1)} cy={y(p.x2)} r="4.5" />
+							{:else}
+								<rect class="pt c1" x={x(p.x1) - 4} y={y(p.x2) - 4} width="8" height="8" />
+							{/if}
+						{/each}
+						{#if final && testPoints === 'on'}
+							{#each crescentsTest as p, i (i)}
+								{#if p.label === 0}
+									<circle class="test c0" cx={x(p.x1)} cy={y(p.x2)} r="3" />
+								{:else}
+									<rect class="test c1" x={x(p.x1) - 3} y={y(p.x2) - 3} width="6" height="6" />
+								{/if}
+							{/each}
+						{/if}
+					{/snippet}
+				</Chart>
+				<Legend items={legendItems} />
+			</div>
+
+			<div class="readout">
+				{#if mode === 'manual'}
+					<p class="note strong">{fill(L.picksLeft, { n: BUDGET - picks.length, b: BUDGET })}</p>
+				{:else if !ran}
+					<p class="note">{L.algoHint}</p>
+				{:else if !algoDone && stepper.index > 0}
+					<p class="note strong">{fill(L.cur, sel(stepper.index - 1))}</p>
 				{/if}
-			</p>
+
+				<div class="heat" role="group" aria-label={L.gridLabel}>
+					<span class="corner tabular">C ＼ γ</span>
+					{#each GAMMAS as g (g)}
+						<span class="colhead tabular">{num(g)}</span>
+					{/each}
+					{#each [...CS].reverse() as C (C)}
+						<span class="rowhead tabular">{num(C)}</span>
+						{#each GAMMAS as g, gi (g)}
+							{@const i = CS.indexOf(C) * GAMMAS.length + gi}
+							{@const isOpen = opened.has(i)}
+							{@const locked =
+								(mode === 'manual' && !isOpen && budgetSpent) || (mode === 'model' && !algoDone)}
+							<button
+								type="button"
+								class="cell tabular"
+								class:open={isOpen}
+								class:picked={picks.includes(i)}
+								class:current={shown === i}
+								class:best={final && i === BEST}
+								style={isOpen
+									? `background: color-mix(in srgb, var(--series-1) ${mix(search.results[i].mean)}%, var(--surface))`
+									: ''}
+								aria-label={cellText(i)}
+								aria-pressed={shown === i}
+								disabled={locked}
+								onclick={() => click(i)}
+							>
+								{isOpen ? acc(search.results[i].mean, 2) : '?'}{final && i === BEST ? ' ★' : ''}
+							</button>
+						{/each}
+					{/each}
+				</div>
+				<p class="axes note">{L.gammaHead} → · C ↑</p>
+				{#if mode === 'manual'}
+					<p class="note">{budgetSpent ? L.hintDone : L.hint}</p>
+				{/if}
+
+				{#if sbYours === null}
+					<p class="note">{L.noPicks}</p>
+				{:else}
+					<Scoreboard
+						metric={L.metric}
+						higherIsBetter
+						yours={sbYours}
+						yoursLabel={mode === 'manual' ? L.yours : L.soFar}
+						yoursColor={mode === 'manual' ? undefined : 'var(--series-2)'}
+						best={sbBest}
+						bestLabel={L.gridBest}
+						matchedText=""
+						format={(v) => acc(v)}
+					/>
+					{#if !final}<p class="note">{L.closed}</p>{/if}
+				{/if}
+
+				{#if shown !== null && opened.has(shown)}
+					{@const r = search.results[shown]}
+					<div class="detail">
+						<p class="eq">{fill(L.detail, sel(shown))}</p>
+						<dl class="tabular">
+							<dt>{L.folds}</dt>
+							<dd>{r.scores.map((s) => acc(s, 2)).join(' · ')}</dd>
+							<dt>{L.mean}</dt>
+							<dd>{acc(r.mean)} ± {acc(r.std)}</dd>
+							<dt>{L.trainAcc}</dt>
+							<dd>{acc(shownRefit!.train)}</dd>
+						</dl>
+					</div>
+				{/if}
+			</div>
 		</div>
+
+		{#if final}
+			{@const g = search.results[BEST]}
+			<div class="final">
+				<h3>{L.finalTitle}</h3>
+				<p class="note">{L.finalIntro}</p>
+				<table class="tabular">
+					<thead>
+						<tr
+							><th scope="col"></th><th scope="col">{L.cvCol}</th><th scope="col">{L.testCol}</th
+							></tr
+						>
+					</thead>
+					<tbody>
+						{#if bestPick !== null}
+							<tr>
+								<th scope="row">{fill(L.rowYours, sel(bestPick))}</th>
+								<td>{acc(search.results[bestPick].mean)}</td>
+								<td>{acc(refit(bestPick).test)}</td>
+							</tr>
+						{/if}
+						<tr>
+							<th scope="row">{fill(L.rowGrid, sel(BEST))}</th>
+							<td>{acc(g.mean)}</td>
+							<td>{acc(refit(BEST).test)}</td>
+						</tr>
+					</tbody>
+				</table>
+				<p class="note strong">
+					{fill(L.promise, { cv: acc(g.mean, 2), test: acc(refit(BEST).test, 2) })}
+					{#if bestPick !== null}
+						{bestPick === BEST || search.results[bestPick].mean >= g.mean ? L.youMatch : L.gridWins}
+					{/if}
+				</p>
+			</div>
+		{/if}
 	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		train: crescentsTrain,
-		test: crescentsTest,
-		Cs: CS,
-		gammas: GAMMAS,
-		picks: mode === 'manual' ? pythonPicks : []
-	})}
+	code={example === 'random'
+		? randomCode
+		: python({
+				train: crescentsTrain,
+				test: crescentsTest,
+				Cs: CS,
+				gammas: GAMMAS,
+				picks: mode === 'manual' ? pythonPicks : []
+			})}
 />
 
 <style>
@@ -482,6 +482,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.field {
 		display: grid;

@@ -749,7 +749,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Probiere jede Kombination aus einem Raster von Hyperparameterwerten aus, bewerte sie per Kreuzvalidierung und behalte die beste. Das ist gründlich, doch der Aufwand vervielfacht sich mit jedem weiteren Hyperparameter.'
 		},
 		modules: ['evaluation/hyperparameter-search'],
-		see: ['hyperparameter', 'cross-validation']
+		see: ['hyperparameter', 'cross-validation', 'random-search']
+	},
+	{
+		id: 'random-search',
+		term: { en: 'Random search', de: 'Zufallssuche (Random Search)' },
+		definition: {
+			en: 'Draw hyperparameter combinations at random, often log-uniform, and score each by cross-validation. With the same budget as a grid it tries many more values of each hyperparameter, and its chance of a good draw does not shrink as hyperparameters are added.',
+			de: 'Ziehe Kombinationen von Hyperparametern zufällig, oft log-gleichverteilt, und bewerte jede per Kreuzvalidierung. Mit demselben Budget wie ein Raster probiert sie viel mehr Werte jedes Hyperparameters aus, und ihre Chance auf eine gute Ziehung sinkt nicht, wenn Hyperparameter hinzukommen.'
+		},
+		modules: ['evaluation/hyperparameter-search'],
+		see: ['grid-search', 'hyperparameter']
 	},
 	{
 		id: 'bias-error',

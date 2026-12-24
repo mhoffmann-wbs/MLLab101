@@ -7,10 +7,12 @@ import {
 	expectedTestMse,
 	f1,
 	gridSearch,
+	hitProbability,
 	kFold,
 	learningCurve,
 	precision,
 	precisionRecallCurve,
+	randomSearchCandidates,
 	recall,
 	rocAuc,
 	rocCurve,
@@ -18,6 +20,7 @@ import {
 	thresholdSweep,
 	validationCurve
 } from './evaluation.ts';
+import { createRng } from './rng.ts';
 import { accuracy } from './metrics.ts';
 import { fitPoly, msePoly, predictPoly } from './poly.ts';
 import { fitSvm, svmDecision } from './svm.ts';
@@ -124,6 +127,28 @@ describe('cross-validation', () => {
 		// Degree 12 on 24 points is ill-conditioned, so allow for solver differences
 		vc.train.forEach((row, i) => closeAll(row, c.trainMse[i], 1e-6, 1e-9));
 		vc.test.forEach((row, i) => closeAll(row, c.testMse[i], 1e-6));
+	});
+});
+
+describe('random search candidates', () => {
+	it('draws log-uniform values inside the ranges, reproducibly and rounded', () => {
+		const ranges = { C: [0.1, 100], gamma: [0.1, 10] } as Record<'C' | 'gamma', [number, number]>;
+		const a = randomSearchCandidates(createRng(5), 2000, ranges);
+		expect(randomSearchCandidates(createRng(5), 2000, ranges)).toEqual(a);
+		for (const d of a) {
+			expect(d.C).toBeGreaterThanOrEqual(0.1);
+			expect(d.C).toBeLessThanOrEqual(100);
+			expect(d.gamma).toBeGreaterThanOrEqual(0.1);
+			expect(d.gamma).toBeLessThanOrEqual(10);
+			expect(Number(d.C.toPrecision(3))).toBe(d.C);
+		}
+		// Uniform in log space: a third of the C draws below 1, a half of the gamma draws below 1
+		expect(a.filter((d) => d.C < 1).length / a.length).toBeCloseTo(1 / 3, 1);
+		expect(a.filter((d) => d.gamma < 1).length / a.length).toBeCloseTo(1 / 2, 1);
+	});
+	it('hit probability is 1 − (1 − q)^n', () => {
+		expect(hitProbability(0.05, 60)).toBeCloseTo(0.954, 3);
+		expect(hitProbability(0, 20)).toBe(0);
 	});
 });
 

@@ -1,9 +1,7 @@
 import type { LabeledPoint } from '#lib/ml/types.ts';
+import type { Cell } from './search.ts';
 
-export interface Cell {
-	C: number;
-	gamma: number;
-}
+export type { Cell };
 
 export interface Params {
 	train: LabeledPoint[];
@@ -61,4 +59,91 @@ print("best cell:", grid.best_params_, "CV accuracy:", round(grid.best_score_, 3
 # The honest last step: the test set was never used to choose anything
 test_accuracy = grid.best_estimator_.score(X_test, y_test)
 print("test accuracy of the best cell:", round(test_accuracy, 3))
+`;
+
+export interface RandomParams {
+	train: LabeledPoint[];
+	test: LabeledPoint[];
+	Cs: number[];
+	gammas: number[];
+	seed: number;
+	/** The 20 log-uniform draws shown on the page. */
+	draws: Cell[];
+	/** The points you tried, in order (You mode); empty in Algorithm mode. */
+	picks: Cell[];
+	/** Landscape resolution (n × n cells) and the "good" CV accuracy. */
+	n: number;
+	good: number;
+}
+
+const pairs = (cells: Cell[]) => cells.map((c) => `(${c.C}, ${c.gamma})`);
+const wrap = (items: string[], per = 5) =>
+	Array.from(
+		{ length: Math.ceil(items.length / per) },
+		(_, i) => `    ${items.slice(i * per, i * per + per).join(', ')},`
+	).join('\n');
+
+export const pythonRandom = ({
+	train,
+	test,
+	Cs,
+	gammas,
+	seed,
+	draws,
+	picks,
+	n,
+	good
+}: RandomParams) => `import numpy as np
+from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.svm import SVC
+
+# Two interleaving half moons: 80 points to search on, 100 held-out test points
+X_train = np.array([
+${rows(train)},
+])
+y_train = np.array(${labels(train)})
+X_test = np.array([
+${rows(test)},
+])
+y_test = np.array(${labels(test)})
+cv = StratifiedKFold(5)
+svm = SVC(kernel="rbf", tol=1e-8)
+
+# Grid search: ${Cs.length} values of C times ${gammas.length} values of gamma = ${Cs.length * gammas.length} machines
+grid = GridSearchCV(svm, {"C": ${JSON.stringify(Cs)}, "gamma": ${JSON.stringify(gammas)}}, cv=cv)
+grid.fit(X_train, y_train)
+
+# Random search with the same budget: the ${draws.length} draws shown on the page (seed ${seed}),
+# C log-uniform on [0.1, 100] and gamma log-uniform on [0.1, 10], rounded to 3 digits.
+# scikit-learn draws its own points (other numbers) with
+#   RandomizedSearchCV(svm, {"C": loguniform(0.1, 100), "gamma": loguniform(0.1, 10)},
+#                      n_iter=${draws.length}, cv=cv, random_state=0)   # loguniform from scipy.stats
+draws = [
+${wrap(pairs(draws))}
+]
+rand = GridSearchCV(svm, [{"C": [C], "gamma": [g]} for C, g in draws], cv=cv)
+rand.fit(X_train, y_train)
+${
+	picks.length
+		? `
+# Your picks, scored the same way
+mine = GridSearchCV(svm, [{"C": [C], "gamma": [g]} for C, g in [${pairs(picks).join(', ')}]], cv=cv)
+mine.fit(X_train, y_train)
+`
+		: ''
+}
+print("different gamma values tried: grid", len(set(${JSON.stringify(gammas)})),
+      "random", len({g for _, g in draws}))
+for name, search in [("grid", grid), ("random", rand)${picks.length ? ', ("yours", mine)' : ''}]:
+    print(f"{name:<7} best {search.best_params_}  CV {search.best_score_:.3f}"
+          f"  test {search.score(X_test, y_test):.3f}")
+
+# How likely is a good draw? Scan the box on a ${n} x ${n} grid in log space (${n * n * 5} fits, a few seconds)
+log_C = -1 + 3 * (np.arange(${n}) + 0.5) / ${n}
+log_g = -1 + 2 * (np.arange(${n}) + 0.5) / ${n}
+box = [{"C": [float(f"{10**c:.3g}")], "gamma": [float(f"{10**g:.3g}")]} for c in log_C for g in log_g]
+scan = GridSearchCV(svm, box, cv=cv).fit(X_train, y_train).cv_results_["mean_test_score"]
+q = np.mean(scan >= ${good} - 1e-9)
+print(f"share of the box with CV >= ${good}: {q:.0%}, "
+      f"chance that ${draws.length} draws hit it: {1 - (1 - q) ** ${draws.length}:.0%}")
 `;

@@ -272,6 +272,13 @@ move here.
       degree 3: 8.2 bias² + 8.3 variance + 4 noise = 20.5. At degree 2 the learning curve levels off near 17, far above
       the noise line. The simulation now takes a `World` (truth, noise, domains, sampler) per example; the Python
       template likewise
+- [x] _Hyperparameter search:_ "Random search" with the grid's budget (20 machines) in the same box (C 0.1–100,
+      γ 0.1–10, log-uniform; new `randomSearchCandidates` and `hitProbability` in `evaluation.ts`, shared CV/refit cache
+      in the module's `search.ts`). You move a cross and try 5 points; Algorithm mode draws 20 (seed 12, "New draw")
+      next to the grid cells, with a γ projection (grid 5 distinct values, random 20) and, at the end, the CV landscape
+      (24 × 24, computed one row per frame). The landscape is flat: seed 12 ties the grid at 0.938 (test 0.89 vs 0.88);
+      16 % of the box reaches 0.925, so 1 − 0.84²⁰ = 97 %. Python reproduces the draws with GridSearchCV over single
+      points (RandomizedSearchCV in a comment). Glossary term "Random search"
 
 ## Additional examples (backlog)
 
@@ -289,7 +296,7 @@ move here.
 - _Decision tree:_ a regression tree on 1-D data.
 
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
-- _Hyperparameter search:_ random search with the same budget, and nested CV for an honest score of the search itself.
+- _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
 - _K-Means:_ elongated or unequal-size clusters where k-means' round, equal-variance assumption fails (bridge to Gaussian mixtures); unscaled features.
 - _DBSCAN:_ clusters of different density, where no single ε fits all (motivates HDBSCAN/OPTICS).
