@@ -25,6 +25,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python, type Component } from './python.ts';
+	import Survey from './Survey.svelte';
 
 	const K = 3;
 	const MIN_AXIS = 0.5;
@@ -40,6 +41,12 @@
 
 	const text = {
 		en: {
+			exLake: 'Fish in a lake',
+			exSurvey: 'How many species?',
+			scenarioLake:
+				'80 fish of three species from a lake. You set the three clouds by hand, then EM refines them.',
+			scenarioSurvey:
+				'A river survey: 125 fish, length and weight. How many clouds, and which shape? BIC weighs fit against the number of parameters.',
 			hint: 'Drag the three handles of each ellipse: the centre moves it, the end of the long axis stretches and turns it, the end of the short axis sets its width.',
 			xAxis: 'Length (cm)',
 			yAxis: 'Weight (dag)',
@@ -70,6 +77,12 @@
 			uncertain: 'Almost 50/50: this fish could belong to two clouds.'
 		},
 		de: {
+			exLake: 'Fische im See',
+			exSurvey: 'Wie viele Arten?',
+			scenarioLake:
+				'80 Fische dreier Arten aus einem See. Du legst die drei Wolken von Hand fest, dann verbessert EM sie.',
+			scenarioSurvey:
+				'Eine Zählung im Fluss: 125 Fische, Länge und Gewicht. Wie viele Wolken und welche Form? BIC wägt die Anpassung gegen die Zahl der Parameter ab.',
 			hint: 'Zieh die drei Griffe jeder Ellipse: Der Mittelpunkt verschiebt sie, das Ende der langen Achse streckt und dreht sie, das Ende der kurzen Achse legt ihre Breite fest.',
 			xAxis: 'Länge (cm)',
 			yAxis: 'Gewicht (dag)',
@@ -110,6 +123,19 @@
 	const [XD, YD] = FISH_BOUNDS;
 	const best = fitGmm(X, K, 0);
 	const bestLl = meanLogLikelihood(X, best);
+
+	type Example = 'lake' | 'survey';
+	let example = $state<Example>('lake');
+	let surveyCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'lake' as const, label: L.exLake },
+		{ value: 'survey' as const, label: L.exSurvey }
+	]);
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let comps = $state<Component[]>(START.map((c) => ({ ...c })));
@@ -235,177 +261,194 @@
 </script>
 
 <div class="panel sim">
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
-	</div>
-
-	{#if mode === 'model'}
-		<div class="buttons">
-			<Button variant="primary" onclick={runFit}>
-				{path.length ? L.restart : L.run}
-			</Button>
-		</div>
-		<PlayControls {stepper} />
-	{/if}
-	<div class="buttons">
-		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
-	</div>
-
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(XD).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(YD).range([innerHeight, 0])}
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtNum} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
-					<svg width={innerWidth} height={innerHeight} overflow="hidden">
-						{#each shownEllipses as e, i (i)}
-							<path
-								class="ell"
-								d={outline(e, 2, x, y)}
-								fill="none"
-								stroke={COLORS[i]}
-								stroke-opacity="0.45"
-								stroke-dasharray="4 3"
-							/>
-							<path
-								class="ell"
-								d={outline(e, 1, x, y)}
-								fill={COLORS[i]}
-								fill-opacity="0.14"
-								stroke={COLORS[i]}
-								stroke-width="2.5"
-							/>
-						{/each}
-					</svg>
-					{#each X as p, i (i)}
-						{@const r = resp[i]}
-						{@const top = Math.max(...r)}
-						{@const comp = r.indexOf(top)}
-						<!-- svelte-ignore a11y_no_static_element_interactions -->
-						<circle
-							class="pt"
-							class:sel={i === fish}
-							cx={x(p[0])}
-							cy={y(p[1])}
-							r={i === fish ? 6 : 4.5}
-							fill={COLORS[comp]}
-							fill-opacity={0.2 + 0.8 * ((top - 1 / K) / (1 - 1 / K))}
-							onpointerenter={() => (inspected = i + 1)}
-						/>
-					{/each}
-					{#if mode === 'manual'}
-						{#each COLORS as color, i (i)}
-							<DraggablePoints
-								bind:points={() => handlesOf(comps[i]), (p) => setHandles(i, p)}
-								xScale={x}
-								yScale={y}
-								{innerWidth}
-								{innerHeight}
-								stepX={0.1}
-								stepY={0.1}
-								radius={8}
-								{color}
-								describe={(p) => {
-									const h = handlesOf(comps[i]);
-									const n = i + 1;
-									if (p.x === h[0].x && p.y === h[0].y)
-										return fill(L.centre, { n, x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) });
-									if (p.x === h[1].x && p.y === h[1].y)
-										return fill(L.long, { n, r: fmt(lang, comps[i].rx, 1) });
-									return fill(L.short, { n, r: fmt(lang, comps[i].ry, 1) });
-								}}
-							/>
-						{/each}
-					{/if}
-				{/snippet}
-			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
-			<Legend items={legendItems} />
-		</div>
-
-		<div class="readout">
-			<Scoreboard
-				metric={L.metric}
-				yoursLabel={onTrack ? t(lang, 'fit.current') : undefined}
-				yoursColor={onTrack ? 'var(--series-2)' : undefined}
-				yours={scoreYours}
-				best={shift(bestLl)}
-				higherIsBetter
-				matchedText={onTrack ? '' : undefined}
-				showGap={false}
-				format={fmtLl}
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
 			/>
-			<p class="note tabular">{L.gap}: {fmt(lang, Math.max(0, gap), 2)}</p>
+		</div>
+		<p class="note scenario">{example === 'survey' ? L.scenarioSurvey : L.scenarioLake}</p>
+	</div>
+	{#if example === 'survey'}
+		<Survey bind:code={surveyCode} />
+	{:else}
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
 
-			{#if mode === 'model' && current}
-				<p class="eq tabular">{fill(L.stepOf, { i: step })}</p>
-				<p class="note">{step === 0 ? L.start : `${L.e} ${L.m}`}</p>
-			{/if}
-
-			<div class="inspect">
-				<Slider
-					label={L.inspect}
-					bind:value={inspected}
-					min={1}
-					max={X.length}
-					step={1}
-					format={(v) => String(v)}
-				/>
-				<p class="note tabular">
-					{fill(L.fishInfo, {
-						n: fish + 1,
-						x: fmt(lang, X[fish][0], 1),
-						y: fmt(lang, X[fish][1], 1)
-					})}
-				</p>
-				<ul class="probs tabular" aria-label={L.probs}>
-					{#each fishProbs as pr, i (i)}
-						<li>
-							<span class="sw" style:background={COLORS[i]}></span>
-							<span>{fill(L.cloud, { n: i + 1 })}</span>
-							<strong>{fmt(lang, pr * 100, 0)} %</strong>
-							<span class="bar"
-								><span style:width="{pr * 100}%" style:background={COLORS[i]}></span></span
-							>
-						</li>
-					{/each}
-				</ul>
-				{#if fishUncertain}<p class="note">{L.uncertain}</p>{/if}
+		{#if mode === 'model'}
+			<div class="buttons">
+				<Button variant="primary" onclick={runFit}>
+					{path.length ? L.restart : L.run}
+				</Button>
 			</div>
+			<PlayControls {stepper} />
+		{/if}
+		<div class="buttons">
+			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+		</div>
 
-			{#if mode === 'model' && path.length}
-				<Chart label={L.llChart} height={150} margin={{ top: 8, right: 8, bottom: 30, left: 52 }}>
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart label={L.chart} height={chartHeight}>
 					{#snippet children({ innerWidth, innerHeight })}
-						{@const lo = Math.min(...lls)}
-						{@const hi = Math.max(...lls)}
-						{@const pad = Math.max((hi - lo) * 0.08, 0.01)}
-						{@const sx = scaleLinear()
-							.domain([0, Math.max(1, path.length - 1)])
-							.range([0, innerWidth])}
-						{@const sy = scaleLinear()
-							.domain([lo - pad, hi + pad])
-							.range([innerHeight, 0])}
-						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, 1)} />
-						<AxisX scale={sx} {innerHeight} ticks={4} label={L.iter} />
-						<Line
-							points={lls.slice(0, step + 1).map((v, i) => ({ x: i, y: v }))}
-							xScale={sx}
-							yScale={sy}
-							color="var(--series-2)"
-						/>
+						{@const x = scaleLinear().domain(XD).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(YD).range([innerHeight, 0])}
+						<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={fmtNum} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtNum} />
+						<svg width={innerWidth} height={innerHeight} overflow="hidden">
+							{#each shownEllipses as e, i (i)}
+								<path
+									class="ell"
+									d={outline(e, 2, x, y)}
+									fill="none"
+									stroke={COLORS[i]}
+									stroke-opacity="0.45"
+									stroke-dasharray="4 3"
+								/>
+								<path
+									class="ell"
+									d={outline(e, 1, x, y)}
+									fill={COLORS[i]}
+									fill-opacity="0.14"
+									stroke={COLORS[i]}
+									stroke-width="2.5"
+								/>
+							{/each}
+						</svg>
+						{#each X as p, i (i)}
+							{@const r = resp[i]}
+							{@const top = Math.max(...r)}
+							{@const comp = r.indexOf(top)}
+							<!-- svelte-ignore a11y_no_static_element_interactions -->
+							<circle
+								class="pt"
+								class:sel={i === fish}
+								cx={x(p[0])}
+								cy={y(p[1])}
+								r={i === fish ? 6 : 4.5}
+								fill={COLORS[comp]}
+								fill-opacity={0.2 + 0.8 * ((top - 1 / K) / (1 - 1 / K))}
+								onpointerenter={() => (inspected = i + 1)}
+							/>
+						{/each}
+						{#if mode === 'manual'}
+							{#each COLORS as color, i (i)}
+								<DraggablePoints
+									bind:points={() => handlesOf(comps[i]), (p) => setHandles(i, p)}
+									xScale={x}
+									yScale={y}
+									{innerWidth}
+									{innerHeight}
+									stepX={0.1}
+									stepY={0.1}
+									radius={8}
+									{color}
+									describe={(p) => {
+										const h = handlesOf(comps[i]);
+										const n = i + 1;
+										if (p.x === h[0].x && p.y === h[0].y)
+											return fill(L.centre, { n, x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) });
+										if (p.x === h[1].x && p.y === h[1].y)
+											return fill(L.long, { n, r: fmt(lang, comps[i].rx, 1) });
+										return fill(L.short, { n, r: fmt(lang, comps[i].ry, 1) });
+									}}
+								/>
+							{/each}
+						{/if}
 					{/snippet}
 				</Chart>
-				<p class="note">{L.llNote}</p>
-			{/if}
+				{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+				<Legend items={legendItems} />
+			</div>
+
+			<div class="readout">
+				<Scoreboard
+					metric={L.metric}
+					yoursLabel={onTrack ? t(lang, 'fit.current') : undefined}
+					yoursColor={onTrack ? 'var(--series-2)' : undefined}
+					yours={scoreYours}
+					best={shift(bestLl)}
+					higherIsBetter
+					matchedText={onTrack ? '' : undefined}
+					showGap={false}
+					format={fmtLl}
+				/>
+				<p class="note tabular">{L.gap}: {fmt(lang, Math.max(0, gap), 2)}</p>
+
+				{#if mode === 'model' && current}
+					<p class="eq tabular">{fill(L.stepOf, { i: step })}</p>
+					<p class="note">{step === 0 ? L.start : `${L.e} ${L.m}`}</p>
+				{/if}
+
+				<div class="inspect">
+					<Slider
+						label={L.inspect}
+						bind:value={inspected}
+						min={1}
+						max={X.length}
+						step={1}
+						format={(v) => String(v)}
+					/>
+					<p class="note tabular">
+						{fill(L.fishInfo, {
+							n: fish + 1,
+							x: fmt(lang, X[fish][0], 1),
+							y: fmt(lang, X[fish][1], 1)
+						})}
+					</p>
+					<ul class="probs tabular" aria-label={L.probs}>
+						{#each fishProbs as pr, i (i)}
+							<li>
+								<span class="sw" style:background={COLORS[i]}></span>
+								<span>{fill(L.cloud, { n: i + 1 })}</span>
+								<strong>{fmt(lang, pr * 100, 0)} %</strong>
+								<span class="bar"
+									><span style:width="{pr * 100}%" style:background={COLORS[i]}></span></span
+								>
+							</li>
+						{/each}
+					</ul>
+					{#if fishUncertain}<p class="note">{L.uncertain}</p>{/if}
+				</div>
+
+				{#if mode === 'model' && path.length}
+					<Chart label={L.llChart} height={150} margin={{ top: 8, right: 8, bottom: 30, left: 52 }}>
+						{#snippet children({ innerWidth, innerHeight })}
+							{@const lo = Math.min(...lls)}
+							{@const hi = Math.max(...lls)}
+							{@const pad = Math.max((hi - lo) * 0.08, 0.01)}
+							{@const sx = scaleLinear()
+								.domain([0, Math.max(1, path.length - 1)])
+								.range([0, innerWidth])}
+							{@const sy = scaleLinear()
+								.domain([lo - pad, hi + pad])
+								.range([innerHeight, 0])}
+							<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, 1)} />
+							<AxisX scale={sx} {innerHeight} ticks={4} label={L.iter} />
+							<Line
+								points={lls.slice(0, step + 1).map((v, i) => ({ x: i, y: v }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--series-2)"
+							/>
+						{/snippet}
+					</Chart>
+					<p class="note">{L.llNote}</p>
+				{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({ x: fishCatch.map((p) => p.x), y: fishCatch.map((p) => p.y), components: comps })}
+	code={example === 'survey'
+		? surveyCode
+		: python({ x: fishCatch.map((p) => p.x), y: fishCatch.map((p) => p.y), components: comps })}
 />
 
 <style>
@@ -413,6 +456,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.field {
 		display: grid;

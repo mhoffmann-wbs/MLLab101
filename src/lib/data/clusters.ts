@@ -200,6 +200,40 @@ export const FISH_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 /**
+ * Gaussian mixture, second example: a river survey of 125 fish of four species, length (cm) and
+ * weight (dag). Three species are slim, so weight rises steeply with length (tilted ellipses of
+ * different size); the fourth is deep-bodied and short, a nearly round cloud. With full
+ * covariances BIC picks k = 4 and finds the species; round or axis-aligned clouds need more
+ * components to imitate the tilt, and one shared (tied) shape fits none of them.
+ */
+const RIVER_SPECIES: { mean: [number, number]; sd: [number, number]; rho: number; n: number }[] = [
+	{ mean: [14, 5], sd: [1.5, 1.3], rho: 0.92, n: 35 },
+	{ mean: [25, 18], sd: [2.5, 3], rho: 0.9, n: 35 },
+	{ mean: [35, 33], sd: [2.5, 3.5], rho: 0.9, n: 30 },
+	{ mean: [37, 14], sd: [1.8, 1.8], rho: 0.2, n: 25 }
+];
+export const riverSurvey: Point2[] = (() => {
+	const rng = createRng(90);
+	return RIVER_SPECIES.flatMap(({ mean, sd, rho, n }) =>
+		Array.from({ length: n }, () => {
+			const a = rng.normal();
+			const b = rng.normal();
+			return {
+				x: round(mean[0] + sd[0] * a, 1),
+				y: round(mean[1] + sd[1] * (rho * a + Math.sqrt(1 - rho * rho) * b), 1)
+			};
+		})
+	);
+})();
+/** The species (0–3) of each fish in `riverSurvey`. */
+export const riverSpeciesOf: number[] = RIVER_SPECIES.flatMap((s, i) => Array(s.n).fill(i));
+
+export const RIVER_BOUNDS: [[number, number], [number, number]] = [
+	[8, 44],
+	[0, 44]
+];
+
+/**
  * PCA: height and arm span (cm) of 40 adults. The two are strongly correlated, so one direction
  * (overall size) carries most of the variance.
  */

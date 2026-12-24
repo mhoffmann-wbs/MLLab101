@@ -433,6 +433,29 @@ for iters in [1, 3, 25]:
                         "proba": g.predict_proba(Xg[:5]).tolist()})
 fixtures["gmm"] = gmm
 
+# The same EM for every covariance type (covariances expanded to full 2×2 matrices)
+def _full_covs(g):
+    t, c = g.covariance_type, g.covariances_
+    if t == "full": return c
+    if t == "tied": return np.repeat(c[None], g.n_components, 0)
+    if t == "diag": return np.array([np.diag(v) for v in c])
+    return np.array([np.eye(2) * v for v in c])
+# The start covariances are identities, in each type's own shape
+_unit_precisions = {"full": np.array([np.eye(2)] * 3), "tied": np.eye(2), "diag": np.ones((3, 2)),
+                    "spherical": np.ones(3)}
+gmm_types = {}
+for cov_type in ["spherical", "diag", "tied", "full"]:
+    runs = []
+    for iters in [1, 5]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", ConvergenceWarning)
+            g = GaussianMixture(3, covariance_type=cov_type, tol=0, max_iter=iters, weights_init=g_init["weights"],
+                                means_init=g_init["means"], precisions_init=_unit_precisions[cov_type]).fit(Xg)
+        runs.append({"iterations": iters, "weights": g.weights_.tolist(), "means": g.means_.tolist(),
+                     "covs": _full_covs(g).tolist(), "score": float(g.score(Xg)), "bic": float(g.bic(Xg))})
+    gmm_types[cov_type] = runs
+fixtures["gmmTypes"] = gmm_types
+
 # PCA: 2-D correlated points, and 6-D data reconstructed from k components
 X2 = np.round(urng.multivariate_normal([170, 172], [[60, 55], [55, 64]], 40), 1)
 X6 = urng.normal(0, 1, (30, 3)) @ urng.normal(0, 1, (3, 6)) + urng.normal(0, 0.2, (30, 6))

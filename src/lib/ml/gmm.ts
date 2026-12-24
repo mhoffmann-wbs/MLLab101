@@ -4,9 +4,10 @@ import type { Matrix } from './linalg.ts';
 import type { ModelSpec } from './types.ts';
 
 /**
- * Gaussian mixture with full covariances, fitted by EM (sklearn
- * `GaussianMixture(covariance_type='full')`). The E-step gives each point a responsibility per
- * component; the M-step refits weight, mean and covariance from those soft counts.
+ * Gaussian mixture fitted by EM (sklearn `GaussianMixture`). The E-step gives each point a
+ * responsibility per component; the M-step refits weight, mean and covariance from those soft
+ * counts. Covariances are always stored as full matrices; the covariance type only restricts
+ * their shape (see `CovType`).
  */
 export interface Gaussian {
 	weight: number;
@@ -15,6 +16,13 @@ export interface Gaussian {
 }
 
 export type Mixture = Gaussian[];
+
+/**
+ * sklearn's `covariance_type`: `full` (each component its own tilted ellipse), `tied` (one
+ * shared ellipse for all), `diag` (axis-aligned ellipses) or `spherical` (circles).
+ */
+export type CovType = 'full' | 'tied' | 'diag' | 'spherical';
+export const COV_TYPES: CovType[] = ['spherical', 'diag', 'tied', 'full'];
 
 /** sklearn's `reg_covar`: added to the covariance diagonal so no component collapses. */
 export const REG_COVAR = 1e-6;
@@ -81,8 +89,16 @@ export function meanLogLikelihood(X: Matrix, mix: Mixture): number {
 	return s / X.length;
 }
 
-/** M-step: weights, means and covariances from soft counts (sklearn's formulas, incl. reg_covar). */
-export function mStep(X: Matrix, resp: Matrix, regCovar = REG_COVAR): Mixture {
+/**
+ * M-step: weights, means and covariances from soft counts (sklearn's formulas, incl. reg_covar).
+ * `diag` keeps the diagonal of each full covariance, `spherical` the mean of that diagonal, and
+ * `tied` pools every component's scatter into one matrix divided by n.
+ */
+export function mStep(
+	X: Matrix,
+	resp: Matrix,
+	{ regCovar = REG_COVAR, covType = 'full' }: { regCovar?: number; covType?: CovType } = {}
+): Mixture {
 	const n = X.length;
 	const p = X[0].length;
 	const K = resp[0].length;
@@ -94,23 +110,38 @@ export function mStep(X: Matrix, resp: Matrix, regCovar = REG_COVAR): Mixture {
 		const mean = new Array<number>(p).fill(0);
 		for (let i = 0; i < n; i++) for (let j = 0; j < p; j++) mean[j] += resp[i][k] * X[i][j];
 		for (let j = 0; j < p; j++) mean[j] /= nk;
+		// Scatter Σ r·(x − μ)(x − μ)ᵀ; divided by nk below (by the total for `tied`).
 		const cov = Array.from({ length: p }, () => new Array<number>(p).fill(0));
 		for (let i = 0; i < n; i++)
 			for (let a = 0; a < p; a++)
 				for (let b = 0; b < p; b++)
 					cov[a][b] += resp[i][k] * (X[i][a] - mean[a]) * (X[i][b] - mean[b]);
-		for (let a = 0; a < p; a++) {
-			for (let b = 0; b < p; b++) cov[a][b] /= nk;
-			cov[a][a] += regCovar;
-		}
 		mix.push({ weight: nk, mean, cov });
 		total += nk;
 	}
-	return mix.map((g) => ({ ...g, weight: g.weight / total }));
+	const shape = (S: Matrix, count: number): Matrix => {
+		const c = S.map((row) => row.map((v) => v / count));
+		if (covType === 'diag' || covType === 'spherical') {
+			let mean = 0;
+			for (let a = 0; a < p; a++) mean += c[a][a] / p;
+			for (let a = 0; a < p; a++)
+				for (let b = 0; b < p; b++) c[a][b] = a !== b ? 0 : covType === 'diag' ? c[a][a] : mean;
+		}
+		for (let a = 0; a < p; a++) c[a][a] += regCovar;
+		return c;
+	};
+	if (covType === 'tied') {
+		const pooled = Array.from({ length: p }, (_, a) =>
+			Array.from({ length: p }, (_, b) => mix.reduce((s, g) => s + g.cov[a][b], 0))
+		);
+		const shared = shape(pooled, total);
+		return mix.map((g) => ({ weight: g.weight / total, mean: g.mean, cov: shared }));
+	}
+	return mix.map((g) => ({ weight: g.weight / total, mean: g.mean, cov: shape(g.cov, g.weight) }));
 }
 
-export function emStep(X: Matrix, mix: Mixture): Mixture {
-	return mStep(X, responsibilities(X, mix));
+export function emStep(X: Matrix, mix: Mixture, covType: CovType = 'full'): Mixture {
+	return mStep(X, responsibilities(X, mix), { covType });
 }
 
 /**
@@ -120,12 +151,16 @@ export function emStep(X: Matrix, mix: Mixture): Mixture {
 export function emPath(
 	X: Matrix,
 	start: Mixture,
-	{ maxIter = 100, tol = 1e-3 }: { maxIter?: number; tol?: number } = {}
+	{
+		maxIter = 100,
+		tol = 1e-3,
+		covType = 'full'
+	}: { maxIter?: number; tol?: number; covType?: CovType } = {}
 ): Mixture[] {
 	const path = [start];
 	let ll = meanLogLikelihood(X, start);
 	for (let i = 0; i < maxIter; i++) {
-		const next = emStep(X, path.at(-1)!);
+		const next = emStep(X, path.at(-1)!, covType);
 		path.push(next);
 		const nextLl = meanLogLikelihood(X, next);
 		if (Math.abs(nextLl - ll) < tol) break;
@@ -140,16 +175,62 @@ export function predictComponent(X: Matrix, mix: Mixture): number[] {
 }
 
 /** sklearn's default start: one M-step on the hard labels of a k-means fit. */
-export function kmeansStart(X: Matrix, k: number, seed = 0): Mixture {
+export function kmeansStart(X: Matrix, k: number, seed = 0, covType: CovType = 'full'): Mixture {
 	const { labels } = fitKMeans(X, k, { seed, nInit: 1 });
 	return mStep(
 		X,
-		labels.map((l) => Array.from({ length: k }, (_, j) => (j === l ? 1 : 0)))
+		labels.map((l) => Array.from({ length: k }, (_, j) => (j === l ? 1 : 0))),
+		{ covType }
 	);
 }
 
-export function fitGmm(X: Matrix, k: number, seed = 0): Mixture {
-	return emPath(X, kmeansStart(X, k, seed), { maxIter: 500, tol: 1e-6 }).at(-1)!;
+export function fitGmm(X: Matrix, k: number, seed = 0, covType: CovType = 'full'): Mixture {
+	return emPath(X, kmeansStart(X, k, seed, covType), { maxIter: 500, tol: 1e-6, covType }).at(-1)!;
+}
+
+/**
+ * Free parameters of a mixture (sklearn `_n_parameters`): k·p means, k − 1 weights and the
+ * covariances: k·p(p+1)/2 for `full`, p(p+1)/2 for `tied`, k·p for `diag`, k for `spherical`.
+ */
+export function nParameters(k: number, p: number, covType: CovType): number {
+	const cov = {
+		full: (k * p * (p + 1)) / 2,
+		tied: (p * (p + 1)) / 2,
+		diag: k * p,
+		spherical: k
+	}[covType];
+	return k * p + (k - 1) + cov;
+}
+
+/** Bayesian information criterion (sklearn `bic`): −2·log-likelihood + parameters·log n. Lower is better. */
+export function bic(X: Matrix, mix: Mixture, covType: CovType): number {
+	const n = X.length;
+	return (
+		-2 * n * meanLogLikelihood(X, mix) + nParameters(mix.length, X[0].length, covType) * Math.log(n)
+	);
+}
+
+/**
+ * Best of `nInit` EM runs from k-means starts with seeds seed, seed + 1, …, like
+ * `GaussianMixture(k, covariance_type=covType, n_init=nInit)`, with its BIC.
+ */
+export function fitGmmBest(
+	X: Matrix,
+	k: number,
+	{
+		covType = 'full',
+		nInit = 10,
+		seed = 0
+	}: { covType?: CovType; nInit?: number; seed?: number } = {}
+): { mixture: Mixture; logLikelihood: number; bic: number } {
+	let best: Mixture | null = null;
+	let bestLl = -Infinity;
+	for (let r = 0; r < nInit; r++) {
+		const mixture = fitGmm(X, k, seed + r, covType);
+		const ll = meanLogLikelihood(X, mixture);
+		if (ll > bestLl) [best, bestLl] = [mixture, ll];
+	}
+	return { mixture: best!, logLikelihood: bestLl, bic: bic(X, best!, covType) };
 }
 
 /**

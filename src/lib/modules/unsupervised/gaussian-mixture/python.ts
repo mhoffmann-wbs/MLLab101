@@ -80,3 +80,79 @@ plt.ylabel("weight (dag)")
 plt.show()
 `;
 };
+
+export interface SurveyParams {
+	x: number[];
+	y: number[];
+	/** Your choice: number of clouds and covariance type. */
+	k: number;
+	covType: 'spherical' | 'diag' | 'tied' | 'full';
+}
+
+/** Second example: BIC over k = 1…6 and the four covariance types on the river survey. */
+export const pythonSurvey = ({ x, y, k, covType }: SurveyParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.mixture import GaussianMixture
+
+# The river survey shown above: length (cm) and weight (dag) of 125 fish
+length = np.array([${x.join(', ')}])
+weight = np.array([${y.join(', ')}])
+X = np.column_stack([length, weight])
+
+def fit(k, cov_type):
+    # Best of 10 k-means starts; a tight tolerance so EM really converges
+    return GaussianMixture(k, covariance_type=cov_type, n_init=10, tol=1e-6,
+                           max_iter=500, random_state=0).fit(X)
+
+# Your choice
+mine = fit(${k}, "${covType}")
+print("your choice: k = ${k}, ${covType}")
+print("  -2 x log-likelihood:", round(-2 * len(X) * mine.score(X), 1))
+print("  parameters:", mine._n_parameters(), "x ln", len(X), "=",
+      round(mine._n_parameters() * np.log(len(X)), 1))
+print("  BIC:", round(mine.bic(X), 1))
+
+# The algorithm: every shape with k = 1 to 6, lowest BIC wins
+types = ["spherical", "diag", "tied", "full"]
+ks = range(1, 7)
+bic = {t: [fit(k, t).bic(X) for k in ks] for t in types}
+for t in types:
+    print(f"{t:9s}", " ".join(f"{b:7.1f}" for b in bic[t]))
+best_t, best_k = min(((t, k) for t in types for k in ks), key=lambda c: bic[c[0]][c[1] - 1])
+print("lowest BIC:", best_t, "k =", best_k)
+
+def full_covariances(gm):
+    """Covariances as 2x2 matrices, whatever the covariance type."""
+    c = gm.covariances_
+    if gm.covariance_type == "tied":
+        return np.repeat(c[None], gm.n_components, axis=0)
+    if gm.covariance_type == "diag":
+        return np.array([np.diag(v) for v in c])
+    if gm.covariance_type == "spherical":
+        return np.array([np.eye(2) * v for v in c])
+    return c
+
+def outline(mean, cov, sigma=1.0):
+    vals, vecs = np.linalg.eigh(cov)
+    t = np.linspace(0, 2 * np.pi, 100)
+    circle = np.stack([np.cos(t), np.sin(t)])
+    return mean[:, None] + vecs @ (sigma * np.sqrt(vals)[:, None] * circle)
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+for t in types:
+    ax1.plot(list(ks), bic[t], marker="o", label=t)
+ax1.set_xlabel("number of clouds k")
+ax1.set_ylabel("BIC (lower is better)")
+ax1.legend()
+
+best = fit(best_k, best_t)
+ax2.scatter(length, weight, c=best.predict(X), cmap="viridis", s=14)
+for mean, cov in zip(best.means_, full_covariances(best)):
+    for s in (1, 2):
+        xy = outline(mean, cov, s)
+        ax2.plot(xy[0], xy[1], color="black", linewidth=1)
+ax2.set_xlabel("length (cm)")
+ax2.set_ylabel("weight (dag)")
+ax2.set_title(f"{best_t}, k = {best_k}")
+plt.show()
+`;

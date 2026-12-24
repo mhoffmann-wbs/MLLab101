@@ -967,6 +967,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['gaussian-mixture', 'k-means']
 	},
 	{
+		id: 'covariance-type',
+		term: { en: 'Covariance type', de: 'Kovarianztyp (covariance type)' },
+		definition: {
+			en: 'The shape a Gaussian mixture allows its clusters: spherical (circles), diagonal (ellipses along the axes), tied (one tilted ellipse shared by all) or full (each its own tilted ellipse). Freer shapes fit better but cost more parameters.',
+			de: 'Die Form, die ein Gaußsches Mischmodell seinen Clustern erlaubt: sphärisch (Kreise), diagonal (Ellipsen entlang der Achsen), gebunden (eine geneigte Ellipse für alle) oder voll (jeder seine eigene geneigte Ellipse). Freiere Formen passen besser, kosten aber mehr Parameter.'
+		},
+		modules: ['unsupervised/gaussian-mixture'],
+		see: ['gaussian-mixture', 'aic-bic']
+	},
+	{
 		id: 'pca',
 		term: { en: 'Principal component analysis (PCA)', de: 'Hauptkomponentenanalyse (PCA)' },
 		definition: {

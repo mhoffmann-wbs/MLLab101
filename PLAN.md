@@ -298,6 +298,14 @@ move here.
       before the farms at 2.62/2.96, so no cut finds them), complete 0.68 (the river is split, its halves join town and
       hamlet), average and Ward 1. Matches scipy (test pins the ARIs and top heights); Python loops over the four
       linkages. Sub-component `Settlements.svelte`
+- [x] _Gaussian mixtures:_ "How many species?" (`riverSurvey`: 125 fish of four species, three slim and tilted, one
+      round). EM fits what you choose: k 1–6 and the covariance type (spherical, diag, tied, full; new `CovType` option
+      in `mStep`/`emPath`/`fitGmm`, `nParameters`, `bic`, `fitGmmBest` = best of 10 k-means starts; fixtures
+      `gmmTypes`). Readout splits BIC into misfit + parameters × ln n; a BIC-over-k chart collects your tries, and
+      Algorithm fits all 24 choices (computed in the background after mounting). Full k = 4 wins: 1247.0 + 111.1 =
+      1358.0, ARI 1 (k = 3: 1376.0, k = 5: 1375.4); spherical, diag and tied still fall at k = 6 (spherical k = 6 has the
+      same 23 parameters, misfit 1356.4). Python needs `tol=1e-6`: with sklearn's default tolerance full k = 3 stops at
+      1415.9. Sub-component `Survey.svelte`; glossary term "Covariance type"
 
 ## Additional examples (backlog)
 
@@ -318,7 +326,6 @@ move here.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
-- _Gaussian mixtures:_ a k control (2–5) with BIC, and a covariance-type switch (spherical, diagonal, full).
 - _PCA:_ two features in different units, where PCA without standardising just picks the feature with the larger numbers.
 
 - _Decomposition:_ a multiplicative season (bike rentals whose summer peak grows with the trend), where the additive split leaves a funnel in the residual.

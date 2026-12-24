@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	densityFixes,
 	densityGroups,
+	riverSpeciesOf,
+	riverSurvey,
 	settlementHouses,
 	settlementOf,
 	streetOf,
@@ -9,11 +11,15 @@ import {
 } from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
 import {
+	bic,
 	covEllipse,
+	COV_TYPES,
 	ellipseCov,
 	emPath,
 	fitGmm,
+	fitGmmBest,
 	fitGmmRestarts,
+	nParameters,
 	gmm,
 	meanLogLikelihood,
 	predictComponent,
@@ -235,6 +241,46 @@ describe('Gaussian mixture', () => {
 		const g = fitGmmRestarts(S, 2, { seed: 0, nInit: 10 });
 		expect(g.logLikelihood).toBeCloseTo(-2.796, 3);
 		expect(adjustedRandIndex(streetOf, predictComponent(S, g.mixture))).toBe(1);
+	});
+
+	it('EM matches sklearn for every covariance type, BIC included', () => {
+		for (const covType of COV_TYPES)
+			for (const run of fx.gmmTypes[covType]) {
+				const mix = emPath(X, start, { maxIter: run.iterations, tol: -1, covType })[run.iterations];
+				mix.forEach((g, k) => {
+					expectClose(g.weight, run.weights[k], 1e-9);
+					closeAll(g.mean, run.means[k], 1e-9);
+					g.cov.forEach((row, a) => closeAll(row, run.covs[k][a], 1e-8, 1e-12));
+				});
+				expectClose(meanLogLikelihood(X, mix), run.score, 1e-10);
+				expectClose(bic(X, mix, covType), run.bic, 1e-10);
+			}
+	});
+
+	it('counts parameters like sklearn', () => {
+		// 2-D, k = 4: means 8 + weights 3 + covariances
+		expect(nParameters(4, 2, 'full')).toBe(23);
+		expect(nParameters(4, 2, 'tied')).toBe(14);
+		expect(nParameters(4, 2, 'diag')).toBe(19);
+		expect(nParameters(4, 2, 'spherical')).toBe(15);
+	});
+
+	it('on the river survey, BIC picks four full-covariance clouds, the four species', () => {
+		// sklearn: GaussianMixture(k, covariance_type=t, n_init=10, tol=1e-6, max_iter=500,
+		// random_state=0).bic(X) for k = 1…5 (at k = 6 the two land in different local optima)
+		const want: Record<string, number[]> = {
+			spherical: [1887.3, 1648.8, 1555.3, 1507.3, 1487.2],
+			diag: [1890.7, 1647.2, 1557.8, 1518.4, 1502.0],
+			tied: [1797.9, 1760.3, 1679.4, 1416.2, 1410.8],
+			full: [1797.9, 1519.2, 1376.0, 1358.0, 1375.4]
+		};
+		const R = riverSurvey.map((p) => [p.x, p.y]);
+		for (const covType of COV_TYPES)
+			want[covType].forEach((b, i) =>
+				expect(fitGmmBest(R, i + 1, { covType }).bic).toBeCloseTo(b, 1)
+			);
+		const best = fitGmmBest(R, 4, { covType: 'full' });
+		expect(adjustedRandIndex(riverSpeciesOf, predictComponent(R, best.mixture))).toBe(1);
 	});
 
 	it('ellipse axes and covariance convert both ways', () => {
