@@ -151,7 +151,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Information in the training data that will not exist at prediction time, such as a column recorded after the outcome. Scores on the past look great and collapse in real use.',
 			de: 'Information in den Trainingsdaten, die zum Vorhersagezeitpunkt nicht vorliegt, etwa eine Spalte, die erst nach dem Ergebnis erfasst wird. Auf der Vergangenheit sehen die Scores hervorragend aus, im echten Einsatz brechen sie ein.'
 		},
-		modules: ['features/data-leakage', 'time-series/lag-features'],
+		modules: ['features/data-leakage', 'time-series/lag-features', 'time-series/cross-validation'],
 		see: ['train-test-split', 'backtest']
 	},
 
@@ -1253,6 +1253,19 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['time-series/cross-validation'],
 		see: ['cross-validation', 'backtest']
+	},
+	{
+		id: 'cv-gap',
+		term: {
+			en: 'Gap (time series cross-validation)',
+			de: 'Lücke (Kreuzvalidierung für Zeitreihen)'
+		},
+		definition: {
+			en: 'Rows left out between the training and the test part of a time-ordered fold. If a target spans h steps, such as the total of the next 7 days, the last h − 1 training rows already contain values from after the first test forecast; a gap of h − 1 removes them. A larger gap only makes the training data older than real use would.',
+			de: 'Zeilen, die zwischen dem Trainings- und dem Testteil eines zeitlich geordneten Folds ausgelassen werden. Umfasst ein Ziel h Schritte, etwa die Summe der nächsten 7 Tage, enthalten die letzten h − 1 Trainingszeilen schon Werte nach der ersten Testprognose; eine Lücke von h − 1 entfernt sie. Eine größere Lücke macht die Trainingsdaten nur älter, als sie im echten Einsatz wären.'
+		},
+		modules: ['time-series/cross-validation'],
+		see: ['time-series-split', 'data-leakage']
 	},
 
 	// Neural networks

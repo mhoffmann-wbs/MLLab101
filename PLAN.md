@@ -364,6 +364,16 @@ move here.
       MAE 7.75 recursive vs 4.68 direct, backtest 24.5 vs 8.7; lag 1 + lag 7: recursive wins (6.6 vs 10.3, lag 7 matches
       the target's weekday only at h = 1, 8, 15, 22); lag 7 + roll 7 + weekend: a tie (5.1 vs 5.2). Sub-component
       `DirectForecast.svelte`; glossary term "Direct forecast"
+- [x] _Time series cross-validation:_ "Next week's total (gap)" (`farmShopBoxes`: 364 days of 2024, built like the
+      bakery series, seed 99). One row per day: features = totals of the last 7 days and the 7 before, target = total
+      of the next 7 days, so neighbouring rows share 6 target days (new `forwardTotalRows`, `timeSeriesCv`,
+      `targetOverlap` in `timeseries.ts`; fixture `gapCv` against sklearn). Recent average (mean of the last 5
+      training targets) vs linear model. A cut diagram shows each row's 7 target days; without a gap the last 6
+      training rows hold 21 daily values from after the first test forecast. Default split: recent average 14.1 vs
+      56.2 in real use (weekly refit on complete targets = gap 6); linear 22.3 vs 21.7. 8 weekly folds: gap 0 picks
+      the recent average (43.8 vs 54.2), gap 6 the linear model (88.0 vs 55.3; identical to real use, pinned in
+      `gap.test.ts`), and the recent average keeps rising beyond 6. Sub-component `WeeklyTotals.svelte`, helper
+      `gap.ts`; glossary term "Gap (time series cross-validation)"
 
 ## Additional examples (backlog)
 
@@ -389,7 +399,6 @@ move here.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
 - _Prophet by hand:_ prediction intervals from trend uncertainty.
 - _Lag features & ML:_ gradient boosting instead of a single tree.
-- _Time series cross-validation:_ a gap between training and test fold (for features that look several days back).
 
 - _The perceptron:_ unscaled vs standardised features (the first updates throw the line off the plot), and the averaged perceptron.
 - _Activations & XOR:_ a circle-in-a-square dataset that needs three or more hidden units; a slider for the number of hidden units.

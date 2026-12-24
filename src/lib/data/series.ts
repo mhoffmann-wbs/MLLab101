@@ -89,6 +89,24 @@ export const bakeryLoaves: number[] = (() => {
 	});
 })();
 
+/** First day of `farmShopBoxes`, a Monday. */
+export const FARM_START = '2024-01-01';
+
+/**
+ * Vegetable boxes sold per day by a farm shop, Monday 1 January to Sunday 29 December 2024 (364
+ * days). Built like `bakeryLoaves`: a level that wanders like a random walk (step sd 3, it starts
+ * at 180), the same weekday pattern with Saturday as market day, and noise sd 2. Whole boxes.
+ * The time-series cross-validation module forecasts the total of the next 7 days from it.
+ */
+export const farmShopBoxes: number[] = (() => {
+	const rng = createRng(99);
+	let level = 180;
+	return Array.from({ length: 364 }, (_, t) => {
+		level += rng.normal(0, BAKERY_LEVEL_SD);
+		return Math.round(level + BAKERY_WEEKDAY[t % 7] + rng.normal(0, BAKERY_NOISE_SD));
+	});
+})();
+
 /**
  * Daily water level of a lake (cm above a gauge mark), 180 days. The level itself wanders like a
  * random walk; its daily *changes* follow an AR(2) process,

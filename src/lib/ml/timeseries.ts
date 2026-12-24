@@ -215,3 +215,89 @@ export function timeSeriesSplit(
 		return { train: range(trainStart, trainEnd), test: range(testStart, testStart + size) };
 	});
 }
+
+/**
+ * A model for `timeSeriesCv`: fitted on the training rows only, it returns one prediction per
+ * test row.
+ */
+export type FitPredict = (Xtrain: number[][], yTrain: number[], Xtest: number[][]) => number[];
+
+export interface CvFold extends Fold {
+	pred: number[];
+	mae: number;
+}
+
+/**
+ * Time-ordered cross-validation of one model (`TimeSeriesSplit` + fit + MAE per fold): each fold
+ * fits on its training rows and is scored on its test rows.
+ */
+export function timeSeriesCv(
+	X: number[][],
+	y: number[],
+	nSplits: number,
+	options: { testSize?: number; gap?: number; maxTrainSize?: number },
+	model: FitPredict
+): CvFold[] {
+	return timeSeriesSplit(y.length, nSplits, options).map((f) => {
+		const pred = model(
+			f.train.map((i) => X[i]),
+			f.train.map((i) => y[i]),
+			f.test.map((i) => X[i])
+		);
+		return {
+			...f,
+			pred,
+			mae: mae(
+				f.test.map((i) => y[i]),
+				pred
+			)
+		};
+	});
+}
+
+// --- Targets that span several steps --------------------------------------------------
+
+export interface ForwardTotalRows {
+	/** Index into the series of the last value each row knows (the forecast origin). */
+	origins: number[];
+	/** Totals of the last `blocks` stretches of `horizon` values, the most recent first. */
+	X: number[][];
+	/** Total of the next `horizon` values after the origin. */
+	y: number[];
+}
+
+/**
+ * Rows for forecasting a total over the next `horizon` steps, such as next week's sales: the row
+ * of origin t has the features Σ y[t−h+1..t], Σ y[t−2h+1..t−h], … and the target Σ y[t+1..t+h].
+ * Neighbouring rows share h − 1 of their target values, so a training row close to a test row
+ * already contains values from after that test row's origin; `targetOverlap` counts them.
+ */
+export function forwardTotalRows(
+	series: ArrayLike<number>,
+	horizon: number,
+	blocks: number
+): ForwardTotalRows {
+	const sum = (a: number, b: number) => {
+		let s = 0;
+		for (let i = a; i < b; i++) s += series[i];
+		return s;
+	};
+	const origins: number[] = [];
+	const X: number[][] = [];
+	const y: number[] = [];
+	for (let t = blocks * horizon - 1; t + horizon < series.length; t++) {
+		origins.push(t);
+		X.push(
+			Array.from({ length: blocks }, (_, b) => sum(t - (b + 1) * horizon + 1, t - b * horizon + 1))
+		);
+		y.push(sum(t + 1, t + horizon + 1));
+	}
+	return { origins, X, y };
+}
+
+/**
+ * How many of the last training rows have a target that reaches past the origin of the first
+ * test row, for targets spanning `horizon` steps and a `gap` of rows between training and test.
+ * A gap of horizon − 1 removes them all; the leaked values number Σ = k(k + 1)/2 for k rows.
+ */
+export const targetOverlap = (horizon: number, gap: number) => Math.max(0, horizon - 1 - gap);

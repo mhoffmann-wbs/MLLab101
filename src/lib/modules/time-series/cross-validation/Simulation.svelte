@@ -20,6 +20,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import WeeklyTotals from './WeeklyTotals.svelte';
 
 	const y = bikeRentals.map((d) => d.y);
 	const N = y.length;
@@ -91,7 +92,13 @@
 				'Shuffled k-fold puts months from after the test months into the training set: the model would learn from the future it is meant to predict. Seasonal naive and Holt-Winters need an unbroken past, so they cannot be fitted on such folds. Only the layout is shown, without scores.',
 			leakFold: 'Fold {i}: {n} of {m} training months lie after the first test month.',
 			shuffledPending: 'Press “Run cross-validation” to draw the folds one by one.',
-			reset: 'Reset'
+			reset: 'Reset',
+			exMonthly: 'Bike rentals (monthly)',
+			exWeekly: 'Next week’s total (gap)',
+			scenarioMonthly:
+				'96 months of bike rentals. Seasonal naive and Holt-Winters forecast the test months from the end of the training window.',
+			scenarioWeekly:
+				'A farm shop forecasts every day how many vegetable boxes it will sell in the next 7 days. Neighbouring rows share 6 of those days, so without a gap the last training rows already know part of the test period.'
 		},
 		de: {
 			window: 'Trainingsfenster',
@@ -152,7 +159,13 @@
 				'Eine gemischte k-fache Aufteilung legt Monate nach den Testmonaten ins Training: Das Modell würde aus der Zukunft lernen, die es vorhersagen soll. Saisonal naiv und Holt-Winters brauchen eine lückenlose Vergangenheit und lassen sich auf solchen Folds gar nicht anpassen. Gezeigt wird nur das Layout, ohne Fehlerwerte.',
 			leakFold: 'Fold {i}: {n} von {m} Trainingsmonaten liegen nach dem ersten Testmonat.',
 			shuffledPending: 'Drück „Kreuzvalidierung starten“, um die Folds nacheinander zu zeichnen.',
-			reset: 'Zurücksetzen'
+			reset: 'Zurücksetzen',
+			exMonthly: 'Fahrradverleih (monatlich)',
+			exWeekly: 'Summe der nächsten Woche (Lücke)',
+			scenarioMonthly:
+				'96 Monate Fahrradverleih. Saisonal naiv und Holt-Winters sagen die Testmonate vom Ende des Trainingsfensters aus voraus.',
+			scenarioWeekly:
+				'Ein Hofladen sagt jeden Tag voraus, wie viele Gemüsekisten er in den nächsten 7 Tagen verkauft. Benachbarte Zeilen teilen sich 6 dieser Tage, ohne Lücke kennen die letzten Trainingszeilen also schon einen Teil des Testzeitraums.'
 		}
 	};
 
@@ -169,6 +182,18 @@
 	const count = (n: number) => (n === 1 ? L.month1 : fill(L.months, { n }));
 	const fmt1 = (v: number) => fmt(lang, v, 2);
 
+	let example = $state<'monthly' | 'weekly'>('monthly');
+	let weeklyCode = $state('');
+	const exampleOptions = $derived([
+		{ value: 'monthly' as const, label: L.exMonthly },
+		{ value: 'weekly' as const, label: L.exWeekly }
+	]);
+	function setExample(next: 'monthly' | 'weekly') {
+		if (next === example) return;
+		reset();
+		mode = 'manual';
+		example = next;
+	}
 	let mode = $state<'manual' | 'model'>('manual');
 	let windowKind = $state<'expanding' | 'sliding'>('expanding');
 	let layout = $state<'ordered' | 'shuffled'>('ordered');
@@ -372,311 +397,338 @@
 </script>
 
 <div class="panel sim">
-	<div class="controls">
+	<div class="top">
 		<div class="field">
-			<span class="label">{t(lang, 'fit.mode')}</span>
-			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
 		</div>
-		{#if !(mode === 'model' && layout === 'shuffled')}
+		<p class="note scenario">{example === 'weekly' ? L.scenarioWeekly : L.scenarioMonthly}</p>
+	</div>
+	{#if example === 'weekly'}
+		<WeeklyTotals bind:code={weeklyCode} />
+	{:else}
+		<div class="controls">
 			<div class="field">
-				<span class="label">{L.window}</span>
-				<SegmentedControl label={L.window} options={windowOptions} bind:value={windowKind} />
+				<span class="label">{t(lang, 'fit.mode')}</span>
+				<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 			</div>
-		{/if}
-		{#if mode === 'model'}
-			<div class="field wide">
-				<span class="label">{L.layout}</span>
-				<SegmentedControl label={L.layout} options={layoutOptions} bind:value={layout} />
-			</div>
-		{/if}
-	</div>
-	<div class="controls">
-		<Slider label={L.folds} bind:value={k} min={2} max={6} />
-		{#if !(mode === 'model' && layout === 'shuffled')}
-			<Slider label={L.testSize} bind:value={testSize} min={3} max={12} />
-			<Slider label={L.gap} bind:value={gap} min={0} max={6} />
-			{#if windowKind === 'sliding'}
-				<Slider label={L.windowLen} bind:value={windowLen} min={24} max={60} />
+			{#if !(mode === 'model' && layout === 'shuffled')}
+				<div class="field">
+					<span class="label">{L.window}</span>
+					<SegmentedControl label={L.window} options={windowOptions} bind:value={windowKind} />
+				</div>
 			{/if}
-		{/if}
-	</div>
-	<div class="buttons">
-		{#if mode === 'model'}
-			<Button variant="primary" onclick={run}>{stepper.index > 0 ? L.restart : L.run}</Button>
-		{/if}
-		<Button onclick={reset}>{L.reset}</Button>
-	</div>
-	{#if mode === 'model'}<PlayControls {stepper} />{/if}
+			{#if mode === 'model'}
+				<div class="field wide">
+					<span class="label">{L.layout}</span>
+					<SegmentedControl label={L.layout} options={layoutOptions} bind:value={layout} />
+				</div>
+			{/if}
+		</div>
+		<div class="controls">
+			<Slider label={L.folds} bind:value={k} min={2} max={6} />
+			{#if !(mode === 'model' && layout === 'shuffled')}
+				<Slider label={L.testSize} bind:value={testSize} min={3} max={12} />
+				<Slider label={L.gap} bind:value={gap} min={0} max={6} />
+				{#if windowKind === 'sliding'}
+					<Slider label={L.windowLen} bind:value={windowLen} min={24} max={60} />
+				{/if}
+			{/if}
+		</div>
+		<div class="buttons">
+			{#if mode === 'model'}
+				<Button variant="primary" onclick={run}>{stepper.index > 0 ? L.restart : L.run}</Button>
+			{/if}
+			<Button onclick={reset}>{L.reset}</Button>
+		</div>
+		{#if mode === 'model'}<PlayControls {stepper} />{/if}
 
-	<div class="main">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart
-				label={mode === 'manual' ? L.chart : layout === 'shuffled' ? L.chartShuffled : L.chartFolds}
-				height={chartHeight}
-				margin={MARGIN}
-			>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain([0, N]).range([0, innerWidth])}
-					{@const sy = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
-					{@const yHandle = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
-					<AxisY scale={sy} {innerWidth} label={L.yAxis} grid ticks={5} />
-					<AxisX scale={x} {innerHeight} tickValues={yearTicks} format={yearFmt} label={L.xAxis} />
-					{#if shownSpan}
-						<rect
-							class="band train"
-							x={x(shownSpan.trainStart)}
-							y="0"
-							width={x(shownSpan.trainEnd) - x(shownSpan.trainStart)}
-							height={innerHeight}
+		<div class="main">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<Chart
+					label={mode === 'manual'
+						? L.chart
+						: layout === 'shuffled'
+							? L.chartShuffled
+							: L.chartFolds}
+					height={chartHeight}
+					margin={MARGIN}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain([0, N]).range([0, innerWidth])}
+						{@const sy = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
+						{@const yHandle = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
+						<AxisY scale={sy} {innerWidth} label={L.yAxis} grid ticks={5} />
+						<AxisX
+							scale={x}
+							{innerHeight}
+							tickValues={yearTicks}
+							format={yearFmt}
+							label={L.xAxis}
 						/>
-						{#if shownSpan.testStart > shownSpan.trainEnd}
+						{#if shownSpan}
 							<rect
-								class="band gap"
-								x={x(shownSpan.trainEnd)}
+								class="band train"
+								x={x(shownSpan.trainStart)}
 								y="0"
-								width={x(shownSpan.testStart) - x(shownSpan.trainEnd)}
+								width={x(shownSpan.trainEnd) - x(shownSpan.trainStart)}
 								height={innerHeight}
 							/>
+							{#if shownSpan.testStart > shownSpan.trainEnd}
+								<rect
+									class="band gap"
+									x={x(shownSpan.trainEnd)}
+									y="0"
+									width={x(shownSpan.testStart) - x(shownSpan.trainEnd)}
+									height={innerHeight}
+								/>
+							{/if}
+							<rect
+								class="band test"
+								x={x(shownSpan.testStart)}
+								y="0"
+								width={x(shownSpan.testEnd) - x(shownSpan.testStart)}
+								height={innerHeight}
+							/>
+						{:else if mode === 'model' && layout === 'shuffled' && foldIndex >= 0}
+							{#each [...shuffledFolds[foldIndex].testSet] as m (m)}
+								<rect class="band test" x={x(m)} y="0" width={x(1) - x(0)} height={innerHeight} />
+							{/each}
 						{/if}
-						<rect
-							class="band test"
-							x={x(shownSpan.testStart)}
-							y="0"
-							width={x(shownSpan.testEnd) - x(shownSpan.testStart)}
-							height={innerHeight}
-						/>
-					{:else if mode === 'model' && layout === 'shuffled' && foldIndex >= 0}
-						{#each [...shuffledFolds[foldIndex].testSet] as m (m)}
-							<rect class="band test" x={x(m)} y="0" width={x(1) - x(0)} height={innerHeight} />
-						{/each}
-					{/if}
-					<Line
-						points={y.map((v, i) => ({ x: i + 0.5, y: v }))}
-						xScale={x}
-						yScale={sy}
-						color="var(--series-1)"
-						width={2}
-					/>
-					{#if shownSpan}
 						<Line
-							points={shownSpan.sn.map((v, i) => ({ x: shownSpan.testStart + i + 0.5, y: v }))}
+							points={y.map((v, i) => ({ x: i + 0.5, y: v }))}
 							xScale={x}
 							yScale={sy}
-							color="var(--ink-2)"
-							dashed
-							width={2.5}
+							color="var(--series-1)"
+							width={2}
 						/>
-						<Line
-							points={shownSpan.hw.map((v, i) => ({ x: shownSpan.testStart + i + 0.5, y: v }))}
-							xScale={x}
-							yScale={sy}
-							color="var(--series-7)"
-							width={2.5}
-						/>
-					{/if}
-					{#if mode === 'manual'}
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
-							xScale={x}
-							yScale={yHandle}
-							{innerWidth}
-							{innerHeight}
-							stepX={1}
-							radius={8}
-							color="var(--series-3)"
-							describe={(p) =>
-								p.x === handles[0].x
-									? fill(L.handleTrain, { m: monthLabel(p.x - 1) })
-									: fill(L.handleTest, { m: monthLabel(p.x - 1) })}
-						/>
-					{/if}
-				{/snippet}
-			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
-			<Legend items={legendItems} />
+						{#if shownSpan}
+							<Line
+								points={shownSpan.sn.map((v, i) => ({ x: shownSpan.testStart + i + 0.5, y: v }))}
+								xScale={x}
+								yScale={sy}
+								color="var(--ink-2)"
+								dashed
+								width={2.5}
+							/>
+							<Line
+								points={shownSpan.hw.map((v, i) => ({ x: shownSpan.testStart + i + 0.5, y: v }))}
+								xScale={x}
+								yScale={sy}
+								color="var(--series-7)"
+								width={2.5}
+							/>
+						{/if}
+						{#if mode === 'manual'}
+							<DraggablePoints
+								bind:points={() => handles, setHandles}
+								xScale={x}
+								yScale={yHandle}
+								{innerWidth}
+								{innerHeight}
+								stepX={1}
+								radius={8}
+								color="var(--series-3)"
+								describe={(p) =>
+									p.x === handles[0].x
+										? fill(L.handleTrain, { m: monthLabel(p.x - 1) })
+										: fill(L.handleTest, { m: monthLabel(p.x - 1) })}
+							/>
+						{/if}
+					{/snippet}
+				</Chart>
+				{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+				<Legend items={legendItems} />
 
-			{#if mode === 'model'}
-				<Chart label={L.foldsChart} height={foldsHeight} margin={{ ...MARGIN, bottom: 30 }}>
-					{#snippet children({ innerWidth })}
-						{@const x = scaleLinear().domain([0, N]).range([0, innerWidth])}
-						{@const cell = Math.max(0.5, x(1) - x(0))}
-						{#each range(k) as i (i)}
-							{@const ry = i * (rowH + 4)}
-							{@const state = i < foldIndex ? 'done' : i === foldIndex ? 'active' : 'ghost'}
-							<text class="rowlabel" x="-8" y={ry + rowH / 2 + 4} text-anchor="end">
-								{L.fold}
-								{i + 1}
-							</text>
-							<g class="row {state}">
-								<rect class="rowbg" x="0" y={ry} width={innerWidth} height={rowH} />
-								{#if layout === 'ordered'}
-									{@const f = cvFolds[i]}
-									{#if f}
-										<rect
-											class="seg train"
-											x={x(f.trainStart)}
-											y={ry}
-											width={x(f.trainEnd) - x(f.trainStart)}
-											height={rowH}
-										/>
-										{#if f.testStart > f.trainEnd}
+				{#if mode === 'model'}
+					<Chart label={L.foldsChart} height={foldsHeight} margin={{ ...MARGIN, bottom: 30 }}>
+						{#snippet children({ innerWidth })}
+							{@const x = scaleLinear().domain([0, N]).range([0, innerWidth])}
+							{@const cell = Math.max(0.5, x(1) - x(0))}
+							{#each range(k) as i (i)}
+								{@const ry = i * (rowH + 4)}
+								{@const state = i < foldIndex ? 'done' : i === foldIndex ? 'active' : 'ghost'}
+								<text class="rowlabel" x="-8" y={ry + rowH / 2 + 4} text-anchor="end">
+									{L.fold}
+									{i + 1}
+								</text>
+								<g class="row {state}">
+									<rect class="rowbg" x="0" y={ry} width={innerWidth} height={rowH} />
+									{#if layout === 'ordered'}
+										{@const f = cvFolds[i]}
+										{#if f}
 											<rect
-												class="seg gap"
-												x={x(f.trainEnd)}
+												class="seg train"
+												x={x(f.trainStart)}
 												y={ry}
-												width={x(f.testStart) - x(f.trainEnd)}
+												width={x(f.trainEnd) - x(f.trainStart)}
+												height={rowH}
+											/>
+											{#if f.testStart > f.trainEnd}
+												<rect
+													class="seg gap"
+													x={x(f.trainEnd)}
+													y={ry}
+													width={x(f.testStart) - x(f.trainEnd)}
+													height={rowH}
+												/>
+											{/if}
+											<rect
+												class="seg test"
+												x={x(f.testStart)}
+												y={ry}
+												width={x(f.testEnd) - x(f.testStart)}
 												height={rowH}
 											/>
 										{/if}
-										<rect
-											class="seg test"
-											x={x(f.testStart)}
-											y={ry}
-											width={x(f.testEnd) - x(f.testStart)}
-											height={rowH}
-										/>
+									{:else}
+										{#each range(N) as m (m)}
+											{@const isTest = shuffledFolds[i].testSet.has(m)}
+											<rect
+												class="seg {isTest ? 'test' : 'train'}"
+												x={x(m)}
+												y={ry}
+												width={cell}
+												height={rowH}
+											/>
+											{#if !isTest && m > shuffledFolds[i].first}
+												<rect class="seg leak" x={x(m)} y={ry} width={cell} height="6" />
+											{/if}
+										{/each}
 									{/if}
-								{:else}
-									{#each range(N) as m (m)}
-										{@const isTest = shuffledFolds[i].testSet.has(m)}
-										<rect
-											class="seg {isTest ? 'test' : 'train'}"
-											x={x(m)}
-											y={ry}
-											width={cell}
-											height={rowH}
-										/>
-										{#if !isTest && m > shuffledFolds[i].first}
-											<rect class="seg leak" x={x(m)} y={ry} width={cell} height="6" />
-										{/if}
-									{/each}
-								{/if}
-							</g>
-						{/each}
-						<AxisX
-							scale={x}
-							innerHeight={k * (rowH + 4) - 4}
-							tickValues={yearTicks}
-							format={yearFmt}
-						/>
-					{/snippet}
-				</Chart>
-				<Legend items={foldLegend} />
-			{/if}
-		</div>
+								</g>
+							{/each}
+							<AxisX
+								scale={x}
+								innerHeight={k * (rowH + 4) - 4}
+								tickValues={yearTicks}
+								format={yearFmt}
+							/>
+						{/snippet}
+					</Chart>
+					<Legend items={foldLegend} />
+				{/if}
+			</div>
 
-		<div class="readout">
-			{#if mode === 'manual'}
-				<Scoreboard
-					metric={L.scoreMetric}
-					yoursLabel={L.yourSplit}
-					bestLabel={fill(L.cvMean, { k })}
-					yours={yours.hwMae}
-					best={cvMean}
-					showGap={false}
-					matchedText=""
-					format={fmt1}
-				/>
-				<table class="tabular">
-					<caption>{L.maeTitle}</caption>
-					<tbody>
-						<tr>
-							<th scope="row">{L.legSn}</th>
-							<td>{fmt1(yours.snMae)}</td>
-						</tr>
-						<tr>
-							<th scope="row">{L.legHw}</th>
-							<td>{fmt1(yours.hwMae)}</td>
-						</tr>
-					</tbody>
-				</table>
-				<p class="note">
-					{L.train}: {monthLabel(yours.trainStart)} – {monthLabel(yours.trainEnd - 1)} ({count(
-						yours.trainEnd - yours.trainStart
-					)})<br />
-					{L.test}: {monthLabel(yours.testStart)} – {monthLabel(yours.testEnd - 1)} ({count(
-						yours.testEnd - yours.testStart
-					)})
-				</p>
-				<p class="note">
-					{fill(L.youNote, { k })}
-					{fill(L.youNoteDiff, { d: fmt1(Math.abs(yours.hwMae - cvMean)) })}
-				</p>
-			{:else if layout === 'shuffled'}
-				<p class="warn">{L.shuffledWarn}</p>
-				{#if foldIndex >= 0}
-					{@const s = shuffledFolds[foldIndex]}
-					<p class="note" role="status">
-						{fill(L.leakFold, { i: foldIndex + 1, n: s.future, m: s.nTrain })}
+			<div class="readout">
+				{#if mode === 'manual'}
+					<Scoreboard
+						metric={L.scoreMetric}
+						yoursLabel={L.yourSplit}
+						bestLabel={fill(L.cvMean, { k })}
+						yours={yours.hwMae}
+						best={cvMean}
+						showGap={false}
+						matchedText=""
+						format={fmt1}
+					/>
+					<table class="tabular">
+						<caption>{L.maeTitle}</caption>
+						<tbody>
+							<tr>
+								<th scope="row">{L.legSn}</th>
+								<td>{fmt1(yours.snMae)}</td>
+							</tr>
+							<tr>
+								<th scope="row">{L.legHw}</th>
+								<td>{fmt1(yours.hwMae)}</td>
+							</tr>
+						</tbody>
+					</table>
+					<p class="note">
+						{L.train}: {monthLabel(yours.trainStart)} – {monthLabel(yours.trainEnd - 1)} ({count(
+							yours.trainEnd - yours.trainStart
+						)})<br />
+						{L.test}: {monthLabel(yours.testStart)} – {monthLabel(yours.testEnd - 1)} ({count(
+							yours.testEnd - yours.testStart
+						)})
 					</p>
-				{:else}
-					<p class="note">{L.shuffledPending}</p>
-				{/if}
-			{:else}
-				{#if fold}
-					<p class="note" role="status">
-						{fill(L.cvFold, {
-							i: foldIndex + 1,
-							k,
-							nTrain: fold.trainEnd - fold.trainStart,
-							nTest: fold.testEnd - fold.testStart,
-							gap: gap > 0 ? fill(L.cvGap, { g: gap }) : ''
-						})}
+					<p class="note">
+						{fill(L.youNote, { k })}
+						{fill(L.youNoteDiff, { d: fmt1(Math.abs(yours.hwMae - cvMean)) })}
 					</p>
+				{:else if layout === 'shuffled'}
+					<p class="warn">{L.shuffledWarn}</p>
+					{#if foldIndex >= 0}
+						{@const s = shuffledFolds[foldIndex]}
+						<p class="note" role="status">
+							{fill(L.leakFold, { i: foldIndex + 1, n: s.future, m: s.nTrain })}
+						</p>
+					{:else}
+						<p class="note">{L.shuffledPending}</p>
+					{/if}
 				{:else}
-					<p class="note">{L.pending}</p>
+					{#if fold}
+						<p class="note" role="status">
+							{fill(L.cvFold, {
+								i: foldIndex + 1,
+								k,
+								nTrain: fold.trainEnd - fold.trainStart,
+								nTest: fold.testEnd - fold.testStart,
+								gap: gap > 0 ? fill(L.cvGap, { g: gap }) : ''
+							})}
+						</p>
+					{:else}
+						<p class="note">{L.pending}</p>
+					{/if}
+					<table class="tabular folds">
+						<caption>{L.maeTitle}</caption>
+						<thead>
+							<tr>
+								<th scope="col">{L.fold}</th>
+								<th scope="col">{L.legSn}</th>
+								<th scope="col">{L.legHw}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each fitted as f, i (i)}
+								<tr class:active={i === foldIndex}>
+									<th scope="row">{i + 1}</th>
+									<td>{fmt1(f.snMae)}</td>
+									<td>{fmt1(f.hwMae)}</td>
+								</tr>
+							{/each}
+							{#if done}
+								<tr class="sum">
+									<th scope="row">{L.mean}</th>
+									<td>{fmt1(meanOf(snScores))}</td>
+									<td>{fmt1(meanOf(hwScores))}</td>
+								</tr>
+								<tr class="sd">
+									<th scope="row">± {L.sd}</th>
+									<td>{fmt1(sdOf(snScores))}</td>
+									<td>{fmt1(sdOf(hwScores))}</td>
+								</tr>
+							{/if}
+						</tbody>
+					</table>
+					{#if done}<p class="note result" role="status">{winner}</p>{/if}
+					{#if shortTrain}<p class="note">{L.shortTrain}</p>{/if}
 				{/if}
-				<table class="tabular folds">
-					<caption>{L.maeTitle}</caption>
-					<thead>
-						<tr>
-							<th scope="col">{L.fold}</th>
-							<th scope="col">{L.legSn}</th>
-							<th scope="col">{L.legHw}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each fitted as f, i (i)}
-							<tr class:active={i === foldIndex}>
-								<th scope="row">{i + 1}</th>
-								<td>{fmt1(f.snMae)}</td>
-								<td>{fmt1(f.hwMae)}</td>
-							</tr>
-						{/each}
-						{#if done}
-							<tr class="sum">
-								<th scope="row">{L.mean}</th>
-								<td>{fmt1(meanOf(snScores))}</td>
-								<td>{fmt1(meanOf(hwScores))}</td>
-							</tr>
-							<tr class="sd">
-								<th scope="row">± {L.sd}</th>
-								<td>{fmt1(sdOf(snScores))}</td>
-								<td>{fmt1(sdOf(hwScores))}</td>
-							</tr>
-						{/if}
-					</tbody>
-				</table>
-				{#if done}<p class="note result" role="status">{winner}</p>{/if}
-				{#if shortTrain}<p class="note">{L.shortTrain}</p>{/if}
-			{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <PythonPanel
-	code={python({
-		y,
-		mode,
-		window: windowKind,
-		folds: k,
-		testSize,
-		gap,
-		windowLen,
-		trainStart,
-		trainEnd,
-		testEnd
-	})}
+	code={example === 'weekly'
+		? weeklyCode
+		: python({
+				y,
+				mode,
+				window: windowKind,
+				folds: k,
+				testSize,
+				gap,
+				windowLen,
+				trainStart,
+				trainEnd,
+				testEnd
+			})}
 />
 
 <style>
@@ -684,6 +736,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;

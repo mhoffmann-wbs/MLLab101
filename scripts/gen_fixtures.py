@@ -1014,6 +1014,34 @@ _tr, _te = _vc(make_pipeline(PolynomialFeatures(include_bias=False), LinearRegre
 fixtures["cvDegree"] = {"u": u_vc.tolist(), "y": y_vc.tolist(), "degrees": _degs,
                         "trainMse": (-_tr).tolist(), "testMse": (-_te).tolist()}
 
+# Time-ordered CV with a gap on "total of the next 7 days" targets: rows from day 13 on, features
+# = totals of the last 7 days and of the 7 days before; target = total of the next 7 days. Fold MAEs
+# of the recent average (mean of the last 5 training targets) and LinearRegression for gaps 0, 3, 6.
+# Own generator, appended last.
+wrng = np.random.default_rng(707)
+_lvl = 180 + np.cumsum(wrng.normal(0, 3, 120))
+y_wk = np.round(_lvl + np.tile([-28, -24, -14, -8, 14, 52, 8], 18)[:120] + wrng.normal(0, 2, 120))
+_orig = np.arange(13, 120 - 7)
+X_wk = np.array([[y_wk[t - 6:t + 1].sum(), y_wk[t - 13:t - 6].sum()] for t in _orig])
+T_wk = np.array([y_wk[t + 1:t + 8].sum() for t in _orig])
+
+
+def _wk_cv(gap):
+    out = {"recent": [], "linear": [], "linearPred": []}
+    for tr, te in TimeSeriesSplit(n_splits=4, test_size=7, gap=gap).split(X_wk):
+        out["recent"].append(float(np.mean(np.abs(T_wk[te] - T_wk[tr][-5:].mean()))))
+        pred = LinearRegression().fit(X_wk[tr], T_wk[tr]).predict(X_wk[te])
+        out["linear"].append(float(np.mean(np.abs(T_wk[te] - pred))))
+        out["linearPred"].append(pred.tolist())
+    return out
+
+
+fixtures["gapCv"] = {
+    "y": y_wk.tolist(), "origins": _orig.tolist(), "X": X_wk.tolist(), "target": T_wk.tolist(),
+    "folds": 4, "testSize": 7, "recentM": 5,
+    "gaps": {str(g): _wk_cv(g) for g in (0, 3, 6)},
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

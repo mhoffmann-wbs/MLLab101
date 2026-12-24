@@ -37,11 +37,15 @@ import {
 	decompose,
 	type DecompositionModel,
 	difference,
+	type FitPredict,
+	forwardTotalRows,
 	mae,
 	mape,
 	mase,
 	pacf,
 	rmse,
+	targetOverlap,
+	timeSeriesCv,
 	timeSeriesSplit,
 	type Baseline
 } from './timeseries.ts';
@@ -376,5 +380,46 @@ describe('Nelder–Mead', () => {
 		});
 		expect(r.x[0]).toBeCloseTo(1, 4);
 		expect(r.x[1]).toBeCloseTo(1, 4);
+	});
+});
+
+describe('cross-validation with a gap on multi-step totals', () => {
+	const g = fx.gapCv;
+	const rows = forwardTotalRows(g.y, 7, 2);
+	it('builds the rows like the fixture', () => {
+		expect(rows.origins).toEqual(g.origins);
+		expect(rows.X).toEqual(g.X);
+		expect(rows.y).toEqual(g.target);
+	});
+	const recent: FitPredict = (_X, y, Xt) => {
+		const m = y.slice(-g.recentM);
+		return Xt.map(() => m.reduce((a, b) => a + b, 0) / m.length);
+	};
+	const linear: FitPredict = (X, y, Xt) => {
+		const fit = fitLinear(X, y);
+		return Xt.map((r) => predictRow(fit, r));
+	};
+	it.each(['0', '3', '6'] as const)('fold MAEs match sklearn at gap %s', (gap) => {
+		const want = g.gaps[gap];
+		const opts = { testSize: g.testSize, gap: Number(gap) };
+		const r = timeSeriesCv(rows.X, rows.y, g.folds, opts, recent);
+		const l = timeSeriesCv(rows.X, rows.y, g.folds, opts, linear);
+		closeAll(
+			r.map((f) => f.mae),
+			want.recent
+		);
+		closeAll(
+			l.map((f) => f.mae),
+			want.linear,
+			1e-8
+		);
+		closeAll(
+			l.flatMap((f) => f.pred),
+			want.linearPred.flat(),
+			1e-9
+		);
+	});
+	it('counts the training rows whose target passes the first test origin', () => {
+		expect([0, 3, 6, 9].map((gap) => targetOverlap(7, gap))).toEqual([6, 3, 0, 0]);
 	});
 });
