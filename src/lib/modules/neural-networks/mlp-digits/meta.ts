@@ -10,6 +10,7 @@ export default {
 	related: [
 		'neural-networks/backpropagation',
 		'neural-networks/convolution',
-		'evaluation/bias-variance'
+		'evaluation/bias-variance',
+		'deep-learning/training-curves'
 	]
 } satisfies ModuleMetaInput;

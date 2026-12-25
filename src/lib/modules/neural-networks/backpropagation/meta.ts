@@ -10,6 +10,7 @@ export default {
 	related: [
 		'neural-networks/activations-xor',
 		'neural-networks/optimizers',
-		'regression/loss-surface'
+		'regression/loss-surface',
+		'deep-learning/batch-norm'
 	]
 } satisfies ModuleMetaInput;

@@ -10,6 +10,7 @@ export default {
 	related: [
 		'regression/polynomial-regression',
 		'features/feature-selection',
-		'evaluation/hyperparameter-search'
+		'evaluation/hyperparameter-search',
+		'deep-learning/regularization'
 	]
 } satisfies ModuleMetaInput;
