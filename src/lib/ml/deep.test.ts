@@ -157,6 +157,30 @@ describe('createDeepTrainer', () => {
 	});
 });
 
+describe('inputGrad', () => {
+	it('is the gradient of the loss with respect to the input rows (finite differences)', () => {
+		const net = denseNet([2, 5, 3], { act: 'tanh', loss: 'mse' }, createRng(8));
+		const X = [
+			[0.3, -0.7],
+			[1.2, 0.4]
+		];
+		const Y = [
+			[0.1, 0.5, -0.2],
+			[0.0, -0.3, 0.8]
+		];
+		const { inputGrad } = deepGradient(net, X, Y);
+		const h = 1e-6;
+		X.forEach((row, r) =>
+			row.forEach((_, k) => {
+				const shift = (d: number) =>
+					X.map((x, rr) => x.map((v, kk) => (rr === r && kk === k ? v + d : v)));
+				const numeric = (evalLoss(net, shift(h), Y) - evalLoss(net, shift(-h), Y)) / (2 * h);
+				expect(Math.abs(inputGrad[r][k] - numeric)).toBeLessThan(1e-9);
+			})
+		);
+	});
+});
+
 describe('frozen layers', () => {
 	it('keep their parameters while the rest trains', () => {
 		const net = denseNet([2, 4, 1], { loss: 'bce' }, createRng(6));

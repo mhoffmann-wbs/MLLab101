@@ -590,6 +590,8 @@ export interface DeepGradient {
 	/** The net with updated batch-norm running statistics. */
 	net: DeepNet;
 	masks: Matrix[];
+	/** ∂loss/∂X for every input row (meaningless below an embedding layer). */
+	inputGrad: Matrix;
 }
 
 export interface GradientOptions extends ForwardOptions {
@@ -663,7 +665,8 @@ export function deepGradient(
 		loss: dataLoss(net.loss, fwd.out, Y) + weightPenalty(net, wd),
 		grads,
 		net: fwd.net,
-		masks: fwd.masks
+		masks: fwd.masks,
+		inputGrad: g
 	};
 }
 
