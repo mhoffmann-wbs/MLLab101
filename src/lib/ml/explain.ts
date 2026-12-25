@@ -329,9 +329,11 @@ export function decide(
 }
 
 /**
- * Per-group thresholds that make one fairness criterion as equal as possible across two
- * groups: among all pairs from `grid` whose gap is within `tolerance` of the smallest gap,
- * the one with the highest accuracy (ties: the pair closest to a single threshold).
+ * Per-group thresholds that make one fairness criterion equal enough across two groups: among
+ * all pairs from `grid` whose gap is at most `tolerance` (or, if no pair gets there, at most the
+ * smallest gap found), the one with the highest accuracy; ties go to the pair closest to a
+ * single threshold. With small groups the rates move in steps of several points, so demanding
+ * a gap of exactly 0 tends to pick degenerate pairs that approve almost nobody.
  * A post-processing search like fairlearn's ThresholdOptimizer, but deterministic.
  */
 export function equalizeThresholds(
@@ -341,7 +343,7 @@ export function equalizeThresholds(
 	criterion: FairnessCriterion,
 	{
 		grid = Array.from({ length: 91 }, (_, k) => Math.round((0.05 + k * 0.01) * 100) / 100),
-		tolerance = 0.01
+		tolerance = 0.05
 	}: { grid?: number[]; tolerance?: number } = {}
 ): ThresholdChoice {
 	const all: ThresholdChoice[] = [];
@@ -363,11 +365,47 @@ export function equalizeThresholds(
 		}
 	}
 	const best = Math.min(...all.map((c) => c.gap));
-	const ok = all.filter((c) => c.gap <= best + tolerance + 1e-12);
+	const ok = all.filter((c) => c.gap <= Math.max(tolerance, best) + 1e-12);
 	ok.sort(
 		(a, b) =>
 			b.accuracy - a.accuracy ||
 			Math.abs(a.thresholds[0] - a.thresholds[1]) - Math.abs(b.thresholds[0] - b.thresholds[1])
 	);
 	return ok[0];
+}
+
+/**
+ * The threshold pair whose largest gap over all three criteria (selection rate, TPR,
+ * precision) is smallest, among pairs from `grid` with accuracy ≥ `minAccuracy`; ties go to the
+ * more accurate pair. Without an accuracy floor the answer tends to approve almost nobody.
+ */
+export function minimaxThresholds(
+	proba: ArrayLike<number>,
+	y: ArrayLike<number>,
+	group: ArrayLike<number>,
+	{
+		grid = Array.from({ length: 91 }, (_, k) => Math.round((0.05 + k * 0.01) * 100) / 100),
+		minAccuracy = 0
+	}: { grid?: number[]; minAccuracy?: number } = {}
+): ThresholdChoice | undefined {
+	let best: ThresholdChoice | undefined;
+	for (const t0 of grid) {
+		for (const t1 of grid) {
+			const thresholds = [t0, t1];
+			const pred = decide(proba, group, thresholds);
+			let hits = 0;
+			for (let i = 0; i < pred.length; i++) if (pred[i] === y[i]) hits++;
+			const accuracy = hits / pred.length;
+			if (accuracy < minAccuracy - 1e-12) continue;
+			const rates = groupRates(y, pred, group);
+			const crit = (['selectionRate', 'tpr', 'precision'] as const).map((c) =>
+				rates.map((r) => r[c])
+			);
+			if (crit.flat().some((x) => Number.isNaN(x))) continue;
+			const gap = Math.max(...crit.map((v) => Math.max(...v) - Math.min(...v)));
+			if (!best || gap < best.gap - 1e-12 || (gap <= best.gap + 1e-12 && accuracy > best.accuracy))
+				best = { thresholds, gap, accuracy, rates };
+		}
+	}
+	return best;
 }

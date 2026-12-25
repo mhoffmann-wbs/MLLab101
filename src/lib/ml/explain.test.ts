@@ -5,6 +5,7 @@ import {
 	coalitionValue,
 	decide,
 	equalizeThresholds,
+	minimaxThresholds,
 	ensembleImportances,
 	groupRates,
 	orderContributions,
@@ -178,10 +179,29 @@ describe('equalizeThresholds', () => {
 	it('per-group thresholds equalise the chosen criterion', () => {
 		for (const c of ['selectionRate', 'tpr', 'precision'] as const) {
 			const best = equalizeThresholds(proba, y, group, c);
-			expect(best.gap).toBeLessThanOrEqual(0.01 + 1e-12);
+			expect(best.gap).toBeLessThanOrEqual(0.05 + 1e-12);
 			expect(best.thresholds[1]).toBeLessThanOrEqual(best.thresholds[0]);
 		}
 		const tpr = equalizeThresholds(proba, y, group, 'tpr');
 		expect(tpr.accuracy).toBe(1);
+		// a strict tolerance falls back to the smallest gap there is
+		expect(equalizeThresholds(proba, y, group, 'precision', { tolerance: 0 }).gap).toBe(0);
+	});
+});
+
+describe('minimaxThresholds', () => {
+	const proba = [0.9, 0.8, 0.7, 0.4, 0.3, 0.6, 0.5, 0.4, 0.2, 0.1];
+	const y = [1, 1, 1, 0, 0, 1, 1, 0, 0, 0];
+	const group = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+
+	it('finds the smallest largest gap over the three criteria above an accuracy floor', () => {
+		const r = minimaxThresholds(proba, y, group, { minAccuracy: 0.9 })!;
+		// base rates 0.6 vs 0.4: even a perfect rule (equal TPR and precision) approves the
+		// groups at different rates, so the largest gap is the base-rate difference
+		expect(r.accuracy).toBe(1);
+		expect(r.gap).toBeCloseTo(0.2, 12);
+		expect(r.rates[0].tpr - r.rates[1].tpr).toBe(0);
+		expect(minimaxThresholds(proba, y, group)!.gap).toBeLessThan(0.2);
+		expect(minimaxThresholds(proba, y, group, { minAccuracy: 1.01 })).toBeUndefined();
 	});
 });

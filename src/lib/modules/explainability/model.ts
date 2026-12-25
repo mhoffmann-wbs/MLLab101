@@ -91,15 +91,18 @@ export const PY_COLUMNS: Record<ApplicationFeature | 'group' | 'repaid', string>
 /**
  * The start of every Python snippet in the chapter: the 360 applications column by column,
  * the train/test split and the fitted model, which matches the app's to rounding error.
+ * With `model: false` it stops after the split (for a module that fits its own model).
  */
-export function pythonPreamble(extraImports: string[] = []): string {
+export function pythonPreamble(
+	extraImports: string[] = [],
+	{ model = true }: { model?: boolean } = {}
+): string {
 	const { train, test } = loanModel();
 	const all = [...train, ...test];
 	const cols = [...APPLICATION_FEATURES, 'group', 'repaid'] as const;
-	return `import numpy as np
+	const data = `import numpy as np
 import pandas as pd
-from sklearn.ensemble import GradientBoostingClassifier
-${extraImports.join('\n')}${extraImports.length ? '\n' : ''}
+${model ? 'from sklearn.ensemble import GradientBoostingClassifier\n' : ''}${extraImports.join('\n')}${extraImports.length ? '\n' : ''}
 # 360 past loan applications, as in the app; the first ${train.length} train the model, the rest test it
 df = pd.DataFrame({
 ${cols.map((c) => `    "${PY_COLUMNS[c]}": [${all.map((a) => a[c]).join(', ')}],`).join('\n')}
@@ -108,7 +111,9 @@ features = [${APPLICATION_FEATURES.map((f) => `"${PY_COLUMNS[f]}"`).join(', ')}]
 train, test = df.iloc[:${train.length}], df.iloc[${train.length}:]
 X_train, y_train = train[features], train["repaid"]
 X_test, y_test = test[features], test["repaid"]
-
+`;
+	if (!model) return data;
+	return `${data}
 # The model to explain. min_samples_leaf=10 avoids ties between equally good splits,
 # so these trees are exactly the app's.
 model = GradientBoostingClassifier(
