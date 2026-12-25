@@ -1095,6 +1095,91 @@ for act in ["logistic", "relu"]:
     fixtures["backpropChain"]["cases"].append(
         {"activation": act, "loss": float(loss), "grads": layers_json(cg, ig)})
 
+# --- Explainability & fairness ----------------------------------------------------------------
+from itertools import permutations as _orders
+
+from sklearn.inspection import partial_dependence, permutation_importance
+from sklearn.metrics import confusion_matrix
+
+erng = np.random.default_rng(808)
+_ne = 80
+Xe = np.column_stack([
+    np.round(erng.uniform(20, 90, _ne)),        # strong
+    np.round(erng.uniform(0, 60, _ne)),         # strong
+    np.round(erng.uniform(0, 20, _ne)),         # weak
+    erng.integers(1, 5, _ne).astype(float),     # few distinct values
+    np.round(erng.uniform(1000, 9999, _ne)),    # pure noise, nearly every value distinct
+])
+_ze = 0.08 * (Xe[:, 0] - 55) - 0.09 * (Xe[:, 1] - 30) + 0.1 * (Xe[:, 2] - 10)
+ye = (erng.uniform(0, 1, _ne) < 1 / (1 + np.exp(-_ze))).astype(int)
+Xe_test, ye_test = Xe[60:], ye[60:]
+Xe, ye = Xe[:60], ye[:60]
+
+# A fully grown tree is not compared: its deep splits are ties between equally good
+# candidates, so even sklearn's own tree changes with random_state.
+# Permutation importance of a depth-3 tree on held-out rows, accuracy. sklearn shuffles one
+# index array in place every repeat and applies it to the already shuffled column, so the
+# ordering relative to the original column is the running composition, dumped here.
+_tree = DecisionTreeClassifier(max_depth=3, random_state=0).fit(Xe, ye)
+_pi = permutation_importance(_tree, Xe_test, ye_test, scoring="accuracy", n_repeats=4, random_state=0)
+_rs = np.random.RandomState(np.random.RandomState(0).randint(np.iinfo(np.int32).max + 1))
+_idx, _eff, _perms = np.arange(len(ye_test)), np.arange(len(ye_test)), []
+for _ in range(4):
+    _rs.shuffle(_idx)
+    _eff = _eff[_idx]
+    _perms.append(_eff.tolist())
+
+_gb = GradientBoostingClassifier(n_estimators=20, learning_rate=0.1, max_depth=2, random_state=0).fit(Xe, ye)
+_pd = {}
+for f, res in [(0, 10), (3, 10)]:
+    r = partial_dependence(_gb, Xe, [f], kind="both", method="brute", grid_resolution=res)
+    _pd[str(f)] = {"resolution": res, "grid": r["grid_values"][0].tolist(),
+                   "average": r["average"][0].tolist(), "ice": r["individual"][0].tolist()}
+
+
+def _shapley_by_orders(f, x, bg):
+    """Average over all orders of the change when a feature joins (independent of the TS code)."""
+    p = len(x)
+    def v(S):
+        Z = bg.copy()
+        Z[:, list(S)] = x[list(S)]
+        return f(Z).mean()
+    phi = np.zeros(p)
+    orders = list(_orders(range(p)))
+    for o in orders:
+        for k, j in enumerate(o):
+            phi[j] += v(o[: k + 1]) - v(o[:k])
+    return {"base": float(v(())), "prediction": float(v(tuple(range(p)))), "values": (phi / len(orders)).tolist()}
+
+
+_gbp = lambda Z: _gb.predict_proba(Z)[:, 1]
+_g = erng.integers(0, 3, 50)
+_yt = erng.integers(0, 2, 50)
+_yp = np.where(erng.uniform(0, 1, 50) < 0.6 + 0.1 * _g, _yt, 1 - _yt)
+_rates = []
+for g in range(3):
+    tn, fp, fn, tp = confusion_matrix(_yt[_g == g], _yp[_g == g], labels=[0, 1]).ravel()
+    n = tn + fp + fn + tp
+    _rates.append({"n": int(n), "baseRate": (tp + fn) / n, "selectionRate": (tp + fp) / n,
+                   "tpr": tp / (tp + fn), "fpr": fp / (fp + tn), "precision": tp / (tp + fp)})
+fixtures["explain"] = {
+    "X": Xe.tolist(), "y": ye.tolist(), "Xtest": Xe_test.tolist(), "ytest": ye_test.tolist(),
+    "permutation": {"maxDepth": 3, "permutations": _perms, "baseline": float(_tree.score(Xe_test, ye_test)),
+                    "importances": _pi["importances"].tolist(), "mean": _pi["importances_mean"].tolist(),
+                    "std": _pi["importances_std"].tolist()},
+    "mdi": {"tree3": _tree.feature_importances_.tolist(), "boosting": _gb.feature_importances_.tolist()},
+    "boosting": {"nStages": 20, "learningRate": 0.1, "maxDepth": 2},
+    # min_samples_leaf keeps small nodes from tying between features (the chapter model uses 10)
+    "boostingLeaf": {"minSamplesLeaf": 5, "proba": GradientBoostingClassifier(
+        n_estimators=20, learning_rate=0.1, max_depth=2, min_samples_leaf=5, random_state=0
+    ).fit(Xe, ye).predict_proba(Xe_test)[:, 1].tolist()},
+    "pd": _pd,
+    "shapley": {"background": Xe[:12].tolist(),
+                "rows": [_shapley_by_orders(_gbp, Xe_test[i], Xe[:12]) | {"x": Xe_test[i].tolist()} for i in [0, 5]]},
+    "groups": {"group": _g.tolist(), "y": _yt.tolist(), "pred": _yp.tolist(),
+               "rates": [{k: float(v) for k, v in r.items()} for r in _rates]},
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

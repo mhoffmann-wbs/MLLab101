@@ -178,12 +178,16 @@ export function addStage(
 	b: Booster,
 	X: Matrix,
 	y: ArrayLike<number>,
-	{ spec, maxDepth = 1 }: { spec?: SplitSpec | null; maxDepth?: number } = {}
+	{
+		spec,
+		maxDepth = 1,
+		minSamplesLeaf = 1
+	}: { spec?: SplitSpec | null; maxDepth?: number; minSamplesLeaf?: number } = {}
 ): Booster {
 	const r = boostResiduals(b, X, y);
 	const tree =
 		spec === undefined
-			? growTree(X, r, { criterion: 'squared_error', maxDepth })
+			? growTree(X, r, { criterion: 'squared_error', maxDepth, minSamplesLeaf })
 			: treeFromSpec(X, r, spec, 'squared_error');
 	if (b.loss === 'log_loss') {
 		const num = new Map<TreeNode, number>();
@@ -216,10 +220,17 @@ export function fitBoosting(
 		loss = 'log_loss',
 		nStages = 50,
 		learningRate = 0.1,
-		maxDepth = 1
-	}: { loss?: BoostLoss; nStages?: number; learningRate?: number; maxDepth?: number } = {}
+		maxDepth = 1,
+		minSamplesLeaf = 1
+	}: {
+		loss?: BoostLoss;
+		nStages?: number;
+		learningRate?: number;
+		maxDepth?: number;
+		minSamplesLeaf?: number;
+	} = {}
 ): Booster {
 	let b = emptyBooster(y, loss, learningRate);
-	for (let s = 0; s < nStages; s++) b = addStage(b, X, y, { maxDepth });
+	for (let s = 0; s < nStages; s++) b = addStage(b, X, y, { maxDepth, minSamplesLeaf });
 	return b;
 }

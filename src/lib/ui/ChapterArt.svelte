@@ -82,6 +82,14 @@
 	const edges = layers
 		.slice(0, -1)
 		.flatMap((layer, l) => layer.flatMap((a) => layers[l + 1].map((b) => ({ a, b }))));
+
+	// explainability – a waterfall from the base value to one prediction, one bar per feature
+	const steps = [56, -24, 38, -14, 12];
+	const waterfall = steps.map((d, i) => {
+		const start = 72 + steps.slice(0, i).reduce((a, b) => a + b, 0);
+		return { x: Math.min(start, start + d), w: Math.abs(d), y: 14 + i * 18, up: d > 0 };
+	});
+	const wfEnd = 72 + steps.reduce((a, b) => a + b, 0);
 </script>
 
 <svg class="art" viewBox="0 0 {ART_W} {ART_H}" aria-hidden="true" focusable="false">
@@ -185,6 +193,20 @@
 			{#each layer as n, i (i)}
 				<circle class="dot pop c{l + 1}" style="--i: {l * 3 + i}" cx={n.x} cy={n.y} r="9" />
 			{/each}
+		{/each}
+	{:else if chapter === 'explainability'}
+		<line class="guide" x1="72" x2="72" y1="8" y2="110" />
+		<line class="guide solid fade" style="--d: 0.9s" x1={wfEnd} x2={wfEnd} y1="8" y2="110" />
+		{#each waterfall as b, i (i)}
+			<rect
+				class="fill grow-x {b.up ? 'c1' : 'c2'}"
+				style="--i: {i}{b.up ? '' : '; transform-origin: 100% 50%'}"
+				x={b.x}
+				y={b.y}
+				width={b.w}
+				height="12"
+				rx="2"
+			/>
 		{/each}
 	{/if}
 </svg>

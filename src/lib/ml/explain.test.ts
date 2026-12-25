@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { boostPredict, fitBoosting } from './ensemble.ts';
+import {
+	allOrders,
+	coalitionValue,
+	ensembleImportances,
+	groupRates,
+	orderContributions,
+	partialDependence,
+	pdGrid,
+	permutationImportance,
+	randomPermutations,
+	shapleyValues,
+	treeImportances,
+	type Predict
+} from './explain.ts';
+import type { Matrix } from './linalg.ts';
+import { accuracy } from './metrics.ts';
+import { expectClose, fx } from './testing.ts';
+import { growTree, treePredict } from './tree.ts';
+
+const e = fx.explain;
+const X = e.X as Matrix;
+const p = X[0].length;
+const tree3 = growTree(X, e.y, { maxDepth: 3 });
+const treeClass: Predict = (Z) => Z.map((r) => treePredict(tree3, r));
+const gb = fitBoosting(X, e.y, {
+	loss: 'log_loss',
+	nStages: e.boosting.nStages,
+	learningRate: e.boosting.learningRate,
+	maxDepth: e.boosting.maxDepth
+});
+const gbProba: Predict = (Z) => Z.map((r) => boostPredict(gb, r));
+
+const closeAll = (a: number[], b: number[], rel = 1e-9, abs = 1e-12) => {
+	expect(a).toHaveLength(b.length);
+	a.forEach((v, i) => expectClose(v, b[i], rel, abs));
+};
+
+describe('permutation importance', () => {
+	it('matches sklearn given the same shuffles', () => {
+		const r = permutationImportance(treeClass, e.Xtest as Matrix, e.ytest, accuracy, {
+			permutations: e.permutation.permutations
+		});
+		expectClose(r.baseline, e.permutation.baseline);
+		r.importances.forEach((row, j) => closeAll(row, e.permutation.importances[j]));
+		closeAll(r.mean, e.permutation.mean);
+		closeAll(r.std, e.permutation.std);
+	});
+
+	it('default shuffles are seeded permutations', () => {
+		const perms = randomPermutations(10, 3, 7);
+		expect(perms).toEqual(randomPermutations(10, 3, 7));
+		for (const q of perms) expect([...q].sort((a, b) => a - b)).toEqual([...Array(10).keys()]);
+		const r = permutationImportance(treeClass, X, e.y, accuracy, { features: [4] });
+		expect(r.importances).toHaveLength(1);
+		expect(r.importances[0]).toHaveLength(5);
+	});
+});
+
+describe('impurity importance', () => {
+	it('a depth-3 tree matches sklearn feature_importances_', () => {
+		closeAll(treeImportances(tree3, p), e.mdi.tree3);
+	});
+
+	it('boosting with a minimum leaf size matches sklearn', () => {
+		const b = fitBoosting(X, e.y, {
+			nStages: 20,
+			maxDepth: 2,
+			minSamplesLeaf: e.boostingLeaf.minSamplesLeaf
+		});
+		closeAll(
+			(e.Xtest as Matrix).map((r) => boostPredict(b, r)),
+			e.boostingLeaf.proba,
+			1e-9
+		);
+	});
+
+	it('gradient boosting averages raw tree importances, as sklearn', () => {
+		closeAll(ensembleImportances(gb.stages, p, false), e.mdi.boosting, 1e-7);
+	});
+});
+
+describe('partial dependence', () => {
+	for (const [f, c] of Object.entries(e.pd)) {
+		it(`feature ${f}: grid, ICE and average match sklearn`, () => {
+			const j = Number(f);
+			const grid = pdGrid(
+				X.map((r) => r[j]),
+				c.resolution
+			);
+			closeAll(grid, c.grid);
+			const r = partialDependence(gbProba, X, j, grid);
+			closeAll(r.average, c.average, 1e-7);
+			r.ice.forEach((row, i) => closeAll(row, c.ice[i], 1e-7));
+		});
+	}
+});
+
+describe('Shapley values', () => {
+	const bg = e.shapley.background as Matrix;
+
+	it('match an average over all orders computed in Python', () => {
+		for (const c of e.shapley.rows) {
+			const s = shapleyValues(gbProba, c.x, bg);
+			expectClose(s.base, c.base, 1e-7);
+			expectClose(s.prediction, c.prediction, 1e-7);
+			closeAll(s.values, c.values, 1e-7, 1e-10);
+		}
+	});
+
+	it('equal the mean of the order contributions, and add up to prediction − base', () => {
+		const x = e.shapley.rows[0].x;
+		const small = bg.map((r) => r.slice(0, 3));
+		const f: Predict = (Z) => Z.map((r) => boostPredict(gb, [...r, x[3], x[4]]));
+		const s = shapleyValues(f, x.slice(0, 3), small);
+		const orders = allOrders(3);
+		expect(orders).toHaveLength(6);
+		const mean = [0, 0, 0];
+		for (const o of orders) {
+			const oc = orderContributions(f, x.slice(0, 3), small, o);
+			expectClose(
+				oc.contributions.reduce((a, b) => a + b, 0),
+				s.prediction - s.base,
+				1e-12
+			);
+			oc.contributions.forEach((v, j) => (mean[j] += v / orders.length));
+		}
+		closeAll(s.values, mean, 1e-12, 1e-14);
+	});
+
+	it('for a linear model reduce to w·(x − mean of the background)', () => {
+		const w = [0.5, -2, 3];
+		const lin: Predict = (Z) => Z.map((r) => 1 + r[0] * w[0] + r[1] * w[1] + r[2] * w[2]);
+		const B = [
+			[1, 2, 3],
+			[4, 0, 1],
+			[2, 2, 2]
+		];
+		const x = [3, 1, 0];
+		const s = shapleyValues(lin, x, B);
+		s.values.forEach((v, j) => expectClose(v, w[j] * (x[j] - (B[0][j] + B[1][j] + B[2][j]) / 3)));
+		expectClose(coalitionValue(lin, x, B, []), s.base);
+	});
+});
+
+describe('group rates', () => {
+	it('match per-group confusion matrices from sklearn', () => {
+		const g = e.groups;
+		const r = groupRates(g.y, g.pred, g.group);
+		expect(r).toHaveLength(g.rates.length);
+		r.forEach((ri, k) => {
+			for (const key of Object.keys(g.rates[k]) as (keyof typeof ri)[]) {
+				expectClose(ri[key], g.rates[k][key]);
+			}
+		});
+	});
+
+	it('precision is NaN when nobody in a group is selected', () => {
+		expect(groupRates([1, 0], [0, 0], [0, 0])[0].precision).toBeNaN();
+	});
+});

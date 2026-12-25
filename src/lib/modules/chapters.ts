@@ -71,5 +71,14 @@ export const chapters: Chapter[] = [
 			en: 'Set the weights of a neuron yourself, solve XOR by hand, then follow backpropagation step by step.',
 			de: 'Die Gewichte eines Neurons selbst setzen, XOR von Hand lösen und dann der Backpropagation Schritt für Schritt folgen.'
 		}
+	},
+	{
+		id: 'explainability',
+		number: 8,
+		title: { en: 'Explainability & fairness', de: 'Erklärbarkeit & Fairness' },
+		summary: {
+			en: 'Why did the model decide this, and is it fair? Shuffle features, share out a prediction, compare groups.',
+			de: 'Warum hat das Modell so entschieden, und ist das fair? Features mischen, eine Vorhersage aufteilen, Gruppen vergleichen.'
+		}
 	}
 ];

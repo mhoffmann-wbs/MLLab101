@@ -84,7 +84,7 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
 - **`src/lib/glossary/terms.ts`**: glossary terms (EN/DE definition, 1–3 explaining modules, see-also ids), shown at
   `/{lang}/glossary/`. Build-time checks reject unknown modules or terms. Add terms when a module introduces new ones.
 - **`src/lib/modules/registry.ts`** discovers modules via `import.meta.glob`. Nav, chapter pages, prev/next links and
-  prerender `entries()` all derive from it, so adding a module never touches routes. The seven chapters are fixed in
+  prerender `entries()` all derive from it, so adding a module never touches routes. The chapters are fixed in
   `chapters.ts`; chapter tiles draw `src/lib/ui/ChapterArt.svelte`.
 - **`src/lib/ml/`**: pure, UI-free TypeScript models with Vitest tests. Modules never inline model maths.
   - Every model follows `ModelSpec<P, D>` in `types.ts` (see `linearRegression` in `linreg.ts`):
@@ -101,6 +101,9 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `synthetic.ts`: `blobs` (classes or clusters), `moons`, and `seasonalSeries`, a daily series with trend, yearly
     season, weekend effect and holidays, whose true parts are known;
   - `digits.ts`: `loadDigits()` lazily loads the bundled subset of sklearn digits.
+  - `applications.ts`: loan applications for the explainability chapter (a noise column, a correlated pair, a group
+    with a lower base rate and a proxy district). The chapter's shared model, its fit and the Python preamble live in
+    `modules/explainability/model.ts`; its settings make sklearn grow exactly the app's trees.
 - **`src/lib/viz/`**: copied from StatLab. `Chart` is a responsive SVG frame that passes `innerWidth/innerHeight` to a
   snippet. It hosts layer components that take d3 scales as props:
   - axes, Line, Area, RuleX/RuleY, Histogram, DensityCurve, IntervalStack, HoverLayer + Tooltip, Legend (HTML);
