@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { backprop, type Mlp } from '#lib/ml/nn.ts';
+	import type { Activation } from '#lib/ml/nn.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -16,32 +16,63 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
-	import { python } from './python.ts';
+	import { python, pythonChain } from './python.ts';
+	import {
+		chainNet,
+		chainSteps,
+		gradStep,
+		gradVector,
+		layerGradientSize,
+		lossRange,
+		paramRefs,
+		runChain,
+		type Chain
+	} from './spec.ts';
 
-	/** One training example and the fixed start weights (w₁₁, w₁₂, w₂₁, w₂₂, b₁, b₂, v₁, v₂, c). */
+	/** One training example for both examples. */
 	const X = [1, 0.5];
 	const T = 1;
-	const V0 = [0.5, -0.3, 0.8, 0.2, 0.1, -0.2, 0.6, -0.4, 0.1];
+	/** Start parameters, per layer W row by row, then the biases (w₁₁, w₁₂, w₂₁, w₂₂, b₁, b₂, v₁, v₂, c). */
+	const V_SINGLE = [0.5, -0.3, 0.8, 0.2, 0.1, -0.2, 0.6, -0.4, 0.1];
+	const V_CHAIN = [0.6, 0.4, 0.8, -0.2, 0.1, -0.1, 0.9, 0.7, -0.5, 0.6, 0.1, 0.2, 0.8, -0.7, 0.1];
 	const TOLERANCE = 0.1;
-	const NAMES = ['w₁₁', 'w₁₂', 'w₂₁', 'w₂₂', 'b₁', 'b₂', 'v₁', 'v₂', 'c'];
-	/** Last step of the walkthrough. */
-	const LAST = 7;
+	const RANGE = 0.5;
+
+	type Example = 'single' | 'chain';
+	type HiddenAct = Extract<Activation, 'logistic' | 'relu'>;
+
+	/** Names of units, pre-activations, weights, biases and δs, one array per column (inputs first). */
+	const NAMING = {
+		single: {
+			units: [['x₁', 'x₂'], ['h₁', 'h₂'], ['ŷ']],
+			zs: [[], ['z₁', 'z₂'], ['zₒ']],
+			w: ['w', 'v'],
+			b: ['b', 'c'],
+			deltas: [[], ['δ₁', 'δ₂'], ['δₒ']]
+		},
+		chain: {
+			units: [['x₁', 'x₂'], ['h₁', 'h₂'], ['g₁', 'g₂'], ['ŷ']],
+			zs: [[], ['z₁', 'z₂'], ['s₁', 's₂'], ['zₒ']],
+			w: ['w', 'u', 'v'],
+			b: ['b', 'd', 'c'],
+			deltas: [[], ['δʰ₁', 'δʰ₂'], ['δᵍ₁', 'δᵍ₂'], ['δₒ']]
+		}
+	} satisfies Record<Example, Record<string, string[] | string[][]>>;
+	const SUB = '₀₁₂₃₄₅₆₇₈₉';
 
 	const text = {
 		en: {
-			where: [
-				'x₁ → h₁',
-				'x₁ → h₂',
-				'x₂ → h₁',
-				'x₂ → h₂',
-				'bias of h₁',
-				'bias of h₂',
-				'h₁ → output',
-				'h₂ → output',
-				'bias of the output'
-			],
+			exSingle: 'One hidden layer',
+			exChain: 'Deeper chain (2-2-2-1)',
 			scenario:
 				'One training example: input x = (1, 0.5), target t = 1. Sigmoid hidden units, sigmoid output, log loss.',
+			scenarioChain:
+				'The same example through two hidden layers of two units each: 15 parameters. Switch the hidden units between sigmoid and ReLU; the output stays a sigmoid with log loss.',
+			hiddenAct: 'Hidden activation',
+			actNames: { logistic: 'Sigmoid', relu: 'ReLU' },
+			output: 'output',
+			biasOf: 'bias of {u}',
+			biasOut: 'bias of the output',
 			pickHint: 'Pick a weight: click an edge or a unit in the network, or a row in the table.',
 			selected: 'Selected weight',
 			nudge: 'Nudge Δw',
@@ -67,17 +98,23 @@
 			yoursLabel: 'Your estimates',
 			bestLabel: 'Backpropagation',
 			passes:
-				'Forward passes you used for your nudges: {n}. All nine gradients by nudging need 9 + 1 = 10 forward passes; backpropagation needs one forward and one backward pass, whatever the number of weights.',
+				'Forward passes you used for your nudges: {n}. All {count} gradients by nudging need {k} + 1 = {k1} forward passes; backpropagation needs one forward and one backward pass, whatever the number of weights.',
+			count: { 9: 'nine', 15: 'fifteen' } as Record<number, string>,
 			netLabel:
 				'The 2-2-1 network with its weights and the numbers of the current pass. Solid blue edges are positive weights, dashed grey ones negative.',
+			netLabelChain:
+				'The 2-2-2-1 network with its weights and the numbers of the current pass. Solid blue edges are positive weights, dashed grey ones negative.',
 			colInput: 'input',
 			colHidden: 'hidden',
+			colHiddenN: 'hidden {i}',
 			colOut: 'output',
 			edgeDesc: 'Weight {w}, from {a} to {b}',
 			nodeDesc: 'Unit {n}',
 			chartTitle: 'Loss while you nudge {name}',
 			chartLabel:
 				'Line chart of the loss as the selected weight is moved by Δw between −0.5 and 0.5, with your secant and, once known, the true tangent.',
+			chartNoteChain:
+				'The loss axis is the same for every weight, so a flat curve means a small gradient.',
 			xAxis: 'Δw',
 			yAxis: 'loss',
 			legCurve: 'loss as the weight moves',
@@ -108,24 +145,61 @@
 				'Same rule one layer down: input times δ. The inputs are now x₁ and x₂.',
 				'Every weight moves a little against its gradient. The loss should be lower afterwards.'
 			],
+			stepTitlesChain: [
+				'Start: the example and the weights',
+				'Forward pass: the first hidden layer',
+				'Forward pass: the second hidden layer',
+				'Forward pass: output and loss',
+				'Backward: the error at the output',
+				'Backward: gradients of the output weights',
+				'Backward: the error reaches the second hidden layer',
+				'Backward: gradients of the middle weights',
+				'Backward: the error reaches the first hidden layer',
+				'Backward: gradients of the first layer',
+				'Update: one gradient-descent step'
+			],
+			stepIntroChain: [
+				'Nothing is computed yet. Step through to see every number appear in the network and in the table. Weights that are not involved in a step are faded.',
+				'Each unit of the first hidden layer takes a weighted sum of the inputs and passes it through {f}.',
+				'The second hidden layer does the same, with h₁ and h₂ as its inputs.',
+				'The output unit squeezes its weighted sum of g₁ and g₂ through the sigmoid, and the loss compares ŷ with the target.',
+				'For a sigmoid output with log loss the chain rule collapses to a very simple δ: prediction minus target.',
+				'Input times δ, as before. The inputs of the output weights are g₁ and g₂, for the bias it is 1.',
+				'Each unit of the second hidden layer has one weight to the output, so its δ is that weight times δₒ, times the slope {slope}.',
+				'Input times δ: the inputs of the middle weights are h₁ and h₂.',
+				'Each unit of the first hidden layer feeds both units above, so its δ is a sum over both paths, again times the slope {slope}. On its way back δ has now been multiplied by a slope twice.',
+				'Same rule one layer down: input times δ. The inputs are now x₁ and x₂.',
+				'Every weight moves a little against its gradient. The loss should be lower afterwards.'
+			],
+			slopeOf: { logistic: 'σ′ = h(1 − h)', relu: 'ReLU′, which is 1 where z > 0 and 0 elsewhere' },
 			vanish:
 				'Notice σ′ = h(1 − h) is at most 0.25, and close to 0 when h is near 0 or 1. Each sigmoid layer shrinks the signal going back.',
-			lossFrom: 'loss: {a} → {b}'
+			vanishChain:
+				'σ′ is at most 0.25. Compare these δs with the ones of the layer above: every sigmoid layer on the way back multiplies by σ′ once more.',
+			vanishRelu:
+				'ReLU′ is 1 for every unit with z > 0, so δ goes back without shrinking; only the weights scale it. A unit with z < 0 would pass back nothing at all.',
+			lossFrom: 'loss: {a} → {b}',
+			sizeTitle: 'Gradient size by layer',
+			sizeNote: 'Mean |∂L/∂w| over the weights of each layer (biases left out).',
+			colLayer: 'Weights',
+			colYours: 'Your estimates',
+			colBackprop: 'Backprop',
+			colShare: 'Share of the output layer’s',
+			otherAct:
+				'With {other} hidden units instead, the first layer gets {a} of the output layer’s gradient size and the middle layer {b}.'
 		},
 		de: {
-			where: [
-				'x₁ → h₁',
-				'x₁ → h₂',
-				'x₂ → h₁',
-				'x₂ → h₂',
-				'Bias von h₁',
-				'Bias von h₂',
-				'h₁ → Ausgabe',
-				'h₂ → Ausgabe',
-				'Bias der Ausgabe'
-			],
+			exSingle: 'Eine versteckte Schicht',
+			exChain: 'Tiefere Kette (2-2-2-1)',
 			scenario:
 				'Ein Trainingsbeispiel: Eingabe x = (1, 0,5), Ziel t = 1. Sigmoid-Neuronen in der Mitte, Sigmoid am Ausgang, Log-Loss.',
+			scenarioChain:
+				'Dasselbe Beispiel durch zwei versteckte Schichten mit je zwei Neuronen: 15 Parameter. Schalte die versteckten Neuronen zwischen Sigmoid und ReLU um; der Ausgang bleibt ein Sigmoid mit Log-Loss.',
+			hiddenAct: 'Aktivierung in der Mitte',
+			actNames: { logistic: 'Sigmoid', relu: 'ReLU' },
+			output: 'Ausgabe',
+			biasOf: 'Bias von {u}',
+			biasOut: 'Bias der Ausgabe',
 			pickHint:
 				'Such dir ein Gewicht aus: Klick im Netz auf eine Kante oder ein Neuron, oder auf eine Zeile der Tabelle.',
 			selected: 'Gewähltes Gewicht',
@@ -152,17 +226,23 @@
 			yoursLabel: 'Deine Schätzungen',
 			bestLabel: 'Backpropagation',
 			passes:
-				'Vorwärtsdurchläufe, die du für deine Anstöße gebraucht hast: {n}. Alle neun Gradienten durch Anstoßen brauchen 9 + 1 = 10 Vorwärtsdurchläufe; Backpropagation braucht einen Vorwärts- und einen Rückwärtsdurchlauf, egal wie viele Gewichte es gibt.',
+				'Vorwärtsdurchläufe, die du für deine Anstöße gebraucht hast: {n}. Alle {count} Gradienten durch Anstoßen brauchen {k} + 1 = {k1} Vorwärtsdurchläufe; Backpropagation braucht einen Vorwärts- und einen Rückwärtsdurchlauf, egal wie viele Gewichte es gibt.',
+			count: { 9: 'neun', 15: 'fünfzehn' } as Record<number, string>,
 			netLabel:
 				'Das 2-2-1-Netz mit seinen Gewichten und den Zahlen des aktuellen Durchlaufs. Durchgezogene blaue Kanten sind positive Gewichte, gestrichelte graue negative.',
+			netLabelChain:
+				'Das 2-2-2-1-Netz mit seinen Gewichten und den Zahlen des aktuellen Durchlaufs. Durchgezogene blaue Kanten sind positive Gewichte, gestrichelte graue negative.',
 			colInput: 'Eingabe',
 			colHidden: 'versteckt',
+			colHiddenN: 'versteckt {i}',
 			colOut: 'Ausgabe',
 			edgeDesc: 'Gewicht {w}, von {a} nach {b}',
 			nodeDesc: 'Neuron {n}',
 			chartTitle: 'Loss, wenn du {name} anstößt',
 			chartLabel:
 				'Liniendiagramm des Loss, wenn das gewählte Gewicht um Δw zwischen −0,5 und 0,5 verschoben wird, mit deiner Sekante und, sobald bekannt, der wahren Tangente.',
+			chartNoteChain:
+				'Die Loss-Achse ist für jedes Gewicht dieselbe, eine flache Kurve heißt also: kleiner Gradient.',
 			xAxis: 'Δw',
 			yAxis: 'Loss',
 			legCurve: 'Loss, wenn das Gewicht wandert',
@@ -193,9 +273,51 @@
 				'Dieselbe Regel eine Schicht tiefer: Eingabe mal δ. Die Eingaben sind jetzt x₁ und x₂.',
 				'Jedes Gewicht bewegt sich ein Stück gegen seinen Gradienten. Danach sollte der Loss kleiner sein.'
 			],
+			stepTitlesChain: [
+				'Start: das Beispiel und die Gewichte',
+				'Vorwärts: die erste versteckte Schicht',
+				'Vorwärts: die zweite versteckte Schicht',
+				'Vorwärts: Ausgabe und Loss',
+				'Rückwärts: der Fehler am Ausgang',
+				'Rückwärts: Gradienten der Ausgabegewichte',
+				'Rückwärts: der Fehler erreicht die zweite versteckte Schicht',
+				'Rückwärts: Gradienten der mittleren Gewichte',
+				'Rückwärts: der Fehler erreicht die erste versteckte Schicht',
+				'Rückwärts: Gradienten der ersten Schicht',
+				'Update: ein Schritt des Gradientenabstiegs'
+			],
+			stepIntroChain: [
+				'Noch ist nichts berechnet. Geh die Schritte durch, dann erscheint jede Zahl im Netz und in der Tabelle. Gewichte, die ein Schritt nicht braucht, sind ausgeblendet.',
+				'Jedes Neuron der ersten versteckten Schicht bildet eine gewichtete Summe der Eingaben und schickt sie durch {f}.',
+				'Die zweite versteckte Schicht macht dasselbe, mit h₁ und h₂ als Eingaben.',
+				'Das Ausgabeneuron schickt seine gewichtete Summe von g₁ und g₂ durch das Sigmoid, und der Loss vergleicht ŷ mit dem Ziel.',
+				'Bei Sigmoid-Ausgang und Log-Loss fällt die Kettenregel zu einem ganz einfachen δ zusammen: Vorhersage minus Ziel.',
+				'Eingabe mal δ, wie zuvor. Die Eingaben der Ausgabegewichte sind g₁ und g₂, beim Bias ist es 1.',
+				'Jedes Neuron der zweiten versteckten Schicht hat ein Gewicht zur Ausgabe, sein δ ist also dieses Gewicht mal δₒ, mal die Steigung {slope}.',
+				'Eingabe mal δ: Die Eingaben der mittleren Gewichte sind h₁ und h₂.',
+				'Jedes Neuron der ersten versteckten Schicht speist beide Neuronen darüber, sein δ ist also eine Summe über beide Wege, wieder mal die Steigung {slope}. Auf dem Rückweg wurde δ jetzt schon zweimal mit einer Steigung multipliziert.',
+				'Dieselbe Regel eine Schicht tiefer: Eingabe mal δ. Die Eingaben sind jetzt x₁ und x₂.',
+				'Jedes Gewicht bewegt sich ein Stück gegen seinen Gradienten. Danach sollte der Loss kleiner sein.'
+			],
+			slopeOf: {
+				logistic: 'σ′ = h(1 − h)',
+				relu: 'ReLU′, die 1 ist, wo z > 0, und sonst 0'
+			},
 			vanish:
 				'Beachte: σ′ = h(1 − h) ist höchstens 0,25 und fast 0, wenn h nahe 0 oder 1 liegt. Jede Sigmoid-Schicht schwächt das Signal auf dem Rückweg ab.',
-			lossFrom: 'Loss: {a} → {b}'
+			vanishChain:
+				'σ′ ist höchstens 0,25. Vergleich diese δs mit denen der Schicht darüber: Jede Sigmoid-Schicht auf dem Rückweg multipliziert noch einmal mit σ′.',
+			vanishRelu:
+				'ReLU′ ist 1 für jedes Neuron mit z > 0, δ geht also ungeschwächt zurück; nur die Gewichte skalieren es. Ein Neuron mit z < 0 gäbe gar nichts zurück.',
+			lossFrom: 'Loss: {a} → {b}',
+			sizeTitle: 'Gradientengröße je Schicht',
+			sizeNote: 'Mittleres |∂L/∂w| über die Gewichte jeder Schicht (ohne Biases).',
+			colLayer: 'Gewichte',
+			colYours: 'Deine Schätzungen',
+			colBackprop: 'Backprop',
+			colShare: 'Anteil an der Ausgabeschicht',
+			otherAct:
+				'Mit {other}-Neuronen in der Mitte bekäme die erste Schicht {a} der Gradientengröße der Ausgabeschicht und die mittlere {b}.'
 		}
 	};
 
@@ -214,45 +336,20 @@
 	};
 	const p = (v: number) => (v < 0 ? `(${n(v)})` : n(v));
 	const f4 = (v: number) => fmt(lang, v, 4);
+	const pct = (v: number) => `${fmt(lang, v * 100, v < 0.1 ? 1 : 0)} %`;
 	const diagramFmt = (v: number) => fmt(lang, v, 2);
 
-	// --- the network as a flat vector of the nine parameters ---
-	const mk = (v: number[]): Mlp => ({
-		activation: 'logistic',
-		output: 'logistic',
-		layers: [
-			{
-				W: [
-					[v[0], v[1]],
-					[v[2], v[3]]
-				],
-				b: [v[4], v[5]]
-			},
-			{ W: [[v[6]], [v[7]]], b: [v[8]] }
-		]
-	});
-	const run = (v: number[]) => backprop(mk(v), X, [T]);
-	const gradVec = (b: ReturnType<typeof backprop>) => [
-		b.grads[0].W[0][0],
-		b.grads[0].W[0][1],
-		b.grads[0].W[1][0],
-		b.grads[0].W[1][1],
-		b.grads[0].b[0],
-		b.grads[0].b[1],
-		b.grads[1].W[0][0],
-		b.grads[1].W[1][0],
-		b.grads[1].b[0]
-	];
-	const base = run(V0);
-	const G = gradVec(base);
-	const [z1, z2] = base.z[0];
-	const [h1, h2] = base.a[1];
-	const zo = base.z[1][0];
-	const yhat = base.a[2][0];
-	const dO = base.delta[1][0];
-	const [d1, d2] = base.delta[0];
+	const chainOf = (ex: Example, activation: HiddenAct): Chain =>
+		ex === 'single'
+			? { sizes: [2, 2, 1], activation: 'logistic', x: X, t: T, v0: V_SINGLE }
+			: { sizes: [2, 2, 2, 1], activation, x: X, t: T, v0: V_CHAIN };
+
+	/** The chain example's loss axis is shared by all weights and both activations. */
+	const CHAIN_LOSS = lossRange([chainOf('chain', 'logistic'), chainOf('chain', 'relu')], RANGE);
 
 	// --- state ---
+	let example = $state<Example>('single');
+	let activation = $state<HiddenAct>('logistic');
 	let mode = $state<'manual' | 'model'>('manual');
 	let sel = $state(6);
 	let delta = $state(0.1);
@@ -260,11 +357,70 @@
 	let saves = $state(0);
 	let eta = $state(0.5);
 	const stepper = new Stepper({ interval: 900 });
+
+	const chain = $derived(chainOf(example, activation));
+	const naming = $derived(NAMING[example]);
+	const sizes = $derived(chain.sizes);
+	const nLayers = $derived(sizes.length - 1);
+	const lastCol = $derived(sizes.length - 1);
+	const V0 = $derived(chain.v0);
+	const K = $derived(V0.length);
+	const refs = $derived(paramRefs(sizes));
+	const steps = $derived(chainSteps(nLayers));
+	const LAST = $derived(steps.length - 1);
+	const run = (v: number[]) => runChain(chain, v);
+	const base = $derived(run(V0));
+	const G = $derived(gradVector(base));
+
 	$effect(() => {
-		untrack(() => stepper.load(LAST + 1, { play: false }));
+		const count = steps.length;
+		untrack(() => stepper.load(count, { play: false }));
 	});
 	$effect(() => () => stepper.pause());
-	const step = $derived(stepper.index);
+	const step = $derived(Math.min(stepper.index, LAST));
+	const stepNow = $derived(steps[step]);
+
+	/** Default selection: the first output weight. */
+	const firstOutput = (s: readonly number[]) =>
+		paramRefs(s).findIndex((r) => r.layer === s.length - 2);
+	function resetFit(s: readonly number[]) {
+		stepper.pause();
+		const k = paramRefs(s).length;
+		estimates = Array(k).fill(null);
+		saves = 0;
+		sel = firstOutput(s);
+		delta = 0.1;
+		stepper.load(chainSteps(s.length - 1).length, { play: false });
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		resetFit(chainOf(next, activation).sizes);
+	}
+	function setActivation(next: HiddenAct) {
+		if (next === activation) return;
+		activation = next;
+		resetFit(sizes);
+	}
+
+	// --- names ---
+	const sub = (i: number) => SUB[i + 1];
+	function paramName(k: number): string {
+		const r = refs[k];
+		const many = sizes[r.layer + 1] > 1;
+		if (r.kind === 'W') return naming.w[r.layer] + sub(r.from) + (many ? sub(r.to) : '');
+		return many ? naming.b[r.layer] + sub(r.to) : naming.b[r.layer];
+	}
+	const names = $derived(Array.from({ length: K }, (_, k) => paramName(k)));
+	function whereOf(k: number): string {
+		const r = refs[k];
+		const top = r.layer + 1 === lastCol;
+		if (r.kind === 'b')
+			return top ? L.biasOut : fill(L.biasOf, { u: naming.units[r.layer + 1][r.to] });
+		return `${naming.units[r.layer][r.from]} → ${top ? L.output : naming.units[r.layer + 1][r.to]}`;
+	}
+	const unit = (l: number, i: number) => naming.units[l][i];
+	const fName = $derived(chain.activation === 'relu' ? 'ReLU' : 'σ');
 
 	// --- You mode ---
 	const nudged = $derived(V0.map((v, k) => (k === sel ? v + delta : v)));
@@ -280,7 +436,7 @@
 		saves++;
 	}
 	function clear() {
-		estimates = Array(9).fill(null);
+		estimates = Array(K).fill(null);
 		saves = 0;
 		delta = 0.1;
 	}
@@ -293,78 +449,75 @@
 	const newV = $derived(V0.map((v, k) => v - eta * G[k]));
 	const updated = $derived(run(newV));
 	/** From which step on the gradient of parameter k is known. */
-	const knownFrom = (k: number) => (k >= 6 ? 4 : 6);
+	const knownFrom = (k: number) => gradStep(steps, refs[k].layer);
 	const revealed = (k: number) => mode === 'model' && step >= knownFrom(k);
 	const justNow = (k: number) => mode === 'model' && step === knownFrom(k);
+	const layerRevealed = (l: number) => mode === 'model' && step >= gradStep(steps, l);
 
 	const tangentKnown = $derived(revealed(sel));
 
 	// --- diagram ---
-	const showNet = $derived(mode === 'manual' ? mk(nudged) : step === LAST ? mk(newV) : mk(V0));
-	const hiddenShown = $derived(mode === 'manual' || step >= 1);
-	const outShown = $derived(mode === 'manual' || step >= 2);
+	const showNet = $derived(chainNet(chain, mode === 'manual' ? nudged : step === LAST ? newV : V0));
 	const passShown = $derived(mode === 'manual' ? nudgedRun : step === LAST ? updated : base);
-	const diagramValues = $derived<(number | undefined)[][]>([
-		X,
-		hiddenShown ? passShown.a[1] : [undefined, undefined],
-		outShown ? passShown.a[2] : [undefined]
-	]);
+	/** Column c (c ≥ 1) gets its numbers in forward step c. */
+	const diagramValues = $derived<(number | undefined)[][]>(
+		sizes.map((s, c) =>
+			c === 0 ? X : mode === 'manual' || step >= c ? passShown.a[c] : Array(s).fill(undefined)
+		)
+	);
 	const emphasis = $derived.by(() => {
+		if (mode === 'model' && stepNow.kind === 'start') return undefined;
 		if (mode === 'manual') return undefined;
-		const all = () => true;
-		const none = () => false;
-		switch (step) {
-			case 1:
-				return {
-					edges: (c: { layer: number }) => c.layer === 0,
-					nodes: (c: { layer: number }) => c.layer < 2
-				};
-			case 2:
-				return {
-					edges: (c: { layer: number }) => c.layer === 1,
-					nodes: (c: { layer: number }) => c.layer > 0
-				};
-			case 3:
-				return { edges: none, nodes: (c: { layer: number }) => c.layer === 2 };
-			case 4:
-				return {
-					edges: (c: { layer: number }) => c.layer === 1,
-					nodes: (c: { layer: number }) => c.layer > 0
-				};
-			case 5:
-				return {
-					edges: (c: { layer: number }) => c.layer === 1,
-					nodes: (c: { layer: number }) => c.layer > 0
-				};
-			case 6:
-				return {
-					edges: (c: { layer: number }) => c.layer === 0,
-					nodes: (c: { layer: number }) => c.layer < 2
-				};
+		const cols =
+			(...cs: number[]) =>
+			(c: { layer: number }) =>
+				cs.includes(c.layer);
+		const layer = (l: number) => (c: { layer: number }) => c.layer === l;
+		const s = stepNow;
+		switch (s.kind) {
+			case 'forward':
+			case 'grad':
+				return { edges: layer(s.layer), nodes: cols(s.layer, s.layer + 1) };
+			case 'deltaOut':
+				return { edges: () => false, nodes: cols(lastCol) };
+			case 'delta':
+				return { edges: layer(s.layer + 1), nodes: cols(s.layer + 1, s.layer + 2) };
 			default:
-				return step === 0 ? undefined : { edges: all, nodes: all };
+				return { edges: () => true, nodes: () => true };
 		}
 	});
 
 	// Diagram selection <-> parameter index
-	const selection = $derived<NetworkSelection>(
-		sel < 4
-			? { kind: 'edge', layer: 0, from: Math.floor(sel / 2), to: sel % 2 }
-			: sel < 6
-				? { kind: 'node', layer: 1, index: sel - 4 }
-				: sel < 8
-					? { kind: 'edge', layer: 1, from: sel - 6, to: 0 }
-					: { kind: 'node', layer: 2, index: 0 }
-	);
+	const selection = $derived.by((): NetworkSelection => {
+		const r = refs[sel];
+		return r.kind === 'W'
+			? { kind: 'edge', layer: r.layer, from: r.from, to: r.to }
+			: { kind: 'node', layer: r.layer + 1, index: r.to };
+	});
 	function onselect(s: NetworkSelection) {
-		if (s.kind === 'edge') choose(s.layer === 0 ? s.from * 2 + s.to : 6 + s.from);
-		else if (s.layer === 1) choose(4 + s.index);
-		else if (s.layer === 2) choose(8);
+		const k = refs.findIndex((r) =>
+			s.kind === 'edge'
+				? r.kind === 'W' && r.layer === s.layer && r.from === s.from && r.to === s.to
+				: r.kind === 'b' && r.layer + 1 === s.layer && r.to === s.index
+		);
+		if (k >= 0) choose(k);
 	}
-	const unit = (l: number, i: number) => (l === 0 ? `x${'₁₂'[i]}` : l === 1 ? `h${'₁₂'[i]}` : 'ŷ');
+	const columnTitles = $derived(
+		sizes.map((_, c) =>
+			c === 0
+				? L.colInput
+				: c === lastCol
+					? L.colOut
+					: lastCol === 2
+						? L.colHidden
+						: fill(L.colHiddenN, { i: c })
+		)
+	);
+	const diagramLabels = $derived(
+		naming.units.map((col, c) => (c === 0 ? col.map((u, i) => `${u} = ${n(X[i])}`) : col))
+	);
 
 	// --- chart: loss against the nudge of the selected weight ---
-	const RANGE = 0.5;
 	const curve = $derived(
 		Array.from({ length: 51 }, (_, i) => {
 			const d = -RANGE + (i * 2 * RANGE) / 50;
@@ -373,8 +526,7 @@
 	);
 	const yDomain = $derived.by(() => {
 		const ys = curve.map((c) => c.y);
-		const lo = Math.min(...ys);
-		const hi = Math.max(...ys);
+		const [lo, hi] = example === 'chain' ? CHAIN_LOSS : [Math.min(...ys), Math.max(...ys)];
 		const pad = (hi - lo) * 0.1 || 0.05;
 		return [lo - pad, hi + pad];
 	});
@@ -399,54 +551,128 @@
 		...(tangentKnown ? [{ label: L.legTangent, color: 'var(--series-2)', dashed: true }] : [])
 	]);
 
+	// --- gradient size by layer (chain) ---
+	const sizeTrue = $derived(layerGradientSize(base));
+	const sizeOther = $derived(
+		layerGradientSize(
+			runChain(chainOf('chain', activation === 'relu' ? 'logistic' : 'relu'), V_CHAIN)
+		)
+	);
+	const sizeYours = $derived(
+		Array.from({ length: nLayers }, (_, l) => {
+			const est = refs
+				.map((r, k) => (r.layer === l && r.kind === 'W' ? estimates[k] : null))
+				.filter((e): e is number => e !== null);
+			return est.length ? est.reduce((s, e) => s + Math.abs(e), 0) / est.length : null;
+		})
+	);
+	const layerLabel = (l: number) =>
+		`${naming.w[l]}: ${l === 0 ? 'x' : naming.units[l][0][0]} → ${naming.units[l + 1][0][0]}`;
+
 	// --- the walkthrough text ---
+	const slopeLine = (c: number, i: number) => {
+		const h = base.a[c][i];
+		const z = base.z[c - 1][i];
+		const zn = naming.zs[c][i];
+		if (chain.activation === 'relu')
+			return `ReLU′(${zn}) = ${z > 0 ? 1 : 0}   (${zn} = ${n(z)} ${z > 0 ? '>' : '≤'} 0)`;
+		return `σ′(${zn}) = ${naming.units[c][i]}(1 − ${naming.units[c][i]}) = ${n(h)} × ${n(1 - h)} = ${n(h * (1 - h))}`;
+	};
+	const slopeValue = (c: number, i: number) =>
+		chain.activation === 'relu'
+			? base.z[c - 1][i] > 0
+				? 1
+				: 0
+			: base.a[c][i] * (1 - base.a[c][i]);
+	const wIndex = (l: number, i: number, j: number) =>
+		refs.findIndex((r) => r.kind === 'W' && r.layer === l && r.from === i && r.to === j);
+	const bIndex = (l: number, j: number) =>
+		refs.findIndex((r) => r.kind === 'b' && r.layer === l && r.to === j);
+
 	const lines = $derived.by((): string[] => {
+		const s = stepNow;
 		const w = V0;
-		const [x1, x2] = X;
-		const G_ = G;
-		switch (step) {
-			case 1:
+		switch (s.kind) {
+			case 'forward': {
+				const l = s.layer;
+				const c = l + 1;
+				const top = c === lastCol;
+				const zLines = naming.zs[c].map((zn, j) => {
+					const terms: string[] = [];
+					const nums: string[] = [];
+					for (let i = 0; i < sizes[l]; i++) {
+						const k = wIndex(l, i, j);
+						const a = base.a[l][i];
+						if (l === 0) {
+							terms.push(`${unit(l, i)}·${names[k]}`);
+							nums.push(`${n(a)} × ${p(w[k])}`);
+						} else {
+							terms.push(`${names[k]}·${unit(l, i)}`);
+							nums.push(`${p(w[k])} × ${n(a)}`);
+						}
+					}
+					const kb = bIndex(l, j);
+					return `${zn} = ${terms.join(' + ')} + ${names[kb]} = ${nums.join(' + ')} + ${p(w[kb])} = ${n(base.z[l][j])}`;
+				});
+				const f = top ? 'σ' : fName;
+				const aLines = naming.zs[c].map(
+					(zn, j) => `${unit(c, j)} = ${f}(${zn}) = ${f}(${n(base.z[l][j])}) = ${n(base.a[c][j])}`
+				);
+				if (!top) return [...zLines, ...aLines];
+				const y = base.a[c][0];
 				return [
-					`z₁ = x₁·w₁₁ + x₂·w₂₁ + b₁ = ${n(x1)} × ${p(w[0])} + ${n(x2)} × ${p(w[2])} + ${p(w[4])} = ${n(z1)}`,
-					`z₂ = x₁·w₁₂ + x₂·w₂₂ + b₂ = ${n(x1)} × ${p(w[1])} + ${n(x2)} × ${p(w[3])} + ${p(w[5])} = ${n(z2)}`,
-					`h₁ = σ(z₁) = σ(${n(z1)}) = ${n(h1)}`,
-					`h₂ = σ(z₂) = σ(${n(z2)}) = ${n(h2)}`
+					...zLines,
+					...aLines,
+					`L = −[t·ln ŷ + (1 − t)·ln(1 − ŷ)] = −[${n(T)} × ln ${n(y)} + ${n(1 - T)} × ln ${n(1 - y)}] = ${n(base.loss)}`
 				];
-			case 2:
+			}
+			case 'deltaOut':
 				return [
-					`zₒ = v₁·h₁ + v₂·h₂ + c = ${p(w[6])} × ${n(h1)} + ${p(w[7])} × ${n(h2)} + ${p(w[8])} = ${n(zo)}`,
-					`ŷ = σ(zₒ) = σ(${n(zo)}) = ${n(yhat)}`,
-					`L = −[t·ln ŷ + (1 − t)·ln(1 − ŷ)] = −[${n(T)} × ln ${n(yhat)} + ${n(1 - T)} × ln ${n(1 - yhat)}] = ${n(base.loss)}`
+					`δₒ = ŷ − t = ${n(base.a[lastCol][0])} − ${n(T)} = ${n(base.delta[nLayers - 1][0])}`
 				];
-			case 3:
-				return [`δₒ = ŷ − t = ${n(yhat)} − ${n(T)} = ${n(dO)}`];
-			case 4:
+			case 'grad': {
+				const l = s.layer;
+				const ds = naming.deltas[l + 1];
+				const out: string[] = [];
+				for (let i = 0; i < sizes[l]; i++)
+					for (let j = 0; j < sizes[l + 1]; j++) {
+						const k = wIndex(l, i, j);
+						out.push(
+							`∂L/∂${names[k]} = ${unit(l, i)}·${ds[j]} = ${n(base.a[l][i])} × ${p(base.delta[l][j])} = ${n(G[k])}`
+						);
+					}
+				for (let j = 0; j < sizes[l + 1]; j++) {
+					const k = bIndex(l, j);
+					out.push(`∂L/∂${names[k]} = ${ds[j]} = ${n(G[k])}`);
+				}
+				return out;
+			}
+			case 'delta': {
+				const c = s.layer + 1;
+				const above = s.layer + 1;
+				const fp = chain.activation === 'relu' ? 'ReLU′' : 'σ′';
+				const dLines = naming.deltas[c].map((dn, i) => {
+					const zn = naming.zs[c][i];
+					const sp = slopeValue(c, i);
+					const terms: string[] = [];
+					const nums: string[] = [];
+					for (let k = 0; k < sizes[c + 1]; k++) {
+						const wi = wIndex(above, i, k);
+						terms.push(`${names[wi]}·${naming.deltas[c + 1][k]}`);
+						nums.push(`${p(w[wi])} × ${p(base.delta[above][k])}`);
+					}
+					const d = n(base.delta[s.layer][i]);
+					return terms.length === 1
+						? `${dn} = ${terms[0]}·${fp}(${zn}) = ${nums[0]} × ${n(sp)} = ${d}`
+						: `${dn} = (${terms.join(' + ')})·${fp}(${zn}) = (${nums.join(' + ')}) × ${n(sp)} = ${d}`;
+				});
+				return [...naming.zs[c].map((_, i) => slopeLine(c, i)), ...dLines];
+			}
+			case 'update':
 				return [
-					`∂L/∂v₁ = h₁·δₒ = ${n(h1)} × ${p(dO)} = ${n(G_[6])}`,
-					`∂L/∂v₂ = h₂·δₒ = ${n(h2)} × ${p(dO)} = ${n(G_[7])}`,
-					`∂L/∂c = δₒ = ${n(G_[8])}`
-				];
-			case 5:
-				return [
-					`σ′(z₁) = h₁(1 − h₁) = ${n(h1)} × ${n(1 - h1)} = ${n(h1 * (1 - h1))}`,
-					`σ′(z₂) = h₂(1 − h₂) = ${n(h2)} × ${n(1 - h2)} = ${n(h2 * (1 - h2))}`,
-					`δ₁ = v₁·δₒ·σ′(z₁) = ${p(w[6])} × ${p(dO)} × ${n(h1 * (1 - h1))} = ${n(d1)}`,
-					`δ₂ = v₂·δₒ·σ′(z₂) = ${p(w[7])} × ${p(dO)} × ${n(h2 * (1 - h2))} = ${n(d2)}`
-				];
-			case 6:
-				return [
-					`∂L/∂w₁₁ = x₁·δ₁ = ${n(x1)} × ${p(d1)} = ${n(G_[0])}`,
-					`∂L/∂w₁₂ = x₁·δ₂ = ${n(x1)} × ${p(d2)} = ${n(G_[1])}`,
-					`∂L/∂w₂₁ = x₂·δ₁ = ${n(x2)} × ${p(d1)} = ${n(G_[2])}`,
-					`∂L/∂w₂₂ = x₂·δ₂ = ${n(x2)} × ${p(d2)} = ${n(G_[3])}`,
-					`∂L/∂b₁ = δ₁ = ${n(G_[4])}`,
-					`∂L/∂b₂ = δ₂ = ${n(G_[5])}`
-				];
-			case 7:
-				return [
-					...NAMES.map(
+					...names.map(
 						(nm, k) =>
-							`${nm} ← ${nm} − η·∂L/∂${nm} = ${n(w[k])} − ${n(eta)} × ${p(G_[k])} = ${n(newV[k])}`
+							`${nm} ← ${nm} − η·∂L/∂${nm} = ${n(w[k])} − ${n(eta)} × ${p(G[k])} = ${n(newV[k])}`
 					),
 					fill(L.lossFrom, { a: n(base.loss), b: n(updated.loss) })
 				];
@@ -454,11 +680,33 @@
 				return [`x = (${n(X[0])}, ${n(X[1])}),  t = ${n(T)}`];
 		}
 	});
+	const stepTitle = $derived(example === 'chain' ? L.stepTitlesChain[step] : L.stepTitles[step]);
+	const stepIntro = $derived(
+		example === 'chain'
+			? fill(L.stepIntroChain[step], { f: fName, slope: L.slopeOf[chain.activation as HiddenAct] })
+			: L.stepIntro[step]
+	);
+	const vanishNote = $derived(
+		mode === 'model' && stepNow.kind === 'delta'
+			? example === 'single'
+				? L.vanish
+				: chain.activation === 'relu'
+					? L.vanishRelu
+					: L.vanishChain
+			: null
+	);
 
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
+	const exampleOptions = $derived([
+		{ value: 'single' as const, label: L.exSingle },
+		{ value: 'chain' as const, label: L.exChain }
+	]);
+	const actOptions = $derived(
+		(['logistic', 'relu'] as const).map((value) => ({ value, label: L.actNames[value] }))
+	);
 
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.55, 200), 260)));
@@ -467,19 +715,39 @@
 <div class="panel sim">
 	<div class="topbar">
 		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'chain' ? L.scenarioChain : L.scenario}</p>
+	</div>
+	<div class="topbar">
+		<div class="field">
 			<span class="label">{t(lang, 'fit.mode')}</span>
 			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 		</div>
-		<p class="note scenario">{L.scenario}</p>
+		{#if example === 'chain'}
+			<div class="field">
+				<span class="label">{L.hiddenAct}</span>
+				<SegmentedControl
+					label={L.hiddenAct}
+					options={actOptions}
+					bind:value={() => activation, setActivation}
+				/>
+			</div>
+		{/if}
 	</div>
 
 	<div class="main">
 		<div class="netbox">
 			<NetworkDiagram
 				layers={showNet.layers}
-				label={L.netLabel}
-				labels={[[`x₁ = ${n(X[0])}`, `x₂ = ${n(X[1])}`], ['h₁', 'h₂'], ['ŷ']]}
-				columnTitles={[L.colInput, L.colHidden, L.colOut]}
+				label={example === 'chain' ? L.netLabelChain : L.netLabel}
+				labels={diagramLabels}
+				{columnTitles}
 				values={diagramValues}
 				{emphasis}
 				showBias
@@ -500,7 +768,7 @@
 			{#if mode === 'manual'}
 				<p class="note">{L.pickHint}</p>
 				<div class="nudge">
-					<h3>{L.selected}: {NAMES[sel]} <span class="where">({L.where[sel]})</span></h3>
+					<h3>{L.selected}: {names[sel]} <span class="where">({whereOf(sel)})</span></h3>
 					<Slider
 						label={L.nudge}
 						bind:value={delta}
@@ -560,31 +828,75 @@
 				<Scoreboard
 					metric={L.scoreMetric}
 					yours={closeCount}
-					best={9}
+					best={K}
 					bestLabel={L.bestLabel}
 					yoursLabel={L.yoursLabel}
-					format={(v) => `${fmt(lang, v, 0)} / 9`}
+					format={(v) => `${fmt(lang, v, 0)} / ${K}`}
 					higherIsBetter
 					showGap={false}
 					matchedText=""
 				/>
-				<p class="note">{fill(L.passes, { n: saves })}</p>
+				<p class="note">
+					{fill(L.passes, { n: saves, count: L.count[K] ?? K, k: K, k1: K + 1 })}
+				</p>
 			</div>
+			{#if example === 'chain'}
+				<div class="sizes">
+					<table class="tabular">
+						<caption>{L.sizeTitle}</caption>
+						<thead>
+							<tr>
+								<th scope="col">{L.colLayer}</th>
+								<th scope="col">{L.colYours}</th>
+								<th scope="col">{L.colBackprop}</th>
+								<th scope="col">{L.colShare}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each sizeTrue as size, l (l)}
+								<tr class:now={mode === 'model' && step === gradStep(steps, l)}>
+									<th scope="row">{layerLabel(l)}</th>
+									<td>{sizeYours[l] === null ? '–' : f4(sizeYours[l] as number)}</td>
+									<td>
+										{#if layerRevealed(l)}{f4(size)}{:else}<span class="muted">{L.hidden}</span
+											>{/if}
+									</td>
+									<td>
+										{#if layerRevealed(l)}{pct(size / sizeTrue[nLayers - 1])}{:else}<span
+												class="muted">{L.hidden}</span
+											>{/if}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<p class="note">{L.sizeNote}</p>
+					{#if layerRevealed(0)}
+						<p class="note">
+							{fill(L.otherAct, {
+								other: L.actNames[activation === 'relu' ? 'logistic' : 'relu'],
+								a: pct(sizeOther[0] / sizeOther[2]),
+								b: pct(sizeOther[1] / sizeOther[2])
+							})}
+						</p>
+					{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 
 	{#if mode === 'model'}
 		<div class="calc" aria-live="polite">
 			<h3>
-				{fill(L.stepOf, { i: step, n: LAST })}: {L.stepTitles[step]}
+				{fill(L.stepOf, { i: step, n: LAST })}: {stepTitle}
 			</h3>
-			<p class="note">{L.stepIntro[step]}</p>
+			<p class="note">{stepIntro}</p>
 			<div class="lines">
 				{#each lines as ln, i (i)}
 					<p class="line tabular">{ln}</p>
 				{/each}
 			</div>
-			{#if step === 5}<p class="note">{L.vanish}</p>{/if}
+			{#if vanishNote}<p class="note">{vanishNote}</p>{/if}
 		</div>
 	{/if}
 
@@ -601,12 +913,12 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each NAMES as nm, k (nm)}
+				{#each names as nm, k (k)}
 					<tr class:current={k === sel} class:now={justNow(k)}>
 						<th scope="row">
 							<button type="button" class="pick" aria-pressed={k === sel} onclick={() => choose(k)}>
 								<span class="nm">{nm}</span>
-								<span class="where">{L.where[k]}</span>
+								<span class="where">{whereOf(k)}</span>
 							</button>
 						</th>
 						<td>{n(V0[k])}</td>
@@ -634,7 +946,7 @@
 	<p class="note">{L.tableNote}</p>
 
 	<div class="plot" bind:clientWidth={boxWidth}>
-		<h3>{fill(L.chartTitle, { name: NAMES[sel] })}</h3>
+		<h3>{fill(L.chartTitle, { name: names[sel] })}</h3>
 		<Chart
 			label={L.chartLabel}
 			height={chartHeight}
@@ -678,10 +990,15 @@
 			{/snippet}
 		</Chart>
 		<Legend items={chartItems} />
+		{#if example === 'chain'}<p class="note">{L.chartNoteChain}</p>{/if}
 	</div>
 </div>
 
-<PythonPanel code={python({ x: X, t: T, v: V0, learningRate: eta })} />
+<PythonPanel
+	code={example === 'chain'
+		? pythonChain({ x: X, t: T, v: V0, activation, learningRate: eta })
+		: python({ x: X, t: T, v: V0, learningRate: eta })}
+/>
 
 <style>
 	.sim {
@@ -830,6 +1147,10 @@
 		padding: 0.8rem 1rem;
 		display: grid;
 		gap: 0.5rem;
+	}
+	.sizes {
+		display: grid;
+		gap: 0.4rem;
 	}
 	.calc {
 		background: var(--surface-2);

@@ -40,8 +40,34 @@ gradient-descent update with the learning rate η.
 - Look at σ′(z) = h(1 − h) for both hidden units. A hidden unit whose h is close to 0 or 1 passes back almost nothing. What would that do in a network with many sigmoid layers?
 - Run all the steps and look at the update. Did every weight move in the direction that lowers the loss? Raise η to 2: does the loss still drop after one step?
 - Count the passes: how many forward passes did your nudging need for nine weights, and how many does backpropagation use?
+- Switch the example to **Deeper chain (2-2-2-1)** and select w₁₁. Nudge it by 0.5: how much does the loss move? Then do the same with v₁. Switch the hidden activation to ReLU and compare again.
+- In the deeper chain with sigmoid units, run the algorithm to step 8. By what factor is δ smaller in the first hidden layer than at the output? Which numbers in the formula make it so small?
 
 </TryThis>
+
+## A deeper chain: vanishing gradients
+
+Switch the example to **Deeper chain (2-2-2-1)**. The same example now runs through two hidden layers of two units each,
+h and g, so the network has 15 parameters. Backpropagation needs no new rule: each δ is sent back along the weights of
+the layer above and multiplied by the slope of the activation, one layer at a time. What changes is how often that
+happens. The δ of the first hidden layer has been multiplied by a slope twice by the time it arrives.
+
+With sigmoid units that slope is σ′ = h(1 − h), which is never more than 0.25. The table of gradient sizes shows the
+effect: the mean |∂L/∂w| is 0.33 in the output layer, 0.050 in the middle layer (15 %) and 0.010 in the first layer
+(3.1 %). In the **You** mode the loss axis is the same for every weight, and the curve for w₁₁ is almost flat: a nudge
+of 0.5 moves the loss by about 0.003. Gradient descent moves every weight in proportion to its gradient, so the first
+layer learns about thirty times more slowly than the last. With ten sigmoid layers the slopes alone multiply to at most
+0.25¹⁰, about one millionth. This is the **vanishing gradient** problem, and for a long time it made deep networks hard to train.
+
+Switch the hidden activation to **ReLU**. Its slope is 1 wherever z &gt; 0, and with these weights all four hidden units
+are active, so δ goes back without shrinking and only the weights scale it. The first layer keeps 38 % of the output
+layer's gradient size and the middle layer 47 %. The price is the other side of the kink: a unit with z &lt; 0 has slope
+0 and passes back nothing at all (a "dead" unit, see the activations module).
+
+The δ of a hidden unit in layer l is a product along the way back to the output, and every step down adds one factor of
+weight times slope:
+
+<Formula tex={String.raw`\delta^{(l)}_j = \Bigl(\sum_k w^{(l+1)}_{jk}\,\delta^{(l+1)}_k\Bigr)\cdot f'\bigl(z^{(l)}_j\bigr), \qquad \sigma'(z) \le \tfrac14, \quad \mathrm{ReLU}'(z) = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}`} />
 
 ## Key formulas
 
@@ -69,4 +95,5 @@ Gradient descent then takes one step against the gradient with learning rate η:
 
 **Takeaway:** backpropagation is the chain rule plus reuse. Every δ is computed once and used for all the weights
 behind it, so one backward pass costs about as much as one forward pass, however many weights there are. Nudging needs
-a forward pass per weight, and its estimate is only as good as the nudge is small.
+a forward pass per weight, and its estimate is only as good as the nudge is small. On the way back every sigmoid
+layer multiplies the gradient by a slope of at most 0.25, which is why deep networks use ReLU in their hidden layers.

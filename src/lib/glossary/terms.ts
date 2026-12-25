@@ -1326,8 +1326,12 @@ export const terms: GlossaryTerm[] = [
 			en: 'The activation “rectified linear unit”: it outputs 0 for negative inputs and the input itself otherwise. Simple, fast and the default in most hidden layers.',
 			de: 'Die Aktivierung „Rectified Linear Unit“: Sie gibt für negative Eingaben 0 aus, sonst die Eingabe selbst. Einfach, schnell und der Standard in den meisten versteckten Schichten.'
 		},
-		modules: ['neural-networks/activations-xor', 'neural-networks/mlp-digits'],
-		see: ['activation-function', 'sigmoid']
+		modules: [
+			'neural-networks/activations-xor',
+			'neural-networks/mlp-digits',
+			'neural-networks/backpropagation'
+		],
+		see: ['activation-function', 'sigmoid', 'vanishing-gradient']
 	},
 	{
 		id: 'dead-relu',
@@ -1388,6 +1392,16 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['neural-networks/backpropagation'],
 		see: ['backpropagation', 'gradient-descent']
+	},
+	{
+		id: 'vanishing-gradient',
+		term: { en: 'Vanishing gradient', de: 'Verschwindender Gradient (Vanishing Gradient)' },
+		definition: {
+			en: 'Gradients that get smaller with every layer on the way back, so the first layers of a deep network hardly learn. Each sigmoid layer multiplies by its slope, which is at most 0.25; ReLU’s slope is 1 for every active unit.',
+			de: 'Gradienten, die auf dem Rückweg mit jeder Schicht kleiner werden, sodass die ersten Schichten eines tiefen Netzes kaum lernen. Jede Sigmoid-Schicht multipliziert mit ihrer Steigung, die höchstens 0,25 ist; die Steigung von ReLU ist für jedes aktive Neuron 1.'
+		},
+		modules: ['neural-networks/backpropagation'],
+		see: ['backpropagation', 'relu', 'sigmoid']
 	},
 	{
 		id: 'epoch',

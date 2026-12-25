@@ -394,6 +394,15 @@ move here.
       from three; start 6 at k = 3 sticks at a band (84 %), ReLU start 1 at k = 3 loses a dead unit (83 %). On new
       sensors the algorithm stays at 82–94 %. Python copies the app's start through `_init_coef` and matches the
       counts exactly. Sub-component `CircleSquare.svelte` (+ `circle.test.ts`); glossary term "Dead ReLU"
+- [x] _Backpropagation:_ "Deeper chain (2-2-2-1)" on the same example (15 parameters: w, u, v and biases b, d, c),
+      with a hidden-activation switch (sigmoid / ReLU; the output stays sigmoid + log loss). The simulation now builds
+      the walkthrough from the layer sizes (`spec.ts`: flat parameter order like sklearn, `chainSteps`, `gradStep`;
+      the 2-2-1 text is unchanged), 11 steps with a sum over both paths in the first hidden layer's δ. A
+      gradient-size-by-layer table (mean |∂L/∂w|, your estimates next to backprop) and a shared loss axis in the chain
+      example, so w₁₁'s curve is flat. Sigmoid: 0.33 / 0.050 / 0.010 (15 %, 3.1 % of the output layer's; a 0.5 nudge
+      of w₁₁ moves the loss by 0.003); ReLU with all four units active: 47 %, 38 %. Fixture `backpropChain` from
+      sklearn's `_backprop`; Python variant checks against it. Text gains a vanishing-gradient section; glossary term
+      "Vanishing gradient"
 
 ## Additional examples (backlog)
 
@@ -421,7 +430,7 @@ move here.
 - _Lag features & ML:_ gradient boosting instead of a single tree.
 
 - _The perceptron:_ the averaged perceptron.
-- _Backpropagation:_ a 2-2-2 softmax output, and a deeper chain (2-2-2-1) that shows vanishing gradients with sigmoids vs ReLU.
+- _Backpropagation:_ a 2-2-2 softmax output.
 - _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy or shifted test digits.
 - _Convolution:_ two channels / two kernels stacked (a second layer on the pooled maps); stride 2 instead of pooling.
 - _Optimisers:_ a surface with a saddle point and one with two minima; RMSprop; noisy (stochastic) gradients.

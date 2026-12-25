@@ -1078,6 +1078,23 @@ for eta, w, b in [(1.0, [0.0, 0.0], 0.0), (0.1, [0.0, 1.0], -1.2)]:
         "eta": eta, "start": {"weights": w, "intercept": b},
         "raw": _pc_run(Xp, yp, wr, br, eta), "scaled": _pc_run(Zp, yp, w, b, eta)})
 
+# Backprop through a deeper chain (2-2-2-1) on one sample, sigmoid vs ReLU hidden units:
+# sklearn's own _backprop with the module's start weights
+_chain_v = [0.6, 0.4, 0.8, -0.2, 0.1, -0.1, 0.9, 0.7, -0.5, 0.6, 0.1, 0.2, 0.8, -0.7, 0.1]
+_chain_x, _chain_t = np.array([[1.0, 0.5]]), np.array([[1.0]])
+fixtures["backpropChain"] = {"x": _chain_x[0].tolist(), "t": 1.0, "v": _chain_v, "cases": []}
+for act in ["logistic", "relu"]:
+    m = MLPCf(hidden_layer_sizes=(2, 2), activation=act, alpha=0.0)
+    m.coefs_ = [np.array(_chain_v[0:4]).reshape(2, 2), np.array(_chain_v[6:10]).reshape(2, 2),
+                np.array(_chain_v[12:14]).reshape(2, 1)]
+    m.intercepts_ = [np.array(_chain_v[4:6]), np.array(_chain_v[10:12]), np.array(_chain_v[14:15])]
+    m.n_layers_, m.n_outputs_, m.out_activation_ = 4, 1, "logistic"
+    cg = [np.empty_like(c) for c in m.coefs_]
+    ig = [np.empty_like(c) for c in m.intercepts_]
+    loss, cg, ig = m._backprop(_chain_x, _chain_t, None, [_chain_x, None, None, None], [None] * 3, cg, ig)
+    fixtures["backpropChain"]["cases"].append(
+        {"activation": act, "loss": float(loss), "grads": layers_json(cg, ig)})
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")
