@@ -686,6 +686,15 @@ export function deepParams(net: DeepNet): number[] {
 	return v;
 }
 
+/** A gradient of the same shape, all zeros (a frozen layer). */
+function zeroGrad(g: NonNullable<LayerGrad>): LayerGrad {
+	const z = (v: readonly number[]) => v.map(() => 0);
+	if (g.kind === 'dense') return { kind: 'dense', W: g.W.map(z), b: z(g.b) };
+	if (g.kind === 'batchnorm') return { kind: 'batchnorm', gamma: z(g.gamma), beta: z(g.beta) };
+	if (g.kind === 'conv') return { kind: 'conv', K: z(g.K), b: z(g.b) };
+	return { kind: 'embedding', E: g.E.map(z) };
+}
+
 /** The gradients in `deepParams` order. */
 export function flattenGrads(grads: readonly LayerGrad[]): number[] {
 	const v: number[] = [];
@@ -735,6 +744,8 @@ export interface DeepTrainOptions {
 	shuffle?: boolean;
 	/** Source of dropout masks (and of the shuffles). Required when the net has dropout. */
 	rng?: Rng;
+	/** Indices of layers whose parameters stay fixed (their gradient is set to zero). */
+	frozen?: readonly number[];
 }
 
 export interface DeepCurvePoint {
@@ -808,7 +819,10 @@ export function createDeepTrainer(
 				);
 				running += g.loss * idx.length;
 				lastMasks = g.masks;
-				({ params, state } = optimizerStep(opts.optimizer, state, params, flattenGrads(g.grads)));
+				const grads = opts.frozen?.length
+					? g.grads.map((gr, l) => (gr && opts.frozen!.includes(l) ? zeroGrad(gr) : gr))
+					: g.grads;
+				({ params, state } = optimizerStep(opts.optimizer, state, params, flattenGrads(grads)));
 				net = withDeepParams(g.net, params);
 			}
 			epoch++;

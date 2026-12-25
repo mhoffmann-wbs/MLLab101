@@ -157,6 +157,24 @@ describe('createDeepTrainer', () => {
 	});
 });
 
+describe('frozen layers', () => {
+	it('keep their parameters while the rest trains', () => {
+		const net = denseNet([2, 4, 1], { loss: 'bce' }, createRng(6));
+		const X = [
+			[0, 1],
+			[1, 0],
+			[1, 1]
+		];
+		const t = createDeepTrainer(net, { X, Y: [[1], [1], [0]] }, null, {
+			optimizer: { kind: 'adam', learningRate: 0.1 },
+			frozen: [0]
+		});
+		for (let e = 0; e < 5; e++) t.step();
+		expect(t.net.layers[0]).toEqual(net.layers[0]);
+		expect(t.net.layers[2]).not.toEqual(net.layers[2]);
+	});
+});
+
 describe('denseNet', () => {
 	it("uses initMlp's Glorot draws, in the same order", () => {
 		const net = denseNet([2, 3, 1], { loss: 'bce', batchnorm: true, dropout: 0.2 }, createRng(4));
