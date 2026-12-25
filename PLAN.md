@@ -447,16 +447,25 @@ move here.
       sklearn's `_backprop`; Python variant checks against it. Text gains a vanishing-gradient section; glossary term
       "Vanishing gradient"
 
-### Phase 11 – Explainability & fairness
+### Phase 11 – Explainability & fairness (in progress)
 
-- [ ] Eighth chapter `explainability` in `chapters.ts` with `ChapterArt`; update "seven chapters" in CLAUDE.md
-- [ ] Engine: `explain.ts` (permutation importance with repeats, partial dependence + ICE, exact Shapley values by
-      enumerating orders against a background sample, group metrics: selection rate, TPR, FPR, precision per group);
-      tested against scikit-learn (`permutation_importance`, `partial_dependence`, `feature_importances_`) and against
-      Shapley values computed by enumeration in `gen_fixtures.py`, so no `shap` dependency (it is not in Pyodide).
-      Python snippets compute Shapley values with numpy and mention `shap` as the library for real use
-- [ ] Dataset: a loan dataset with income, debt ratio, age, district (a proxy for the group), a group column with
-      different base rates, and one high-cardinality noise feature (e.g. an ID-like code); extends `pastLoans` if it fits
+- [x] Eighth chapter `explainability` in `chapters.ts` with `ChapterArt` (a waterfall from base value to prediction);
+      CLAUDE.md no longer counts chapters
+- [x] Engine: `explain.ts` (permutation importance with sklearn's shuffle semantics, tree and ensemble impurity
+      importance, `pdGrid` + ICE/partial dependence, coalition values, order contributions, exact Shapley values over
+      the 2^p coalitions, per-group rates, `decide`, `equalizeThresholds`). Tested against scikit-learn
+      (`permutation_importance` given the same shuffles, `feature_importances_` of a tree and of boosting,
+      `partial_dependence` grid/ICE/average) and against Shapley values averaged over all orders in Python, so no
+      `shap` dependency. A fully grown tree is not compared: its deep splits tie, and sklearn's own tree changes with
+      `random_state`
+- [x] Dataset `applications.ts`: 360 applications (240 train / 120 test): income and debt ratio drive repayment, years
+      in job a little, age only through its 0.79 correlation with years in job, an application number as pure noise,
+      group B with base rate 0.55 vs 0.75 and mostly in districts 3–4
+- [x] Chapter model (`modules/explainability/model.ts`): gradient boosting, not the forest. Our forest uses its own
+      RNG and was 20–30× slower for these computations; boosting (100 stages, depth 2, `min_samples_leaf=10`)
+      matches `GradientBoostingClassifier` to 1e-16, because the minimum leaf size removes ties that made sklearn's own
+      model depend on `random_state`. `fitBoosting` gained `minSamplesLeaf`. Its impurity importance still ranks the
+      noise column 3rd (0.17)
 - [ ] Module _Permutation importance_
 - [ ] Module _Partial dependence & ICE_
 - [ ] Module _Shapley values by hand_
