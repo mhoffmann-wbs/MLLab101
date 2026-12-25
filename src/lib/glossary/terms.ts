@@ -51,7 +51,11 @@ export const terms: GlossaryTerm[] = [
 			en: 'A part of the training data that is not used for fitting but for comparing models or settings. It keeps the test set untouched until the end.',
 			de: 'Ein Teil der Trainingsdaten, der nicht zum Anpassen dient, sondern um Modelle oder Einstellungen zu vergleichen. So bleibt der Testdatensatz bis zum Schluss unberührt.'
 		},
-		modules: ['evaluation/cross-validation', 'evaluation/hyperparameter-search'],
+		modules: [
+			'evaluation/cross-validation',
+			'evaluation/hyperparameter-search',
+			'deep-learning/training-curves'
+		],
 		see: ['train-test-split', 'hyperparameter']
 	},
 	{
@@ -332,7 +336,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A penalty on large weights added to the loss, so the model stays simpler. It trades a little training error for less overfitting.',
 			de: 'Ein Strafterm für große Gewichte, der zum Verlust addiert wird und das Modell einfacher hält. Er tauscht etwas Trainingsfehler gegen weniger Überanpassung.'
 		},
-		modules: ['regression/ridge-lasso'],
+		modules: ['regression/ridge-lasso', 'deep-learning/regularization'],
 		see: ['ridge', 'lasso', 'overfitting']
 	},
 	{
@@ -1408,7 +1412,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Gradients that get smaller with every layer on the way back, so the first layers of a deep network hardly learn. Each sigmoid layer multiplies by its slope, which is at most 0.25; ReLU’s slope is 1 for every active unit.',
 			de: 'Gradienten, die auf dem Rückweg mit jeder Schicht kleiner werden, sodass die ersten Schichten eines tiefen Netzes kaum lernen. Jede Sigmoid-Schicht multipliziert mit ihrer Steigung, die höchstens 0,25 ist; die Steigung von ReLU ist für jedes aktive Neuron 1.'
 		},
-		modules: ['neural-networks/backpropagation'],
+		modules: ['neural-networks/backpropagation', 'deep-learning/batch-norm'],
 		see: ['backpropagation', 'relu', 'sigmoid']
 	},
 	{
@@ -1468,7 +1472,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The output image of a convolution: it is bright where the kernel’s pattern appears in the input and dark where it does not.',
 			de: 'Das Ausgabebild einer Faltung: Es ist hell, wo das Muster des Kerns in der Eingabe vorkommt, und dunkel, wo nicht.'
 		},
-		modules: ['neural-networks/convolution'],
+		modules: ['neural-networks/convolution', 'deep-learning/cnn-digits'],
 		see: ['convolution', 'kernel-filter', 'pooling']
 	},
 	{
@@ -1478,7 +1482,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Shrinking a feature map by keeping, for example, the maximum of each small block. It makes the result smaller and less sensitive to the exact position of a pattern.',
 			de: 'Das Verkleinern einer Feature Map, indem man etwa das Maximum jedes kleinen Blocks behält. Das Ergebnis wird kleiner und weniger empfindlich gegenüber der genauen Lage eines Musters.'
 		},
-		modules: ['neural-networks/convolution'],
+		modules: ['neural-networks/convolution', 'deep-learning/cnn-digits'],
 		see: ['feature-map', 'convolution']
 	},
 	{
@@ -1510,6 +1514,47 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['neural-networks/optimizers', 'regression/loss-surface'],
 		see: ['gradient-descent', 'loss-surface', 'momentum']
+	},
+	// Deep learning
+	{
+		id: 'early-stopping',
+		term: { en: 'Early stopping', de: 'Frühes Stoppen (Early Stopping)' },
+		definition: {
+			en: 'Ending training when the validation loss has not improved for a set number of epochs (the patience), and keeping the weights of the best epoch. It stops the network before it learns the noise of the training rows.',
+			de: 'Das Training beenden, wenn sich der Validierungsverlust eine festgelegte Zahl von Epochen lang (die Geduld, Patience) nicht verbessert hat, und die Gewichte der besten Epoche behalten. Es hält das Netz an, bevor es das Rauschen der Trainingszeilen lernt.'
+		},
+		modules: ['deep-learning/training-curves'],
+		see: ['validation-set', 'overfitting', 'epoch']
+	},
+	{
+		id: 'weight-decay',
+		term: { en: 'Weight decay', de: 'Weight Decay (L2-Strafe)' },
+		definition: {
+			en: 'An L2 penalty ½·λ·Σw² on a network’s weights, added to the loss. Every gradient step then also shrinks each weight a little, so the network cannot make itself very confident by growing its weights. The same penalty as in ridge regression.',
+			de: 'Eine L2-Strafe ½·λ·Σw² auf die Gewichte eines Netzes, die zum Verlust addiert wird. Jeder Gradientenschritt schrumpft dann auch jedes Gewicht ein wenig, sodass das Netz sich nicht durch wachsende Gewichte sehr sicher machen kann. Dieselbe Strafe wie bei der Ridge-Regression.'
+		},
+		modules: ['deep-learning/regularization'],
+		see: ['regularisation', 'ridge', 'dropout']
+	},
+	{
+		id: 'dropout',
+		term: { en: 'Dropout', de: 'Dropout' },
+		definition: {
+			en: 'Switching off each hidden unit at random with probability p in every training step, and scaling the others up by 1/(1 − p). No unit can rely on another being there; for predictions the full network is used.',
+			de: 'In jedem Trainingsschritt wird jedes versteckte Neuron mit Wahrscheinlichkeit p zufällig abgeschaltet, die übrigen werden mit 1/(1 − p) hochskaliert. Kein Neuron kann sich darauf verlassen, dass ein anderes da ist; für Vorhersagen wird das ganze Netz verwendet.'
+		},
+		modules: ['deep-learning/regularization'],
+		see: ['weight-decay', 'regularisation', 'overfitting']
+	},
+	{
+		id: 'batch-normalisation',
+		term: { en: 'Batch normalisation', de: 'Batch-Normalisierung' },
+		definition: {
+			en: 'A layer that standardises each unit over the current minibatch (mean 0, spread 1) and then rescales it with a learned scale γ and shift β. It keeps the values flowing through a deep network in a useful range; for predictions it uses running averages of the mean and variance instead of the batch’s.',
+			de: 'Eine Schicht, die jedes Neuron über den aktuellen Minibatch standardisiert (Mittelwert 0, Streuung 1) und es dann mit gelernter Skala γ und Verschiebung β neu skaliert. Sie hält die Werte, die durch ein tiefes Netz fließen, in einem nützlichen Bereich; für Vorhersagen nimmt sie gleitende Mittelwerte von Mittelwert und Varianz statt der des Batches.'
+		},
+		modules: ['deep-learning/batch-norm'],
+		see: ['minibatch', 'vanishing-gradient', 'standardisation']
 	},
 	// Explainability & fairness
 	{
