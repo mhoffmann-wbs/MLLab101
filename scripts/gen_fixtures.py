@@ -869,6 +869,21 @@ fixtures["convLayer"] = {
     "pooledSame": pooled.reshape(-1).tolist(),
 }
 
+# Distance embedding (embedding.ts): P(b | a) = softmax over j != a of -||e_a - e_j||^2, mean -log P
+from scipy.linalg import orthogonal_procrustes
+em_E = np.round(nrng.normal(size=(6, 2)), 3)
+em_pairs = [(0, 1), (1, 0), (0, 2), (2, 0), (3, 4), (4, 3), (3, 5), (5, 3), (4, 5), (1, 2), (2, 3)]
+em_d = ((em_E[:, None, :] - em_E[None, :, :]) ** 2).sum(-1)
+np.fill_diagonal(em_d, np.inf)
+em_logp = -em_d - np.log(np.exp(-em_d).sum(1, keepdims=True))
+em_target = np.round(nrng.normal(size=(6, 2)), 3)
+A0, B0 = em_E - em_E.mean(0), em_target - em_target.mean(0)
+em_R, _ = orthogonal_procrustes(A0, B0)
+fixtures["embeddingMap"] = {
+    "E": em_E.tolist(), "pairs": em_pairs, "loss": float(-np.mean([em_logp[a, b] for a, b in em_pairs])),
+    "target": em_target.tolist(), "aligned": (A0 @ em_R + em_target.mean(0)).tolist(),
+}
+
 # Rosenblatt perceptron, one epoch at a time in data order (warm start via coef_init)
 pX, py = blob_data([(0.0, 0.0), (2.5, 2.0)], 12, 0.8)
 coef, icpt = np.array([[0.5, -1.0]]), np.array([0.3])

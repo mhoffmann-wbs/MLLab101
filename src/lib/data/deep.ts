@@ -31,3 +31,61 @@ export const TIDAL_BOUNDS: [[number, number], [number, number]] = [
 	[-1.5, 1.5],
 	[-0.5, 1.5]
 ];
+
+/**
+ * Recipes: which of 12 ingredients appear together. Three kinds of dish (baking 40 %, breakfast
+ * 30 %, salad 30 %), each with its own ingredients; every ingredient of the kind goes in with
+ * probability 0.6. Egg, milk and sugar belong to two kinds and bridge them. Dishes with fewer than
+ * two ingredients are dropped. Names are ids; the module translates them.
+ */
+export const INGREDIENTS = [
+	'flour',
+	'sugar',
+	'butter',
+	'egg',
+	'milk',
+	'oats',
+	'honey',
+	'lettuce',
+	'tomato',
+	'cucumber',
+	'olive-oil',
+	'cheese'
+] as const;
+export type Ingredient = (typeof INGREDIENTS)[number];
+
+export const DISH_KINDS: {
+	kind: 'baking' | 'breakfast' | 'salad';
+	share: number;
+	items: Ingredient[];
+}[] = [
+	{ kind: 'baking', share: 0.4, items: ['flour', 'sugar', 'butter', 'egg', 'milk'] },
+	{ kind: 'breakfast', share: 0.3, items: ['oats', 'milk', 'honey', 'egg', 'sugar'] },
+	{
+		kind: 'salad',
+		share: 0.3,
+		items: ['lettuce', 'tomato', 'cucumber', 'olive-oil', 'cheese', 'egg']
+	}
+];
+
+export function recipes(seed = 21, n = 120): number[][] {
+	const rng = createRng(seed);
+	const out: number[][] = [];
+	for (let r = 0; r < n; r++) {
+		let u = rng.next();
+		let dish = DISH_KINDS[DISH_KINDS.length - 1];
+		for (const d of DISH_KINDS) {
+			if (u < d.share) {
+				dish = d;
+				break;
+			}
+			u -= d.share;
+		}
+		const chosen = dish.items.filter(() => rng.next() < 0.6);
+		if (chosen.length >= 2) out.push(chosen.map((i) => INGREDIENTS.indexOf(i)));
+	}
+	return out;
+}
+
+/** 114 of the 120 drawn dishes have at least two ingredients (1070 ordered pairs). */
+export const recipeBaskets = recipes();
