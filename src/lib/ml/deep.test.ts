@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import {
+	batchNormLayer,
+	createDeepTrainer,
+	deepGradient,
+	deepParams,
+	denseNet,
+	evalLoss,
+	flattenGrads,
+	forwardBatch,
+	type DeepLayer,
+	type DeepNet
+} from './deep.ts';
+import { initMlp } from './nn.ts';
+import { createRng } from './rng.ts';
+import { expectClose, tfx } from './testing.ts';
+
+const D = tfx.deep;
+type Init = { W: number[][]; b: number[] }[];
+const dense = ({ W, b }: Init[number]): DeepLayer => ({ kind: 'dense', W, b });
+const oneHot = (y: number[], k: number) =>
+	y.map((c) => Array.from({ length: k }, (_, j) => +(j === c)));
+const expectAllClose = (a: number[], b: number[], rel = 1e-10, abs = 1e-13) => {
+	expect(a).toHaveLength(b.length);
+	a.forEach((v, i) => expectClose(v, b[i], rel, abs));
+};
+
+function bnNet(init: Init, gamma0?: number[], beta0?: number[]): DeepNet {
+	const bn0 = batchNormLayer(4);
+	if (gamma0 && beta0) Object.assign(bn0, { gamma: gamma0, beta: beta0 });
+	return {
+		loss: 'bce',
+		layers: [
+			dense(init[0]),
+			bn0,
+			{ kind: 'act', fn: 'relu' },
+			dense(init[1]),
+			batchNormLayer(4),
+			{ kind: 'act', fn: 'relu' },
+			dense(init[2])
+		]
+	};
+}
+
+describe('deepGradient against PyTorch autograd', () => {
+	it('dropout with fixed masks, softmax output and weight decay', () => {
+		const c = D.dropout;
+		const net: DeepNet = {
+			loss: 'softmax',
+			layers: [
+				dense(c.init[0]),
+				{ kind: 'act', fn: 'relu' },
+				{ kind: 'dropout', p: c.p },
+				dense(c.init[1]),
+				{ kind: 'act', fn: 'relu' },
+				{ kind: 'dropout', p: c.p },
+				dense(c.init[2])
+			]
+		};
+		const g = deepGradient(net, c.X, oneHot(c.y, 3), {
+			masks: c.masks,
+			weightDecay: c.weightDecay
+		});
+		expectClose(g.loss, c.loss, 1e-12);
+		expectAllClose(flattenGrads(g.grads), c.grads);
+	});
+
+	it('batch norm in training mode: loss, gradients, running statistics, evaluation', () => {
+		const c = D.batchnorm;
+		const net = bnNet(c.init, c.gamma0, c.beta0);
+		const g = deepGradient(
+			net,
+			c.X,
+			c.y.map((v) => [v])
+		);
+		expectClose(g.loss, c.loss, 1e-12);
+		expectAllClose(flattenGrads(g.grads), c.grads);
+		const bns = g.net.layers.filter((l) => l.kind === 'batchnorm');
+		bns.forEach((bn, i) => {
+			expectAllClose(bn.runningMean, c.runningMean[i]);
+			expectAllClose(bn.runningVar, c.runningVar[i]);
+		});
+		const out = forwardBatch(g.net, c.Xeval).out.map((r) => r[0]);
+		expectAllClose(out, c.evalLogits);
+	});
+
+	it('embedding → tanh → dense with mean squared error', () => {
+		const c = D.embedding;
+		const net: DeepNet = {
+			loss: 'mse',
+			layers: [
+				{ kind: 'embedding', E: c.E },
+				dense(c.init[0]),
+				{ kind: 'act', fn: 'tanh' },
+				dense(c.init[1])
+			]
+		};
+		const g = deepGradient(
+			net,
+			c.idx.map((i) => [i]),
+			c.Y
+		);
+		expectClose(g.loss, c.loss, 1e-12);
+		expectAllClose(flattenGrads(g.grads), c.grads);
+	});
+});
+
+describe('createDeepTrainer', () => {
+	it('matches PyTorch SGD through batch norm: parameters, running statistics, eval loss', () => {
+		const c = D.batchnormSgd;
+		const t = createDeepTrainer(bnNet(c.init), { X: c.X, Y: c.y.map((v) => [v]) }, null, {
+			optimizer: { kind: 'sgd', learningRate: c.learningRate },
+			batchSize: c.batchSize
+		});
+		for (let e = 0; e < c.epochs; e++) t.step();
+		expectAllClose(deepParams(t.net), c.params, 1e-9, 1e-12);
+		const bns = t.net.layers.filter((l) => l.kind === 'batchnorm');
+		bns.forEach((bn, i) => {
+			expectAllClose(bn.runningMean, c.runningMean[i], 1e-9, 1e-12);
+			expectAllClose(bn.runningVar, c.runningVar[i], 1e-9, 1e-12);
+		});
+		expectClose(
+			evalLoss(
+				t.net,
+				c.X,
+				c.y.map((v) => [v])
+			),
+			c.evalLoss,
+			1e-9
+		);
+	});
+
+	it('draws dropout masks from the rng, so a seeded run repeats exactly', () => {
+		const X = [
+			[0, 1],
+			[1, 0],
+			[1, 1],
+			[0, 0]
+		];
+		const Y = [[1], [1], [0], [0]];
+		const run = () => {
+			const t = createDeepTrainer(
+				denseNet([2, 8, 1], { dropout: 0.5, loss: 'bce' }, createRng(1)),
+				{ X, Y },
+				null,
+				{ optimizer: { kind: 'adam', learningRate: 0.05 }, rng: createRng(9) }
+			);
+			for (let e = 0; e < 5; e++) t.step();
+			return { params: deepParams(t.net), mask: t.lastMasks[0] };
+		};
+		const a = run();
+		expect(run()).toEqual(a);
+		expect(a.mask.flat().some((m) => m === 0)).toBe(true);
+	});
+});
+
+describe('denseNet', () => {
+	it("uses initMlp's Glorot draws, in the same order", () => {
+		const net = denseNet([2, 3, 1], { loss: 'bce', batchnorm: true, dropout: 0.2 }, createRng(4));
+		const mlp = initMlp([2, 3, 1], 'relu', 'identity', createRng(4));
+		expect(net.layers.map((l) => l.kind)).toEqual([
+			'dense',
+			'batchnorm',
+			'act',
+			'dropout',
+			'dense'
+		]);
+		const denses = net.layers.filter((l) => l.kind === 'dense');
+		expect(denses.map((l) => l.W)).toEqual(mlp.layers.map((l) => l.W));
+	});
+
+	it('without dropout and batch norm, evaluation equals training mode', () => {
+		const net = denseNet([2, 4, 1], { loss: 'bce' }, createRng(2));
+		const X = [
+			[0.5, -1],
+			[2, 0.3]
+		];
+		expect(forwardBatch(net, X, { train: true }).out).toEqual(forwardBatch(net, X).out);
+	});
+});
