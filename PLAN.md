@@ -502,7 +502,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] Module _Training curves_
 - [x] Module _Weight decay & dropout_
 - [x] Module _Batch normalisation_
-- [ ] Module _A deeper CNN on digits_
+- [x] Module _A deeper CNN on digits_
 - [ ] Module _Embeddings_
 - [ ] Module _Autoencoder_
 - [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
