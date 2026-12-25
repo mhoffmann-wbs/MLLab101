@@ -29,7 +29,14 @@ import { optimizePath, type OptimizerConfig } from './optimizers.ts';
 import { perceptronErrors, perceptronPath } from './perceptron.ts';
 import { createRng } from './rng.ts';
 import { banana, ravine } from './surfaces.ts';
-import { CITRUS_BOUNDS, citrus, stairwell } from '#lib/data/neural.ts';
+import {
+	CITRUS_BOUNDS,
+	citrus,
+	citrusGrams,
+	CITRUS_GRAMS_BOUNDS,
+	stairwell
+} from '#lib/data/neural.ts';
+import { standardize } from './linear.ts';
 import { expectClose, fx } from './testing.ts';
 
 type Case = (typeof fx.mlp)[number];
@@ -183,6 +190,49 @@ describe('perceptron (vs sklearn Perceptron, shuffle=False)', () => {
 			expectClose(last.intercept, e.intercept, 1e-12, 1e-12);
 			expect(perceptronErrors(last, X, y)).toBe(e.errors);
 		});
+	});
+
+	it('raw grams vs standardised: same final weights and epochs as sklearn', () => {
+		const { X, y, mean, sd, cases } = fx.perceptronUnits;
+		const { Z, mean: m, sd: s } = standardize(X);
+		m.forEach((v, j) => expectClose(v, mean[j], 1e-12, 1e-12));
+		s.forEach((v, j) => expectClose(v, sd[j], 1e-12, 1e-12));
+		for (const c of cases) {
+			const raw = {
+				weights: c.start.weights.map((w, j) => w / sd[j]),
+				intercept:
+					c.start.intercept - c.start.weights.reduce((a, w, j) => a + (w * mean[j]) / sd[j], 0)
+			};
+			for (const [Xm, start, ref] of [
+				[X, raw, c.raw],
+				[Z, c.start, c.scaled]
+			] as const) {
+				const path = perceptronPath(Xm, y, start, { eta: c.eta, maxEpochs: 20000 });
+				const last = path.at(-1)!;
+				// sklearn's count: the epoch after which every sample is on its side
+				expect(last.epoch - 1).toBe(ref.epochs);
+				last.model.weights.forEach((w, j) => expectClose(w, ref.weights[j], 1e-9, 1e-9));
+				expectClose(last.model.intercept, ref.intercept, 1e-9, 1e-9);
+				expect(perceptronErrors(last.model, Xm, y)).toBe(ref.errors);
+			}
+		}
+	});
+
+	it('citrusGrams: thousands of raw epochs, a few standardised', () => {
+		const X = citrusGrams.map((p) => [p.x1, p.x2]);
+		const y = citrusGrams.map((p) => p.label);
+		const { Z, mean, sd } = standardize(X);
+		const start = { weights: [1 / sd[0], 0], intercept: -mean[0] / sd[0] };
+		const raw = perceptronPath(X, y, start, { eta: 0.1, maxEpochs: 10000 }).at(-1)!;
+		const std = perceptronPath(Z, y, { weights: [1, 0], intercept: 0 }, { eta: 0.1 }).at(-1)!;
+		expect(raw.epoch).toBe(3203);
+		expect(std.epoch).toBe(3);
+		expect(perceptronErrors(raw.model, X, y)).toBe(0);
+		expect(perceptronErrors(std.model, Z, y)).toBe(0);
+		for (const p of citrusGrams) {
+			expect(p.x1).toBeGreaterThan(CITRUS_GRAMS_BOUNDS[0][0]);
+			expect(p.x1).toBeLessThan(CITRUS_GRAMS_BOUNDS[0][1]);
+		}
 	});
 
 	it('stops after an epoch without updates on separable data', () => {

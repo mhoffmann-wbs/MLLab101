@@ -374,6 +374,16 @@ move here.
       the recent average (43.8 vs 54.2), gap 6 the linear model (88.0 vs 55.3; identical to real use, pinned in
       `gap.test.ts`), and the recent average keeps rising beyond 6. Sub-component `WeeklyTotals.svelte`, helper
       `gap.ts`; glossary term "Gap (time series cross-validation)"
+- [x] _The perceptron:_ "Weight (g)" (`citrusGrams`: 12 limes around 65 g, 12 lemons around 125 g, yellowness as
+      before; weight sd 40 g vs 1.9, mean 94 g). A Features switch (raw / standardised) keeps your line where it is (it
+      is stored in standardised units) and changes only the numbers the neuron sees; sliders and neuron follow the
+      units. From the default line (vertical through 94 g, η = 0.1) the first update sends w₁ from 0.025 to 8.6 and b
+      by 0.1, so the line jumps to 0.3 g; the raw rule's last update comes in epoch 3,202 (10,249 updates), the
+      standardised one in epoch 2 (2 updates); at η = 0.01 raw needs only 33 epochs (the start's bias still counts).
+      Runs over 100 epochs play back compressed (every visit in the first and last two epochs, epoch ends in between,
+      about 10 % apart). Text gains the (R/γ)² update bound (R 161 raw vs 2.2). Fixture `perceptronUnits` (epochs and
+      final weights against sklearn, raw and standardised); Python counts the epochs with the rule in plain Python and
+      checks the weights with `Perceptron`. Glossary "Standardisation" now also points here
 
 ## Additional examples (backlog)
 
@@ -400,7 +410,7 @@ move here.
 - _Prophet by hand:_ prediction intervals from trend uncertainty.
 - _Lag features & ML:_ gradient boosting instead of a single tree.
 
-- _The perceptron:_ unscaled vs standardised features (the first updates throw the line off the plot), and the averaged perceptron.
+- _The perceptron:_ the averaged perceptron.
 - _Activations & XOR:_ a circle-in-a-square dataset that needs three or more hidden units; a slider for the number of hidden units.
 - _Backpropagation:_ a 2-2-2 softmax output, and a deeper chain (2-2-2-1) that shows vanishing gradients with sigmoids vs ReLU.
 - _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy or shifted test digits.

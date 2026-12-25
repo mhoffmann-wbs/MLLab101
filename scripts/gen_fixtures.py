@@ -1042,6 +1042,42 @@ fixtures["gapCv"] = {
     "gaps": {str(g): _wk_cv(g) for g in (0, 3, 6)},
 }
 
+# Perceptron with features in very different units (g and a 0-10 score), raw and standardised.
+# Epochs = the last epoch with an update (after it every sample is on its side). Own generator.
+prng = np.random.default_rng(461)
+Xp = np.vstack([np.column_stack([np.round(prng.normal(g, s_, 12)), np.round(prng.normal(c, 0.7, 12), 1)])
+                for g, s_, c in [(65, 12, 3.2), (125, 18, 6.8)]])
+yp = np.repeat([0, 1], 12)
+
+
+def _pc_run(X, y, w, b, eta, max_epochs=20000):
+    """sklearn's weights after max_epochs (no updates once separated) and the epochs it needed."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        full = Perceptron(eta0=eta, shuffle=False, tol=None, max_iter=max_epochs).fit(
+            X, y, coef_init=np.array([w]), intercept_init=np.array([b]))
+        coef, icpt = np.array([w], float), np.array([b], float)
+        for ep in range(1, max_epochs + 1):
+            pc = Perceptron(eta0=eta, shuffle=False, tol=None, max_iter=1).fit(X, y, coef_init=coef, intercept_init=icpt)
+            coef, icpt = pc.coef_.copy(), pc.intercept_.copy()
+            if (pc.predict(X) == y).all():
+                break
+    return {"weights": full.coef_[0].tolist(), "intercept": float(full.intercept_[0]), "epochs": ep,
+            "errors": int((full.predict(X) != y).sum())}
+
+
+_ps = StandardScaler().fit(Xp)
+Zp = _ps.transform(Xp)
+fixtures["perceptronUnits"] = {"X": Xp.tolist(), "y": yp.tolist(), "mean": _ps.mean_.tolist(), "sd": _ps.scale_.tolist(),
+                               "cases": []}
+for eta, w, b in [(1.0, [0.0, 0.0], 0.0), (0.1, [0.0, 1.0], -1.2)]:
+    # the start line is given in standardised units; raw units get the same line
+    wr = (np.array(w) / _ps.scale_).tolist()
+    br = float(b - np.sum(np.array(w) * _ps.mean_ / _ps.scale_))
+    fixtures["perceptronUnits"]["cases"].append({
+        "eta": eta, "start": {"weights": w, "intercept": b},
+        "raw": _pc_run(Xp, yp, wr, br, eta), "scaled": _pc_run(Zp, yp, w, b, eta)})
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

@@ -1,4 +1,5 @@
 import type { LabeledPoint } from '#lib/ml/types.ts';
+import { createRng } from '#lib/ml/rng.ts';
 import { blobs } from './synthetic.ts';
 
 /**
@@ -18,6 +19,31 @@ export const citrus: LabeledPoint[] = blobs(64, {
 /** Plot range of size (x1) and yellowness (x2). */
 export const CITRUS_BOUNDS: [[number, number], [number, number]] = [
 	[2, 10],
+	[0, 10]
+];
+
+/**
+ * The same belt, but the scale reports each fruit's weight in grams (x1) next to its yellowness
+ * (x2, 0–10): 12 limes around 65 g, then 12 lemons around 125 g. Weight spreads about 20× as much
+ * as yellowness and sits around 94 g, far from 0, so the raw perceptron rule needs thousands of
+ * epochs while on standardised features it is done after a few.
+ */
+export const citrusGrams: LabeledPoint[] = (() => {
+	const rng = createRng(61);
+	return [
+		[65, 12, 3.2],
+		[125, 18, 6.8]
+	].flatMap(([g, sd, c], label) =>
+		Array.from({ length: 12 }, () => ({
+			x1: Math.round(rng.normal(g, sd)),
+			x2: Math.round(rng.normal(c, 0.7) * 10) / 10,
+			label
+		}))
+	);
+})();
+
+export const CITRUS_GRAMS_BOUNDS: [[number, number], [number, number]] = [
+	[30, 180],
 	[0, 10]
 ];
 

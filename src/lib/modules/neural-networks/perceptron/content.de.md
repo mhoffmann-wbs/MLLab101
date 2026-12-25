@@ -42,8 +42,31 @@ Support Vector Machine.
 - Ändere die Lernrate η und starte noch einmal vom selben Start. Ändert sich die Endgerade? (Ab allen Gewichten 0 würde sie nur skaliert. Ab deiner Geraden kann sie woanders landen.)
 - Schalte die Früchte auf **Eine verirrte Limette**: Eine Limette liegt mitten unter den Zitronen. Kommst du unter 1 falsch eingeordnete Frucht? Lass dann den Algorithmus laufen und beobachte den Epochenzähler: Warum hört er nie von selbst auf?
 - Vergleiche mit der verirrten Limette die Endgerade des Algorithmus mit der besten Geraden, die du von Hand legen kannst. Wer gewinnt?
+- Schalte das Beispiel auf **Gewicht (g)** und lass den Algorithmus mit **rohen** Merkmalen laufen. Geh die erste Epoche Schritt für Schritt durch: Wohin springt die Gerade nach dem ersten Update, und warum bewegt sich b kaum?
+- Schalte die Merkmale auf **standardisiert** und starte noch einmal von derselben Geraden. Wie viele Updates bleiben übrig? Setz dann η auf 1 und vergleiche beide noch einmal.
+- Zurück bei rohen Merkmalen: Senk η auf 0,01. Jetzt ist die Regel nach 33 Epochen fertig. Warum hilft hier ein kleinerer Schritt? (Vergleiche ein Update mit dem b deiner Startgeraden.)
 
 </TryThis>
+
+## Gramm und eine Skala von 0 bis 10
+
+Schalte das Beispiel auf **Gewicht (g)**. Statt der Größe misst jetzt eine Waage: das Gewicht jeder Frucht in Gramm,
+zwischen 42 und 161, neben derselben Gelbheit von 0 bis 10. Das Gewicht streut etwa 21-mal so stark wie die Gelbheit
+(Standardabweichung 40 g gegen 1,9) und liegt um 94 g, weit weg von 0. Die Aufgabe selbst ist nicht schwerer. Eine
+Gerade trennt die beiden Sorten immer noch, und du legst sie so leicht wie vorher.
+
+Die Perzeptron-Regel tut sich viel schwerer. Starte von der voreingestellten Geraden, der Senkrechten durch 94 g, und
+spiel den Algorithmus mit **rohen** Merkmalen ab. Die erste Frucht auf der falschen Seite ist eine Zitrone mit 86 g.
+Sie ändert w₁ um η × 86, von 0,025 auf 8,6, den Bias aber nur um η = 0,1. Die Gerade z = 0 liegt jetzt bei
+−b/w₁ ≈ 0,3 g, weit links von allen Früchten. Tausende Epochen lang schwingt die Regel w₁ in großen Schritten hin und
+her, während b um jeweils 0,1 nach unten kriecht. Das letzte Update kommt in Epoche 3.202, nach 10.249 Updates. Die
+Wiedergabe zeigt die ersten beiden und die letzten beiden Epochen vollständig und springt über die Epochen dazwischen.
+
+Schalte die Merkmale jetzt auf **standardisiert**. Jede Eingabe wird zu (Wert − Mittelwert) / Standardabweichung,
+beide liegen also um 0 und streuen um etwa 1. Deine Gerade bleibt, wo sie ist; nur ihre Zahlen ändern sich. Dieselbe
+Regel ist von derselben Geraden aus nach 2 Updates fertig, in Epoche 2. Das ist ein Grund, warum man die Eingaben eines
+neuronalen Netzes meist zuerst standardisiert: Ein Lernschritt ändert jedes Gewicht nach derselben Regel, und das
+funktioniert nur dann gut, wenn alle Eingaben auf einer ähnlichen Skala liegen.
 
 ## Das Neuron in Formeln
 
@@ -60,6 +83,16 @@ Nach einem Update ist der Wert der Frucht in Richtung des richtigen Vorzeichens 
 η·s²·(‖x‖² + 1) &gt; 0. Das ist stochastischer Gradientenabstieg auf dem **Perzeptron-Verlust** max(0, −s·z), der für
 eine Frucht auf der richtigen Seite 0 ist. Lassen sich die beiden Klassen überhaupt durch eine Gerade trennen, findet
 die Regel garantiert nach endlich vielen Updates eine. Wenn nicht, kommt sie nie zur Ruhe.
+
+Wie viele Updates sie braucht, hängt von der Form der Daten ab. Angenommen, eine Gerade trennt die Klassen mit einem
+Abstand γ, gemessen mit (w, b) auf Länge 1 skaliert, und kein Eingabevektor (x₁, x₂, 1) ist länger als R. Dann macht die
+Regel, ausgehend von allen Gewichten 0, höchstens
+
+<Formula tex={String.raw`\text{Updates} \le \left(\frac{R}{\gamma}\right)^2`} />
+ight)^2`} />
+
+Updates. Mit rohen Gramm ist R gleich 161, und der Bias, dessen Eingabe immer 1 ist, muss fast die ganze Arbeit beim
+Platzieren der Geraden leisten. Standardisieren drückt R auf 2,2 und stellt den Bias den Gewichten gleich.
 
 **Fazit:** Ein Neuron ist eine gerade Linie, und Lernen heißt, diese Linie zu verschieben, sobald eine Frucht auf der
 falschen Seite liegt. Das ist auch seine Grenze: Was keine einzelne Gerade trennt, bleibt für es unerreichbar. Das
