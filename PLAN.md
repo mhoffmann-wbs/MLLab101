@@ -501,7 +501,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       when a DL snippet changes; CI keeps running only the Pyodide-side checks
 - [x] Module _Training curves_
 - [x] Module _Weight decay & dropout_
-- [ ] Module _Batch normalisation_
+- [x] Module _Batch normalisation_
 - [ ] Module _A deeper CNN on digits_
 - [ ] Module _Embeddings_
 - [ ] Module _Autoencoder_
@@ -520,6 +520,9 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - Weight decay & dropout (design): same tidal flat, 2-32-32-1, Adam 0.003, batch 20, 300 epochs, scored at the end.
   λ = 0.03 brings the final validation loss from 1.02 to 0.45, λ = 0.1 underfits; dropout alone only delays
   overfitting (best epoch 17 → 47, final loss still 0.87–1.3), together 0.439. Grid search (5 λ × 4 p) in a Worker
+- Batch normalisation: 6 × 16 sigmoid net, SGD, batch 20. Without batch norm the spread of a unit's z over the batch
+  shrinks 0.148 → 0.00001 by layer 6, the first layer's gradient is 3e-7 and the loss stays at 0.691; with it val
+  0.450 after 100 epochs (lr 0.3). The default unit (layer 3) has σ²_B = 3.9e-5, so ε = 1e-5 matters: x̂ spreads 0.891
 
 ## Additional examples (backlog)
 
