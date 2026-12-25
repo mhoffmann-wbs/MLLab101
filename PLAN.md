@@ -504,7 +504,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] Module _Batch normalisation_
 - [x] Module _A deeper CNN on digits_
 - [x] Module _Embeddings_
-- [ ] Module _Autoencoder_
+- [x] Module _Autoencoder_
 - [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
       otherwise train in a Web Worker
 - [ ] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
