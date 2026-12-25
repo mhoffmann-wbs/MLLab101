@@ -307,3 +307,67 @@ export function groupRates(
 		};
 	});
 }
+
+export type FairnessCriterion = 'selectionRate' | 'tpr' | 'precision';
+
+export interface ThresholdChoice {
+	/** One threshold per group: approve where P(y = 1) ≥ threshold. */
+	thresholds: number[];
+	/** Largest difference of the criterion between any two groups. */
+	gap: number;
+	accuracy: number;
+	rates: GroupRates[];
+}
+
+/** Binary decisions with a threshold per group. */
+export function decide(
+	proba: ArrayLike<number>,
+	group: ArrayLike<number>,
+	thresholds: number[]
+): number[] {
+	return Array.from(proba, (p, i) => (p >= thresholds[group[i]] ? 1 : 0));
+}
+
+/**
+ * Per-group thresholds that make one fairness criterion as equal as possible across two
+ * groups: among all pairs from `grid` whose gap is within `tolerance` of the smallest gap,
+ * the one with the highest accuracy (ties: the pair closest to a single threshold).
+ * A post-processing search like fairlearn's ThresholdOptimizer, but deterministic.
+ */
+export function equalizeThresholds(
+	proba: ArrayLike<number>,
+	y: ArrayLike<number>,
+	group: ArrayLike<number>,
+	criterion: FairnessCriterion,
+	{
+		grid = Array.from({ length: 91 }, (_, k) => Math.round((0.05 + k * 0.01) * 100) / 100),
+		tolerance = 0.01
+	}: { grid?: number[]; tolerance?: number } = {}
+): ThresholdChoice {
+	const all: ThresholdChoice[] = [];
+	for (const t0 of grid) {
+		for (const t1 of grid) {
+			const thresholds = [t0, t1];
+			const pred = decide(proba, group, thresholds);
+			const rates = groupRates(y, pred, group);
+			const v = rates.map((r) => r[criterion]);
+			if (v.some((x) => Number.isNaN(x))) continue;
+			let hits = 0;
+			for (let i = 0; i < pred.length; i++) if (pred[i] === y[i]) hits++;
+			all.push({
+				thresholds,
+				gap: Math.max(...v) - Math.min(...v),
+				accuracy: hits / pred.length,
+				rates
+			});
+		}
+	}
+	const best = Math.min(...all.map((c) => c.gap));
+	const ok = all.filter((c) => c.gap <= best + tolerance + 1e-12);
+	ok.sort(
+		(a, b) =>
+			b.accuracy - a.accuracy ||
+			Math.abs(a.thresholds[0] - a.thresholds[1]) - Math.abs(b.thresholds[0] - b.thresholds[1])
+	);
+	return ok[0];
+}

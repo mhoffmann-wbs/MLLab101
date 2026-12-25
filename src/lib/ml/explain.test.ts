@@ -3,6 +3,8 @@ import { boostPredict, fitBoosting } from './ensemble.ts';
 import {
 	allOrders,
 	coalitionValue,
+	decide,
+	equalizeThresholds,
 	ensembleImportances,
 	groupRates,
 	orderContributions,
@@ -158,5 +160,28 @@ describe('group rates', () => {
 
 	it('precision is NaN when nobody in a group is selected', () => {
 		expect(groupRates([1, 0], [0, 0], [0, 0])[0].precision).toBeNaN();
+	});
+});
+
+describe('equalizeThresholds', () => {
+	// group 1 scores lower for the same outcome
+	const proba = [0.9, 0.8, 0.7, 0.4, 0.3, 0.6, 0.5, 0.4, 0.2, 0.1];
+	const y = [1, 1, 1, 0, 0, 1, 1, 0, 0, 0];
+	const group = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+
+	it('one threshold for both groups selects them at different rates', () => {
+		const r = groupRates(y, decide(proba, group, [0.65, 0.65]), group);
+		expect(r[0].selectionRate).toBeCloseTo(0.6);
+		expect(r[1].selectionRate).toBeCloseTo(0);
+	});
+
+	it('per-group thresholds equalise the chosen criterion', () => {
+		for (const c of ['selectionRate', 'tpr', 'precision'] as const) {
+			const best = equalizeThresholds(proba, y, group, c);
+			expect(best.gap).toBeLessThanOrEqual(0.01 + 1e-12);
+			expect(best.thresholds[1]).toBeLessThanOrEqual(best.thresholds[0]);
+		}
+		const tpr = equalizeThresholds(proba, y, group, 'tpr');
+		expect(tpr.accuracy).toBe(1);
 	});
 });
