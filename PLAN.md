@@ -6,19 +6,20 @@ also shows scikit-learn code that mirrors the current state and can run in the b
 
 ## Decisions
 
-| Topic        | Decision                                                                                                                                                          |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stack        | Same as the siblings: SvelteKit 3 (Svelte 5, TS), adapter-static, mdsvex, d3 for maths and Svelte for SVG, KaTeX, Pyodide worker. Scaffold copied from StatLab101 |
-| Routing      | Prerendered `/{lang}/{chapter}/{module}`, e.g. `/de/regression/linear-regression`                                                                                 |
-| Languages    | English and German, switchable on every page. The text never names a target audience                                                                              |
-| Core idea    | Every module has a **You** mode (manual fit) and an **Algorithm** mode (fit, animated step by step where possible), plus a `Scoreboard` comparing both            |
-| Module text  | Intuition → You mode → Algorithm mode → Try this → key formula → takeaway                                                                                         |
-| ML engine    | Pure TS in `src/lib/ml/`. Manual and fitted parameters are scored by the same functions. Iterative fits return their path of states for animation                 |
-| Ground truth | Vitest against scikit-learn/statsmodels fixtures (`scripts/gen_fixtures.py` → `src/lib/ml/__fixtures__/sklearn.json`). The TS engine is never the source of truth |
-| Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: sklearn `digits` (8×8), bundled                                    |
-| Data         | Neutral, seeded synthetic datasets in `src/lib/data/` (no NFL theme), rounded so Python snippets can embed them exactly                                           |
-| Python       | scikit-learn snippets with the exact data shown. Run with Pyodide (lazy worker) and in a normal install                                                           |
-| Deploy       | GitHub Actions → GitHub Pages (base path `/MLLab101`)                                                                                                             |
+| Topic        | Decision                                                                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack        | Same as the siblings: SvelteKit 3 (Svelte 5, TS), adapter-static, mdsvex, d3 for maths and Svelte for SVG, KaTeX, Pyodide worker. Scaffold copied from StatLab101                                   |
+| Routing      | Prerendered `/{lang}/{chapter}/{module}`, e.g. `/de/regression/linear-regression`                                                                                                                   |
+| Languages    | English and German, switchable on every page. The text never names a target audience                                                                                                                |
+| Core idea    | Every module has a **You** mode (manual fit) and an **Algorithm** mode (fit, animated step by step where possible), plus a `Scoreboard` comparing both                                              |
+| Module text  | Intuition → You mode → Algorithm mode → Try this → key formula → takeaway                                                                                                                           |
+| ML engine    | Pure TS in `src/lib/ml/`. Manual and fitted parameters are scored by the same functions. Iterative fits return their path of states for animation                                                   |
+| Ground truth | Vitest against scikit-learn/statsmodels fixtures (`scripts/gen_fixtures.py` → `src/lib/ml/__fixtures__/sklearn.json`). The TS engine is never the source of truth                                   |
+| Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: sklearn `digits` (8×8), bundled                                                                      |
+| Data         | Neutral, seeded synthetic datasets in `src/lib/data/` (no NFL theme), rounded so Python snippets can embed them exactly                                                                             |
+| Python       | scikit-learn snippets with the exact data shown. Run with Pyodide (lazy worker) and in a normal install                                                                                             |
+| DL code      | Deep-learning modules (chapter 9): the runnable snippet uses NumPy (Pyodide). Next to it, PyTorch and Keras (TensorFlow) versions of the same model to copy and run locally; not run in the browser |
+| Deploy       | GitHub Actions → GitHub Pages (base path `/MLLab101`)                                                                                                                                               |
 
 Source of ideas: the Streamlit app `~/neural-net-playground`. Its catalog and `todos.md` list 24 pages and a Phase 6
 wishlist. Port the _ideas and algorithms_, not the code structure.
@@ -113,6 +114,26 @@ random forest) on one shared loan dataset, so the answers can be compared across
    approval rates (demographic parity), true positive rates (equal opportunity) and precision (predictive parity).
    With different base rates they cannot all hold at once. Dropping the group column does not help when a proxy
    feature (e.g. district) carries it.
+
+### 9 Deep learning (`deep-learning`) ★
+
+Picks up where chapter 7 stops: how deeper networks are trained and what they learn. Same TS engine (`nn.ts`), grown
+by the layers it needs. Transfer learning and sequence models (LSTM, attention) stay out: they need pretrained weights
+or are too heavy in pure TS, and belong in LLM_Explorer.
+
+1. **Training curves ★.** _You:_ pick learning rate, batch size and number of epochs and predict the shape of the
+   train/validation loss curves before training; then find where early stopping should cut. _Algorithm:_ the curves
+   for a grid of settings side by side.
+2. **Weight decay & dropout ★.** _You:_ set the penalty and the dropout rate on an overfitting net and close the gap
+   between train and validation loss; watch which units are switched off in each step.
+3. **Batch normalisation ★.** _You:_ normalise one layer's activations for a minibatch by hand (mean, spread, γ, β);
+   then train a deeper net with and without it and compare the curves.
+4. **A deeper CNN on digits ★.** Two conv layers with pooling, trained live; _You:_ inspect the feature maps of both
+   layers for a digit you draw, and see which kernels the net learned.
+5. **Embeddings ★.** _You:_ place a handful of categories on a 2-D map so that similar ones sit close; then a net with
+   an embedding layer learns its own map from the data; nearest neighbours and distances compared.
+6. **Autoencoder ★.** A digits autoencoder with a 2-D bottleneck; _You:_ drag a point through the latent space and
+   watch the decoded digit change; reconstruction error per digit class.
 
 ## Phases
 
@@ -446,6 +467,33 @@ move here.
       forest-boosting, multiple regression, threshold, data leakage), a11y audit at zero
 - [ ] Link to the `ml-loans` escape room ("practise this"), which already plays through these topics
 
+### Phase 12 – Deep learning
+
+Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
+
+- [ ] Ninth chapter `deep-learning` in `chapters.ts` with `ChapterArt`; update the chapter count in CLAUDE.md
+- [ ] `PythonPanel`: framework tabs NumPy / PyTorch / Keras. Only the NumPy tab has Run (Pyodide); the other two show a
+      "run locally" note with the `pip install` line and a copy button. The module's `python.ts` returns one string
+      per framework. Every other module keeps the single scikit-learn snippet
+- [ ] Engine: grow `nn.ts` by minibatch training curves with a validation split and early stopping, L2 weight decay,
+      dropout (masks from `createRng`, injectable so tests can fix them), batch norm (train and inference mode), a conv
+      layer with backprop (`conv.ts`), an embedding layer, and an autoencoder (MLP with a linear bottleneck).
+      Source of truth: scikit-learn `MLPClassifier`/`MLPRegressor` where it covers the case (learning rate, batch
+      size, `alpha`, `early_stopping`); PyTorch fixtures for dropout (fixed masks), batch norm, conv backprop and
+      embeddings, generated offline by `scripts/gen_fixtures_torch.py` (PyTorch in `.venv` only, not in CI)
+- [ ] `scripts/check_dl_snippets.py`: runs every module's PyTorch and Keras snippet in `.venv` and checks that it
+      reproduces the app's numbers (exact where the weights are fixed, within tolerance after training). Run it by hand
+      when a DL snippet changes; CI keeps running only the Pyodide-side checks
+- [ ] Module _Training curves_
+- [ ] Module _Weight decay & dropout_
+- [ ] Module _Batch normalisation_
+- [ ] Module _A deeper CNN on digits_
+- [ ] Module _Embeddings_
+- [ ] Module _Autoencoder_
+- [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
+      otherwise train in a Web Worker
+- [ ] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
+
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit), and an outlier example where StandardScaler and MinMaxScaler disagree (RobustScaler).
@@ -479,8 +527,8 @@ move here.
 
 ## Later ideas (from the playground's wishlist)
 
-t-SNE/UMAP intuition, autoencoder, embeddings, anomaly detection, prediction intervals, VAE, transfer learning (needs
-precomputed embeddings), LSTM (probably too heavy in pure TS).
+t-SNE/UMAP intuition, anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
+transfer learning and LSTM go to LLM_Explorer (pretrained weights, too heavy in pure TS).
 
 ## Porting notes (playground → TS)
 
