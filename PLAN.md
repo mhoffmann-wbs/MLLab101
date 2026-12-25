@@ -482,7 +482,7 @@ move here.
 - Debt ratio's permutation importance on the 120 test rows (0.022) ranks below years in job; the module tells you to
   read test-set values with their spread
 
-### Phase 12 – Deep learning
+### Phase 12 – Deep learning ✅ (except the PyTorch/Keras snippet checker)
 
 Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
@@ -490,7 +490,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] `PythonPanel`: framework tabs NumPy / PyTorch / Keras. Only the NumPy tab has Run (Pyodide); the other two show a
       "run locally" note with the `pip install` line and a copy button. The module's `python.ts` returns one string
       per framework. Every other module keeps the single scikit-learn snippet
-- [ ] Engine: grow `nn.ts` by minibatch training curves with a validation split and early stopping, L2 weight decay,
+- [x] Engine: grow `nn.ts` by minibatch training curves with a validation split and early stopping, L2 weight decay,
       dropout (masks from `createRng`, injectable so tests can fix them), batch norm (train and inference mode), a conv
       layer with backprop (`conv.ts`), an embedding layer, and an autoencoder (MLP with a linear bottleneck).
       Source of truth: scikit-learn `MLPClassifier`/`MLPRegressor` where it covers the case (learning rate, batch
@@ -505,12 +505,20 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] Module _A deeper CNN on digits_
 - [x] Module _Embeddings_
 - [x] Module _Autoencoder_
-- [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
+- [x] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
       otherwise train in a Web Worker
-- [ ] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
+- [x] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
 - Done so far in the engine: `training.ts` (train/validation curves, Keras `EarlyStopping`), `deep.ts` (layered nets:
   dense, activation, dropout, batch norm, embedding; weight decay as ½λΣW² on kernels; batch trainer), gradients and
-  batch-norm statistics checked against PyTorch. Still to come: conv layer with backprop, autoencoder
+  batch-norm statistics checked against PyTorch. The conv layer (in `deep.ts`, not a separate `conv.ts`) is checked
+  against a scipy forward fixture plus finite differences, because torch was no longer installed; the autoencoder is a
+  `denseNet` with a linear bottleneck
+- Performance: dense nets on the tidal flat run on the main thread (~4 ms per epoch); the digits CNN needs ~80–120 ms
+  per epoch and the 20-run regularisation grid is heavy, so both train in Web Workers. The autoencoder's 150 epochs
+  run on the main thread with a progress bar
+- `check_dl_snippets.py` is still open: it needs torch and tensorflow back in `.venv` (with `--no-cache-dir`)
+- Closing: learning path "From perceptron to deep nets" (8 steps), glossary terms early stopping, weight decay,
+  dropout, batch normalisation, embedding, autoencoder, latent code; a11y audit of all pages at zero (light + dark)
 - `deep.ts` runs about 0.3 GFLOP/s here (typed arrays are no faster): ~4 ms per epoch for 2-32-32-1 on 60 + 200 rows.
   Digits-sized training goes into a Web Worker
 - torch and tensorflow were removed from `.venv` again (they and the pip cache filled the disk). Reinstall with

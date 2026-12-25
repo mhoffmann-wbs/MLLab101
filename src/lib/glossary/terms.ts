@@ -995,7 +995,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Rotate the data to new axes, ordered by how much variance each captures. Keeping only the first few axes compresses the data with as little loss as possible.',
 			de: 'Die Daten werden auf neue Achsen gedreht, geordnet danach, wie viel Varianz jede erfasst. Wer nur die ersten Achsen behält, komprimiert die Daten mit möglichst geringem Verlust.'
 		},
-		modules: ['unsupervised/pca'],
+		modules: ['unsupervised/pca', 'deep-learning/autoencoder'],
 		see: ['principal-component', 'explained-variance']
 	},
 	{
@@ -1565,6 +1565,26 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['deep-learning/embeddings'],
 		see: ['one-hot-encoding', 'pca']
+	},
+	{
+		id: 'autoencoder',
+		term: { en: 'Autoencoder', de: 'Autoencoder' },
+		definition: {
+			en: 'A network trained to give back its own input through a narrow middle layer (the bottleneck). The encoder squeezes each example into a few numbers, the code; the decoder rebuilds the example from them. With linear layers it finds the same space as PCA; with nonlinear ones it can bend.',
+			de: 'Ein Netz, das lernt, seine eigene Eingabe durch eine schmale mittlere Schicht (den Flaschenhals) wieder auszugeben. Der Encoder drückt jedes Beispiel auf wenige Zahlen zusammen, den Code; der Decoder baut das Beispiel daraus wieder auf. Mit linearen Schichten findet er denselben Raum wie die PCA, mit nichtlinearen kann er sich biegen.'
+		},
+		modules: ['deep-learning/autoencoder'],
+		see: ['latent-code', 'pca']
+	},
+	{
+		id: 'latent-code',
+		term: { en: 'Latent code (bottleneck)', de: 'Latenter Code (Flaschenhals)' },
+		definition: {
+			en: 'The few numbers in the narrowest layer of an autoencoder that stand for one example. Drawn as a map, examples that look alike get nearby codes; points between the clusters decode to blends.',
+			de: 'Die wenigen Zahlen in der schmalsten Schicht eines Autoencoders, die für ein Beispiel stehen. Als Karte gezeichnet bekommen ähnliche Beispiele benachbarte Codes; Punkte zwischen den Gruppen werden zu Mischungen dekodiert.'
+		},
+		modules: ['deep-learning/autoencoder'],
+		see: ['autoencoder', 'embedding']
 	},
 	// Explainability & fairness
 	{

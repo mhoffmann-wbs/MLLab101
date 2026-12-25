@@ -134,6 +134,24 @@ export const learningPaths: LearningPath[] = [
 			'explainability/shapley-values',
 			'explainability/fairness-metrics'
 		]
+	},
+	{
+		id: 'deep-nets',
+		title: { en: 'From perceptron to deep nets', de: 'Vom Perzeptron zu tiefen Netzen' },
+		summary: {
+			en: 'Start with one neuron and backpropagation, then learn to train deeper nets: when to stop, how to regularise and normalise, and what convolutions, embeddings and autoencoders learn.',
+			de: 'Fang mit einem Neuron und Backpropagation an und lerne dann, tiefere Netze zu trainieren: wann du aufhörst, wie du regularisierst und normalisierst und was Faltungen, Embeddings und Autoencoder lernen.'
+		},
+		steps: [
+			'neural-networks/perceptron',
+			'neural-networks/backpropagation',
+			'deep-learning/training-curves',
+			'deep-learning/regularization',
+			'deep-learning/batch-norm',
+			'deep-learning/cnn-digits',
+			'deep-learning/embeddings',
+			'deep-learning/autoencoder'
+		]
 	}
 ];
 

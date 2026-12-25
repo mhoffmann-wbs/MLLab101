@@ -15,7 +15,7 @@ Live: https://mhoffmann-wbs.github.io/MLLab101/
 
 ## What's inside
 
-43 modules in eight chapters, each in English and German:
+49 modules in nine chapters, each in English and German:
 
 1. **Data & features**: scaling, encoding, polynomial and interaction features, feature selection, data leakage
 2. **Regression**: linear regression by hand, the loss surface, multiple and polynomial regression, ridge & lasso
@@ -26,8 +26,10 @@ Live: https://mhoffmann-wbs.github.io/MLLab101/
 7. **Neural networks**: perceptron, activations & XOR, backpropagation, an MLP on digits, convolution, optimisers
 8. **Explainability & fairness**: permutation importance, partial dependence & ICE, Shapley values by hand, misleading
    coefficients, fairness metrics
+9. **Deep learning**: training curves & early stopping, weight decay & dropout, batch normalisation, a deeper CNN on
+   digits, embeddings, autoencoder
 
-The start page suggests eight learning paths, and a glossary of about 160 terms links each term to the
+The start page suggests nine learning paths, and a glossary of about 160 terms links each term to the
 modules that explain it. All models are written in TypeScript and tested against scikit-learn, statsmodels and scipy.
 
 ![Glossary in German, dark theme](docs/screenshots/glossary-de.png)
