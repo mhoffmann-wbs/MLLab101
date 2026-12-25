@@ -67,7 +67,7 @@ Testabzug auf der falschen Stufe, weil die Stufen nur dort sitzen, wo zufällig 
 
 Die Lösung ist ein Merkmal, kein tieferer Baum. Mit der zusätzlichen Spalte Höhe − Breite reicht eine einzige Frage:
 
-<Formula tex={String.raw`	ext{Höhe} - 	ext{Breite} > 0 \;\Rightarrow\; 	ext{Hochformat}`} />
+<Formula tex={String.raw`\text{Höhe} - \text{Breite} > 0 \;\Rightarrow\; \text{Hochformat}`} />
 
 Das Python-Snippet unter der Simulation zeigt es: Ein Stumpf (ein Baum der Tiefe 1) auf dieser Spalte ordnet jeden
 Testabzug richtig ein. Ein lineares Modell wie die logistische Regression findet die Diagonale direkt, weil seine Grenze

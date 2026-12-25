@@ -64,7 +64,7 @@ steps only sit where the training prints happened to be.
 
 The fix is a feature, not a deeper tree. With the extra column height − width, a single question does the job:
 
-<Formula tex={String.raw`	ext{height} - 	ext{width} > 0 \;\Rightarrow\; 	ext{portrait}`} />
+<Formula tex={String.raw`\text{height} - \text{width} > 0 \;\Rightarrow\; \text{portrait}`} />
 
 The Python snippet below the simulation shows it: a stump (a tree of depth 1) on that column classifies every test print
 correctly. A linear model such as logistic regression finds the diagonal directly, because its boundary may lie at any angle.
