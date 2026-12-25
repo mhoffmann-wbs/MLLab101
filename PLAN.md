@@ -474,7 +474,6 @@ move here.
 - [ ] Glossary terms (permutation importance, impurity importance, partial dependence, ICE, Shapley value, SHAP,
       demographic parity, equal opportunity, predictive parity, proxy feature), a learning path, `related` links (to
       forest-boosting, multiple regression, threshold, data leakage), a11y audit at zero
-- [ ] Link to the `ml-loans` escape room ("practise this"), which already plays through these topics
 
 ### Phase 12 – Deep learning
 
