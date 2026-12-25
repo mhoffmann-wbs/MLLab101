@@ -1556,6 +1556,16 @@ export const terms: GlossaryTerm[] = [
 		modules: ['deep-learning/batch-norm'],
 		see: ['minibatch', 'vanishing-gradient', 'standardisation']
 	},
+	{
+		id: 'embedding',
+		term: { en: 'Embedding', de: 'Embedding (Einbettung)' },
+		definition: {
+			en: 'A learned point (a vector of a few numbers) for each category, such as a word, a product or an ingredient, so that categories used alike end up close together. Unlike a one-hot code, distances between categories then carry meaning.',
+			de: 'Ein gelernter Punkt (ein Vektor aus wenigen Zahlen) für jede Kategorie, etwa ein Wort, ein Produkt oder eine Zutat, sodass ähnlich verwendete Kategorien nah beieinander liegen. Anders als bei One-Hot-Codes haben Abstände zwischen Kategorien dann eine Bedeutung.'
+		},
+		modules: ['deep-learning/embeddings'],
+		see: ['one-hot-encoding', 'pca']
+	},
 	// Explainability & fairness
 	{
 		id: 'permutation-importance',
