@@ -500,7 +500,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       reproduces the app's numbers (exact where the weights are fixed, within tolerance after training). Run it by hand
       when a DL snippet changes; CI keeps running only the Pyodide-side checks
 - [x] Module _Training curves_
-- [ ] Module _Weight decay & dropout_
+- [x] Module _Weight decay & dropout_
 - [ ] Module _Batch normalisation_
 - [ ] Module _A deeper CNN on digits_
 - [ ] Module _Embeddings_
