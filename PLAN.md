@@ -92,6 +92,28 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 5. **Convolution by hand.** _You:_ edit a 3×3 kernel (edge, blur, sharpen presets) on a digit; ReLU and pooling.
 6. **Optimisers ★.** SGD vs. momentum vs. Adam on the same loss surface.
 
+### 8 Explainability & fairness (`explainability`) ★
+
+Why did the model decide this, and is it fair? All modules explain a model fitted elsewhere in the app (mostly the
+random forest) on one shared loan dataset, so the answers can be compared across modules.
+
+1. **Permutation importance ★.** _You:_ rank the features by how much you think the model relies on them, then shuffle
+   one column at a time and read off the score drop. _Algorithm:_ repeated shuffles with spread bars; next to it the
+   forest's impurity importance, which ranks a high-cardinality noise feature too high.
+2. **Partial dependence & ICE ★.** _You:_ sketch the curve "prediction vs. income" by dragging points before it is
+   computed. _Algorithm:_ one ICE line per row (vary one feature, keep the rest), averaged into the PD curve. A
+   correlated feature pair shows where PD averages over rows that cannot exist.
+3. **Shapley values by hand ★.** _You:_ for one applicant and three features, add the features in an order of your
+   choice and book each change of the prediction to the feature that caused it; a different order gives different
+   shares. _Algorithm:_ the average over all 3! = 6 orders (exact Shapley values against a background sample), shown
+   as a waterfall from the base value to the prediction; for a linear model they reduce to wⱼ(xⱼ − x̄ⱼ).
+4. **Coefficients that mislead ★.** _You:_ read the "most important" feature off raw coefficients, then standardise
+   and add a correlated twin: the coefficients shrink, swap sign or split the effect, while the predictions barely move.
+5. **Fairness metrics ★.** _You:_ set one approval threshold, or one per group, on the loan scores and try to equalise
+   approval rates (demographic parity), true positive rates (equal opportunity) and precision (predictive parity).
+   With different base rates they cannot all hold at once. Dropping the group column does not help when a proxy
+   feature (e.g. district) carries it.
+
 ## Phases
 
 Each phase ends with a deployable state.
@@ -403,6 +425,26 @@ move here.
       of w₁₁ moves the loss by 0.003); ReLU with all four units active: 47 %, 38 %. Fixture `backpropChain` from
       sklearn's `_backprop`; Python variant checks against it. Text gains a vanishing-gradient section; glossary term
       "Vanishing gradient"
+
+### Phase 11 – Explainability & fairness
+
+- [ ] Eighth chapter `explainability` in `chapters.ts` with `ChapterArt`; update "seven chapters" in CLAUDE.md
+- [ ] Engine: `explain.ts` (permutation importance with repeats, partial dependence + ICE, exact Shapley values by
+      enumerating orders against a background sample, group metrics: selection rate, TPR, FPR, precision per group);
+      tested against scikit-learn (`permutation_importance`, `partial_dependence`, `feature_importances_`) and against
+      Shapley values computed by enumeration in `gen_fixtures.py`, so no `shap` dependency (it is not in Pyodide).
+      Python snippets compute Shapley values with numpy and mention `shap` as the library for real use
+- [ ] Dataset: a loan dataset with income, debt ratio, age, district (a proxy for the group), a group column with
+      different base rates, and one high-cardinality noise feature (e.g. an ID-like code); extends `pastLoans` if it fits
+- [ ] Module _Permutation importance_
+- [ ] Module _Partial dependence & ICE_
+- [ ] Module _Shapley values by hand_
+- [ ] Module _Coefficients that mislead_
+- [ ] Module _Fairness metrics_
+- [ ] Glossary terms (permutation importance, impurity importance, partial dependence, ICE, Shapley value, SHAP,
+      demographic parity, equal opportunity, predictive parity, proxy feature), a learning path, `related` links (to
+      forest-boosting, multiple regression, threshold, data leakage), a11y audit at zero
+- [ ] Link to the `ml-loans` escape room ("practise this"), which already plays through these topics
 
 ## Additional examples (backlog)
 
