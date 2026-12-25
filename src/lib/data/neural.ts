@@ -63,3 +63,29 @@ export const STAIRWELL_BOUNDS: [[number, number], [number, number]] = [
 	[-0.5, 1.5],
 	[-0.5, 1.5]
 ];
+
+/** Radius in metres of the circle the sprinkler waters. */
+export const SPRINKLER_RADIUS = 3.5;
+
+/**
+ * Soil-moisture sensors on a square lawn of 10 × 10 m with a sprinkler in the middle, which waters
+ * a circle of radius 3.5 m. x1 and x2 are metres east and north of the sprinkler (−5 to 5, one
+ * decimal), label 1 = wet (inside the circle), 0 = dry. About 38 % of the lawn is wet.
+ */
+export function sprinklerSensors(seed: number, n: number): LabeledPoint[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => {
+		const x1 = Math.round((rng.next() * 10 - 5) * 10) / 10;
+		const x2 = Math.round((rng.next() * 10 - 5) * 10) / 10;
+		return { x1, x2, label: Math.hypot(x1, x2) < SPRINKLER_RADIUS ? 1 : 0 };
+	});
+}
+
+/** 100 sensors to train on (43 wet) and 200 new ones to test on. */
+export const sprinklerTrain = sprinklerSensors(7, 100);
+export const sprinklerTest = sprinklerSensors(107, 200);
+
+export const SPRINKLER_BOUNDS: [[number, number], [number, number]] = [
+	[-5, 5],
+	[-5, 5]
+];

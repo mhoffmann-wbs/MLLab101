@@ -1330,6 +1330,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['activation-function', 'sigmoid']
 	},
 	{
+		id: 'dead-relu',
+		term: { en: 'Dead ReLU', de: 'Abgestorbene ReLU (Dead ReLU)' },
+		definition: {
+			en: 'A ReLU unit whose weighted sum is negative for every training example. It then outputs 0 everywhere, its slope is 0, so no gradient reaches its weights and it never switches on again.',
+			de: 'Ein ReLU-Neuron, dessen gewichtete Summe für jedes Trainingsbeispiel negativ ist. Es gibt dann überall 0 aus, seine Steigung ist 0, kein Gradient erreicht seine Gewichte, und es schaltet sich nie wieder ein.'
+		},
+		modules: ['neural-networks/activations-xor'],
+		see: ['relu', 'hidden-layer']
+	},
+	{
 		id: 'xor-problem',
 		term: { en: 'XOR problem', de: 'XOR-Problem' },
 		definition: {

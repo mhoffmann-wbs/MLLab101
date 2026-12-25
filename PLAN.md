@@ -384,6 +384,16 @@ move here.
       about 10 % apart). Text gains the (R/γ)² update bound (R 161 raw vs 2.2). Fixture `perceptronUnits` (epochs and
       final weights against sklearn, raw and standardised); Python counts the epochs with the rule in plain Python and
       checks the weights with `Perceptron`. Glossary "Standardisation" now also points here
+- [x] _Activations & XOR:_ "Sprinkler (circle)" (`sprinklerTrain`/`sprinklerTest`: 100 + 200 soil sensors on a
+      10 × 10 m lawn, wet inside a circle of radius 3.5 m, 43 % of the training sensors). Slider for 1–6 hidden units.
+      You drag one line per unit (two handles, an arrow to the wet side); your units are steep sigmoids (4/m) and the
+      output an AND (8 per unit, bias −8(k − ½)), so it is a real `Mlp` (`handNet`). Best regular polygons: 70, 84, 92,
+      98, 99, 100 of 100 for k = 1–6; the hexagon also gets 199/200 new sensors. Algorithm trains k units from six
+      seeded Glorot starts (Adam 0.1, full batch, 500 epochs; sigmoid/tanh/ReLU) and collects train/test accuracy in a
+      units chart (36 runs, one per frame, cached in `circle.ts`). tanh: 56–67 % with one unit, 82–85 % with two, 99 %
+      from three; start 6 at k = 3 sticks at a band (84 %), ReLU start 1 at k = 3 loses a dead unit (83 %). On new
+      sensors the algorithm stays at 82–94 %. Python copies the app's start through `_init_coef` and matches the
+      counts exactly. Sub-component `CircleSquare.svelte` (+ `circle.test.ts`); glossary term "Dead ReLU"
 
 ## Additional examples (backlog)
 
@@ -411,7 +421,6 @@ move here.
 - _Lag features & ML:_ gradient boosting instead of a single tree.
 
 - _The perceptron:_ the averaged perceptron.
-- _Activations & XOR:_ a circle-in-a-square dataset that needs three or more hidden units; a slider for the number of hidden units.
 - _Backpropagation:_ a 2-2-2 softmax output, and a deeper chain (2-2-2-1) that shows vanishing gradients with sigmoids vs ReLU.
 - _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy or shifted test digits.
 - _Convolution:_ two channels / two kernels stacked (a second layer on the pooled maps); stride 2 instead of pooling.

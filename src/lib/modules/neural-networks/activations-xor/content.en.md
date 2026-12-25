@@ -43,8 +43,35 @@ constant 50 %. And if both hidden neurons are identical, they stay identical.
 - Compare **tanh** and **ReLU** from the same start, with Adam. Which loss curve drops first, and does either of them get stuck?
 - Use **Gradient descent** instead of Adam with the sigmoid activation. How many epochs does it take compared with Adam at its default learning rate?
 - Choose **Step** in Algorithm mode and watch the network diagram: which weights move, and which do not?
+- Switch the example to **Sprinkler (circle)** and set 3 hidden units. Drag the three lines into a triangle around the circle. How many training sensors can you get right, and how many new ones?
+- Try 4, 5 and 6 units by hand. Then switch to **Algorithm** and compare its score on the training sensors and on the new ones with yours.
+- With 3 units, step through the random starts with **tanh**, then with **ReLU**. Which starts get stuck, and what shape is left in the lawn chart when they do?
 
 </TryThis>
+
+## How many hidden units? A circle on a lawn
+
+Switch the example to **Sprinkler (circle)**. A sprinkler in the middle of a 10 × 10 m lawn waters a circle of radius
+3.5 m, and 100 soil sensors at random spots report wet or dry. Each hidden unit still draws one straight line, so the
+question is how many lines it takes to fence in a circle.
+
+In the **You** mode each hidden unit is a line through two handles. The arrow shows the side the unit calls wet. Your
+units are steep sigmoids, and your output neuron is an AND: it says wet only where every unit does.
+
+<Formula tex={String.raw`h_j = \sigma\bigl(4\,\mathbf{n}_j^{\top}(\mathbf{x} - \mathbf{a}_j)\bigr), \qquad \hat{y} = \sigma\Bigl(8 \Bigl(\sum_{j=1}^{k} h_j - \bigl(k - \tfrac12\bigr)\Bigr)\Bigr)`} />
+
+Here aⱼ is the first handle and nⱼ the unit vector at right angles to the line, pointing to the wet side. One unit can
+only call one side of a line wet: at best 70 of the 100 sensors. Two units give a band, open at both ends (84). Three
+are the fewest that close a region on all sides, a triangle with rounded corners (92). With four lines a square fits
+the circle well (98), and a hexagon around the circle gets all 100 and 199 of 200 new sensors.
+
+The **Algorithm** mode trains k hidden units from a random start: full batch, Adam with learning rate 0.1, 500 epochs.
+The right chart collects the accuracy for 1 to 6 units and six random starts each. It shows the same steps:
+56–67 % with one unit, 82–85 % with two, and from three units on nearly every training sensor right. Two things are worth a
+look. Some starts get stuck: with 3 tanh units, start 6 ends as a band at 84 %, and ReLU units can die, turning off
+for every sensor so that nothing passes through them any more. And on the new sensors the algorithm stays at
+82–94 %, below your hexagon. It only knows the 100 sensors, and between them it places the boundary wherever the loss
+is low enough. You know that the sprinkler waters a circle.
 
 ## The network and its activations
 

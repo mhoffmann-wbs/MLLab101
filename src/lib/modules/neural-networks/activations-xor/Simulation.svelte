@@ -29,6 +29,8 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import { clipLine } from './circle.ts';
+	import CircleSquare from './CircleSquare.svelte';
 
 	const EPOCHS = 400;
 	/** Playback shows every STRIDE-th epoch (and the last one). */
@@ -51,6 +53,12 @@
 
 	const text = {
 		en: {
+			exXor: 'Stairwell light (XOR)',
+			exCircle: 'Sprinkler (circle)',
+			scenarioXor:
+				'Two switches for one light: it is on when exactly one switch is up. Four points, and no straight line separates on from off.',
+			scenarioCircle:
+				'A sprinkler in the middle of a 10 × 10 m lawn waters a circle of radius 3.5 m. 100 soil sensors say wet or dry. How many hidden units does a network need to draw the circle?',
 			hiddenAct: 'Activation of the hidden layer',
 			act: { step: 'Step', logistic: 'Sigmoid', tanh: 'tanh', relu: 'ReLU', identity: 'None' },
 			h1: 'Hidden unit h₁',
@@ -116,6 +124,12 @@
 			ln2: 'ln 2'
 		},
 		de: {
+			exXor: 'Treppenhauslicht (XOR)',
+			exCircle: 'Rasensprenger (Kreis)',
+			scenarioXor:
+				'Zwei Schalter für ein Licht: Es brennt, wenn genau ein Schalter oben ist. Vier Punkte, und keine Gerade trennt an von aus.',
+			scenarioCircle:
+				'Ein Rasensprenger in der Mitte eines Rasens von 10 × 10 m bewässert einen Kreis mit 3,5 m Radius. 100 Bodensensoren melden nass oder trocken. Wie viele versteckte Neuronen braucht ein Netz, um den Kreis zu zeichnen?',
 			hiddenAct: 'Aktivierung der versteckten Schicht',
 			act: { step: 'Stufe', logistic: 'Sigmoid', tanh: 'tanh', relu: 'ReLU', identity: 'Keine' },
 			h1: 'Verstecktes Neuron h₁',
@@ -187,6 +201,8 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
+	let example = $state<'xor' | 'circle'>('xor');
+	let circleCode = $state('');
 	let mode = $state<'manual' | 'model'>('manual');
 	let activation = $state<Activation>('tanh');
 	let w = $state(START());
@@ -294,28 +310,22 @@
 	function run() {
 		stepper.load(epochsShown.length);
 	}
+	function setExample(next: 'xor' | 'circle') {
+		if (next === example) return;
+		stepper.pause();
+		stepper.load(epochsShown.length, { play: false });
+		example = next;
+	}
+	const exampleOptions = $derived([
+		{ value: 'xor' as const, label: L.exXor },
+		{ value: 'circle' as const, label: L.exCircle }
+	]);
 
 	// --- charts ---
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.95, 250), 340)));
 	const chartMargin = { top: 12, right: 14, bottom: 42, left: 44 };
 
-	type Pt = { x: number; y: number };
-	/** The line a·x + b·y + c = 0 clipped to the box, as two end points (or none). */
-	function clipLine(a: number, b: number, c: number, [x0, x1]: number[], [y0, y1]: number[]): Pt[] {
-		const pts: Pt[] = [];
-		if (Math.abs(b) > 1e-9)
-			for (const x of [x0, x1]) {
-				const y = -(c + a * x) / b;
-				if (y >= y0 - 1e-9 && y <= y1 + 1e-9) pts.push({ x, y });
-			}
-		if (Math.abs(a) > 1e-9)
-			for (const y of [y0, y1]) {
-				const x = -(c + b * y) / a;
-				if (x > x0 + 1e-9 && x < x1 - 1e-9) pts.push({ x, y });
-			}
-		return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : [];
-	}
 	const hiddenLines = $derived(
 		[0, 1].map((j) => {
 			const l = shown.layers[0];
@@ -396,247 +406,274 @@
 </script>
 
 <div class="panel sim">
+	<div class="example">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{example === 'circle' ? L.scenarioCircle : L.scenarioXor}</p>
+	</div>
 	<div class="topbar">
 		<div class="field">
 			<span class="label">{t(lang, 'fit.mode')}</span>
 			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 		</div>
-		<div class="field">
-			<span class="label">{L.hiddenAct}</span>
-			<SegmentedControl label={L.hiddenAct} options={actOptions} bind:value={activation} />
-		</div>
+		{#if example === 'xor'}
+			<div class="field">
+				<span class="label">{L.hiddenAct}</span>
+				<SegmentedControl label={L.hiddenAct} options={actOptions} bind:value={activation} />
+			</div>
+		{/if}
 	</div>
 
-	{#if mode === 'manual'}
-		<div class="groups">
-			{#each groups as g (g.title)}
-				<div class="group" role="group" aria-label={g.title}>
-					<h3>{g.title}</h3>
-					{#each g.rows as r (r.label)}
-						<Slider
-							label={r.label}
-							bind:value={r.get, r.set}
-							min={-10}
-							max={10}
-							step={0.1}
-							format={f1}
-						/>
-					{/each}
-				</div>
-			{/each}
-		</div>
-		<div class="buttons">
-			<Button onclick={reset}>{L.reset}</Button>
-			<Button onclick={zeros}>{L.zeros}</Button>
-		</div>
+	{#if example === 'circle'}
+		<CircleSquare {mode} bind:code={circleCode} />
 	{:else}
-		<div class="controls">
-			<div class="field">
-				<span class="label">{L.optimizer}</span>
-				<SegmentedControl label={L.optimizer} options={optOptions} bind:value={optimizer} />
+		{#if mode === 'manual'}
+			<div class="groups">
+				{#each groups as g (g.title)}
+					<div class="group" role="group" aria-label={g.title}>
+						<h3>{g.title}</h3>
+						{#each g.rows as r (r.label)}
+							<Slider
+								label={r.label}
+								bind:value={r.get, r.set}
+								min={-10}
+								max={10}
+								step={0.1}
+								format={f1}
+							/>
+						{/each}
+					</div>
+				{/each}
 			</div>
-			{#if optimizer === 'adam'}
-				<Slider
-					label={L.lr}
-					bind:value={lr.adam}
-					min={0.01}
-					max={0.5}
-					step={0.01}
-					format={(v) => fmt(lang, v, 2)}
-				/>
-			{:else}
-				<Slider
-					label={L.lr}
-					bind:value={lr.sgd}
-					min={0.05}
-					max={2}
-					step={0.05}
-					format={(v) => fmt(lang, v, 2)}
-				/>
-			{/if}
-		</div>
-		<div class="buttons">
-			<Button variant="primary" onclick={run}
-				>{stepper.index > 0 ? L.rerun : t(lang, 'fit.run')}</Button
-			>
-			<Button onclick={reset}>{L.reset}</Button>
-		</div>
-		<PlayControls {stepper} />
-		<p class="note">
-			{L.startNote}
-			<span class="tabular">{fill(L.epoch, { e: epochNow, n: EPOCHS })}</span>
-		</p>
-	{/if}
-
-	<div class="charts">
-		<div class="plot" bind:clientWidth={boxWidth}>
-			<h3>{L.inputSpace}</h3>
-			<Chart label={L.inputChart} height={chartHeight} margin={chartMargin}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(DOM_X).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(DOM_Y).range([innerHeight, 0])}
-					<DecisionRegion
-						probabilities={(px, py) => {
-							const p = pOn(shown, px, py);
-							return [1 - p, p];
-						}}
-						xScale={x}
-						yScale={y}
-						{innerWidth}
-						{innerHeight}
-						cells={60}
-						maxOpacity={0.3}
-					/>
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid tickValues={[0, 1]} />
-					<AxisX scale={x} {innerHeight} label={L.xAxis} tickValues={[0, 1]} />
-					<Line points={hiddenLines[0]} xScale={x} yScale={y} color="var(--series-7)" width={2.5} />
-					<Line
-						points={hiddenLines[1]}
-						xScale={x}
-						yScale={y}
-						color="var(--series-5)"
-						width={2.5}
-						dashed
-					/>
-					{#each hiddenLines as seg, j (j)}
-						{#if seg.length === 2}
-							<text
-								class="hl"
-								x={x(seg[0].x + (seg[1].x - seg[0].x) * 0.82) + 6}
-								y={y(seg[0].y + (seg[1].y - seg[0].y) * 0.82) - 6}>h{'₁₂'[j]}</text
-							>
-						{/if}
-					{/each}
-					{@render points(stairwell.map((p) => ({ x: x(p.x1), y: y(p.x2) })))}
-				{/snippet}
-			</Chart>
-			<p class="note">{L.shading} {L.wrongNote}</p>
-		</div>
-
-		<div class="plot">
-			<h3>{L.hiddenSpace}</h3>
-			<Chart label={L.hiddenChart} height={chartHeight} margin={chartMargin}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(hiddenDomain).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(hiddenDomain).range([innerHeight, 0])}
-					<DecisionRegion
-						probabilities={(a, b) => {
-							const p = outProb(a, b);
-							return [1 - p, p];
-						}}
-						xScale={x}
-						yScale={y}
-						{innerWidth}
-						{innerHeight}
-						cells={60}
-						maxOpacity={0.3}
-					/>
-					<AxisY scale={y} {innerWidth} label="h₂" grid ticks={5} format={f1} />
-					<AxisX scale={x} {innerHeight} label="h₁" ticks={5} format={f1} />
-					{@render points(
-						stairwell.map((_, i) => {
-							const h = hOf(shown, i);
-							return { x: x(h[0]), y: y(h[1]) };
-						})
-					)}
-				{/snippet}
-			</Chart>
-			<Legend items={legendItems} />
-		</div>
-	</div>
-
-	<div class="lower">
-		<div class="netbox">
-			<h3>{L.network}</h3>
-			<div class="field">
-				<span class="label">{L.inputPick}</span>
-				<SegmentedControl label={L.inputPick} options={inputOptions} bind:value={inputIdx} />
+			<div class="buttons">
+				<Button onclick={reset}>{L.reset}</Button>
+				<Button onclick={zeros}>{L.zeros}</Button>
 			</div>
-			<NetworkDiagram
-				layers={shown.layers}
-				label={L.netLabel}
-				labels={[['x₁', 'x₂'], ['h₁', 'h₂'], [L.outLabel]]}
-				columnTitles={[L.colInput, L.colHidden, L.colOut]}
-				values={pass.a}
-				showBias
-				height={270}
-				selected={selection}
-				onselect={mode === 'manual' ? (s) => (selection = s) : undefined}
-				format={diagramFmt}
-				describeEdge={(wt, c) =>
-					fill(L.edgeDesc, {
-						w: diagramFmt(wt),
-						a: unit(c.layer, c.from),
-						b: unit(c.layer + 1, c.to)
-					})}
-				describeNode={(c) => fill(L.nodeDesc, { n: unit(c.layer, c.index) })}
-			/>
-			{#if mode === 'manual'}
-				<div class="pick">
-					<p class="note">{L.pick}</p>
-					{#if selRef}
-						<Slider
-							label={selRef.name}
-							bind:value={selRef.get, selRef.set}
-							min={-10}
-							max={10}
-							step={0.1}
-							format={f1}
-						/>
-					{:else}
-						<p class="note">{L.pickNone}</p>
-					{/if}
+		{:else}
+			<div class="controls">
+				<div class="field">
+					<span class="label">{L.optimizer}</span>
+					<SegmentedControl label={L.optimizer} options={optOptions} bind:value={optimizer} />
 				</div>
-			{/if}
-		</div>
-
-		<div class="readout">
-			<Scoreboard
-				metric={L.logLoss}
-				yoursLabel={showingAlgo ? t(lang, 'fit.current') : undefined}
-				yoursColor={showingAlgo ? 'var(--series-2)' : undefined}
-				yours={shownLoss}
-				best={finalStep.loss}
-				bestLabel={fill(L.algoFinal, { n: EPOCHS })}
-				format={fmtLoss}
-			/>
-			<Scoreboard
-				metric={L.correct}
-				yoursLabel={showingAlgo ? t(lang, 'fit.current') : undefined}
-				yoursColor={showingAlgo ? 'var(--series-2)' : undefined}
-				yours={shownCorrect}
-				bestLabel={fill(L.algoFinal, { n: EPOCHS })}
-				best={bestCorrect}
-				format={(v) => `${fmt(lang, v, 0)} / 4`}
-				higherIsBetter
-				matchedText=""
-			/>
-			{#if activation === 'identity'}<p class="note">{L.noteIdentity}</p>{/if}
-			{#if activation === 'step' && mode === 'model'}<p class="note">{L.noteStep}</p>{/if}
-			{#if symmetric && activation !== 'step'}<p class="note">{L.noteSymmetry}</p>{/if}
-		</div>
-	</div>
-
-	{#if mode === 'model'}
-		<div class="losschart">
-			<h3>{L.lossTitle}</h3>
-			<Chart label={L.lossChart} height={170} margin={{ top: 8, right: 12, bottom: 34, left: 52 }}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const sx = scaleLinear().domain([0, EPOCHS]).range([0, innerWidth])}
-					{@const sy = scaleLinear().domain([0, lossTop]).range([innerHeight, 0])}
-					<AxisY scale={sy} {innerWidth} ticks={4} format={fmtLoss} />
-					<AxisX scale={sx} {innerHeight} ticks={5} label={L.epochAxis} />
-					<RuleY value={Math.LN2} yScale={sy} {innerWidth} label={L.ln2} labelAnchor="end" />
-					<Line
-						points={fullPath.map((s, i) => ({ x: i, y: s.loss }))}
-						xScale={sx}
-						yScale={sy}
-						color="var(--series-2)"
+				{#if optimizer === 'adam'}
+					<Slider
+						label={L.lr}
+						bind:value={lr.adam}
+						min={0.01}
+						max={0.5}
+						step={0.01}
+						format={(v) => fmt(lang, v, 2)}
 					/>
-					<circle class="now" cx={sx(epochNow)} cy={sy(stepNow.loss)} r="5" />
-				{/snippet}
-			</Chart>
+				{:else}
+					<Slider
+						label={L.lr}
+						bind:value={lr.sgd}
+						min={0.05}
+						max={2}
+						step={0.05}
+						format={(v) => fmt(lang, v, 2)}
+					/>
+				{/if}
+			</div>
+			<div class="buttons">
+				<Button variant="primary" onclick={run}
+					>{stepper.index > 0 ? L.rerun : t(lang, 'fit.run')}</Button
+				>
+				<Button onclick={reset}>{L.reset}</Button>
+			</div>
+			<PlayControls {stepper} />
+			<p class="note">
+				{L.startNote}
+				<span class="tabular">{fill(L.epoch, { e: epochNow, n: EPOCHS })}</span>
+			</p>
+		{/if}
+
+		<div class="charts">
+			<div class="plot" bind:clientWidth={boxWidth}>
+				<h3>{L.inputSpace}</h3>
+				<Chart label={L.inputChart} height={chartHeight} margin={chartMargin}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(DOM_X).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(DOM_Y).range([innerHeight, 0])}
+						<DecisionRegion
+							probabilities={(px, py) => {
+								const p = pOn(shown, px, py);
+								return [1 - p, p];
+							}}
+							xScale={x}
+							yScale={y}
+							{innerWidth}
+							{innerHeight}
+							cells={60}
+							maxOpacity={0.3}
+						/>
+						<AxisY scale={y} {innerWidth} label={L.yAxis} grid tickValues={[0, 1]} />
+						<AxisX scale={x} {innerHeight} label={L.xAxis} tickValues={[0, 1]} />
+						<Line
+							points={hiddenLines[0]}
+							xScale={x}
+							yScale={y}
+							color="var(--series-7)"
+							width={2.5}
+						/>
+						<Line
+							points={hiddenLines[1]}
+							xScale={x}
+							yScale={y}
+							color="var(--series-5)"
+							width={2.5}
+							dashed
+						/>
+						{#each hiddenLines as seg, j (j)}
+							{#if seg.length === 2}
+								<text
+									class="hl"
+									x={x(seg[0].x + (seg[1].x - seg[0].x) * 0.82) + 6}
+									y={y(seg[0].y + (seg[1].y - seg[0].y) * 0.82) - 6}>h{'₁₂'[j]}</text
+								>
+							{/if}
+						{/each}
+						{@render points(stairwell.map((p) => ({ x: x(p.x1), y: y(p.x2) })))}
+					{/snippet}
+				</Chart>
+				<p class="note">{L.shading} {L.wrongNote}</p>
+			</div>
+
+			<div class="plot">
+				<h3>{L.hiddenSpace}</h3>
+				<Chart label={L.hiddenChart} height={chartHeight} margin={chartMargin}>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(hiddenDomain).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(hiddenDomain).range([innerHeight, 0])}
+						<DecisionRegion
+							probabilities={(a, b) => {
+								const p = outProb(a, b);
+								return [1 - p, p];
+							}}
+							xScale={x}
+							yScale={y}
+							{innerWidth}
+							{innerHeight}
+							cells={60}
+							maxOpacity={0.3}
+						/>
+						<AxisY scale={y} {innerWidth} label="h₂" grid ticks={5} format={f1} />
+						<AxisX scale={x} {innerHeight} label="h₁" ticks={5} format={f1} />
+						{@render points(
+							stairwell.map((_, i) => {
+								const h = hOf(shown, i);
+								return { x: x(h[0]), y: y(h[1]) };
+							})
+						)}
+					{/snippet}
+				</Chart>
+				<Legend items={legendItems} />
+			</div>
 		</div>
+
+		<div class="lower">
+			<div class="netbox">
+				<h3>{L.network}</h3>
+				<div class="field">
+					<span class="label">{L.inputPick}</span>
+					<SegmentedControl label={L.inputPick} options={inputOptions} bind:value={inputIdx} />
+				</div>
+				<NetworkDiagram
+					layers={shown.layers}
+					label={L.netLabel}
+					labels={[['x₁', 'x₂'], ['h₁', 'h₂'], [L.outLabel]]}
+					columnTitles={[L.colInput, L.colHidden, L.colOut]}
+					values={pass.a}
+					showBias
+					height={270}
+					selected={selection}
+					onselect={mode === 'manual' ? (s) => (selection = s) : undefined}
+					format={diagramFmt}
+					describeEdge={(wt, c) =>
+						fill(L.edgeDesc, {
+							w: diagramFmt(wt),
+							a: unit(c.layer, c.from),
+							b: unit(c.layer + 1, c.to)
+						})}
+					describeNode={(c) => fill(L.nodeDesc, { n: unit(c.layer, c.index) })}
+				/>
+				{#if mode === 'manual'}
+					<div class="pick">
+						<p class="note">{L.pick}</p>
+						{#if selRef}
+							<Slider
+								label={selRef.name}
+								bind:value={selRef.get, selRef.set}
+								min={-10}
+								max={10}
+								step={0.1}
+								format={f1}
+							/>
+						{:else}
+							<p class="note">{L.pickNone}</p>
+						{/if}
+					</div>
+				{/if}
+			</div>
+
+			<div class="readout">
+				<Scoreboard
+					metric={L.logLoss}
+					yoursLabel={showingAlgo ? t(lang, 'fit.current') : undefined}
+					yoursColor={showingAlgo ? 'var(--series-2)' : undefined}
+					yours={shownLoss}
+					best={finalStep.loss}
+					bestLabel={fill(L.algoFinal, { n: EPOCHS })}
+					format={fmtLoss}
+				/>
+				<Scoreboard
+					metric={L.correct}
+					yoursLabel={showingAlgo ? t(lang, 'fit.current') : undefined}
+					yoursColor={showingAlgo ? 'var(--series-2)' : undefined}
+					yours={shownCorrect}
+					bestLabel={fill(L.algoFinal, { n: EPOCHS })}
+					best={bestCorrect}
+					format={(v) => `${fmt(lang, v, 0)} / 4`}
+					higherIsBetter
+					matchedText=""
+				/>
+				{#if activation === 'identity'}<p class="note">{L.noteIdentity}</p>{/if}
+				{#if activation === 'step' && mode === 'model'}<p class="note">{L.noteStep}</p>{/if}
+				{#if symmetric && activation !== 'step'}<p class="note">{L.noteSymmetry}</p>{/if}
+			</div>
+		</div>
+
+		{#if mode === 'model'}
+			<div class="losschart">
+				<h3>{L.lossTitle}</h3>
+				<Chart
+					label={L.lossChart}
+					height={170}
+					margin={{ top: 8, right: 12, bottom: 34, left: 52 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const sx = scaleLinear().domain([0, EPOCHS]).range([0, innerWidth])}
+						{@const sy = scaleLinear().domain([0, lossTop]).range([innerHeight, 0])}
+						<AxisY scale={sy} {innerWidth} ticks={4} format={fmtLoss} />
+						<AxisX scale={sx} {innerHeight} ticks={5} label={L.epochAxis} />
+						<RuleY value={Math.LN2} yScale={sy} {innerWidth} label={L.ln2} labelAnchor="end" />
+						<Line
+							points={fullPath.map((s, i) => ({ x: i, y: s.loss }))}
+							xScale={sx}
+							yScale={sy}
+							color="var(--series-2)"
+						/>
+						<circle class="now" cx={sx(epochNow)} cy={sy(stepNow.loss)} r="5" />
+					{/snippet}
+				</Chart>
+			</div>
+		{/if}
 	{/if}
 </div>
 
@@ -664,16 +701,18 @@
 {/snippet}
 
 <PythonPanel
-	code={python({
-		W1: w.W,
-		b1: w.b1,
-		W2: w.w2,
-		b2: w.b2,
-		activation,
-		optimizer,
-		learningRate: lr[optimizer],
-		epochs: EPOCHS
-	})}
+	code={example === 'circle'
+		? circleCode
+		: python({
+				W1: w.W,
+				b1: w.b1,
+				W2: w.w2,
+				b2: w.b2,
+				activation,
+				optimizer,
+				learningRate: lr[optimizer],
+				epochs: EPOCHS
+			})}
 />
 
 <style>
@@ -685,6 +724,16 @@
 	h3 {
 		margin: 0;
 		font-size: 0.95rem;
+	}
+	.example {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 280px;
+		max-width: 60ch;
 	}
 	.topbar,
 	.controls {

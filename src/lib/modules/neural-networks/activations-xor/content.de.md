@@ -46,8 +46,38 @@ es.
 - Vergleiche **tanh** und **ReLU** vom selben Start aus, mit Adam. Welche Verlustkurve fällt zuerst, und bleibt eine davon hängen?
 - Nimm statt Adam den **Gradientenabstieg** mit der Sigmoid-Aktivierung. Wie viele Epochen braucht er im Vergleich zu Adam mit der Standard-Lernrate?
 - Wähle im Modus Algorithmus **Stufe** und beobachte das Netzdiagramm: Welche Gewichte bewegen sich, welche nicht?
+- Wechsle das Beispiel zu **Rasensprenger (Kreis)** und stell 3 versteckte Neuronen ein. Zieh die drei Linien zu einem Dreieck um den Kreis. Wie viele Trainingssensoren bekommst du richtig, und wie viele neue?
+- Probier 4, 5 und 6 Neuronen von Hand. Wechsle dann zu **Algorithmus** und vergleiche sein Ergebnis auf den Trainingssensoren und auf den neuen mit deinem.
+- Geh mit 3 Neuronen die Zufallsstarts durch, erst mit **tanh**, dann mit **ReLU**. Welche Starts bleiben hängen, und welche Form bleibt dann im Rasen-Diagramm übrig?
 
 </TryThis>
+
+## Wie viele versteckte Neuronen? Ein Kreis auf dem Rasen
+
+Wechsle das Beispiel zu **Rasensprenger (Kreis)**. Ein Rasensprenger in der Mitte eines Rasens von 10 × 10 m bewässert
+einen Kreis mit 3,5 m Radius, und 100 Bodensensoren an zufälligen Stellen melden nass oder trocken. Jedes versteckte
+Neuron zieht weiterhin eine Gerade, die Frage ist also, wie viele Geraden es braucht, um einen Kreis einzuzäunen.
+
+Im Modus **Du** ist jedes versteckte Neuron eine Linie durch zwei Griffe. Der Pfeil zeigt auf die Seite, die das
+Neuron nass nennt. Deine Neuronen sind steile Sigmoiden, und dein Ausgabeneuron ist ein UND: Es sagt nur dort nass, wo
+alle Neuronen es tun.
+
+<Formula tex={String.raw`h_j = \sigma\bigl(4\,\mathbf{n}_j^{\top}(\mathbf{x} - \mathbf{a}_j)\bigr), \qquad \hat{y} = \sigma\Bigl(8 \Bigl(\sum_{j=1}^{k} h_j - \bigl(k - \tfrac12\bigr)\Bigr)\Bigr)`} />
+
+Dabei ist aⱼ der erste Griff und nⱼ der Einheitsvektor senkrecht zur Linie, der zur nassen Seite zeigt. Ein Neuron
+kann nur eine Seite einer Linie nass nennen: bestenfalls 70 der 100 Sensoren. Zwei Neuronen ergeben ein Band, an beiden
+Enden offen (84). Drei sind die wenigsten, die eine Region ringsum schließen, ein Dreieck mit runden Ecken (92). Mit
+vier Linien passt ein Quadrat schon gut um den Kreis (98), und ein Sechseck um den Kreis bekommt alle 100 und 199 von
+200 neuen Sensoren richtig.
+
+Der Modus **Algorithmus** trainiert k versteckte Neuronen von einem Zufallsstart aus: im Vollbatch, mit Adam und
+Lernrate 0,1, über 500 Epochen. Das rechte Diagramm sammelt die Genauigkeit für 1 bis 6 Neuronen und je sechs
+Zufallsstarts. Es zeigt dieselben Stufen: 56–67 % mit einem Neuron, 82–85 % mit zwei und ab drei Neuronen fast jeden
+Trainingssensor richtig. Zwei Dinge lohnen einen Blick. Manche Starts bleiben hängen: Mit 3 tanh-Neuronen endet Start 6
+als Band bei 84 %, und ReLU-Neuronen können absterben, das heißt, sie sind für jeden Sensor aus, und nichts fließt mehr
+durch sie hindurch. Und auf den neuen Sensoren bleibt der Algorithmus bei 82–94 %, unter deinem Sechseck. Er kennt
+nur die 100 Sensoren und legt die Grenze zwischen ihnen dorthin, wo der Loss niedrig genug ist. Du weißt, dass der
+Sprenger einen Kreis bewässert.
 
 ## Das Netz und seine Aktivierungen
 
