@@ -499,7 +499,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [ ] `scripts/check_dl_snippets.py`: runs every module's PyTorch and Keras snippet in `.venv` and checks that it
       reproduces the app's numbers (exact where the weights are fixed, within tolerance after training). Run it by hand
       when a DL snippet changes; CI keeps running only the Pyodide-side checks
-- [ ] Module _Training curves_
+- [x] Module _Training curves_
 - [ ] Module _Weight decay & dropout_
 - [ ] Module _Batch normalisation_
 - [ ] Module _A deeper CNN on digits_
@@ -508,6 +508,18 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
       otherwise train in a Web Worker
 - [ ] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
+- Done so far in the engine: `training.ts` (train/validation curves, Keras `EarlyStopping`), `deep.ts` (layered nets:
+  dense, activation, dropout, batch norm, embedding; weight decay as ½λΣW² on kernels; batch trainer), gradients and
+  batch-norm statistics checked against PyTorch. Still to come: conv layer with backprop, autoencoder
+- `deep.ts` runs about 0.3 GFLOP/s here (typed arrays are no faster): ~4 ms per epoch for 2-32-32-1 on 60 + 200 rows.
+  Digits-sized training goes into a Web Worker
+- torch and tensorflow were removed from `.venv` again (they and the pip cache filled the disk). Reinstall with
+  `--no-cache-dir` only when `gen_fixtures_torch.py` or the snippet check has to run
+- Training curves: default run (lr 0.001, batch 20) has its validation minimum at epoch 60 (0.445); patience 20 stops
+  at 80. The NumPy snippet reproduces it; PyTorch and Keras matched to 4 decimals on the default case
+- Weight decay & dropout (design): same tidal flat, 2-32-32-1, Adam 0.003, batch 20, 300 epochs, scored at the end.
+  λ = 0.03 brings the final validation loss from 1.02 to 0.45, λ = 0.1 underfits; dropout alone only delays
+  overfitting (best epoch 17 → 47, final loss still 0.87–1.3), together 0.439. Grid search (5 λ × 4 p) in a Worker
 
 ## Additional examples (backlog)
 
