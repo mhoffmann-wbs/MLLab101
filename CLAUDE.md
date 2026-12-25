@@ -44,6 +44,7 @@ npx vitest run src/lib/ml/linreg.test.ts -t "gradient descent"   # single file /
 BASE_PATH=/MLLab101 npm run build && BASE_PATH=/MLLab101 npx vite preview   # build as served on GitHub Pages
 .venv/bin/python scripts/gen_fixtures.py   # regenerate scikit-learn/statsmodels reference values (setup: python3 -m venv .venv && .venv/bin/pip install numpy scipy scikit-learn statsmodels pandas)
 .venv/bin/python scripts/gen_digits.py     # regenerate the bundled 8×8 digits subset (src/lib/data/digits.json)
+.venv/bin/python scripts/gen_fixtures_torch.py   # PyTorch/Keras reference values for the deep-learning chapter (needs torch + tensorflow in .venv; not run in CI)
 ```
 
 CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` it then deploys `build/` to Pages.

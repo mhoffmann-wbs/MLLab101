@@ -1,0 +1,87 @@
+{
+ "earlyStopping": [
+  {
+   "name": "dip-then-rise",
+   "val": [
+    0.9,
+    0.7,
+    0.6,
+    0.62,
+    0.61,
+    0.64,
+    0.66,
+    0.7,
+    0.75
+   ],
+   "patience": 3,
+   "minDelta": 0.0,
+   "best": 3,
+   "stop": 6
+  },
+  {
+   "name": "noisy-plateau",
+   "val": [
+    1.0,
+    0.8,
+    0.79,
+    0.795,
+    0.789,
+    0.7895,
+    0.791,
+    0.792,
+    0.793,
+    0.8
+   ],
+   "patience": 2,
+   "minDelta": 0.0,
+   "best": 5,
+   "stop": 7
+  },
+  {
+   "name": "min-delta",
+   "val": [
+    1.0,
+    0.8,
+    0.79,
+    0.785,
+    0.782,
+    0.781,
+    0.78,
+    0.779
+   ],
+   "patience": 2,
+   "minDelta": 0.005,
+   "best": 5,
+   "stop": 7
+  },
+  {
+   "name": "never-stops",
+   "val": [
+    1.0,
+    0.9,
+    0.8,
+    0.85,
+    0.7,
+    0.75,
+    0.6
+   ],
+   "patience": 3,
+   "minDelta": 0.0,
+   "best": 7,
+   "stop": null
+  },
+  {
+   "name": "patience-zero",
+   "val": [
+    1.0,
+    0.8,
+    0.85,
+    0.7
+   ],
+   "patience": 0,
+   "minDelta": 0.0,
+   "best": 2,
+   "stop": 3
+  }
+ ]
+}

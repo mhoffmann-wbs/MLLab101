@@ -830,6 +830,28 @@ for name, X, y, hidden, act, kw, regress in [
     mlp_cases.append(case)
 fixtures["mlp"] = mlp_cases
 
+# Training and validation curves (deep-learning chapter): Adam on minibatches of 7 (the last one
+# partial), the log loss of both splits after epoch k = a fresh fit with max_iter=k from the same start
+cx = np.round(nrng.uniform(-1.5, 1.5, (45, 2)), 2)
+cy = (cx[:, 1] - 0.4 * np.sin(2 * cx[:, 0]) + 0.4 * nrng.normal(size=45) > 0).astype(int)
+cX_tr, cy_tr, cX_va, cy_va = cx[:25], cy[:25], cx[25:], cy[25:]
+c_init = glorot([2, 6, 6, 1], "relu", nrng)
+c_curve = []
+for k in [1, 3, 8, 20, 40]:
+    _INIT_QUEUE[:] = c_init
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        m = MLPCf(hidden_layer_sizes=(6, 6), activation="relu", solver="adam", learning_rate_init=0.02,
+                  alpha=0.0, batch_size=7, max_iter=k, shuffle=False, tol=0.0, n_iter_no_change=k + 5,
+                  random_state=0).fit(cX_tr, cy_tr)
+    c_curve.append({"epoch": k, "train": float(log_loss(cy_tr, m.predict_proba(cX_tr))),
+                    "val": float(log_loss(cy_va, m.predict_proba(cX_va)))})
+fixtures["trainingCurves"] = {
+    "Xtrain": cX_tr.tolist(), "ytrain": cy_tr.tolist(), "Xval": cX_va.tolist(), "yval": cy_va.tolist(),
+    "learningRate": 0.02, "batchSize": 7, "init": layers_json([W for W, _ in c_init], [b for _, b in c_init]),
+    "curve": c_curve,
+}
+
 # Rosenblatt perceptron, one epoch at a time in data order (warm start via coef_init)
 pX, py = blob_data([(0.0, 0.0), (2.5, 2.0)], 12, 0.8)
 coef, icpt = np.array([[0.5, -1.0]]), np.array([0.3])
