@@ -482,6 +482,33 @@ move here.
 - Debt ratio's permutation importance on the 120 test rows (0.022) ranks below years in job; the module tells you to
   read test-set values with their spread
 
+### Phase 12 – Deep learning
+
+Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
+
+- [ ] Ninth chapter `deep-learning` in `chapters.ts` with `ChapterArt`; CLAUDE.md no longer counts chapters
+- [ ] `PythonPanel`: framework tabs NumPy / PyTorch / Keras. Only the NumPy tab has Run (Pyodide); the other two show a
+      "run locally" note with the `pip install` line and a copy button. The module's `python.ts` returns one string
+      per framework. Every other module keeps the single scikit-learn snippet
+- [ ] Engine: grow `nn.ts` by minibatch training curves with a validation split and early stopping, L2 weight decay,
+      dropout (masks from `createRng`, injectable so tests can fix them), batch norm (train and inference mode), a conv
+      layer with backprop (`conv.ts`), an embedding layer, and an autoencoder (MLP with a linear bottleneck).
+      Source of truth: scikit-learn `MLPClassifier`/`MLPRegressor` where it covers the case (learning rate, batch
+      size, `alpha`, `early_stopping`); PyTorch fixtures for dropout (fixed masks), batch norm, conv backprop and
+      embeddings, generated offline by `scripts/gen_fixtures_torch.py` (PyTorch in `.venv` only, not in CI)
+- [ ] `scripts/check_dl_snippets.py`: runs every module's PyTorch and Keras snippet in `.venv` and checks that it
+      reproduces the app's numbers (exact where the weights are fixed, within tolerance after training). Run it by hand
+      when a DL snippet changes; CI keeps running only the Pyodide-side checks
+- [ ] Module _Training curves_
+- [ ] Module _Weight decay & dropout_
+- [ ] Module _Batch normalisation_
+- [ ] Module _A deeper CNN on digits_
+- [ ] Module _Embeddings_
+- [ ] Module _Autoencoder_
+- [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
+      otherwise train in a Web Worker
+- [ ] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
+
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit), and an outlier example where StandardScaler and MinMaxScaler disagree (RobustScaler).
