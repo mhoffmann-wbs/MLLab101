@@ -80,5 +80,14 @@ export const chapters: Chapter[] = [
 			en: 'Why did the model decide this, and is it fair? Shuffle features, share out a prediction, compare groups.',
 			de: 'Warum hat das Modell so entschieden, und ist das fair? Features mischen, eine Vorhersage aufteilen, Gruppen vergleichen.'
 		}
+	},
+	{
+		id: 'deep-learning',
+		number: 9,
+		title: { en: 'Deep learning', de: 'Deep Learning' },
+		summary: {
+			en: 'Train deeper nets: read the loss curves, regularise, normalise, stack convolutions, learn embeddings.',
+			de: 'Tiefere Netze trainieren: Lernkurven lesen, regularisieren, normalisieren, Faltungen stapeln, Embeddings lernen.'
+		}
 	}
 ];

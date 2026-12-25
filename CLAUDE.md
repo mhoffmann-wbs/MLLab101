@@ -76,6 +76,8 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
     - Snippets use scikit-learn (and numpy/pandas/matplotlib/statsmodels).
     - They embed the exact data shown, so Python reproduces the same numbers.
     - They must run both in Pyodide and in a normal install.
+    - Deep-learning modules return `{ numpy, pytorch, keras }` (`FrameworkCode` in `lib/python/frameworks.ts`) instead:
+      the panel shows tabs, and only the NumPy tab runs in the browser.
   - `Art.svelte`: decorative 240×120 tile SVG built from `src/lib/ui/art.css` and `art.ts`. It shows the finished
     picture at rest and a short animation on hover.
   - `regression/linear-regression` is the reference module to copy from.

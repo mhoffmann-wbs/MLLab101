@@ -2,13 +2,26 @@
 	import hljs from 'highlight.js/lib/core';
 	import python from 'highlight.js/lib/languages/python';
 	import { currentLang, t } from '#lib/i18n/index.ts';
+	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import { FRAMEWORKS, type Framework, type FrameworkCode } from './frameworks.ts';
 	import { runPython } from './runner.ts';
 
 	hljs.registerLanguage('python', python);
 
-	/** `label` names the code region; give each panel its own when a page has several. */
-	let { code, label = 'Python code' }: { code: string; label?: string } = $props();
+	/**
+	 * `label` names the code region; give each panel its own when a page has several. `code` is one
+	 * scikit-learn snippet, or one snippet per framework (deep-learning modules): then tabs switch
+	 * between them, and only the NumPy tab can run in the browser.
+	 */
+	let { code: source, label = 'Python code' }: { code: string | FrameworkCode; label?: string } =
+		$props();
 	const lang = $derived(currentLang());
+	let framework = $state<Framework>('numpy');
+	const multi = $derived(typeof source !== 'string');
+	const code = $derived(typeof source === 'string' ? source : source[framework]);
+	const install = $derived(
+		multi ? FRAMEWORKS.find((f) => f.value === framework)?.install : undefined
+	);
 	const html = $derived(hljs.highlight(code, { language: 'python' }).value);
 	let copied = $state(false);
 
@@ -52,22 +65,39 @@
 		{t(lang, 'python.show')}
 	</summary>
 	<div class="body">
+		{#if multi}
+			<div class="frameworks">
+				<SegmentedControl
+					options={FRAMEWORKS.map(({ value, label }) => ({ value, label }))}
+					bind:value={framework}
+					label={t(lang, 'python.framework')}
+				/>
+			</div>
+		{/if}
 		<div class="bar">
-			<small>{t(lang, 'python.note')}</small>
+			<small>
+				{#if install}
+					{t(lang, 'python.local')} <code>{install}</code>
+				{:else}
+					{t(lang, 'python.note')}
+				{/if}
+			</small>
 			<div class="actions">
 				<button type="button" onclick={copy}
 					>{copied ? t(lang, 'python.copied') : t(lang, 'python.copy')}</button
 				>
-				<button type="button" class="run" onclick={execute} disabled={busy}>
-					▶ {run.kind === 'idle' ? t(lang, 'python.run') : t(lang, 'python.runAgain')}
-				</button>
+				{#if !install}
+					<button type="button" class="run" onclick={execute} disabled={busy}>
+						▶ {run.kind === 'idle' ? t(lang, 'python.run') : t(lang, 'python.runAgain')}
+					</button>
+				{/if}
 			</div>
 		</div>
 		<!-- Scrollable code must be keyboard-reachable (WCAG 2.1.1), hence the tabindex. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 		<pre tabindex="0" role="region" aria-label={label}><code class="hljs">{@html html}</code></pre>
-		{#if run.kind !== 'idle'}
+		{#if run.kind !== 'idle' && !install}
 			<div class="output" aria-live="polite">
 				<h4>{t(lang, 'python.output')}</h4>
 				{#if run.kind === 'busy'}
@@ -146,6 +176,14 @@
 		gap: 1rem;
 		padding: 0.4rem 1rem;
 		color: var(--muted);
+	}
+	.frameworks {
+		padding: 0.6rem 1rem 0;
+	}
+	.bar code {
+		font-family: var(--mono);
+		font-size: 0.8rem;
+		color: var(--ink-2);
 	}
 	.actions {
 		display: flex;

@@ -486,8 +486,8 @@ move here.
 
 Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
-- [ ] Ninth chapter `deep-learning` in `chapters.ts` with `ChapterArt`; CLAUDE.md no longer counts chapters
-- [ ] `PythonPanel`: framework tabs NumPy / PyTorch / Keras. Only the NumPy tab has Run (Pyodide); the other two show a
+- [x] Ninth chapter `deep-learning` in `chapters.ts` with `ChapterArt`; CLAUDE.md no longer counts chapters
+- [x] `PythonPanel`: framework tabs NumPy / PyTorch / Keras. Only the NumPy tab has Run (Pyodide); the other two show a
       "run locally" note with the `pip install` line and a copy button. The module's `python.ts` returns one string
       per framework. Every other module keeps the single scikit-learn snippet
 - [ ] Engine: grow `nn.ts` by minibatch training curves with a validation split and early stopping, L2 weight decay,

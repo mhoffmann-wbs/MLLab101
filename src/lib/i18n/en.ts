@@ -46,6 +46,8 @@ export default {
 	'python.output': 'Output',
 	'python.error': 'Python reported an error',
 	'python.noOutput': 'The code ran without printing anything.',
+	'python.framework': 'Framework',
+	'python.local': 'Runs on your machine, not in the browser. Install it with',
 	'controls.play': 'Play',
 	'controls.pause': 'Pause',
 	'controls.step': 'Step',

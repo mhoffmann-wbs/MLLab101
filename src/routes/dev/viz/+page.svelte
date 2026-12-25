@@ -10,6 +10,7 @@
 	import Histogram from '#lib/viz/Histogram.svelte';
 	import DensityCurve from '#lib/viz/DensityCurve.svelte';
 	import IntervalStack from '#lib/viz/IntervalStack.svelte';
+	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import HoverLayer from '#lib/viz/HoverLayer.svelte';
 	import Tooltip from '#lib/viz/Tooltip.svelte';
 	import Legend from '#lib/viz/Legend.svelte';
@@ -428,6 +429,17 @@
 			showBias
 			selected={netSel}
 			onselect={(s) => (netSel = s)}
+		/>
+	</section>
+
+	<section class="panel">
+		<h2>PythonPanel with framework tabs (deep-learning modules)</h2>
+		<PythonPanel
+			code={{
+				numpy: 'import numpy as np\nprint(np.tanh(np.array([-1.0, 0.0, 1.0])))',
+				pytorch: 'import torch\nprint(torch.tanh(torch.tensor([-1.0, 0.0, 1.0])))',
+				keras: 'import tensorflow as tf\nprint(tf.math.tanh([-1.0, 0.0, 1.0]).numpy())'
+			}}
 		/>
 	</section>
 </main>

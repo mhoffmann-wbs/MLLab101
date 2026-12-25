@@ -48,6 +48,8 @@ export default {
 	'python.output': 'Ausgabe',
 	'python.error': 'Python hat einen Fehler gemeldet',
 	'python.noOutput': 'Der Code lief durch, ohne etwas auszugeben.',
+	'python.framework': 'Framework',
+	'python.local': 'Läuft auf deinem Rechner, nicht im Browser. Installieren mit',
 	'controls.play': 'Abspielen',
 	'controls.pause': 'Pause',
 	'controls.step': 'Schritt',
