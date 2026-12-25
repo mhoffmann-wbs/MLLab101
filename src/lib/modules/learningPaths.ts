@@ -119,6 +119,21 @@ export const learningPaths: LearningPath[] = [
 			'neural-networks/mlp-digits',
 			'neural-networks/convolution'
 		]
+	},
+	{
+		id: 'explain',
+		title: { en: 'Look inside a model', de: 'In ein Modell hineinsehen' },
+		summary: {
+			en: 'Fit a boosted model, then ask what it relies on, how it reacts to one feature, why it decided one case, and whether it treats groups alike.',
+			de: 'Pass ein Boosting-Modell an und frag dann, worauf es sich stützt, wie es auf ein Feature reagiert, warum es einen Fall so entschieden hat und ob es Gruppen gleich behandelt.'
+		},
+		steps: [
+			'classification/forest-boosting',
+			'explainability/permutation-importance',
+			'explainability/partial-dependence',
+			'explainability/shapley-values',
+			'explainability/fairness-metrics'
+		]
 	}
 ];
 

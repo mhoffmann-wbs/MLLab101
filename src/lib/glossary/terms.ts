@@ -250,8 +250,12 @@ export const terms: GlossaryTerm[] = [
 			en: 'The number that multiplies a feature in a linear model. It says how much the prediction changes when that feature rises by one unit and the others stay fixed.',
 			de: 'Die Zahl, mit der ein Feature in einem linearen Modell multipliziert wird. Sie gibt an, wie stark sich die Vorhersage ändert, wenn das Feature um eine Einheit steigt und die anderen gleich bleiben.'
 		},
-		modules: ['regression/multiple-regression', 'regression/ridge-lasso'],
-		see: ['weight', 'ordinary-least-squares']
+		modules: [
+			'regression/multiple-regression',
+			'regression/ridge-lasso',
+			'explainability/misleading-coefficients'
+		],
+		see: ['weight', 'ordinary-least-squares', 'standardised-coefficient']
 	},
 	{
 		id: 'gradient-descent',
@@ -304,7 +308,11 @@ export const terms: GlossaryTerm[] = [
 			en: 'Two or more features that are strongly correlated with each other. Their individual coefficients become unstable and hard to interpret, even if predictions stay fine.',
 			de: 'Zwei oder mehr Features, die stark miteinander korrelieren. Ihre einzelnen Koeffizienten werden instabil und schwer zu deuten, auch wenn die Vorhersagen gut bleiben.'
 		},
-		modules: ['regression/multiple-regression', 'regression/ridge-lasso'],
+		modules: [
+			'regression/multiple-regression',
+			'regression/ridge-lasso',
+			'explainability/misleading-coefficients'
+		],
 		see: ['coefficient', 'ridge', 'dummy-variable-trap']
 	},
 	{
@@ -314,8 +322,8 @@ export const terms: GlossaryTerm[] = [
 			en: 'How a model’s average prediction changes with one feature while the other features keep their observed values. For a linear model it is a straight line with that feature’s weight as its slope.',
 			de: 'Wie sich die mittlere Vorhersage eines Modells mit einem Feature ändert, während die übrigen Features ihre beobachteten Werte behalten. Bei einem linearen Modell ist das eine Gerade mit dem Gewicht dieses Features als Steigung.'
 		},
-		modules: ['regression/multiple-regression'],
-		see: ['coefficient', 'feature', 'multicollinearity']
+		modules: ['explainability/partial-dependence', 'regression/multiple-regression'],
+		see: ['ice-curve', 'ale-plot', 'coefficient', 'multicollinearity']
 	},
 	{
 		id: 'regularisation',
@@ -1502,6 +1510,157 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['neural-networks/optimizers', 'regression/loss-surface'],
 		see: ['gradient-descent', 'loss-surface', 'momentum']
+	},
+	// Explainability & fairness
+	{
+		id: 'permutation-importance',
+		term: { en: 'Permutation importance', de: 'Permutation Importance' },
+		definition: {
+			en: 'How much a model’s score drops when one feature’s column is shuffled, which breaks its link to the outcome but keeps its values. Computed on held-out data, it measures what the model loses without that feature.',
+			de: 'Wie stark der Score eines Modells sinkt, wenn die Spalte eines Features gemischt wird. Das trennt sie vom Ergebnis, lässt aber ihre Werte bestehen. Auf zurückgehaltenen Daten berechnet, misst sie, was dem Modell ohne dieses Feature fehlt.'
+		},
+		modules: ['explainability/permutation-importance', 'explainability/misleading-coefficients'],
+		see: ['impurity-importance', 'shapley-value', 'train-test-split']
+	},
+	{
+		id: 'impurity-importance',
+		term: { en: 'Impurity importance', de: 'Impurity-Wichtigkeit' },
+		definition: {
+			en: 'A tree model’s built-in feature importance: how much the splits on a feature reduced impurity during training, summed over all trees. It is computed on the training data and can credit noise the model memorised.',
+			de: 'Die eingebaute Feature-Wichtigkeit eines Baummodells: wie stark die Splits auf einem Feature die Unreinheit im Training gesenkt haben, summiert über alle Bäume. Sie stammt aus den Trainingsdaten und kann auswendig gelerntes Rauschen belohnen.'
+		},
+		modules: ['explainability/permutation-importance'],
+		see: ['permutation-importance', 'gini-impurity', 'boosting']
+	},
+	{
+		id: 'ice-curve',
+		term: { en: 'ICE curve', de: 'ICE-Kurve' },
+		definition: {
+			en: 'Individual conditional expectation: the model’s prediction for one row while one feature runs over a grid and the row’s other values stay fixed. The partial dependence curve is the average of all ICE curves.',
+			de: 'Individual Conditional Expectation: die Vorhersage des Modells für eine Zeile, während ein Feature ein Raster durchläuft und die übrigen Werte der Zeile fest bleiben. Die Partial-Dependence-Kurve ist der Mittelwert aller ICE-Kurven.'
+		},
+		modules: ['explainability/partial-dependence'],
+		see: ['partial-dependence', 'ale-plot']
+	},
+	{
+		id: 'ale-plot',
+		term: { en: 'ALE plot', de: 'ALE-Plot' },
+		definition: {
+			en: 'Accumulated local effects: an alternative to partial dependence that only compares rows with neighbouring values of the feature, so it avoids combinations of feature values that never occur.',
+			de: 'Accumulated Local Effects: eine Alternative zur Partial Dependence, die nur Zeilen mit benachbarten Werten des Features vergleicht und so Kombinationen von Feature-Werten vermeidet, die nie vorkommen.'
+		},
+		modules: ['explainability/partial-dependence'],
+		see: ['partial-dependence', 'ice-curve', 'multicollinearity']
+	},
+	{
+		id: 'shapley-value',
+		term: { en: 'Shapley value', de: 'Shapley-Wert' },
+		definition: {
+			en: 'A feature’s share of one prediction: its average contribution when the features are added one by one, over all possible orders. The values of one row add up to the prediction minus the base value.',
+			de: 'Der Anteil eines Features an einer Vorhersage: sein mittlerer Beitrag, wenn die Features einzeln hinzugefügt werden, über alle möglichen Reihenfolgen. Die Werte einer Zeile summieren sich zur Vorhersage minus Basiswert.'
+		},
+		modules: ['explainability/shapley-values'],
+		see: ['base-value', 'shap', 'permutation-importance']
+	},
+	{
+		id: 'base-value',
+		term: { en: 'Base value', de: 'Basiswert' },
+		definition: {
+			en: 'The mean prediction over the background data. Shapley values explain how one prediction differs from it.',
+			de: 'Die mittlere Vorhersage über die Hintergrunddaten. Shapley-Werte erklären, wie eine einzelne Vorhersage davon abweicht.'
+		},
+		modules: ['explainability/shapley-values'],
+		see: ['shapley-value']
+	},
+	{
+		id: 'shap',
+		term: { en: 'SHAP', de: 'SHAP' },
+		definition: {
+			en: 'SHapley Additive exPlanations: a Python library that computes Shapley values for a model’s predictions, exactly for small cases and approximately (or with fast tree algorithms) for large ones.',
+			de: 'SHapley Additive exPlanations: eine Python-Bibliothek, die Shapley-Werte für die Vorhersagen eines Modells berechnet, exakt für kleine Fälle und näherungsweise (oder mit schnellen Baum-Algorithmen) für große.'
+		},
+		modules: ['explainability/shapley-values'],
+		see: ['shapley-value', 'base-value']
+	},
+	{
+		id: 'standardised-coefficient',
+		term: { en: 'Standardised coefficient', de: 'Standardisierter Koeffizient' },
+		definition: {
+			en: 'A coefficient multiplied by its feature’s standard deviation: the change per typical step of the feature instead of per unit. Unlike raw coefficients, these can be compared across features.',
+			de: 'Ein Koeffizient multipliziert mit der Standardabweichung seines Features: die Änderung pro typischem Schritt statt pro Einheit. Anders als rohe Koeffizienten lassen sie sich zwischen Features vergleichen.'
+		},
+		modules: ['explainability/misleading-coefficients'],
+		see: ['coefficient', 'standardisation', 'multicollinearity']
+	},
+	{
+		id: 'log-odds',
+		term: { en: 'Log-odds', de: 'Log-Odds' },
+		definition: {
+			en: 'The logarithm of p / (1 − p). A logistic regression is linear on this scale, so its coefficients are changes in log-odds.',
+			de: 'Der Logarithmus von p / (1 − p). Eine logistische Regression ist auf dieser Skala linear, ihre Koeffizienten sind also Änderungen der Log-Odds.'
+		},
+		modules: ['explainability/misleading-coefficients', 'classification/logistic-regression'],
+		see: ['logistic-regression', 'sigmoid', 'coefficient']
+	},
+	{
+		id: 'base-rate',
+		term: { en: 'Base rate', de: 'Basisrate' },
+		definition: {
+			en: 'The share of actual positives in a group, for example the share of applicants who repay. When base rates differ between groups, the common fairness criteria cannot all hold at once.',
+			de: 'Der Anteil tatsächlich Positiver in einer Gruppe, etwa der Anteil der Antragsteller, die zurückzahlen. Unterscheiden sich die Basisraten zwischen Gruppen, können die üblichen Fairness-Kriterien nicht alle zugleich gelten.'
+		},
+		modules: ['explainability/fairness-metrics'],
+		see: ['demographic-parity', 'equal-opportunity', 'predictive-parity']
+	},
+	{
+		id: 'demographic-parity',
+		term: { en: 'Demographic parity', de: 'Demographic Parity' },
+		definition: {
+			en: 'A fairness criterion: every group is approved (predicted positive) at the same rate, whatever its base rate.',
+			de: 'Ein Fairness-Kriterium: Jede Gruppe wird gleich oft bewilligt (positiv vorhergesagt), unabhängig von ihrer Basisrate.'
+		},
+		modules: ['explainability/fairness-metrics'],
+		see: ['equal-opportunity', 'predictive-parity', 'base-rate']
+	},
+	{
+		id: 'equal-opportunity',
+		term: { en: 'Equal opportunity', de: 'Equal Opportunity' },
+		definition: {
+			en: 'A fairness criterion: the true positive rate is the same in every group, so of those who would repay, the same share is approved.',
+			de: 'Ein Fairness-Kriterium: Die Richtig-positiv-Rate ist in jeder Gruppe gleich, von denen, die zurückzahlen würden, wird also derselbe Anteil bewilligt.'
+		},
+		modules: ['explainability/fairness-metrics'],
+		see: ['demographic-parity', 'predictive-parity', 'recall']
+	},
+	{
+		id: 'predictive-parity',
+		term: { en: 'Predictive parity', de: 'Predictive Parity' },
+		definition: {
+			en: 'A fairness criterion: precision is the same in every group, so of those approved, the same share repays.',
+			de: 'Ein Fairness-Kriterium: Die Präzision ist in jeder Gruppe gleich, von den Bewilligten zahlt also derselbe Anteil zurück.'
+		},
+		modules: ['explainability/fairness-metrics'],
+		see: ['demographic-parity', 'equal-opportunity', 'precision']
+	},
+	{
+		id: 'proxy-feature',
+		term: { en: 'Proxy feature', de: 'Proxy-Feature' },
+		definition: {
+			en: 'A feature that carries information about a sensitive attribute, such as a district that mostly one group lives in. A model can use the proxy even when the attribute itself is not a feature.',
+			de: 'Ein Feature, das Information über ein sensibles Merkmal trägt, etwa ein Bezirk, in dem vor allem eine Gruppe wohnt. Ein Modell kann den Proxy nutzen, auch wenn das Merkmal selbst kein Feature ist.'
+		},
+		modules: ['explainability/fairness-metrics'],
+		see: ['fairness-through-unawareness', 'demographic-parity']
+	},
+	{
+		id: 'fairness-through-unawareness',
+		term: { en: 'Fairness through unawareness', de: 'Fairness durch Unwissenheit' },
+		definition: {
+			en: 'Leaving the sensitive attribute out of the features. It does not make decisions equal across groups when other features, proxies or genuinely relevant ones, differ between the groups.',
+			de: 'Das sensible Merkmal aus den Features weglassen. Das macht die Entscheidungen zwischen Gruppen nicht gleich, wenn sich andere Features, Proxys oder tatsächlich relevante, zwischen den Gruppen unterscheiden.'
+		},
+		modules: ['explainability/fairness-metrics'],
+		see: ['proxy-feature', 'demographic-parity']
 	}
 ];
 

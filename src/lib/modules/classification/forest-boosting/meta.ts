@@ -10,6 +10,7 @@ export default {
 	related: [
 		'classification/decision-tree',
 		'evaluation/bias-variance',
-		'evaluation/hyperparameter-search'
+		'evaluation/hyperparameter-search',
+		'explainability/permutation-importance'
 	]
 } satisfies ModuleMetaInput;

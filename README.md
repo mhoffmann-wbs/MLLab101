@@ -7,7 +7,7 @@ scores. Each module also shows scikit-learn code that reflects the current setti
 
 Live: https://mhoffmann-wbs.github.io/MLLab101/
 
-![Start page with the seven chapters](docs/screenshots/home.png)
+![Start page with the chapters](docs/screenshots/home.png)
 
 | You fit the line, the scoreboard compares                            | A leaky column: 98 % in cross-validation, 47 % live       |
 | -------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -15,7 +15,7 @@ Live: https://mhoffmann-wbs.github.io/MLLab101/
 
 ## What's inside
 
-38 modules in seven chapters, each in English and German:
+43 modules in eight chapters, each in English and German:
 
 1. **Data & features**: scaling, encoding, polynomial and interaction features, feature selection, data leakage
 2. **Regression**: linear regression by hand, the loss surface, multiple and polynomial regression, ridge & lasso
@@ -24,8 +24,10 @@ Live: https://mhoffmann-wbs.github.io/MLLab101/
 5. **Unsupervised learning**: k-means, DBSCAN, hierarchical clustering, Gaussian mixtures, PCA
 6. **Time series**: decomposition, baselines, exponential smoothing, ARIMA, Prophet by hand, lag features, time series CV
 7. **Neural networks**: perceptron, activations & XOR, backpropagation, an MLP on digits, convolution, optimisers
+8. **Explainability & fairness**: permutation importance, partial dependence & ICE, Shapley values by hand, misleading
+   coefficients, fairness metrics
 
-The start page suggests seven learning paths, and a glossary of about 130 terms links each term to the
+The start page suggests eight learning paths, and a glossary of about 160 terms links each term to the
 modules that explain it. All models are written in TypeScript and tested against scikit-learn, statsmodels and scipy.
 
 ![Glossary in German, dark theme](docs/screenshots/glossary-de.png)

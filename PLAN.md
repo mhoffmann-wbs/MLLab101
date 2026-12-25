@@ -447,7 +447,7 @@ move here.
       sklearn's `_backprop`; Python variant checks against it. Text gains a vanishing-gradient section; glossary term
       "Vanishing gradient"
 
-### Phase 11 – Explainability & fairness (in progress)
+### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
 - [x] Eighth chapter `explainability` in `chapters.ts` with `ChapterArt` (a waterfall from base value to prediction);
       CLAUDE.md no longer counts chapters
@@ -466,41 +466,21 @@ move here.
       matches `GradientBoostingClassifier` to 1e-16, because the minimum leaf size removes ties that made sklearn's own
       model depend on `random_state`. `fitBoosting` gained `minSamplesLeaf`. Its impurity importance still ranks the
       noise column 3rd (0.17)
-- [ ] Module _Permutation importance_
-- [ ] Module _Partial dependence & ICE_
-- [ ] Module _Shapley values by hand_
-- [ ] Module _Coefficients that mislead_
-- [ ] Module _Fairness metrics_
-- [ ] Glossary terms (permutation importance, impurity importance, partial dependence, ICE, Shapley value, SHAP,
-      demographic parity, equal opportunity, predictive parity, proxy feature), a learning path, `related` links (to
-      forest-boosting, multiple regression, threshold, data leakage), a11y audit at zero
-
-### Phase 12 – Deep learning
-
-Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
-
-- [ ] Ninth chapter `deep-learning` in `chapters.ts` with `ChapterArt`; update the chapter count in CLAUDE.md
-- [ ] `PythonPanel`: framework tabs NumPy / PyTorch / Keras. Only the NumPy tab has Run (Pyodide); the other two show a
-      "run locally" note with the `pip install` line and a copy button. The module's `python.ts` returns one string
-      per framework. Every other module keeps the single scikit-learn snippet
-- [ ] Engine: grow `nn.ts` by minibatch training curves with a validation split and early stopping, L2 weight decay,
-      dropout (masks from `createRng`, injectable so tests can fix them), batch norm (train and inference mode), a conv
-      layer with backprop (`conv.ts`), an embedding layer, and an autoencoder (MLP with a linear bottleneck).
-      Source of truth: scikit-learn `MLPClassifier`/`MLPRegressor` where it covers the case (learning rate, batch
-      size, `alpha`, `early_stopping`); PyTorch fixtures for dropout (fixed masks), batch norm, conv backprop and
-      embeddings, generated offline by `scripts/gen_fixtures_torch.py` (PyTorch in `.venv` only, not in CI)
-- [ ] `scripts/check_dl_snippets.py`: runs every module's PyTorch and Keras snippet in `.venv` and checks that it
-      reproduces the app's numbers (exact where the weights are fixed, within tolerance after training). Run it by hand
-      when a DL snippet changes; CI keeps running only the Pyodide-side checks
-- [ ] Module _Training curves_
-- [ ] Module _Weight decay & dropout_
-- [ ] Module _Batch normalisation_
-- [ ] Module _A deeper CNN on digits_
-- [ ] Module _Embeddings_
-- [ ] Module _Autoencoder_
-- [ ] Performance check: each live training stays interactive (target under ~20 ms per epoch on the digits subset);
-      otherwise train in a Web Worker
-- [ ] Glossary terms, a learning path ("From perceptron to deep nets"), `related` links to chapter 7, a11y audit at zero
+- [x] Module _Permutation importance_
+- [x] Module _Partial dependence & ICE_
+- [x] Module _Shapley values by hand_
+- [x] Module _Coefficients that mislead_
+- [x] Module _Fairness metrics_
+- [x] Glossary (15 new terms; partial dependence, coefficient and multicollinearity now point to the chapter), learning
+      path "Look inside a model", `related` links from forest-boosting, threshold and multiple regression; a11y audit at
+      zero in both themes, no overflow at 500 px
+- `equalizeThresholds` keeps pairs with gap ≤ 5 pp (absolute): with 48 rows in group B, the smallest-gap rule picked
+  degenerate pairs (precision parity at 0.93/0.94, 47 % accuracy). `minimaxThresholds` (smallest largest gap over the
+  three criteria, accuracy ≥ 70 %) is the fairness scoreboard's target: one threshold of 0.43, 13.3 pp
+- Coefficients: adding age does not flip years in job (0.066 → 0.079, age −0.0096); the lesson is the flat valley in the
+  loss surface. The noise column's standardised coefficient (−0.45) is nearly as large as years in job's (0.49)
+- Debt ratio's permutation importance on the 120 test rows (0.022) ranks below years in job; the module tells you to
+  read test-set values with their spread
 
 ## Additional examples (backlog)
 
@@ -532,6 +512,12 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy or shifted test digits.
 - _Convolution:_ two channels / two kernels stacked (a second layer on the pooled maps); stride 2 instead of pooling.
 - _Optimisers:_ a surface with a saddle point and one with two minima; RMSprop; noisy (stochastic) gradients.
+
+- _Permutation importance:_ scored by log loss or AUC instead of accuracy (smoother on 120 rows); drop-column importance (refit without the feature) next to it.
+- _Partial dependence & ICE:_ a 2-D partial dependence of income × debt ratio (contours); centred ICE lines (c-ICE).
+- _Shapley values by hand:_ the same applicant on the log-odds scale (additive over the trees); sampling a few hundred orders (permutation SHAP) vs. the exact values.
+- _Coefficients that mislead:_ bootstrap refits that show how far the years-in-job / age pair wanders along the valley.
+- _Fairness metrics:_ calibration within groups; equalised odds (TPR and FPR together).
 
 ## Later ideas (from the playground's wishlist)
 

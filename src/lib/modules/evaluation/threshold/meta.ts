@@ -10,6 +10,7 @@ export default {
 	related: [
 		'classification/logistic-regression',
 		'evaluation/cross-validation',
-		'classification/naive-bayes'
+		'classification/naive-bayes',
+		'explainability/fairness-metrics'
 	]
 } satisfies ModuleMetaInput;
