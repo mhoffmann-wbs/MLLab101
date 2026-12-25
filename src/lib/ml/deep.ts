@@ -55,7 +55,36 @@ export interface EmbeddingLayer {
 	kind: 'embedding';
 	E: number[][];
 }
-export type DeepLayer = DenseLayer | ActLayer | DropoutLayer | BatchNormLayer | EmbeddingLayer;
+/**
+ * 2-D convolution (cross-correlation, as in every CNN library), stride 1. Rows hold images flattened
+ * channel by channel, then row by row (PyTorch's C×H×W). K is flat in PyTorch's weight order
+ * [out][in][k][k]; padding 'same' pads (k − 1) / 2 zeros on every side (odd k only).
+ */
+export interface ConvLayer {
+	kind: 'conv';
+	inShape: [channels: number, height: number, width: number];
+	filters: number;
+	k: number;
+	padding: 'valid' | 'same';
+	K: number[];
+	b: number[];
+}
+/** Non-overlapping size×size max pooling per channel; a leftover border is dropped (PyTorch floors). */
+export interface PoolLayer {
+	kind: 'maxpool';
+	inShape: [channels: number, height: number, width: number];
+	size: number;
+}
+export type DeepLayer =
+	DenseLayer | ActLayer | DropoutLayer | BatchNormLayer | EmbeddingLayer | ConvLayer | PoolLayer;
+
+/** Output shape C×H×W of a conv or pooling layer. */
+export function outShape(layer: ConvLayer | PoolLayer): [number, number, number] {
+	const [c, h, w] = layer.inShape;
+	if (layer.kind === 'maxpool') return [c, Math.floor(h / layer.size), Math.floor(w / layer.size)];
+	const shrink = layer.padding === 'same' ? 0 : layer.k - 1;
+	return [layer.filters, h - shrink, w - shrink];
+}
 
 export interface DeepNet {
 	layers: DeepLayer[];
@@ -125,7 +154,9 @@ type Cache =
 	| { kind: 'act'; A: Matrix }
 	| { kind: 'dropout'; scale: Matrix | null }
 	| { kind: 'batchnorm'; xhat: Matrix; invStd: number[] }
-	| { kind: 'embedding'; idx: number[] };
+	| { kind: 'embedding'; idx: number[] }
+	| { kind: 'conv'; X: Matrix }
+	| { kind: 'maxpool'; argmax: Int32Array[] };
 
 export interface DeepForward {
 	/** Logits of the last layer. */
@@ -234,6 +265,174 @@ function denseInputGrad(G: Matrix, W: Matrix): Matrix {
 	return out;
 }
 
+/**
+ * One image through a conv layer. Loops run kernel tap by kernel tap, with the innermost loop along
+ * a contiguous output row, and the valid output range for each tap computed once instead of
+ * checking the border at every pixel.
+ */
+function convForward(layer: ConvLayer, x: readonly number[]): number[] {
+	const [C, H, W] = layer.inShape;
+	const { k, filters, K, b } = layer;
+	const pad = layer.padding === 'same' ? (k - 1) / 2 : 0;
+	const [, Ho, Wo] = outShape(layer);
+	const out = new Array<number>(filters * Ho * Wo);
+	for (let o = 0; o < filters; o++) {
+		const oBase = o * Ho * Wo;
+		for (let i = 0; i < Ho * Wo; i++) out[oBase + i] = b[o];
+		for (let c = 0; c < C; c++) {
+			const xBase = c * H * W;
+			for (let u = 0; u < k; u++) {
+				const y0 = Math.max(0, pad - u);
+				const y1 = Math.min(Ho, H + pad - u);
+				for (let v = 0; v < k; v++) {
+					const w = K[((o * C + c) * k + u) * k + v];
+					if (w === 0) continue;
+					const x0 = Math.max(0, pad - v);
+					const x1 = Math.min(Wo, W + pad - v);
+					for (let y = y0; y < y1; y++) {
+						const outRow = oBase + y * Wo;
+						const inRow = xBase + (y + u - pad) * W + v - pad;
+						for (let xo = x0; xo < x1; xo++) out[outRow + xo] += w * x[inRow + xo];
+					}
+				}
+			}
+		}
+	}
+	return out;
+}
+
+/**
+ * Adds this image's kernel and bias gradients to dK, db; returns the gradient for the input. Same
+ * loop order as `convForward`.
+ */
+function convBackward(
+	layer: ConvLayer,
+	x: readonly number[],
+	g: readonly number[],
+	dK: number[],
+	db: number[]
+): number[] {
+	const [C, H, W] = layer.inShape;
+	const { k, filters, K } = layer;
+	const pad = layer.padding === 'same' ? (k - 1) / 2 : 0;
+	const [, Ho, Wo] = outShape(layer);
+	const dx = new Array<number>(C * H * W).fill(0);
+	for (let o = 0; o < filters; o++) {
+		const oBase = o * Ho * Wo;
+		let sb = 0;
+		for (let i = 0; i < Ho * Wo; i++) sb += g[oBase + i];
+		db[o] += sb;
+		for (let c = 0; c < C; c++) {
+			const xBase = c * H * W;
+			for (let u = 0; u < k; u++) {
+				const y0 = Math.max(0, pad - u);
+				const y1 = Math.min(Ho, H + pad - u);
+				for (let v = 0; v < k; v++) {
+					const ki = ((o * C + c) * k + u) * k + v;
+					const w = K[ki];
+					const x0 = Math.max(0, pad - v);
+					const x1 = Math.min(Wo, W + pad - v);
+					let sk = 0;
+					for (let y = y0; y < y1; y++) {
+						const outRow = oBase + y * Wo;
+						const inRow = xBase + (y + u - pad) * W + v - pad;
+						for (let xo = x0; xo < x1; xo++) {
+							const go = g[outRow + xo];
+							sk += go * x[inRow + xo];
+							dx[inRow + xo] += go * w;
+						}
+					}
+					dK[ki] += sk;
+				}
+			}
+		}
+	}
+	return dx;
+}
+
+/** Max pooling of one image; idx holds, per output, the input position of its maximum (first wins). */
+function poolForward(layer: PoolLayer, x: readonly number[]): { out: number[]; idx: Int32Array } {
+	const [C, H, W] = layer.inShape;
+	const s = layer.size;
+	const [, Ho, Wo] = outShape(layer);
+	const out = new Array<number>(C * Ho * Wo);
+	const idx = new Int32Array(C * Ho * Wo);
+	for (let c = 0; c < C; c++) {
+		for (let y = 0; y < Ho; y++) {
+			for (let xo = 0; xo < Wo; xo++) {
+				let best = -Infinity;
+				let at = 0;
+				for (let u = 0; u < s; u++) {
+					for (let v = 0; v < s; v++) {
+						const i = c * H * W + (y * s + u) * W + (xo * s + v);
+						if (x[i] > best) {
+							best = x[i];
+							at = i;
+						}
+					}
+				}
+				const o = (c * Ho + y) * Wo + xo;
+				out[o] = best;
+				idx[o] = at;
+			}
+		}
+	}
+	return { out, idx };
+}
+
+export interface CnnOptions {
+	/** Input image C×H×W (rows of the data are images flattened in this order). */
+	input: [number, number, number];
+	/** Conv blocks: conv (k×k, 'same') → act → max pool (if pool > 1). */
+	blocks: { filters: number; k: number; pool: number }[];
+	/** Dense hidden layers after flattening. */
+	hidden?: number[];
+	outputs: number;
+	act?: ActFn;
+	loss: LossKind;
+}
+
+/**
+ * A small CNN with Glorot-uniform weights as Keras draws them for conv layers (fan-in = in·k·k,
+ * fan-out = filters·k·k; K in weight order, then b with the same bound), and `initMlp`'s draws for
+ * the dense part, all from one rng in layer order.
+ */
+export function cnnNet(opts: CnnOptions, rng: Rng): DeepNet {
+	const act = opts.act ?? 'relu';
+	const factor = act === 'sigmoid' ? 2 : 6;
+	const layers: DeepLayer[] = [];
+	let shape: [number, number, number] = opts.input;
+	for (const { filters, k, pool } of opts.blocks) {
+		const bound = Math.sqrt(factor / ((shape[0] + filters) * k * k));
+		const u = () => (2 * rng.next() - 1) * bound;
+		const conv: ConvLayer = {
+			kind: 'conv',
+			inShape: shape,
+			filters,
+			k,
+			padding: 'same',
+			K: Array.from({ length: filters * shape[0] * k * k }, u),
+			b: Array.from({ length: filters }, u)
+		};
+		layers.push(conv, { kind: 'act', fn: act });
+		shape = outShape(conv);
+		if (pool > 1) {
+			const p: PoolLayer = { kind: 'maxpool', inShape: shape, size: pool };
+			layers.push(p);
+			shape = outShape(p);
+		}
+	}
+	const head = denseNet(
+		[shape[0] * shape[1] * shape[2], ...(opts.hidden ?? []), opts.outputs],
+		{
+			act,
+			loss: opts.loss
+		},
+		rng
+	);
+	return { layers: [...layers, ...head.layers], loss: opts.loss };
+}
+
 export function forwardBatch(net: DeepNet, X: Matrix, opts: ForwardOptions = {}): DeepForward {
 	const train = opts.train ?? false;
 	const acts: Matrix[] = [X];
@@ -291,6 +490,17 @@ export function forwardBatch(net: DeepNet, X: Matrix, opts: ForwardOptions = {})
 			const xhat = h.map((row) => row.map((v, j) => (v - mean[j]) * invStd[j]));
 			h = xhat.map((row) => row.map((v, j) => layer.gamma[j] * v + layer.beta[j]));
 			cache.push({ kind: 'batchnorm', xhat, invStd });
+		} else if (layer.kind === 'conv') {
+			cache.push({ kind: 'conv', X: h });
+			h = h.map((x) => convForward(layer, x));
+		} else if (layer.kind === 'maxpool') {
+			const argmax: Int32Array[] = [];
+			h = h.map((x) => {
+				const { out, idx } = poolForward(layer, x);
+				argmax.push(idx);
+				return out;
+			});
+			cache.push({ kind: 'maxpool', argmax });
 		} else {
 			const idx = h.map((row) => row[0]);
 			cache.push({ kind: 'embedding', idx });
@@ -370,6 +580,7 @@ export type LayerGrad =
 	| { kind: 'dense'; W: Matrix; b: number[] }
 	| { kind: 'batchnorm'; gamma: number[]; beta: number[] }
 	| { kind: 'embedding'; E: Matrix }
+	| { kind: 'conv'; K: number[]; b: number[] }
 	| null;
 
 export interface DeepGradient {
@@ -429,6 +640,19 @@ export function deepGradient(
 					return (c.invStd[j] / n) * (n * dxhat - sum - c.xhat[r][j] * dot);
 				})
 			);
+		} else if (layer.kind === 'conv' && c.kind === 'conv') {
+			const K = new Array<number>(layer.K.length).fill(0);
+			const b = new Array<number>(layer.filters).fill(0);
+			g = g.map((gr, r) => convBackward(layer, c.X[r], gr, K, b));
+			grads[l] = { kind: 'conv', K, b };
+		} else if (layer.kind === 'maxpool' && c.kind === 'maxpool') {
+			const len = layer.inShape[0] * layer.inShape[1] * layer.inShape[2];
+			g = g.map((gr, r) => {
+				const dx = new Array<number>(len).fill(0);
+				const idx = c.argmax[r];
+				for (let o = 0; o < gr.length; o++) dx[idx[o]] += gr[o];
+				return dx;
+			});
 		} else if (layer.kind === 'embedding' && c.kind === 'embedding') {
 			const E = layer.E.map((row) => row.map(() => 0));
 			c.idx.forEach((id, r) => g[r].forEach((v, j) => (E[id][j] += v)));
@@ -445,7 +669,10 @@ export function deepGradient(
 
 // --- parameters as one vector ---
 
-/** Trainable numbers layer by layer: dense W (row by row) then b, batch norm γ then β, embedding E. */
+/**
+ * Trainable numbers layer by layer: dense W (row by row) then b, batch norm γ then β, embedding E,
+ * conv K (PyTorch's weight order) then b.
+ */
 export function deepParams(net: DeepNet): number[] {
 	const v: number[] = [];
 	for (const l of net.layers) {
@@ -454,6 +681,7 @@ export function deepParams(net: DeepNet): number[] {
 			v.push(...l.b);
 		} else if (l.kind === 'batchnorm') v.push(...l.gamma, ...l.beta);
 		else if (l.kind === 'embedding') for (const r of l.E) v.push(...r);
+		else if (l.kind === 'conv') v.push(...l.K, ...l.b);
 	}
 	return v;
 }
@@ -467,6 +695,7 @@ export function flattenGrads(grads: readonly LayerGrad[]): number[] {
 			for (const r of g.W) v.push(...r);
 			v.push(...g.b);
 		} else if (g.kind === 'batchnorm') v.push(...g.gamma, ...g.beta);
+		else if (g.kind === 'conv') v.push(...g.K, ...g.b);
 		else for (const r of g.E) v.push(...r);
 	}
 	return v;
@@ -486,6 +715,10 @@ export function withDeepParams(net: DeepNet, v: readonly number[]): DeepNet {
 			return { ...l, gamma, beta: take(l.beta.length) };
 		}
 		if (l.kind === 'embedding') return { ...l, E: l.E.map((r) => take(r.length)) };
+		if (l.kind === 'conv') {
+			const K = take(l.K.length);
+			return { ...l, K, b: take(l.b.length) };
+		}
 		return l;
 	});
 	return { ...net, layers };

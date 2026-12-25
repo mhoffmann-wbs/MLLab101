@@ -852,6 +852,23 @@ fixtures["trainingCurves"] = {
     "curve": c_curve,
 }
 
+# Conv layer (deep.ts): two input channels, three 3x3 filters, stride 1, as a sum of scipy
+# cross-correlations over the channels; then 2x2 max pooling (PyTorch floors a leftover border)
+cv_x = np.round(nrng.normal(size=(2, 7, 6)), 3)
+cv_K = np.round(nrng.normal(size=(3, 2, 3, 3)), 3)
+cv_b = np.round(nrng.normal(size=3), 3)
+conv_out = {}
+for mode in ["same", "valid"]:
+    conv_out[mode] = np.array([sum(correlate2d(cv_x[c], cv_K[o, c], mode=mode) for c in range(2)) + cv_b[o]
+                               for o in range(3)])
+same = conv_out["same"]
+pooled = same[:, :6, :6].reshape(3, 3, 2, 3, 2).max(axis=(2, 4))
+fixtures["convLayer"] = {
+    "x": cv_x.reshape(-1).tolist(), "inShape": [2, 7, 6], "K": cv_K.reshape(-1).tolist(), "b": cv_b.tolist(),
+    "same": same.reshape(-1).tolist(), "valid": conv_out["valid"].reshape(-1).tolist(),
+    "pooledSame": pooled.reshape(-1).tolist(),
+}
+
 # Rosenblatt perceptron, one epoch at a time in data order (warm start via coef_init)
 pX, py = blob_data([(0.0, 0.0), (2.5, 2.0)], 12, 0.8)
 coef, icpt = np.array([[0.5, -1.0]]), np.array([0.3])

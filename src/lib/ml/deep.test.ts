@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	batchNormLayer,
+	cnnNet,
 	createDeepTrainer,
 	deepGradient,
 	deepParams,
@@ -8,12 +9,14 @@ import {
 	evalLoss,
 	flattenGrads,
 	forwardBatch,
+	withDeepParams,
+	type ConvLayer,
 	type DeepLayer,
 	type DeepNet
 } from './deep.ts';
 import { initMlp } from './nn.ts';
 import { createRng } from './rng.ts';
-import { expectClose, tfx } from './testing.ts';
+import { expectClose, fx, tfx } from './testing.ts';
 
 const D = tfx.deep;
 type Init = { W: number[][]; b: number[] }[];
@@ -176,5 +179,62 @@ describe('denseNet', () => {
 			[2, 0.3]
 		];
 		expect(forwardBatch(net, X, { train: true }).out).toEqual(forwardBatch(net, X).out);
+	});
+});
+
+describe('conv and max-pool layers', () => {
+	const c = fx.convLayer;
+	const conv = (padding: 'same' | 'valid'): ConvLayer => ({
+		kind: 'conv',
+		inShape: c.inShape as [number, number, number],
+		filters: 3,
+		k: 3,
+		padding,
+		K: c.K,
+		b: c.b
+	});
+	const run = (layers: DeepLayer[]) => forwardBatch({ layers, loss: 'mse' }, [c.x]).out[0];
+
+	it.each(['same', 'valid'] as const)(
+		'match scipy correlate2d summed over channels (%s)',
+		(mode) => {
+			expectAllClose(run([conv(mode)]), c[mode], 1e-12, 1e-12);
+		}
+	);
+
+	it('max pooling 2×2 drops the leftover row, as PyTorch does', () => {
+		const pool: DeepLayer = { kind: 'maxpool', inShape: [3, 7, 6], size: 2 };
+		expectAllClose(run([conv('same'), pool]), c.pooledSame, 1e-12, 1e-12);
+	});
+
+	it('backprop through conv, ReLU, pooling and dense layers matches finite differences', () => {
+		const rng = createRng(12);
+		const net = cnnNet(
+			{
+				input: [1, 6, 6],
+				blocks: [
+					{ filters: 2, k: 3, pool: 2 },
+					{ filters: 3, k: 3, pool: 1 }
+				],
+				hidden: [4],
+				outputs: 3,
+				loss: 'softmax'
+			},
+			rng
+		);
+		const X = Array.from({ length: 3 }, () => Array.from({ length: 36 }, () => rng.normal()));
+		const Y = oneHot([0, 2, 1], 3);
+		const analytic = flattenGrads(deepGradient(net, X, Y).grads);
+		const p0 = deepParams(net);
+		const loss = (p: number[]) => evalLoss(withDeepParams(net, p), X, Y);
+		const h = 1e-6;
+		p0.forEach((_, i) => {
+			const up = p0.slice();
+			const down = p0.slice();
+			up[i] += h;
+			down[i] -= h;
+			const numeric = (loss(up) - loss(down)) / (2 * h);
+			expect(Math.abs(analytic[i] - numeric)).toBeLessThan(1e-7);
+		});
 	});
 });
