@@ -45,8 +45,28 @@ matches it. On the **banana**, where the gradient is tiny along the floor, Adam'
 - Compare Adam on the ravine and on the banana with 100 steps. On which surface does it do better than gradient descent?
 - On the banana, how many steps does each optimiser need to get below a loss of 0.01? Use the scrubber and the loss chart.
 - Switch to **all four** and set the learning rates to the same value. Which optimiser is the most sensitive to it?
+- Pick **Two valleys** and walk in the fog. The arrow points into the shallow valley. Can you find the deeper one within 15 steps?
+- On **Two valleys**, choose momentum and move μ from 0.5 to 0.9 in small steps. In which valley does the path end each time?
+- On **Two valleys**, raise Adam's learning rate from 0.1 to 0.3. What changes, and is the run with 0.3 better within 15 steps?
 
 </TryThis>
+
+## Two valleys
+
+Choose the surface **Two valleys**. A shallow valley (loss 0.60) lies next to a deeper one (loss 0), with a ridge between
+them that peaks at 1.32 on its lowest crossing. You start at a loss of 7.3 on the shallow side. Every optimiser only
+knows the slope where it stands, and here the slope points into the shallow valley.
+
+With the default settings in **all four**, gradient descent, Nesterov and Adam settle in the shallow valley at 0.60, the
+**local minimum**. Only momentum (η = 0.05, μ = 0.7) has enough speed when it reaches the ridge to roll over it, and it
+ends in the deep valley, the **global minimum**: 0.012 after 15 steps. More momentum does not simply mean better: with
+μ = 0.9 the path crosses into the deep valley, overshoots and rolls back to the shallow one. Which valley a run ends in
+jumps back and forth as you change η or μ. In the fog you have an advantage the optimisers lack: you can decide to walk
+against the arrow and explore.
+
+The loss surface of a real network has many such valleys. That is one reason why training the same network from
+different random starts gives different results. In practice, though, the valleys a large network ends up in tend to be
+about equally good.
 
 ## Four update rules
 

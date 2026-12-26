@@ -48,8 +48,28 @@ wo der Gradient entlang des Bodens winzig ist, zahlt sich Adams Skalierung aus.
 - Vergleiche Adam im Tal und auf der Banane mit 100 Schritten. Auf welcher Fläche schlägt es den Gradientenabstieg?
 - Wie viele Schritte braucht jeder Optimierer auf der Banane, um unter einen Verlust von 0,01 zu kommen? Nutze den Schieberegler und das Verlustdiagramm.
 - Wechsle zu **alle vier** und stelle die Lernraten auf denselben Wert. Welcher Optimierer reagiert am empfindlichsten darauf?
+- Wähle **Zwei Täler** und geh im Nebel los. Der Pfeil zeigt ins flache Tal. Findest du das tiefere innerhalb von 15 Schritten?
+- Wähle bei **Zwei Täler** Momentum und schieb μ in kleinen Schritten von 0,5 auf 0,9. In welchem Tal endet der Pfad jeweils?
+- Erhöhe bei **Zwei Täler** Adams Lernrate von 0,1 auf 0,3. Was ändert sich, und ist der Lauf mit 0,3 innerhalb von 15 Schritten besser?
 
 </TryThis>
+
+## Zwei Täler
+
+Wähle die Fläche **Zwei Täler**. Ein flaches Tal (Verlust 0,60) liegt neben einem tieferen (Verlust 0), dazwischen ein
+Grat, der an seiner niedrigsten Stelle 1,32 hoch ist. Du startest bei einem Verlust von 7,3 auf der flachen Seite. Jeder
+Optimierer kennt nur das Gefälle dort, wo er steht, und hier zeigt es ins flache Tal.
+
+Mit den Standardeinstellungen bei **alle vier** landen Gradientenabstieg, Nesterov und Adam im flachen Tal bei 0,60, dem
+**lokalen Minimum**. Nur Momentum (η = 0,05, μ = 0,7) hat am Grat genug Schwung, um darüber zu rollen, und endet im
+tiefen Tal, dem **globalen Minimum**: 0,012 nach 15 Schritten. Mehr Momentum heißt nicht einfach besser: Mit μ = 0,9
+läuft der Pfad ins tiefe Tal, schießt darüber hinaus und rollt ins flache zurück. In welchem Tal ein Lauf endet, springt
+hin und her, wenn du η oder μ änderst. Im Nebel hast du einen Vorteil, den die Optimierer nicht haben: Du kannst
+beschließen, gegen den Pfeil zu gehen und zu erkunden.
+
+Die Verlustfläche eines echten Netzes hat viele solcher Täler. Das ist ein Grund, warum dasselbe Netz von verschiedenen
+Zufallsstarts aus zu verschiedenen Ergebnissen kommt. In der Praxis sind die Täler, in denen ein großes Netz landet,
+allerdings meist etwa gleich gut.
 
 ## Vier Update-Regeln
 

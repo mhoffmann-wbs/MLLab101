@@ -52,3 +52,37 @@ export const banana: Surface = {
 	],
 	start: [-1.2, 1]
 };
+
+/**
+ * Two valleys with a ridge between them: (x² − 1)² + 0.3 x + y², shifted so that the deeper
+ * (global) minimum near x = −1.04 has loss 0. The shallow (local) minimum near x = 0.96 has loss
+ * 0.60, the ridge between them (a saddle point near x = 0.08) 1.32. From the start on the shallow
+ * side, gradient descent settles in the shallow valley; whether momentum carries a path over the
+ * ridge depends on η and μ in a way that is hard to predict.
+ */
+export const twoValleys: Surface & { localMin: [number, number]; saddle: [number, number] } =
+	(() => {
+		const a = 0.3;
+		const g = (x: number) => (x * x - 1) ** 2 + a * x;
+		const dg = (x: number) => 4 * x ** 3 - 4 * x + a;
+		/** Newton's method on g′ from a nearby point. */
+		const root = (x0: number) => {
+			let x = x0;
+			for (let i = 0; i < 50; i++) x -= dg(x) / (12 * x * x - 4);
+			return x;
+		};
+		const deep = root(-1);
+		const c = -g(deep);
+		return {
+			f: ([x, y]) => g(x) + y * y + c,
+			grad: ([x, y]) => [dg(x), 2 * y],
+			min: [deep, 0],
+			localMin: [root(1), 0],
+			saddle: [root(0), 0],
+			bounds: [
+				[-2, 2],
+				[-1.5, 1.5]
+			],
+			start: [1.8, 1.2]
+		};
+	})();

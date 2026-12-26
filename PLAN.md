@@ -461,6 +461,12 @@ move here.
       symmetry-breaking lesson. Own component `TwoKernels.svelte`; the computation panel shows both sums, ReLUs and the
       output for a hovered cell. Python variant reproduces the path to 1e-15. Scoreboard no longer says "matched" in
       Algorithm mode
+- [x] _Optimisers:_ third surface "Two valleys" (`twoValleys` in `surfaces.ts`: (x² − 1)² + 0.3x + y², shifted so
+      the deep minimum at x ≈ −1.036 is 0; shallow valley 0.60 at x ≈ 0.960, ridge 1.32; start (1.8, 1.2) at 7.30).
+      Defaults chosen so that only momentum (0.05 / 0.7) crosses the ridge (0.012 within 15 steps); gradient descent,
+      Nesterov and Adam settle at 0.60; momentum at μ = 0.9 passes through the deep valley and rolls back. Which
+      valley wins jumps with η and μ. Local minimum drawn as a ring, scenario line per surface, axis ticks show halves.
+      Python variant matches the app for all four defaults
 
 ### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
@@ -576,7 +582,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Backpropagation:_ a 2-2-2 softmax output.
 - _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy test digits.
 - _Convolution:_ a second layer on the pooled maps; stride 2 instead of pooling.
-- _Optimisers:_ a surface with a saddle point and one with two minima; RMSprop; noisy (stochastic) gradients.
+- _Optimisers:_ a surface with a saddle point; RMSprop; noisy (stochastic) gradients.
 
 - _Permutation importance:_ scored by log loss or AUC instead of accuracy (smoother on 120 rows); drop-column importance (refit without the feature) next to it.
 - _Partial dependence & ICE:_ a 2-D partial dependence of income × debt ratio (contours); centred ICE lines (c-ICE).

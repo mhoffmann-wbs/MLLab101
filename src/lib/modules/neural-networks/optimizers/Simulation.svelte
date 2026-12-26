@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { optimizePath, type OptimizerKind } from '#lib/ml/optimizers.ts';
-	import { banana, ravine, type Surface } from '#lib/ml/surfaces.ts';
+	import { banana, ravine, twoValleys, type Surface } from '#lib/ml/surfaces.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -19,7 +19,7 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
 
-	type SurfaceKey = 'ravine' | 'banana';
+	type SurfaceKey = 'ravine' | 'banana' | 'valleys';
 	type Pt = [number, number];
 	interface Cfg {
 		lr: number;
@@ -28,9 +28,9 @@
 
 	const BUDGET = 15;
 	const KINDS: OptimizerKind[] = ['sgd', 'momentum', 'nesterov', 'adam'];
-	const SURFACES: Record<SurfaceKey, Surface> = { ravine, banana };
+	const SURFACES: Record<SurfaceKey, Surface> = { ravine, banana, valleys: twoValleys };
 	/** Longest step you can take in the fog, in plot units. */
-	const MAX_STEP: Record<SurfaceKey, number> = { ravine: 1.5, banana: 0.8 };
+	const MAX_STEP: Record<SurfaceKey, number> = { ravine: 1.5, banana: 0.8, valleys: 0.8 };
 	const DIVERGED = 1e6;
 	const LOSS_FLOOR = 1e-8;
 	/** Tuned defaults (checked on each surface), so that every optimiser starts out looking sensible. */
@@ -46,6 +46,13 @@
 			momentum: { lr: 0.05, mu: 0.7 },
 			nesterov: { lr: 0.03, mu: 0.7 },
 			adam: { lr: 0.3, mu: 0.9 }
+		},
+		// Only momentum crosses the ridge with these; the others settle in the shallow valley.
+		valleys: {
+			sgd: { lr: 0.05, mu: 0.9 },
+			momentum: { lr: 0.05, mu: 0.7 },
+			nesterov: { lr: 0.03, mu: 0.7 },
+			adam: { lr: 0.1, mu: 0.9 }
 		}
 	};
 	const COLORS: Record<OptimizerKind, string> = {
@@ -62,6 +69,14 @@
 			surface: 'Surface',
 			ravine: 'Ravine',
 			banana: 'Banana',
+			valleys: 'Two valleys',
+			scenario: {
+				ravine: 'A long, narrow valley, tilted against the axes.',
+				banana: 'A curved valley with a nearly flat floor.',
+				valleys:
+					'A shallow valley next to a deeper one, with a ridge between them. You start on the shallow side.'
+			},
+			legLocal: 'shallow valley (local minimum)',
 			sgd: 'Gradient descent',
 			momentum: 'Momentum',
 			nesterov: 'Nesterov',
@@ -109,6 +124,14 @@
 			surface: 'Fläche',
 			ravine: 'Tal',
 			banana: 'Banane',
+			valleys: 'Zwei Täler',
+			scenario: {
+				ravine: 'Ein langes, schmales Tal, schräg zu den Achsen.',
+				banana: 'Ein gebogenes Tal mit fast flachem Boden.',
+				valleys:
+					'Ein flaches Tal neben einem tieferen, dazwischen ein Grat. Du startest auf der flachen Seite.'
+			},
+			legLocal: 'flaches Tal (lokales Minimum)',
 			sgd: 'Gradientenabstieg',
 			momentum: 'Momentum',
 			nesterov: 'Nesterov',
@@ -319,7 +342,8 @@
 	]);
 	const surfaceOptions = $derived([
 		{ value: 'ravine' as const, label: L.ravine },
-		{ value: 'banana' as const, label: L.banana }
+		{ value: 'banana' as const, label: L.banana },
+		{ value: 'valleys' as const, label: L.valleys }
 	]);
 	const kindOptions = $derived(KINDS.map((k) => ({ value: k, label: L[k] })));
 	const viewOptions = $derived([
@@ -336,7 +360,10 @@
 		...(yours.length > 1
 			? [{ label: L.legYours, color: 'var(--series-3)', dashed: mode === 'model' }]
 			: []),
-		...(!fog ? [{ label: L.legMin, color: 'var(--ink)', kind: 'dot' as const }] : [])
+		...(!fog ? [{ label: L.legMin, color: 'var(--ink)', kind: 'dot' as const }] : []),
+		...(!fog && surfaceKey === 'valleys'
+			? [{ label: L.legLocal, color: 'var(--ink)', kind: 'ring' as const }]
+			: [])
 	]);
 
 	/** Compact number: plain for moderate values, exponent form for very large or small ones. */
@@ -354,6 +381,8 @@
 		return fmt(lang, v, a < 1 ? 3 : 2);
 	}
 	const fmtPt = (v: number) => fmt(lang, v, 2);
+	/** Axis tick: whole numbers plain, halves with one decimal. */
+	const tick = (v: number) => fmt(lang, v, Number.isInteger(v) ? 0 : 1);
 
 	const algoIdx = $derived(Math.min(idx, chosen.pts.length - 1));
 	const algoPt = $derived(chosen.pts[algoIdx]);
@@ -376,6 +405,7 @@
 			<span class="label">{L.surface}</span>
 			<SegmentedControl label={L.surface} options={surfaceOptions} bind:value={surfaceKey} />
 		</div>
+		<p class="note scenario">{L.scenario[surfaceKey]}</p>
 	</div>
 
 	{#if mode === 'manual'}
@@ -457,8 +487,8 @@
 							levels={14}
 						/>
 					{/if}
-					<AxisY scale={y} {innerWidth} grid={fog} ticks={5} format={(v) => fmt(lang, v, 0)} />
-					<AxisX scale={x} {innerHeight} grid={fog} ticks={5} format={(v) => fmt(lang, v, 0)} />
+					<AxisY scale={y} {innerWidth} grid={fog} ticks={5} format={tick} />
+					<AxisX scale={x} {innerHeight} grid={fog} ticks={5} format={tick} />
 					<clipPath id="clip-{uid}"><rect width={innerWidth} height={innerHeight} /></clipPath>
 					{#if fog}
 						<rect
@@ -508,6 +538,15 @@
 					</g>
 					{#if !fog}
 						<circle class="min" cx={x(S.min[0])} cy={y(S.min[1])} r="6" pointer-events="none" />
+						{#if surfaceKey === 'valleys'}
+							<circle
+								class="localmin"
+								cx={x(twoValleys.localMin[0])}
+								cy={y(twoValleys.localMin[1])}
+								r="6"
+								pointer-events="none"
+							/>
+						{/if}
 					{/if}
 					{#if mode === 'manual'}
 						{#each yours as p, i (i)}
@@ -699,6 +738,16 @@
 		fill: var(--ink);
 		stroke: var(--surface);
 		stroke-width: 2;
+	}
+	.localmin {
+		fill: none;
+		stroke: var(--ink);
+		stroke-width: 2;
+	}
+	.scenario {
+		flex: 1 1 260px;
+		max-width: 60ch;
+		align-self: end;
 	}
 	.you {
 		fill: var(--series-3);

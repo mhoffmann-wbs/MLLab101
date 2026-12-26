@@ -32,7 +32,7 @@ import {
 import { optimizePath, type OptimizerConfig } from './optimizers.ts';
 import { perceptronErrors, perceptronPath } from './perceptron.ts';
 import { createRng } from './rng.ts';
-import { banana, ravine } from './surfaces.ts';
+import { banana, ravine, twoValleys } from './surfaces.ts';
 import {
 	CITRUS_BOUNDS,
 	citrus,
@@ -270,7 +270,20 @@ describe('convolution (vs scipy.signal.correlate2d)', () => {
 });
 
 describe('loss surfaces', () => {
-	for (const [name, s] of Object.entries({ ravine, banana })) {
+	it('twoValleys: a shallow valley at 0.60 and a ridge at 1.32 beside the deep one', () => {
+		const { f, grad, localMin, saddle, min } = twoValleys;
+		expect(min[0]).toBeCloseTo(-1.0356, 4);
+		expect(localMin[0]).toBeCloseTo(0.9601, 4);
+		expect(grad(localMin)[0]).toBeCloseTo(0, 12);
+		expect(grad(saddle)[0]).toBeCloseTo(0, 12);
+		expect(f(localMin)).toBeCloseTo(0.6, 2);
+		expect(f(saddle)).toBeCloseTo(1.317, 3);
+		const end = (cfg: OptimizerConfig) => optimizePath(cfg, grad, twoValleys.start, 100).at(-1)!;
+		expect(end({ kind: 'sgd', learningRate: 0.05 })[0]).toBeCloseTo(localMin[0], 4);
+		expect(end({ kind: 'momentum', learningRate: 0.05, momentum: 0.7 })[0]).toBeCloseTo(min[0], 3);
+	});
+
+	for (const [name, s] of Object.entries({ ravine, banana, twoValleys })) {
 		it(`${name}: gradient matches finite differences, minimum is stationary`, () => {
 			const h = 1e-6;
 			for (const p of [s.start, [0.3, -0.7], [1.5, 2]]) {

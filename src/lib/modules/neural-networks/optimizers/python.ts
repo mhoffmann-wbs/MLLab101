@@ -1,5 +1,5 @@
 export interface Params {
-	surface: 'ravine' | 'banana';
+	surface: 'ravine' | 'banana' | 'valleys';
 	kind: 'sgd' | 'momentum' | 'nesterov' | 'adam';
 	learningRate: number;
 	momentum: number;
@@ -31,7 +31,30 @@ def grad(p):
     x, y = p
     return np.array([-2 * (1 - x) - 20 * x * (y - x**2), 10 * (y - x**2)])
 
-minimum = np.array([1.0, 1.0])`
+minimum = np.array([1.0, 1.0])`,
+	valleys: `# Two valleys and a ridge: f = (x^2 - 1)^2 + 0.3 x + y^2, shifted so the deeper minimum has loss 0
+def along_x(x):
+    return (x**2 - 1) ** 2 + 0.3 * x
+
+deep = np.roots([4, 0, -4, 0.3]).real.min()   # where g'(x) = 4x^3 - 4x + 0.3 = 0
+shallow = np.roots([4, 0, -4, 0.3]).real.max()
+c = -along_x(deep)
+
+def f(p):
+    x, y = p
+    return along_x(x) + y**2 + c
+
+def grad(p):
+    x, y = p
+    return np.array([4 * x**3 - 4 * x + 0.3, 2 * y])
+
+minimum = np.array([deep, 0.0])`
+};
+
+const BOUNDS = {
+	ravine: ['-4, 4', '-3, 3'],
+	banana: ['-2, 2', '-1, 3'],
+	valleys: ['-2, 2', '-1.5, 1.5']
 };
 
 const UPDATES = {
@@ -79,13 +102,19 @@ print(f"after ${steps} steps: loss = {losses[-1]:.4g} at ({path[-1][0]:.3f}, {pa
 print(f"best of the first 15 steps: loss = {losses[:16].min():.4g}")
 
 # Contours of the surface with the path on top
-gx = np.linspace(${surface === 'ravine' ? '-4, 4' : '-2, 2'}, 200)
-gy = np.linspace(${surface === 'ravine' ? '-3, 3' : '-1, 3'}, 200)
+gx = np.linspace(${BOUNDS[surface][0]}, 200)
+gy = np.linspace(${BOUNDS[surface][1]}, 200)
 X, Y = np.meshgrid(gx, gy)
 Z = np.array([[f((a, b)) for a in gx] for b in gy])
 plt.contour(X, Y, Z, levels=np.geomspace(Z.min() + 1e-3, Z.max(), 14), cmap="Blues_r")
 plt.plot(path[:, 0], path[:, 1], "o-", color="tab:orange", markersize=3, label="${kind}")
-plt.plot(*minimum, "*", color="black", markersize=12, label="minimum")
+plt.plot(*minimum, "*", color="black", markersize=12, label="minimum")${
+	surface === 'valleys'
+		? `
+plt.plot(shallow, 0, "o", mfc="none", color="black", markersize=10, label="shallow valley")
+print("ended in the", "deep" if path[-1][0] < 0 else "shallow", "valley")`
+		: ''
+}
 plt.xlim(gx[0], gx[-1])
 plt.ylim(gy[0], gy[-1])
 plt.legend()
