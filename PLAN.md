@@ -446,6 +446,13 @@ move here.
       of w₁₁ moves the loss by 0.003); ReLU with all four units active: 47 %, 38 %. Fixture `backpropChain` from
       sklearn's `_backprop`; Python variant checks against it. Text gains a vanishing-gradient section; glossary term
       "Vanishing gradient"
+- [x] _MLP on digits:_ "Shifted test digits": the 120 test digits move one pixel (right, left, down, up in turn,
+      `shift.ts`). The reference net drops from 95.0 % to 35.8 %; in You mode a "Training digits" switch adds four
+      shifted copies (2400 rows, data augmentation): 16 units / 30 epochs 35.0 → 67.5 %, 32 units 87.5 %, at a cost of
+      a few points on the digits as scanned. Your run now trains in a Web Worker, one epoch per request (pause works
+      between epochs; ~230 ms per augmented epoch), which also removed the growing main-thread long tasks of the old
+      rAF loop. Accuracy chart gains a third line (as scanned); Python variant reproduces the app exactly; glossary
+      term "Data augmentation"
 
 ### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
@@ -559,7 +566,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 - _The perceptron:_ the averaged perceptron.
 - _Backpropagation:_ a 2-2-2 softmax output.
-- _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy or shifted test digits.
+- _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy test digits.
 - _Convolution:_ two channels / two kernels stacked (a second layer on the pooled maps); stride 2 instead of pooling.
 - _Optimisers:_ a surface with a saddle point and one with two minima; RMSprop; noisy (stochastic) gradients.
 

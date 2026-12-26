@@ -8,6 +8,9 @@ export interface Params {
 	seed: number;
 	/** The 64 pixel values (0-16) on the drawing pad. */
 	drawing: number[];
+	/** 'shifted': the test digits move one pixel; `augment` adds four shifted copies of the training digits. */
+	example?: 'scanned' | 'shifted';
+	augment?: boolean;
 }
 
 const num = (v: number) => String(Number(v.toPrecision(6)));
@@ -20,8 +23,11 @@ export const python = ({
 	epochs,
 	alpha,
 	seed,
-	drawing
+	drawing,
+	example = 'scanned',
+	augment = false
 }: Params) => {
+	const shifted = example === 'shifted';
 	const solver =
 		optimizer === 'adam'
 			? `solver="adam", learning_rate_init=${num(learningRate)}`
@@ -49,7 +55,30 @@ X = digits.data[idx] / 16  # pixels 0-16 -> 0-1
 y = digits.target[idx]
 X_train, y_train = X[:480], y[:480]  # first 480 train ...
 X_test, y_test = X[480:], y[480:]    # ... last 120 are held out
+${
+	shifted
+		? `
+# --- Shifted digits: every test digit moves one pixel (right, left, down, up in turn) ---
+def shift(x, dr, dc):
+    src, out = x.reshape(8, 8), np.zeros((8, 8))
+    out[max(dr, 0) : 8 + min(dr, 0), max(dc, 0) : 8 + min(dc, 0)] = src[
+        max(-dr, 0) : 8 + min(-dr, 0), max(-dc, 0) : 8 + min(-dc, 0)
+    ]
+    return out.ravel()  # what is pushed over the edge is lost
 
+STEPS = [(0, 1), (0, -1), (1, 0), (-1, 0)]  # right, left, down, up
+X_test_shifted = np.array([shift(x, *STEPS[i % 4]) for i, x in enumerate(X_test)])
+${
+	augment
+		? `
+# Data augmentation: the 480 training digits plus four shifted copies, one block per direction
+X_train = np.vstack([X_train] + [np.array([shift(x, *s) for x in X_train]) for s in STEPS])
+y_train = np.tile(y_train, 5)
+`
+		: ''
+}`
+		: ''
+}
 # --- The random start: the app's generator (mulberry32) and Glorot weights ---
 def mulberry32(seed):
     state = seed & 0xFFFFFFFF
@@ -93,7 +122,12 @@ with warnings.catch_warnings():
     clf.fit(X_train, y_train)
 
 print(f"train accuracy: {clf.score(X_train, y_train):.3f}")
-print(f"test accuracy:  {clf.score(X_test, y_test):.3f}")
+print(f"test accuracy:  {clf.score(X_test, y_test):.3f}")${
+		shifted
+			? `
+print(f"shifted test:   {clf.score(X_test_shifted, y_test):.3f}")`
+			: ''
+	}
 print(f"train loss:     {log_loss(y_train, clf.predict_proba(X_train)):.4f}")
 
 # --- Your drawing (0-16 per pixel, row by row) ---

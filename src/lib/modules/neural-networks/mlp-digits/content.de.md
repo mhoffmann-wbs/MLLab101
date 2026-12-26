@@ -40,8 +40,32 @@ sind schon gemischt), deshalb reproduziert der Python-Code unten den Lauf exakt.
 - Drück **Trainieren** und vergleiche die versteckten Neuronen vor und nach dem Training: Der Start ist zufälliges Rauschen, das Ende hat Struktur. Sieht jedes Neuron am Ende wie eine Ziffer aus?
 - Vergleiche **16** und **32** versteckte Neuronen mit denselben Einstellungen. Die Trainingsgenauigkeit erreicht in beiden Fällen 100 %: Kümmert das die Testgenauigkeit?
 - Stell den Optimierer auf **SGD** und trainiere mit Lernrate 0,1. Wie viele Epochen braucht er mehr als Adam?
+- Wechsle zum Beispiel **Verschobene Testziffern** und lass den **Algorithmus** laufen. Lade ein paar falsch gelesene Testziffern aufs Zeichenfeld: Hättest du Mühe, sie zu lesen?
+- Trainiere im verschobenen Beispiel dein eigenes Netz mit **+ verschobene Kopien (2400)**, erst mit 16 versteckten Neuronen, dann mit 32. Wie nah kommst du an die Genauigkeit auf den Ziffern wie gescannt?
+- Stell im verschobenen Beispiel **4 versteckte Neuronen** ein, mit und ohne die verschobenen Kopien. Welches Netz ist näher am Raten (10 %)?
 
 </TryThis>
+
+## Verschobene Ziffern
+
+Wechsle zum Beispiel **Verschobene Testziffern**. Das Netz ist dasselbe, ebenso seine 480 Trainingsziffern; nur die 120
+Testziffern sind um einen Pixel gerutscht, abwechselnd nach rechts, links, unten und oben. Für dich sind es dieselben
+Ziffern. Das Referenznetz liest 95,0 % davon wie gescannt, nach der Verschiebung aber nur noch **35,8 %**. Dein
+Standard-Setup schlägt sich nicht besser: 92,5 % vorher, 35,0 % danach.
+
+Der Grund steckt in den Gewichtsbildern. Jedes versteckte Neuron hat ein Gewicht pro Pixelposition. Rutscht ein Strich
+um einen Pixel, landet er auf anderen Gewichten, von denen manche das Neuron hemmen statt es anzuregen. Nichts im Netz
+weiß, dass benachbarte Pixel zusammengehören: Es würde genauso gut aus Pixeln in einer festen, durcheinandergewürfelten
+Reihenfolge lernen.
+
+Im Modus **Du** kannst du in diesem Beispiel etwas dagegen tun. Wähl **+ verschobene Kopien (2400)**, dann trainiert das
+Netz mit jeder Trainingsziffer plus vier Kopien, die um einen Pixel nach rechts, links, unten und oben verschoben sind.
+Eine Kopie trägt das Label des Originals. Das heißt **Datenaugmentation**: Du zeigst dem Modell die Änderungen, die keine
+Rolle spielen sollen. Mit 16 versteckten Neuronen und 30 Epochen steigen die verschobenen Testziffern von 35,0 % auf
+67,5 %, mit 32 Neuronen auf 87,5 %. Die Unempfindlichkeit gegen Verschiebungen hat ihren Preis: Das Netz muss jedes
+Muster an fünf Stellen lernen, braucht also mehr Neuronen, und jede Epoche ist fünfmal so viel Arbeit. Das nächste
+Modul, **Faltung von Hand**, baut dieselbe Idee stattdessen ins Netz ein: Ein kleiner Kern gleitet über das ganze Bild, und ein
+Strich wird gefunden, wo auch immer er liegt.
 
 ## Das Netz
 
@@ -61,4 +85,5 @@ gemittelt über den Trainingssatz. Die Strafe α · Σ w² hält die Gewichte kl
 
 **Fazit:** Eine versteckte Schicht lernt ihre Merkmale selbst aus rohen Pixeln, und die Gewichtsbilder zeigen sie. Was du
 wählst (Größe, Lernrate, Batchgröße, Epochen), entscheidet, wie gut das klappt, und nur die Testziffern, mit denen das
-Netz nie trainiert hat, sagen dir die Wahrheit.
+Netz nie trainiert hat, sagen dir die Wahrheit. Diese Merkmale hängen an Pixelpositionen: Eine um einen Pixel
+verschobene Ziffer kann das Netz täuschen, außer die Trainingsdaten zeigen ihm solche Verschiebungen.

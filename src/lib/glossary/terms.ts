@@ -1486,6 +1486,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['feature-map', 'convolution']
 	},
 	{
+		id: 'data-augmentation',
+		term: { en: 'Data augmentation', de: 'Datenaugmentation' },
+		definition: {
+			en: 'Adding changed copies of the training examples (shifted, rotated, noisy) whose label stays the same. The model sees more variety and learns that these changes do not matter.',
+			de: 'Veränderte Kopien der Trainingsbeispiele (verschoben, gedreht, verrauscht), deren Label gleich bleibt, kommen zu den Trainingsdaten dazu. Das Modell sieht mehr Vielfalt und lernt, dass diese Änderungen keine Rolle spielen.'
+		},
+		modules: ['neural-networks/mlp-digits'],
+		see: ['overfitting', 'convolution', 'pooling']
+	},
+	{
 		id: 'momentum',
 		term: { en: 'Momentum', de: 'Momentum' },
 		definition: {

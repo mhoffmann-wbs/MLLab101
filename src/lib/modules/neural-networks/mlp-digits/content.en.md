@@ -39,8 +39,30 @@ reproduces the run exactly.
 - Press **Train** and look at the hidden units before and after training: the start is random noise, the end has structure. Does every unit end up looking like a digit?
 - Compare **16** and **32** hidden units at the same settings. The training accuracy reaches 100 % in both cases: does the test accuracy care?
 - Switch the optimiser to **SGD** and train with learning rate 0.1. How many more epochs does it need than Adam?
+- Switch the example to **Shifted test digits** and run the **Algorithm**. Load a few wrong test digits onto the pad: would you have any trouble reading them?
+- Still in the shifted example, train your own network with **+ shifted copies (2400)**, first with 16 hidden units, then with 32. How close do you get to the accuracy on the digits as scanned?
+- Set **4 hidden units** in the shifted example, with and without the shifted copies. Which network is closer to guessing (10 %)?
 
 </TryThis>
+
+## Shifted digits
+
+Switch the example to **Shifted test digits**. The network is the same and so are its 480 training digits; only the
+120 test digits have moved by one pixel, to the right, left, down and up in turn. To you they are the same digits. The
+reference network reads 95.0 % of them as scanned, but only **35.8 %** after the shift. Your default setup does no
+better: 92.5 % before, 35.0 % after.
+
+The reason is in the weight pictures. Every hidden unit has one weight for each pixel position. Move a stroke one pixel
+and it lands on other weights, some of which inhibit the unit instead of exciting it. Nothing in the network knows that
+neighbouring pixels belong together: it would learn exactly as well from pixels in a fixed scrambled order.
+
+In the **You** mode of this example you can do something about it. Choose **+ shifted copies (2400)** and the network
+trains on every training digit plus four copies moved one pixel right, left, down and up. The label of a copy is the
+label of the original. This is called **data augmentation**: you show the model the changes that should not matter.
+With 16 hidden units and 30 epochs the shifted test digits rise from 35.0 % to 67.5 %; with 32 units to 87.5 %. Shift
+invariance has a price: the network has to learn each pattern in five places, so it needs more units, and every epoch
+is five times the work. The next module, **Convolution by hand**, builds the same idea into the network instead: one small kernel
+slides over the whole picture, so a stroke is found wherever it sits.
 
 ## The network
 
@@ -59,4 +81,5 @@ set. The penalty α · Σ w² keeps weights small.
 
 **Takeaway:** a hidden layer learns its own features from raw pixels, and the weight pictures show them. What you
 choose (size, learning rate, batch size, epochs) decides how well that works, and only the test digits, which the
-network never trained on, tell you the truth.
+network never trained on, tell you the truth. Those features are tied to pixel positions: a digit moved by one pixel
+can fool the network, unless the training data show it such moves.

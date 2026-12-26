@@ -11,8 +11,7 @@
 		mlpLoss,
 		predictClass,
 		targetRows,
-		type Mlp,
-		type Trainer
+		type Mlp
 	} from '#lib/ml/nn.ts';
 	import { createRng } from '#lib/ml/rng.ts';
 	import Chart from '#lib/viz/Chart.svelte';
@@ -31,6 +30,8 @@
 	import HeatMap from './HeatMap.svelte';
 	import DrawPad from './DrawPad.svelte';
 	import { python } from './python.ts';
+	import { DIRECTIONS, augment, shiftTestSet } from './shift.ts';
+	import type { TrainMessage, TrainRequest } from './train.worker.ts';
 
 	const N_TRAIN = 480;
 	const LRS = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1];
@@ -48,6 +49,15 @@
 	const text = {
 		en: {
 			loading: 'Loading the digits …',
+			exScanned: 'As scanned',
+			exShifted: 'Shifted test digits',
+			scenarioScanned:
+				'600 handwritten digits, 8×8 pixels each: the network learns from the first 480 and is scored on the last 120.',
+			scenarioShifted:
+				'The same network, but every test digit has moved by one pixel: right, left, down or up in turn. The training digits are unchanged, unless you add shifted copies of them.',
+			augment: 'Training digits',
+			aug: { off: 'As scanned (480)', on: '+ shifted copies (2400)' },
+			failed: 'The background worker could not run, so there is no training in this browser.',
 			you: 'You choose how to train',
 			hidden: 'Hidden units',
 			optimizer: 'Optimiser',
@@ -77,8 +87,11 @@
 			lossTitle: 'Training loss',
 			accTitle: 'Accuracy',
 			epochAxis: 'epoch',
-			legTrain: 'training digits (480)',
+			legTrain: 'training digits ({n})',
 			legTest: 'test digits (120)',
+			legTestShifted: 'shifted test digits (120)',
+			legTestScanned: 'test digits as scanned',
+			testScanned: 'as scanned',
 			testAcc: 'Test accuracy',
 			algo: 'Reference setup',
 			trainAcc: 'Training accuracy',
@@ -105,6 +118,8 @@
 			prev: 'Previous test digit',
 			next: 'Next test digit',
 			testImage: 'Test digit {i} of 120, true label {l}',
+			testImageShifted: 'Test digit {i} of 120, true label {l}, moved one pixel {dir}',
+			dir: { right: 'right', left: 'left', down: 'down', up: 'up' },
 			yourDrawing: 'Your drawing',
 			readsAs: 'The network reads this as {d} ({p} %).',
 			probs: 'Probabilities of the ten classes',
@@ -119,6 +134,16 @@
 		},
 		de: {
 			loading: 'Die Ziffern werden geladen …',
+			exScanned: 'Wie gescannt',
+			exShifted: 'Verschobene Testziffern',
+			scenarioScanned:
+				'600 handgeschriebene Ziffern zu je 8×8 Pixeln: Das Netz lernt aus den ersten 480 und wird auf den letzten 120 bewertet.',
+			scenarioShifted:
+				'Dasselbe Netz, aber jede Testziffer ist um einen Pixel gerutscht: abwechselnd nach rechts, links, unten und oben. Die Trainingsziffern bleiben, wie sie sind, außer du nimmst verschobene Kopien dazu.',
+			augment: 'Trainingsziffern',
+			aug: { off: 'Wie gescannt (480)', on: '+ verschobene Kopien (2400)' },
+			failed:
+				'Der Hintergrund-Worker konnte nicht laufen, deshalb gibt es in diesem Browser kein Training.',
 			you: 'Du wählst, wie trainiert wird',
 			hidden: 'Versteckte Neuronen',
 			optimizer: 'Optimierer',
@@ -148,8 +173,11 @@
 			lossTitle: 'Trainings-Loss',
 			accTitle: 'Genauigkeit',
 			epochAxis: 'Epoche',
-			legTrain: 'Trainingsziffern (480)',
+			legTrain: 'Trainingsziffern ({n})',
 			legTest: 'Testziffern (120)',
+			legTestShifted: 'verschobene Testziffern (120)',
+			legTestScanned: 'Testziffern wie gescannt',
+			testScanned: 'wie gescannt',
 			testAcc: 'Testgenauigkeit',
 			algo: 'Referenz-Setup',
 			trainAcc: 'Trainingsgenauigkeit',
@@ -176,6 +204,9 @@
 			prev: 'Vorherige Testziffer',
 			next: 'Nächste Testziffer',
 			testImage: 'Testziffer {i} von 120, richtig ist {l}',
+			testImageShifted:
+				'Testziffer {i} von 120, richtig ist {l}, um einen Pixel nach {dir} verschoben',
+			dir: { right: 'rechts', left: 'links', down: 'unten', up: 'oben' },
 			yourDrawing: 'Deine Zeichnung',
 			readsAs: 'Das Netz liest das als {d} ({p} %).',
 			probs: 'Wahrscheinlichkeiten der zehn Klassen',
@@ -197,48 +228,72 @@
 	const pct = (v: number, d = 1) => `${fmt(lang, v * 100, d)} %`;
 
 	// --- data ---
+	/** One training set: the 480 digits as scanned, or with four shifted copies (2400). */
+	interface TrainSet {
+		X: number[][];
+		y: number[];
+		Y: number[][];
+	}
 	interface Data {
 		pixels: number[][];
-		Xtr: number[][];
-		ytr: number[];
-		Ytr: number[][];
-		Xte: number[][];
+		train: { off: TrainSet; on: TrainSet };
+		/** The 120 test digits' pixels (0–16) as scanned [0] and shifted [1]. */
+		testPixels: [number[][], number[][]];
+		Xte: [number[][], number[][]];
 		yte: number[];
 	}
 	let data = $state.raw<Data | null>(null);
 	$effect(() => {
 		loadDigits().then((d) => {
 			const pixels = d.map((x) => x.pixels);
-			const X = pixels.map((p) => p.map((v) => v / 16));
+			const scale = (rows: number[][]) => rows.map((p) => p.map((v) => v / 16));
 			const y = d.map((x) => x.label);
+			const ytr = y.slice(0, N_TRAIN);
+			const yAug = Array.from({ length: 5 }, () => ytr).flat();
+			const testPixels: [number[][], number[][]] = [
+				pixels.slice(N_TRAIN),
+				shiftTestSet(pixels.slice(N_TRAIN))
+			];
 			data = {
 				pixels,
-				Xtr: X.slice(0, N_TRAIN),
-				ytr: y.slice(0, N_TRAIN),
-				Ytr: targetRows('softmax', y.slice(0, N_TRAIN), 10),
-				Xte: X.slice(N_TRAIN),
+				train: {
+					off: { X: scale(pixels.slice(0, N_TRAIN)), y: ytr, Y: targetRows('softmax', ytr, 10) },
+					on: {
+						X: scale(augment(pixels.slice(0, N_TRAIN))),
+						y: yAug,
+						Y: targetRows('softmax', yAug, 10)
+					}
+				},
+				testPixels,
+				Xte: [scale(testPixels[0]), scale(testPixels[1])],
 				yte: y.slice(N_TRAIN)
 			};
-			pad = [...data.pixels[N_TRAIN]];
+			pad = [...testPixels[exIdx][0]];
 		});
 	});
 
+	/** A network after some epochs, scored on its training set and on both test sets. */
 	interface Snap {
 		net: Mlp;
 		loss: number;
 		tr: number;
-		te: number;
+		/** Test accuracy on the digits as scanned [0] and shifted [1]. */
+		te: number[];
 	}
-	function snap(net: Mlp, d: Data): Snap {
+	function snap(net: Mlp, set: TrainSet, d: Data): Snap {
 		return {
 			net,
-			loss: mlpLoss(net, d.Xtr, d.Ytr),
-			tr: mlpAccuracy(net, d.Xtr, d.ytr),
-			te: mlpAccuracy(net, d.Xte, d.yte)
+			loss: mlpLoss(net, set.X, set.Y),
+			tr: mlpAccuracy(net, set.X, set.y),
+			te: d.Xte.map((X) => mlpAccuracy(net, X, d.yte))
 		};
 	}
 	const startNet = (hidden: number, seed: number) =>
 		initMlp([64, hidden, 10], 'relu', 'softmax', createRng(seed));
+
+	// --- the example ---
+	let example = $state<'scanned' | 'shifted'>('scanned');
+	const exIdx = $derived(example === 'shifted' ? 1 : 0);
 
 	// --- your choices ---
 	let mode = $state<'manual' | 'model'>('manual');
@@ -249,7 +304,10 @@
 	let epochs = $state(30);
 	let alphaS = $state<'0' | '0.0001' | '0.01' | '0.1'>('0.0001');
 	let seed = $state(1);
+	let augS = $state<'off' | 'on'>('off');
 	const cfg = $derived({
+		example,
+		augment: example === 'shifted' ? augS : ('off' as const),
 		hidden: Number(hiddenS),
 		optimizer,
 		learningRate: LRS[lrIdx[optimizer]],
@@ -259,50 +317,87 @@
 		seed
 	});
 
-	// --- your run: one epoch per animation frame ---
+	// --- your run: one epoch per request to a Web Worker (2400 digits take ~125 ms an epoch) ---
 	let you = $state.raw<Snap[] | null>(null);
 	let training = $state(false);
-	let trainer: Trainer | null = null;
-	let raf = 0;
-	const youStart = $derived(data ? snap(startNet(cfg.hidden, cfg.seed), data) : null);
+	let failed = $state(false);
+	let worker: Worker | null = null;
+	/** A step request is on its way; its answer continues the run, so resuming must not send another. */
+	let pending = false;
+	const youSet = $derived(data ? data.train[cfg.augment] : null);
+	const youStart = $derived(
+		data && youSet ? snap(startNet(cfg.hidden, cfg.seed), youSet, data) : null
+	);
 	const youSteps = $derived(you ?? (youStart ? [youStart] : []));
+	const youEpoch = $derived(youSteps.length - 1);
 
 	function stopTraining() {
-		cancelAnimationFrame(raf);
 		training = false;
 	}
-	function frame() {
-		if (!trainer || !data || !training) return;
-		const net = trainer.step();
-		you = [...(you ?? []), snap(net, data)];
-		if (trainer.epoch >= cfg.epochs) training = false;
-		else raf = requestAnimationFrame(frame);
+	function requestStep() {
+		pending = true;
+		worker?.postMessage({ type: 'step' } satisfies TrainRequest);
 	}
-	function train() {
-		if (!data || !youStart) return;
-		if (!trainer || trainer.epoch >= cfg.epochs) {
-			trainer = createTrainer(youStart.net, data.Xtr, data.Ytr, {
-				optimizer: { kind: cfg.optimizer, learningRate: cfg.learningRate },
+	function onEpoch(m: TrainMessage) {
+		pending = false;
+		you = [...(you ?? []), { net: m.net, loss: m.loss, tr: m.tr, te: m.te }];
+		if (m.epoch >= cfg.epochs) training = false;
+		else if (training) requestStep();
+	}
+	function launch(): boolean {
+		if (!data || !youSet || !youStart) return false;
+		worker?.terminate();
+		try {
+			worker = new Worker(new URL('./train.worker.ts', import.meta.url), { type: 'module' });
+		} catch {
+			failed = true;
+			return false;
+		}
+		worker.onmessage = (e: MessageEvent<TrainMessage>) => onEpoch(e.data);
+		worker.onerror = () => {
+			failed = true;
+			training = false;
+		};
+		pending = false;
+		worker.postMessage({
+			type: 'init',
+			start: youStart.net,
+			X: youSet.X,
+			Y: youSet.Y,
+			y: youSet.y,
+			tests: data.Xte.map((X) => ({ X, y: data!.yte })),
+			opts: {
+				optimizer: cfg.optimizer,
+				learningRate: cfg.learningRate,
 				batchSize: cfg.batchSize,
 				alpha: cfg.alpha
-			});
+			}
+		} satisfies TrainRequest);
+		return true;
+	}
+	function train() {
+		if (!youStart) return;
+		if (!worker || youEpoch >= cfg.epochs) {
+			if (!launch()) return;
 			you = [youStart];
 		}
 		training = true;
-		raf = requestAnimationFrame(frame);
+		if (!pending) requestStep();
 	}
 	function resetYou() {
 		stopTraining();
-		trainer = null;
+		worker?.terminate();
+		worker = null;
+		pending = false;
 		you = null;
 	}
-	// Any change of a choice throws the current run away.
+	// Any change of a choice (or of the example) throws the current run away.
 	$effect(() => {
 		void JSON.stringify(cfg);
 		untrack(resetYou);
 	});
 	$effect(() => () => {
-		cancelAnimationFrame(raf);
+		worker?.terminate();
 		stepper.pause();
 	});
 
@@ -313,16 +408,17 @@
 		const d = data;
 		if (!d) return;
 		const start = startNet(REF.hidden, REF.seed);
-		const tr = createTrainer(start, d.Xtr, d.Ytr, {
+		const set = d.train.off;
+		const tr = createTrainer(start, set.X, set.Y, {
 			optimizer: { kind: REF.optimizer, learningRate: REF.learningRate },
 			batchSize: REF.batchSize,
 			alpha: REF.alpha
 		});
-		const steps = [snap(start, d)];
+		const steps = [snap(start, set, d)];
 		ref = { steps, done: false };
 		let id = 0;
 		const tick = () => {
-			for (let k = 0; k < 4 && tr.epoch < REF.epochs; k++) steps.push(snap(tr.step(), d));
+			for (let k = 0; k < 4 && tr.epoch < REF.epochs; k++) steps.push(snap(tr.step(), set, d));
 			const done = tr.epoch >= REF.epochs;
 			ref = { steps: [...steps], done };
 			if (done) stepper.load(steps.length, { play: false });
@@ -335,6 +431,22 @@
 	function runReference() {
 		stepper.load(ref.steps.length);
 	}
+	function setExample(next: 'scanned' | 'shifted') {
+		if (next === example || !data) return;
+		stepper.pause();
+		if (ref.done) stepper.load(ref.steps.length, { play: false });
+		example = next;
+		const ex = next === 'shifted' ? 1 : 0;
+		if (testIdx !== null) pad = [...data.testPixels[ex][testIdx]];
+	}
+	const exampleOptions = $derived([
+		{ value: 'scanned' as const, label: L.exScanned },
+		{ value: 'shifted' as const, label: L.exShifted }
+	]);
+	const augOptions = $derived([
+		{ value: 'off' as const, label: L.aug.off },
+		{ value: 'on' as const, label: L.aug.on }
+	]);
 
 	// --- what is shown ---
 	const showingAlgo = $derived(mode === 'model');
@@ -359,7 +471,7 @@
 		if (!data) return;
 		const n = data.Xte.length;
 		testIdx = ((i % n) + n) % n;
-		pad = [...data.pixels[N_TRAIN + testIdx]];
+		pad = [...data.testPixels[exIdx][testIdx]];
 	}
 	const passed = $derived(
 		now
@@ -391,7 +503,7 @@
 	const wrong = $derived.by(() => {
 		if (!now || !data) return [];
 		const out: { i: number; truth: number; read: number }[] = [];
-		data.Xte.forEach((x, i) => {
+		data.Xte[exIdx].forEach((x, i) => {
 			const read = predictClass(now.net, x);
 			if (read !== data!.yte[i]) out.push({ i, truth: data!.yte[i], read });
 		});
@@ -405,9 +517,11 @@
 	const lossTop = $derived(
 		Math.max(2.5, ...steps.map((s) => s.loss), ...(youStart ? [youStart.loss] : [])) * 1.02
 	);
+	const trainCount = $derived(showingAlgo ? N_TRAIN : (youSet?.y.length ?? N_TRAIN));
 	const legendItems = $derived([
-		{ label: L.legTest, color: accent },
-		{ label: L.legTrain, color: accent, dashed: true }
+		{ label: example === 'shifted' ? L.legTestShifted : L.legTest, color: accent },
+		{ label: fill(L.legTrain, { n: trainCount }), color: accent, dashed: true },
+		...(example === 'shifted' ? [{ label: L.legTestScanned, color: 'var(--ink-2)' }] : [])
 	]);
 
 	const modeOptions = $derived([
@@ -442,7 +556,7 @@
 
 	const pyParams = $derived(
 		showingAlgo
-			? { ...REF, drawing: pad }
+			? { ...REF, drawing: pad, example }
 			: {
 					hidden: cfg.hidden,
 					optimizer: cfg.optimizer,
@@ -451,7 +565,9 @@
 					epochs: cfg.epochs,
 					alpha: cfg.alpha,
 					seed: cfg.seed,
-					drawing: pad
+					drawing: pad,
+					example,
+					augment: cfg.augment === 'on'
 				}
 	);
 </script>
@@ -476,6 +592,19 @@
 	{#if !data || !now}
 		<p class="note" role="status">{L.loading}</p>
 	{:else}
+		<div class="example">
+			<div class="field">
+				<span class="label">{t(lang, 'fit.example')}</span>
+				<SegmentedControl
+					label={t(lang, 'fit.example')}
+					options={exampleOptions}
+					bind:value={() => example, setExample}
+				/>
+			</div>
+			<p class="note scenario">
+				{example === 'shifted' ? L.scenarioShifted : L.scenarioScanned}
+			</p>
+		</div>
 		<div class="topbar">
 			<div class="field">
 				<span class="label">{t(lang, 'fit.mode')}</span>
@@ -486,6 +615,12 @@
 		{#if mode === 'manual'}
 			<h3>{L.you}</h3>
 			<div class="controls">
+				{#if example === 'shifted'}
+					<div class="field">
+						<span class="label">{L.augment}</span>
+						<SegmentedControl label={L.augment} options={augOptions} bind:value={augS} />
+					</div>
+				{/if}
 				<div class="field">
 					<span class="label">{L.hidden}</span>
 					<SegmentedControl label={L.hidden} options={hiddenOptions} bind:value={hiddenS} />
@@ -529,6 +664,9 @@
 				{/if}
 				<Button onclick={resetYou} disabled={epochNow === 0}>{L.reset}</Button>
 			</div>
+			{#if failed}
+				<p class="note" role="alert">{L.failed}</p>
+			{/if}
 		{:else}
 			<h3>{L.setup}</h3>
 			<p class="note">
@@ -552,7 +690,9 @@
 
 		<p class="status tabular" role="status">
 			{fill(L.epoch, { e: epochNow, n: epochsTotal })} ·
-			{L.trainAcc}: {pct(now.tr)} · {L.testAcc}: {pct(now.te)}
+			{L.trainAcc}: {pct(now.tr)} · {L.testAcc}: {pct(now.te[exIdx])}{example === 'shifted'
+				? ` (${L.testScanned}: ${pct(now.te[0])})`
+				: ''}
 		</p>
 
 		<div class="charts">
@@ -581,6 +721,15 @@
 						{@const sy = scaleLinear().domain([0, 1]).range([innerHeight, 0])}
 						<AxisY scale={sy} {innerWidth} ticks={5} format={(v) => pct(v, 0)} grid />
 						<AxisX scale={sx} {innerHeight} ticks={5} label={L.epochAxis} />
+						{#if example === 'shifted'}
+							<Line
+								points={steps.map((s, i) => ({ x: i, y: s.te[0] }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--ink-2)"
+								width={1.4}
+							/>
+						{/if}
 						<Line
 							points={steps.map((s, i) => ({ x: i, y: s.tr }))}
 							xScale={sx}
@@ -590,7 +739,7 @@
 							dashed
 						/>
 						<Line
-							points={steps.map((s, i) => ({ x: i, y: s.te }))}
+							points={steps.map((s, i) => ({ x: i, y: s.te[exIdx] }))}
 							xScale={sx}
 							yScale={sy}
 							color={accent}
@@ -604,10 +753,10 @@
 		<div class="board">
 			<Scoreboard
 				metric={L.testAcc}
-				yours={now.te}
+				yours={now.te[exIdx]}
 				yoursLabel={showingAlgo ? t(lang, 'fit.current') : undefined}
 				yoursColor={showingAlgo ? 'var(--series-2)' : undefined}
-				best={refFinal ? refFinal.te : null}
+				best={refFinal ? refFinal.te[exIdx] : null}
 				bestLabel={L.algo}
 				format={(v) => pct(v)}
 				higherIsBetter
@@ -702,7 +851,13 @@
 				<p class="note tabular">
 					{testIdx === null
 						? L.yourDrawing
-						: fill(L.testImage, { i: testIdx + 1, l: data.yte[testIdx] })}
+						: example === 'shifted'
+							? fill(L.testImageShifted, {
+									i: testIdx + 1,
+									l: data.yte[testIdx],
+									dir: L.dir[DIRECTIONS[testIdx % 4]]
+								})
+							: fill(L.testImage, { i: testIdx + 1, l: data.yte[testIdx] })}
 				</p>
 			</div>
 			<div class="probbox">
@@ -743,7 +898,7 @@
 							onclick={() => loadTest(w.i)}
 							aria-label={fill(L.loadOne, { i: w.i + 1, t: w.truth, p: w.read })}
 						>
-							{@render digit(data.pixels[N_TRAIN + w.i], 56)}
+							{@render digit(data.testPixels[exIdx][w.i], 56)}
 							<span class="cap tabular">{fill(L.trueRead, { t: w.truth, p: w.read })}</span>
 						</button>
 					</li>
@@ -764,6 +919,16 @@
 	h3 {
 		margin: 0;
 		font-size: 0.95rem;
+	}
+	.example {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 280px;
+		max-width: 60ch;
 	}
 	.topbar,
 	.controls {
