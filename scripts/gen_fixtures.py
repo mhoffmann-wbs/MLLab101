@@ -933,6 +933,25 @@ for kname, k in kernels.items():
         conv_cases.append({"kernel": kname, "mode": mode, "map": fm.tolist(), "pooled": pool(relu).tolist()})
 fixtures["conv"] = {"image": img.tolist(), "kernels": kernels, "cases": conv_cases}
 
+# Two kernels, each with ReLU, summed (the second layer): output, MSE to |sobelX ⋆ x| and its gradient,
+# the gradient written as a correlation of each image with the masked error map
+sr_imgs = [np.array(digits_json["images"][i], dtype=float).reshape(8, 8) / 16 for i in range(3)]
+sr_kernels = [np.array([[0.5, -0.2, 1.0], [-1.5, 0.3, 2.0], [-0.7, 0.1, 0.8]]),
+              np.array([[1.0, 0.4, -1.2], [1.1, -0.6, -2.0], [0.9, 0.2, -0.5]])]
+sobel_x = np.array(kernels["sobelX"], dtype=float)
+sr_targets = [np.abs(correlate2d(x, sobel_x, mode="valid")) for x in sr_imgs]
+sr_z = [[correlate2d(x, k, mode="valid") for k in sr_kernels] for x in sr_imgs]
+sr_out = [sum(np.maximum(z, 0) for z in zs) for zs in sr_z]
+sr_n = sum(o.size for o in sr_out)
+sr_mse = sum(((o - t) ** 2).sum() for o, t in zip(sr_out, sr_targets)) / sr_n
+sr_grads = [sum(correlate2d(x, 2 * (o - t) * (zs[m] > 0), mode="valid")
+                for x, o, t, zs in zip(sr_imgs, sr_out, sr_targets, sr_z)) / sr_n for m in range(2)]
+fixtures["sumOfRelus"] = {
+    "images": [x.tolist() for x in sr_imgs], "kernels": [k.tolist() for k in sr_kernels],
+    "targets": [t.tolist() for t in sr_targets], "out0": sr_out[0].tolist(),
+    "mse": float(sr_mse), "grads": [g.tolist() for g in sr_grads],
+}
+
 # --- Data & features ------------------------------------------------------------
 from sklearn.feature_selection import SequentialFeatureSelector
 from sklearn.model_selection import LeaveOneOut, cross_val_predict

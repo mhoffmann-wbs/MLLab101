@@ -36,10 +36,36 @@ Auch ein CNN lernt per Gradientenabstieg: Sobald die Schichten gestapelt sind, g
 - Stell das Padding von **valid** auf **same**. Die Merkmalskarte wächst von 6×6 auf 8×8. Was passiert im äußeren Ring, und warum sind die Zahlen dort anders?
 - Drück mehrmals **Ziffer um ein Pixel nach rechts schieben** und vergleiche die Änderungen von ReLU-Karte und gepoolter Karte. Macht Pooling das Bild stabiler?
 - Wähle **Rätsel B** und versuch, es von Hand zu finden, bevor du den Algorithmus laufen lässt. Such in der Zielkarte nach einer Kantenrichtung und prüfe dann deinen MSE.
-- Wähle **Senkrechte Kante** und dreh dann von Hand alle Vorzeichen um. Warum reagiert ein einzelner Kernel mit ReLU auf eine Kante von dunkel nach hell, aber nicht auf eine von hell nach dunkel, und was bräuchte ein CNN, um beide zu erkennen?
+- Wähle **Senkrechte Kante** und dreh dann von Hand alle Vorzeichen um. Warum reagiert ein einzelner Kernel mit ReLU auf eine Kante von dunkel nach hell, aber nicht auf eine von hell nach dunkel, und was bräuchte ein CNN, um beide zu erkennen? (Das Beispiel **Beide Kanten (zwei Kernel)** beantwortet es.)
 - Erhöhe im Modus **Algorithmus** die Lernrate, bis die Verlustkurve springt. Wie ändert sich mit einer kleineren Rate die Zahl der nötigen Schritte?
+- Wechsle zu **Beide Kanten (zwei Kernel)**. Kernel 1 ist schon die senkrechte Kante. Bring den MSE auf 0, indem du nur Kernel 2 änderst.
+- Setz im selben Beispiel beide Kernel auf **Senkrechte Kante** und lass den Algorithmus laufen. Warum werden die beiden Kernel nie verschieden?
+- Setz Kernel 2 auf **Waagerechte Kante** und lass den Algorithmus laufen. Welcher der beiden Kernel ändert sich, und was wird aus ihm?
 
 </TryThis>
+
+## Zwei Kernel: beide Kanten
+
+Wechsle zum Beispiel **Beide Kanten (zwei Kernel)**. Das Ziel ist jetzt die Stärke senkrechter Kanten in beide
+Richtungen, |Sobel x ⋆ Bild|: Die linke und die rechte Seite eines Strichs sollen beide aufleuchten. Ein Kernel mit ReLU
+schafft das nicht, denn ReLU behält nur ein Vorzeichen der Antwort. Der Kernel für senkrechte Kanten allein kommt auf
+einen MSE von 2,95, etwa die Hälfte des mittleren Quadrats des Ziels, weil er nur eine Seite jedes Strichs aufleuchten
+lässt. Der beste lineare Kernel (kleinste Quadrate) kommt auf 1,905, und ein einzelner Kernel mit ReLU kommt auch nicht
+weiter als etwa 1,90.
+
+Also bekommt das Netz einen zweiten Kernel. Die Karte jedes Kernels läuft durch ihre eigene ReLU, und eine zweite Schicht
+addiert die beiden Karten. Du bearbeitest beide Kernel. Kernel 1 startet als senkrechte Kante, Kernel 2 als Identität
+(MSE 2,45). Dreh die Vorzeichen der senkrechten Kante um und setz sie in Kernel 2, dann ist die Ausgabe genau das Ziel:
+Ein Kernel fängt die Kanten von dunkel nach hell, der andere die von hell nach dunkel.
+
+<Formula tex={String.raw`\text{Ausgabe}(r, c) = \mathrm{ReLU}\bigl((K_1 \star X)(r, c)\bigr) + \mathrm{ReLU}\bigl((K_2 \star X)(r, c)\bigr)`} />
+
+Eine geschlossene Lösung gibt es nicht mehr: Die ReLU schaltet Teile des Gradienten jedes Kernels ab. **Algorithmus**
+lässt Adam auf allen 18 Gewichten laufen, ab deinen beiden Kerneln. Vom Standardstart aus bewegt sich Kernel 1 kaum, und
+Kernel 2 wird von selbst zur umgedrehten Kante. Nach 200 Schritten mit Lernrate 0,05 liegt der MSE bei 1,5·10⁻³. Startet
+er mit zwei gleichen Kerneln, bleibt er hängen: Beide bekommen in jedem Schritt denselben Gradienten und bleiben
+Zwillinge, bei 2,95 für zwei senkrechte Kanten und bei 1,90 für zwei Identitäten. Echte Netze starten jeden Kernel
+deshalb mit anderen Zufallswerten.
 
 ## Die wichtigsten Formeln
 
@@ -58,4 +84,6 @@ alle Bilder und Positionen (N Stück) minimiert wird:
 
 **Fazit:** Ein Kernel ist ein winziger, geteilter Mustererkenner. Dieselben neun Gewichte werden an jeder Position
 ausprobiert, also wird ein Muster gefunden, wo immer es auftaucht. Ein CNN lernt viele solche Kernel aus Daten und
-stapelt Schichten davon, sodass die ersten Schichten Kanten finden und spätere sie zu Formen zusammensetzen.
+stapelt Schichten davon, sodass die ersten Schichten Kanten finden und spätere sie zu Formen zusammensetzen. Mehrere
+Kernel nebeneinander decken außerdem ab, was einer nicht kann: Ein Muster und sein Gegenteil brauchen nach ReLU je einen
+eigenen Kernel.

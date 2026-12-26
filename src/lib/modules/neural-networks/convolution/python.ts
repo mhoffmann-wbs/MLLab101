@@ -92,3 +92,81 @@ for t in range(1, ${steps} + 1):
 print("after ${steps} Adam steps: MSE =", mse(w.reshape(3, 3)))
 print(w.reshape(3, 3).round(3))
 `;
+
+export interface TwoParams {
+	/** The six digits as 64 raw pixel values (0–16) each. */
+	digits: number[][];
+	which: number;
+	kernels: Grid[];
+	learningRate: number;
+	steps: number;
+}
+
+/** The "Both edges (two kernels)" example: two kernels with ReLU, added, fitted to |Sobel x ⋆ image|. */
+export const pythonTwo = ({
+	digits,
+	which,
+	kernels,
+	learningRate,
+	steps
+}: TwoParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import correlate2d
+
+# Six handwritten digits as 8x8 grey values (0-16), scaled to 0-1
+digits = np.array([
+${digits.map((d) => `    [${d.join(', ')}],`).join('\n')}
+]).reshape(6, 8, 8) / 16
+
+# The target: the strength of vertical edges, whichever way they go
+sobel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=float)
+targets = np.array([np.abs(correlate2d(d, sobel_x, mode="valid")) for d in digits])
+
+# Your two kernels; each one is followed by ReLU, and the second layer adds the two maps
+kernels = np.array([${kernels.map(rows).join(', ')}], dtype=float)
+
+def output(img, ks):
+    return sum(np.maximum(correlate2d(img, k, mode="valid"), 0) for k in ks)
+
+def mse(ks):
+    return np.mean([(output(d, ks) - t) ** 2 for d, t in zip(digits, targets)])
+
+print("your two kernels: MSE =", round(mse(kernels), 4))
+
+# One kernel is not enough: the best linear kernel (least squares on all 3x3 windows)
+A = np.vstack([
+    np.array([d[r:r + 3, c:c + 3].ravel() for r in range(6) for c in range(6)]) for d in digits
+])
+best, *_ = np.linalg.lstsq(A, targets.ravel(), rcond=None)
+print("best single kernel (no ReLU): MSE =", round(np.mean((A @ best - targets.ravel()) ** 2), 4))
+
+# The algorithm: Adam on all 18 weights from your kernels. ReLU passes the gradient only where
+# its input is positive. (scikit-learn's form of Adam, bias correction folded into the step size)
+lr, b1, b2, eps = ${num(learningRate)}, 0.9, 0.999, 1e-8
+w, m, s = kernels.reshape(2, 9).copy(), np.zeros((2, 9)), np.zeros((2, 9))
+for t in range(1, ${steps} + 1):
+    z = A @ w.T                                   # one column per kernel
+    e = np.maximum(z, 0).sum(axis=1) - targets.ravel()
+    grad = 2 / len(A) * ((e[:, None] * (z > 0)).T @ A)
+    m = b1 * m + (1 - b1) * grad
+    s = b2 * s + (1 - b2) * grad**2
+    w -= lr * np.sqrt(1 - b2**t) / (1 - b1**t) * m / (np.sqrt(s) + eps)
+fitted = w.reshape(2, 3, 3)
+print("after ${steps} Adam steps: MSE =", mse(fitted))
+print(np.array2string(fitted.round(3), suppress_small=True))
+
+img = digits[${which}]
+fig, axes = plt.subplots(1, 5, figsize=(12, 2.8))
+for ax, (name, m_) in zip(axes, [
+    ("image", img),
+    ("kernel 1 after ReLU", np.maximum(correlate2d(img, fitted[0], mode="valid"), 0)),
+    ("kernel 2 after ReLU", np.maximum(correlate2d(img, fitted[1], mode="valid"), 0)),
+    ("sum (output)", output(img, fitted)),
+    ("target", targets[${which}]),
+]):
+    ax.imshow(m_, cmap="gray_r" if name == "image" else "Oranges")
+    ax.set_title(name)
+    ax.axis("off")
+plt.tight_layout()
+plt.show()
+`;

@@ -8,6 +8,10 @@ import {
 	kernelPath,
 	maxPool,
 	reluGrid,
+	sumOfRelus,
+	sumOfRelusGradient,
+	sumOfRelusMse,
+	sumOfRelusPath,
 	toGrid
 } from './conv.ts';
 import {
@@ -361,6 +365,48 @@ describe('fitting a kernel', () => {
 		const path = kernelPath(imgs, targets, start, { kind: 'adam', learningRate: 0.1 }, 300);
 		expect(kernelMse(imgs, targets, path.at(-1)!)).toBeLessThan(
 			kernelMse(imgs, targets, start) / 100
+		);
+	});
+});
+
+describe('two kernels with ReLU, summed (scipy reference)', () => {
+	const f = fx.sumOfRelus as {
+		images: number[][][];
+		kernels: number[][][];
+		targets: number[][][];
+		out0: number[][];
+		mse: number;
+		grads: number[][][];
+	};
+
+	it('output, MSE and gradient match the scipy computation', () => {
+		sumOfRelus(f.images[0], f.kernels)
+			.flat()
+			.forEach((v, i) => expectClose(v, f.out0.flat()[i], 1e-12, 1e-12));
+		expectClose(sumOfRelusMse(f.images, f.targets, f.kernels), f.mse, 1e-12);
+		sumOfRelusGradient(f.images, f.targets, f.kernels).forEach((g, m) =>
+			g.flat().forEach((v, i) => expectClose(v, f.grads[m].flat()[i], 1e-10, 1e-12))
+		);
+	});
+
+	it('a kernel and its negative reproduce |K ⋆ x| exactly, and Adam moves towards it', () => {
+		const sobel = [
+			[-1, 0, 1],
+			[-2, 0, 2],
+			[-1, 0, 1]
+		];
+		const neg = sobel.map((r) => r.map((v) => -v));
+		expect(sumOfRelusMse(f.images, f.targets, [sobel, neg])).toBeLessThan(1e-28);
+		const path = sumOfRelusPath(
+			f.images,
+			f.targets,
+			f.kernels,
+			{ kind: 'adam', learningRate: 0.05 },
+			300
+		);
+		expect(path).toHaveLength(301);
+		expect(sumOfRelusMse(f.images, f.targets, path.at(-1)!)).toBeLessThan(
+			sumOfRelusMse(f.images, f.targets, f.kernels) / 10
 		);
 	});
 });

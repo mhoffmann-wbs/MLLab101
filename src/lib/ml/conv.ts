@@ -143,3 +143,76 @@ export function kernelPath(
 		steps
 	).map((v) => toKernel(v, k));
 }
+
+/**
+ * Two layers in miniature: several kernels, each followed by ReLU, and a second layer that adds
+ * the rectified maps with weight 1 ('valid' padding): out = Σ_k ReLU(correlate2d(image, K_k)).
+ * One kernel with ReLU sees only one sign of a pattern; two kernels of opposite sign give |K ⋆ x|.
+ */
+export function sumOfRelus(image: Grid, kernels: Grid[]): Grid {
+	const maps = kernels.map((k) => reluGrid(correlate2d(image, k, 'valid')));
+	return maps[0].map((row, r) => row.map((_, c) => maps.reduce((s, m) => s + m[r][c], 0)));
+}
+
+/** Mean squared error of `sumOfRelus` to the target maps, over all images and output pixels. */
+export function sumOfRelusMse(images: Grid[], targets: Grid[], kernels: Grid[]): number {
+	let s = 0;
+	let n = 0;
+	images.forEach((img, i) =>
+		sumOfRelus(img, kernels).forEach((row, r) =>
+			row.forEach((v, c) => {
+				s += (v - targets[i][r][c]) ** 2;
+				n++;
+			})
+		)
+	);
+	return n ? s / n : 0;
+}
+
+/**
+ * Gradient of `sumOfRelusMse` with respect to every kernel weight. ReLU passes the gradient where
+ * its input is positive and blocks it elsewhere (derivative 0 at 0, as in PyTorch).
+ */
+export function sumOfRelusGradient(images: Grid[], targets: Grid[], kernels: Grid[]): Grid[] {
+	const k = kernels[0].length;
+	const ws = kernels.map(flatKernel);
+	const gs = ws.map((w) => new Array<number>(w.length).fill(0));
+	let n = 0;
+	images.forEach((img, i) => {
+		const t = targets[i].flat();
+		patches(img, k).forEach((p, j) => {
+			const z = ws.map((w) => w.reduce((s, wq, q) => s + wq * p[q], 0));
+			const e = z.reduce((s, zk) => s + (zk > 0 ? zk : 0), 0) - t[j];
+			z.forEach((zk, m) => {
+				if (zk > 0) for (let q = 0; q < p.length; q++) gs[m][q] += 2 * e * p[q];
+			});
+			n++;
+		});
+	});
+	return gs.map((g) =>
+		toKernel(
+			g.map((v) => v / n),
+			k
+		)
+	);
+}
+
+/** Optimiser steps on `sumOfRelusMse` for all kernels at once, from `start`. */
+export function sumOfRelusPath(
+	images: Grid[],
+	targets: Grid[],
+	start: Grid[],
+	optimizer: OptimizerConfig,
+	steps: number
+): Grid[][] {
+	const k = start[0].length;
+	const size = k * k;
+	const split = (v: readonly number[]) =>
+		start.map((_, m) => toKernel(v.slice(m * size, (m + 1) * size), k));
+	return optimizePath(
+		optimizer,
+		(v) => sumOfRelusGradient(images, targets, split(v)).flatMap((g) => g.flat()),
+		start.flatMap(flatKernel),
+		steps
+	).map(split);
+}

@@ -1,4 +1,4 @@
-import type { Grid } from '#lib/ml/conv.ts';
+import { correlate2d, type Grid } from '#lib/ml/conv.ts';
 import type { Digit } from '#lib/data/digits.ts';
 
 /** The digits on offer: the first image of each of these labels in the bundled set. */
@@ -115,3 +115,38 @@ export function relChange(a: Grid, b: Grid): number {
 	);
 	return n && s > 0 ? d / s : 0;
 }
+
+const SUP: Record<string, string> = {
+	'-': '⁻',
+	'0': '⁰',
+	'1': '¹',
+	'2': '²',
+	'3': '³',
+	'4': '⁴',
+	'5': '⁵',
+	'6': '⁶',
+	'7': '⁷',
+	'8': '⁸',
+	'9': '⁹'
+};
+/** A power of ten as a tick label: 0.001 → 10⁻³. */
+export const tenPow = (v: number) =>
+	'10' + [...String(Math.round(Math.log10(v)))].map((ch) => SUP[ch] ?? ch).join('');
+
+/** Log-scale domain and decade ticks for a loss curve (zeros are clamped to the bottom). */
+export function logDomain(values: readonly number[]) {
+	const lo =
+		10 ** Math.floor(Math.log10(Math.max(1e-9, Math.min(...values.filter((v) => v > 0), 1))));
+	const hi = 10 ** Math.ceil(Math.log10(Math.max(...values, 1e-9) * 1.01));
+	const ticks: number[] = [];
+	for (let v = lo; v <= hi * 1.0001; v *= 10) ticks.push(v);
+	return { lo, hi, ticks };
+}
+
+/** The target of the two-kernel example: the strength of vertical edges, whichever way they go. */
+export const SOBEL_X: Grid = PRESETS[3].kernel;
+export const absEdgeTarget = (img: Grid): Grid =>
+	correlate2d(img, SOBEL_X, 'valid').map((row) => row.map(Math.abs));
+
+/** The two-kernel example starts from the vertical edge and the identity. */
+export const TWO_START: Grid[] = [SOBEL_X, IDENTITY];

@@ -453,6 +453,14 @@ move here.
       between epochs; ~230 ms per augmented epoch), which also removed the growing main-thread long tasks of the old
       rAF loop. Accuracy chart gains a third line (as scanned); Python variant reproduces the app exactly; glossary
       term "Data augmentation"
+- [x] _Convolution:_ "Both edges (two kernels)": target |Sobel x ⋆ image|, two kernels each through ReLU and added
+      (`sumOfRelus`, `sumOfRelusGradient`, `sumOfRelusPath` in `conv.ts`, checked against a scipy fixture that writes
+      the gradient as a correlation with the masked error map). One kernel stays at ≈ 1.90 (least squares 1.905,
+      ReLU(Sobel x) alone 2.95); Sobel x and its negative give 0. Adam (0.05, 200 steps) from Sobel x + identity reaches
+      1.5·10⁻³ and turns kernel 2 into the flipped edge; two identical starts stay twins (2.95 / 1.90), the
+      symmetry-breaking lesson. Own component `TwoKernels.svelte`; the computation panel shows both sums, ReLUs and the
+      output for a hovered cell. Python variant reproduces the path to 1e-15. Scoreboard no longer says "matched" in
+      Algorithm mode
 
 ### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
@@ -567,7 +575,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _The perceptron:_ the averaged perceptron.
 - _Backpropagation:_ a 2-2-2 softmax output.
 - _MLP on digits:_ a confusion matrix next to the strip; two hidden layers; noisy test digits.
-- _Convolution:_ two channels / two kernels stacked (a second layer on the pooled maps); stride 2 instead of pooling.
+- _Convolution:_ a second layer on the pooled maps; stride 2 instead of pooling.
 - _Optimisers:_ a surface with a saddle point and one with two minima; RMSprop; noisy (stochastic) gradients.
 
 - _Permutation importance:_ scored by log loss or AUC instead of accuracy (smoother on 120 rows); drop-column importance (refit without the feature) next to it.

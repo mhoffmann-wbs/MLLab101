@@ -36,10 +36,34 @@ CNN does it too: it has no closed form once the layers are stacked.
 - Switch the padding from **valid** to **same**. The feature map grows from 6×6 to 8×8. What happens in the outer ring, and why do the numbers there differ?
 - Press **Shift the digit one pixel right** a few times and compare the changes of the ReLU map and the pooled map. Does pooling make the picture steadier?
 - Pick **Mystery B** and try to find it by hand before you let the algorithm run. Look at the target for an edge direction, then check your MSE.
-- Choose **Vertical edge**, then flip all signs by hand. Why does a single kernel with ReLU respond to a dark-to-bright edge but not to a bright-to-dark one, and what would a CNN need to detect both?
+- Choose **Vertical edge**, then flip all signs by hand. Why does a single kernel with ReLU respond to a dark-to-bright edge but not to a bright-to-dark one, and what would a CNN need to detect both? (The example **Both edges (two kernels)** answers it.)
 - In **Algorithm** mode, raise the learning rate until the loss curve starts to jump. How does a smaller rate change the number of steps needed?
+- Switch to **Both edges (two kernels)**. Kernel 1 is already the vertical edge. Make the MSE 0 by changing only kernel 2.
+- In the same example, set both kernels to **Vertical edge** and let the algorithm run. Why do the two kernels never become different?
+- Set kernel 2 to **Horizontal edge** and run the algorithm. Which of the two kernels changes, and what does it turn into?
 
 </TryThis>
+
+## Two kernels: both edges
+
+Switch the example to **Both edges (two kernels)**. The target is now the strength of vertical edges in both directions,
+|Sobel x ⋆ image|: a stroke's left side and its right side should both light up. One kernel with ReLU cannot do this,
+because ReLU keeps only one sign of the response. The vertical-edge kernel alone reaches an MSE of 2.95, about half of
+the target's mean square, because it lights up only one side of each stroke. The best linear kernel (least squares) reaches
+1.905, and a single kernel with ReLU gets no further than about 1.90 either.
+
+So the network gets a second kernel. Each kernel's map goes through its own ReLU, and a second layer adds the two maps.
+You edit both kernels. Kernel 1 starts as the vertical edge and kernel 2 as the identity (MSE 2.45). Flip the signs of the
+vertical edge into kernel 2 and the output equals the target exactly: one kernel catches the edges from dark to bright,
+the other those from bright to dark.
+
+<Formula tex={String.raw`\text{out}(r, c) = \mathrm{ReLU}\bigl((K_1 \star X)(r, c)\bigr) + \mathrm{ReLU}\bigl((K_2 \star X)(r, c)\bigr)`} />
+
+There is no closed form any more: the ReLU switches parts of each kernel's gradient off. **Algorithm** runs Adam on all
+18 weights from your two kernels. From the default start, kernel 1 hardly moves and kernel 2 turns into the flipped edge
+on its own. After 200 steps at learning rate 0.05 the MSE is 1.5·10⁻³. Start it from two identical kernels and it stays
+stuck: both get the same gradient at every step, so they remain twins, at 2.95 for two vertical edges and 1.90 for two
+identities. Real networks start every kernel at different random values for exactly this reason.
 
 ## The key formulas
 
@@ -58,4 +82,5 @@ images and positions (N of them):
 
 **Takeaway:** a kernel is a tiny, shared pattern detector. The same nine weights are tried at every position, so one
 pattern is found wherever it appears. A CNN learns many such kernels from data and stacks layers of them, so that the
-first layers find edges and later ones combine them into shapes.
+first layers find edges and later ones combine them into shapes. Several kernels side by side also cover what one
+cannot: a pattern and its opposite, followed by ReLU, need one kernel each.

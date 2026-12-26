@@ -26,6 +26,7 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import Heatmap from './Heatmap.svelte';
 	import KernelEditor from './KernelEditor.svelte';
+	import TwoKernels from './TwoKernels.svelte';
 	import {
 		IDENTITY,
 		MYSTERIES,
@@ -33,13 +34,21 @@
 		pickDigits,
 		relChange,
 		roundK,
-		shiftRight
+		shiftRight,
+		tenPow,
+		TWO_START
 	} from './helpers.ts';
-	import { python } from './python.ts';
+	import { python, pythonTwo } from './python.ts';
 
 	const text = {
 		en: {
 			loading: 'Loading the digits…',
+			exOne: 'One kernel',
+			exTwo: 'Both edges (two kernels)',
+			scenarioOne:
+				'One 3×3 kernel slides over six handwritten digits. A hidden kernel has made target maps; find it.',
+			scenarioTwo:
+				'The target is the strength of vertical edges, whether the stroke goes from dark to bright or from bright to dark. Two kernels each pass through ReLU, and their maps are added.',
 			digit: 'Digit',
 			digitNote: 'Six digits from the bundled set; the score is computed on all six.',
 			padding: 'Padding',
@@ -114,6 +123,12 @@
 		},
 		de: {
 			loading: 'Die Ziffern werden geladen …',
+			exOne: 'Ein Kernel',
+			exTwo: 'Beide Kanten (zwei Kernel)',
+			scenarioOne:
+				'Ein 3×3-Kernel gleitet über sechs handgeschriebene Ziffern. Ein versteckter Kernel hat Zielkarten erzeugt; finde ihn.',
+			scenarioTwo:
+				'Das Ziel ist die Stärke senkrechter Kanten, ob der Strich von dunkel nach hell geht oder von hell nach dunkel. Zwei Kernel laufen jeweils durch ReLU, und ihre Karten werden addiert.',
 			digit: 'Ziffer',
 			digitNote:
 				'Sechs Ziffern aus dem mitgelieferten Datensatz; der Score wird über alle sechs berechnet.',
@@ -223,6 +238,10 @@
 	const train = $derived((rawDigits ?? []).map((d) => toGrid(d.pixels.map((p) => p / 16))));
 
 	// --- state ---
+	let example = $state<'one' | 'two'>('one');
+	let kernels2 = $state<Grid[]>(TWO_START.map((k) => k.map((r) => [...r])));
+	let lr2 = $state(0.05);
+	let steps2 = $state(200);
 	let mode = $state<'manual' | 'model'>('manual');
 	let which = $state('0');
 	let padding = $state<'valid' | 'same'>('valid');
@@ -372,6 +391,19 @@
 	const activeFeat = $derived(focus && focus.map !== 'pool' ? { r: focus.r, c: focus.c } : null);
 	const activePool = $derived(focus?.map === 'pool' ? { r: focus.r, c: focus.c } : null);
 
+	const exampleOptions = $derived([
+		{ value: 'one' as const, label: L.exOne },
+		{ value: 'two' as const, label: L.exTwo }
+	]);
+	function setExample(next: 'one' | 'two') {
+		if (next === example) return;
+		stepper.pause();
+		slide.pause();
+		slideActive = false;
+		hover = null;
+		stepper.load(shownIdx.length, { play: false });
+		example = next;
+	}
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -404,21 +436,6 @@
 		for (let v = lossLo; v <= lossHi * 1.0001; v *= 10) out.push(v);
 		return out;
 	});
-	const SUP: Record<string, string> = {
-		'-': '⁻',
-		'0': '⁰',
-		'1': '¹',
-		'2': '²',
-		'3': '³',
-		'4': '⁴',
-		'5': '⁵',
-		'6': '⁶',
-		'7': '⁷',
-		'8': '⁸',
-		'9': '⁹'
-	};
-	const tenPow = (v: number) =>
-		'10' + [...String(Math.round(Math.log10(v)))].map((ch) => SUP[ch] ?? ch).join('');
 	const clampLoss = (v: number) => Math.max(v, lossLo);
 	const matchesMystery = $derived(
 		exact.every((row, r) => row.every((v, c) => Math.abs(v - mysteryKernel[r][c]) < 1e-3))
@@ -429,6 +446,17 @@
 	{#if !rawDigits}
 		<p class="note">{L.loading}</p>
 	{:else}
+		<div class="example">
+			<div class="field">
+				<span class="label">{t(lang, 'fit.example')}</span>
+				<SegmentedControl
+					label={t(lang, 'fit.example')}
+					options={exampleOptions}
+					bind:value={() => example, setExample}
+				/>
+			</div>
+			<p class="note scenario">{example === 'two' ? L.scenarioTwo : L.scenarioOne}</p>
+		</div>
 		<div class="topbar">
 			<div class="field">
 				<span class="label">{t(lang, 'fit.mode')}</span>
@@ -438,265 +466,292 @@
 				<span class="label">{L.digit}</span>
 				<SegmentedControl label={L.digit} options={digitOptions} bind:value={which} />
 			</div>
-			<div class="field">
-				<span class="label">{L.padding}</span>
-				<SegmentedControl label={L.padding} options={padOptions} bind:value={padding} />
-			</div>
+			{#if example === 'one'}
+				<div class="field">
+					<span class="label">{L.padding}</span>
+					<SegmentedControl label={L.padding} options={padOptions} bind:value={padding} />
+				</div>
+			{/if}
 			<div class="field">
 				<span class="label">{L.numbers}</span>
 				<SegmentedControl label={L.numbers} options={numOptions} bind:value={numbers} />
 			</div>
 		</div>
 
-		<div class="setup">
-			<div class="kbox">
-				<h3>{algo ? L.kernelAlgo : L.kernel}</h3>
-				<KernelEditor
-					kernel={shownKernel}
-					label={L.kernelLabel}
-					{cellName}
-					readonly={algo}
-					format={num}
-					onchange={(r, c, v) => (kernel[r][c] = roundK(v))}
-				/>
-				{#if !algo}
-					<div class="presets" role="group" aria-label={L.presets}>
-						{#each PRESETS as p (p.id)}
-							<Button onclick={() => setPreset(p.kernel)}
-								>{L.preset[p.id as keyof typeof L.preset]}</Button
-							>
-						{/each}
-					</div>
-				{/if}
-			</div>
-			<div class="kbox">
-				<div class="field">
-					<span class="label">{L.mystery}</span>
-					<SegmentedControl label={L.mystery} options={mysteryOptions} bind:value={mystery} />
-				</div>
-				<div class="buttons">
-					<Button onclick={() => (shift = (shift + 1) % 4)}
-						>{shift === 3 ? L.shiftBack : L.shift}</Button
-					>
-					<Button onclick={toggleSlide}>{slideActive ? L.slideStop : L.slide}</Button>
-				</div>
-				{#if shiftChange}
-					<p class="note">
-						{fill(L.shiftNote, {
-							n: shift,
-							a: pct(shiftChange.relu),
-							b: pct(shiftChange.pool)
-						})}
-					</p>
-				{/if}
-			</div>
-		</div>
-
-		{#if slideActive}<PlayControls stepper={slide} />{/if}
-
-		{#if maps}
-			{@const tgtOn = padding === 'valid'}
-			<div class="maps">
-				<figure>
-					<figcaption>{L.image}</figcaption>
-					<Heatmap
-						grid={img}
-						kind="grey"
-						max={1}
-						label={L.imageLabel}
-						hot={inWindow}
-						cellLabel={nameCell(L.pixel)}
+		{#if example === 'two'}
+			<TwoKernels
+				{train}
+				bind:kernels={kernels2}
+				bind:lr={lr2}
+				bind:steps={steps2}
+				which={Number(which)}
+				{algo}
+				numbers={numbers === 'on'}
+				{num}
+				{mseFmt}
+			/>
+		{:else}
+			<div class="setup">
+				<div class="kbox">
+					<h3>{algo ? L.kernelAlgo : L.kernel}</h3>
+					<KernelEditor
+						kernel={shownKernel}
+						label={L.kernelLabel}
+						{cellName}
+						readonly={algo}
 						format={num}
+						onchange={(r, c, v) => (kernel[r][c] = roundK(v))}
 					/>
-				</figure>
-				<figure>
-					<figcaption>{algo ? L.featureAlgo : L.feature}</figcaption>
-					<Heatmap
-						grid={maps.feat}
-						kind="div"
-						max={mapMax}
-						label={L.featureLabel}
-						numbers={numbers === 'on'}
-						format={num1}
-						cellLabel={nameCell(L.cell)}
-						interactive
-						hot={inBlock}
-						active={activeFeat}
-						onhover={setHover('feat')}
-					/>
-				</figure>
-				<figure>
-					<figcaption>{L.target}</figcaption>
-					{#if tgtOn}
+					{#if !algo}
+						<div class="presets" role="group" aria-label={L.presets}>
+							{#each PRESETS as p (p.id)}
+								<Button onclick={() => setPreset(p.kernel)}
+									>{L.preset[p.id as keyof typeof L.preset]}</Button
+								>
+							{/each}
+						</div>
+					{/if}
+				</div>
+				<div class="kbox">
+					<div class="field">
+						<span class="label">{L.mystery}</span>
+						<SegmentedControl label={L.mystery} options={mysteryOptions} bind:value={mystery} />
+					</div>
+					<div class="buttons">
+						<Button onclick={() => (shift = (shift + 1) % 4)}
+							>{shift === 3 ? L.shiftBack : L.shift}</Button
+						>
+						<Button onclick={toggleSlide}>{slideActive ? L.slideStop : L.slide}</Button>
+					</div>
+					{#if shiftChange}
+						<p class="note">
+							{fill(L.shiftNote, {
+								n: shift,
+								a: pct(shiftChange.relu),
+								b: pct(shiftChange.pool)
+							})}
+						</p>
+					{/if}
+				</div>
+			</div>
+
+			{#if slideActive}<PlayControls stepper={slide} />{/if}
+
+			{#if maps}
+				{@const tgtOn = padding === 'valid'}
+				<div class="maps">
+					<figure>
+						<figcaption>{L.image}</figcaption>
 						<Heatmap
-							grid={targetMap}
+							grid={img}
+							kind="grey"
+							max={1}
+							label={L.imageLabel}
+							hot={inWindow}
+							cellLabel={nameCell(L.pixel)}
+							format={num}
+						/>
+					</figure>
+					<figure>
+						<figcaption>{algo ? L.featureAlgo : L.feature}</figcaption>
+						<Heatmap
+							grid={maps.feat}
 							kind="div"
 							max={mapMax}
-							label={L.targetLabel}
+							label={L.featureLabel}
 							numbers={numbers === 'on'}
 							format={num1}
 							cellLabel={nameCell(L.cell)}
+							interactive
+							hot={inBlock}
+							active={activeFeat}
+							onhover={setHover('feat')}
 						/>
+					</figure>
+					<figure>
+						<figcaption>{L.target}</figcaption>
+						{#if tgtOn}
+							<Heatmap
+								grid={targetMap}
+								kind="div"
+								max={mapMax}
+								label={L.targetLabel}
+								numbers={numbers === 'on'}
+								format={num1}
+								cellLabel={nameCell(L.cell)}
+							/>
+						{:else}
+							<p class="note">{L.noTarget}</p>
+						{/if}
+					</figure>
+					<figure>
+						<figcaption>{L.relu}</figcaption>
+						<Heatmap
+							grid={maps.relu}
+							kind="pos"
+							max={mapMax}
+							label={L.reluLabel}
+							numbers={numbers === 'on'}
+							format={num1}
+							cellLabel={nameCell(L.cell)}
+							interactive
+							hot={inBlock}
+							active={activeFeat}
+							onhover={setHover('relu')}
+						/>
+					</figure>
+					<figure>
+						<figcaption>{L.pool}</figcaption>
+						<Heatmap
+							grid={maps.pool}
+							kind="pos"
+							max={mapMax}
+							label={L.poolLabel}
+							numbers={numbers === 'on'}
+							format={num1}
+							cellLabel={nameCell(L.poolCell)}
+							interactive
+							active={activePool}
+							onhover={setHover('pool')}
+						/>
+					</figure>
+				</div>
+				<p class="note">{L.scale}</p>
+
+				<div class="calc" aria-live="polite">
+					<h3>{L.computeTitle}</h3>
+					{#if !calc}
+						<p class="note">{L.computeHint}</p>
+					{:else if calc.kind === 'conv'}
+						<p class="note">
+							{fill(L.window, {
+								r0: calc.r0 + 1,
+								r1: calc.r0 + 3,
+								c0: calc.c0 + 1,
+								c1: calc.c0 + 3
+							})}
+						</p>
+						<div class="prods tabular">
+							{#each calc.cells as cell, i (i)}
+								<span class:dim={cell.x === undefined}>
+									{cell.x === undefined
+										? L.outside
+										: fill(L.product, { w: num(cell.w), x: num(cell.x), p: num(cell.p) })}
+								</span>
+							{/each}
+						</div>
+						<p class="tabular result">
+							{L.sum} = <strong>{num(calc.sum, 3)}</strong>, {L.afterRelu}
+							<strong>{num(Math.max(0, calc.sum), 3)}</strong>
+						</p>
 					{:else}
-						<p class="note">{L.noTarget}</p>
+						<p class="tabular result">
+							{fill(L.poolCalc, { vals: calc.vals.map((v) => num(v)).join(', ') })}:
+							{L.poolResult} <strong>{num(calc.max, 3)}</strong>
+						</p>
 					{/if}
-				</figure>
-				<figure>
-					<figcaption>{L.relu}</figcaption>
-					<Heatmap
-						grid={maps.relu}
-						kind="pos"
-						max={mapMax}
-						label={L.reluLabel}
-						numbers={numbers === 'on'}
-						format={num1}
-						cellLabel={nameCell(L.cell)}
-						interactive
-						hot={inBlock}
-						active={activeFeat}
-						onhover={setHover('relu')}
+				</div>
+			{/if}
+
+			<div class="readout">
+				<Scoreboard
+					metric={L.score}
+					yoursLabel={algo ? t(lang, 'fit.current') : undefined}
+					yoursColor={algo ? 'var(--series-2)' : undefined}
+					yours={shownMse}
+					best={finalMse}
+					bestLabel={fill(L.algoFinal, { n: steps })}
+					format={mseFmt}
+					matchedText={algo ? '' : undefined}
+					showGap={false}
+				/>
+			</div>
+
+			{#if algo}
+				<div class="controls">
+					<Slider
+						label={L.lr}
+						bind:value={lr}
+						min={0.01}
+						max={0.3}
+						step={0.01}
+						format={(v) => fmt(lang, v, 2)}
 					/>
-				</figure>
-				<figure>
-					<figcaption>{L.pool}</figcaption>
-					<Heatmap
-						grid={maps.pool}
-						kind="pos"
-						max={mapMax}
-						label={L.poolLabel}
-						numbers={numbers === 'on'}
-						format={num1}
-						cellLabel={nameCell(L.poolCell)}
-						interactive
-						active={activePool}
-						onhover={setHover('pool')}
+					<Slider
+						label={L.steps}
+						bind:value={steps}
+						min={50}
+						max={300}
+						step={10}
+						format={(v) => fmt(lang, v, 0)}
 					/>
-				</figure>
-			</div>
-			<p class="note">{L.scale}</p>
-
-			<div class="calc" aria-live="polite">
-				<h3>{L.computeTitle}</h3>
-				{#if !calc}
-					<p class="note">{L.computeHint}</p>
-				{:else if calc.kind === 'conv'}
-					<p class="note">
-						{fill(L.window, {
-							r0: calc.r0 + 1,
-							r1: calc.r0 + 3,
-							c0: calc.c0 + 1,
-							c1: calc.c0 + 3
-						})}
-					</p>
-					<div class="prods tabular">
-						{#each calc.cells as cell, i (i)}
-							<span class:dim={cell.x === undefined}>
-								{cell.x === undefined
-									? L.outside
-									: fill(L.product, { w: num(cell.w), x: num(cell.x), p: num(cell.p) })}
-							</span>
-						{/each}
-					</div>
-					<p class="tabular result">
-						{L.sum} = <strong>{num(calc.sum, 3)}</strong>, {L.afterRelu}
-						<strong>{num(Math.max(0, calc.sum), 3)}</strong>
-					</p>
-				{:else}
-					<p class="tabular result">
-						{fill(L.poolCalc, { vals: calc.vals.map((v) => num(v)).join(', ') })}:
-						{L.poolResult} <strong>{num(calc.max, 3)}</strong>
-					</p>
-				{/if}
-			</div>
-		{/if}
-
-		<div class="readout">
-			<Scoreboard
-				metric={L.score}
-				yoursLabel={algo ? t(lang, 'fit.current') : undefined}
-				yoursColor={algo ? 'var(--series-2)' : undefined}
-				yours={shownMse}
-				best={finalMse}
-				bestLabel={fill(L.algoFinal, { n: steps })}
-				format={mseFmt}
-				showGap={false}
-			/>
-		</div>
-
-		{#if algo}
-			<div class="controls">
-				<Slider
-					label={L.lr}
-					bind:value={lr}
-					min={0.01}
-					max={0.3}
-					step={0.01}
-					format={(v) => fmt(lang, v, 2)}
-				/>
-				<Slider
-					label={L.steps}
-					bind:value={steps}
-					min={50}
-					max={300}
-					step={10}
-					format={(v) => fmt(lang, v, 0)}
-				/>
-			</div>
-			<div class="buttons">
-				<Button variant="primary" onclick={() => stepper.load(shownIdx.length)}
-					>{stepper.index > 0 ? L.rerun : t(lang, 'fit.run')}</Button
-				>
-				<Button onclick={reset}>{L.reset}</Button>
-			</div>
-			<PlayControls {stepper} />
-			<p class="note tabular">
-				{L.optimizer}. {fill(L.stepNote, { i: stepNow, n: steps })}
-			</p>
-
-			<div class="losschart">
-				<h3>{L.lossTitle}</h3>
-				<Chart
-					label={L.lossChart}
-					height={190}
-					margin={{ top: 8, right: 12, bottom: 34, left: 60 }}
-				>
-					{#snippet children({ innerWidth, innerHeight })}
-						{@const sx = scaleLinear().domain([0, steps]).range([0, innerWidth])}
-						{@const sy = scaleLog().domain([lossLo, lossHi]).range([innerHeight, 0])}
-						<AxisY scale={sy} {innerWidth} tickValues={lossTicks} format={tenPow} />
-						<AxisX scale={sx} {innerHeight} ticks={5} label={L.stepAxis} />
-						<Line
-							points={pathMse.map((v, i) => ({ x: i, y: clampLoss(v) }))}
-							xScale={sx}
-							yScale={sy}
-							color="var(--series-2)"
-						/>
-						<circle class="now" cx={sx(stepNow)} cy={sy(clampLoss(pathMse[stepNow]))} r="5" />
-					{/snippet}
-				</Chart>
-			</div>
-
-			<div class="kbox">
-				<h3>{L.exact}</h3>
-				<KernelEditor
-					kernel={exact}
-					label={L.exactLabel}
-					{cellName}
-					readonly
-					format={(v) => num(v, 3)}
-				/>
-				<p class="note">
-					{fill(L.exactMse, { v: mseFmt(exactMse) })}
-					{#if matchesMystery}{L.exactMatch}{/if}
+				</div>
+				<div class="buttons">
+					<Button variant="primary" onclick={() => stepper.load(shownIdx.length)}
+						>{stepper.index > 0 ? L.rerun : t(lang, 'fit.run')}</Button
+					>
+					<Button onclick={reset}>{L.reset}</Button>
+				</div>
+				<PlayControls {stepper} />
+				<p class="note tabular">
+					{L.optimizer}. {fill(L.stepNote, { i: stepNow, n: steps })}
 				</p>
-			</div>
-		{:else}
-			<p class="note">{L.digitNote}</p>
+
+				<div class="losschart">
+					<h3>{L.lossTitle}</h3>
+					<Chart
+						label={L.lossChart}
+						height={190}
+						margin={{ top: 8, right: 12, bottom: 34, left: 60 }}
+					>
+						{#snippet children({ innerWidth, innerHeight })}
+							{@const sx = scaleLinear().domain([0, steps]).range([0, innerWidth])}
+							{@const sy = scaleLog().domain([lossLo, lossHi]).range([innerHeight, 0])}
+							<AxisY scale={sy} {innerWidth} tickValues={lossTicks} format={tenPow} />
+							<AxisX scale={sx} {innerHeight} ticks={5} label={L.stepAxis} />
+							<Line
+								points={pathMse.map((v, i) => ({ x: i, y: clampLoss(v) }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--series-2)"
+							/>
+							<circle class="now" cx={sx(stepNow)} cy={sy(clampLoss(pathMse[stepNow]))} r="5" />
+						{/snippet}
+					</Chart>
+				</div>
+
+				<div class="kbox">
+					<h3>{L.exact}</h3>
+					<KernelEditor
+						kernel={exact}
+						label={L.exactLabel}
+						{cellName}
+						readonly
+						format={(v) => num(v, 3)}
+					/>
+					<p class="note">
+						{fill(L.exactMse, { v: mseFmt(exactMse) })}
+						{#if matchesMystery}{L.exactMatch}{/if}
+					</p>
+				</div>
+			{:else}
+				<p class="note">{L.digitNote}</p>
+			{/if}
 		{/if}
 	{/if}
 </div>
 
-{#if rawDigits}
+{#if rawDigits && example === 'two'}
+	<PythonPanel
+		code={pythonTwo({
+			digits: rawDigits.map((d) => d.pixels),
+			which: Number(which),
+			kernels: kernels2,
+			learningRate: lr2,
+			steps: steps2
+		})}
+	/>
+{:else if rawDigits}
 	<PythonPanel
 		code={python({
 			digits: rawDigits.map((d) => d.pixels),
@@ -720,6 +775,16 @@
 	h3 {
 		margin: 0;
 		font-size: 0.95rem;
+	}
+	.example {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 280px;
+		max-width: 60ch;
 	}
 	.topbar,
 	.controls {
