@@ -1605,7 +1605,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Wie stark der Score eines Modells sinkt, wenn die Spalte eines Features gemischt wird. Das trennt sie vom Ergebnis, lässt aber ihre Werte bestehen. Auf zurückgehaltenen Daten berechnet, misst sie, was dem Modell ohne dieses Feature fehlt.'
 		},
 		modules: ['explainability/permutation-importance', 'explainability/misleading-coefficients'],
-		see: ['impurity-importance', 'shapley-value', 'train-test-split']
+		see: ['impurity-importance', 'drop-column-importance', 'shapley-value', 'train-test-split']
+	},
+	{
+		id: 'drop-column-importance',
+		term: { en: 'Drop-column importance', de: 'Drop-Column-Wichtigkeit' },
+		definition: {
+			en: 'How much worse a model scores on held-out data when it is trained again without one feature. Unlike permutation importance it measures whether the model needs the feature, not whether one fitted model uses it; it costs one refit per feature.',
+			de: 'Wie viel schlechter ein Modell auf zurückgehaltenen Daten abschneidet, wenn es ohne ein Feature neu trainiert wird. Anders als die Permutation Importance misst sie, ob das Modell das Feature braucht, nicht ob ein trainiertes Modell es nutzt; sie kostet ein Neutraining pro Feature.'
+		},
+		modules: ['explainability/permutation-importance'],
+		see: ['permutation-importance', 'log-loss', 'overfitting']
 	},
 	{
 		id: 'impurity-importance',

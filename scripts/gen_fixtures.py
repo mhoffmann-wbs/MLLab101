@@ -1235,6 +1235,15 @@ for g in range(3):
     n = tn + fp + fn + tp
     _rates.append({"n": int(n), "baseRate": (tp + fn) / n, "selectionRate": (tp + fp) / n,
                    "tpr": tp / (tp + fn), "fpr": fp / (fp + tn), "precision": tp / (tp + fp)})
+# Drop-column importance with an unpenalised logistic regression: boosting would tie between
+# equally good splits once a column is gone, and logistic refits are deterministic.
+def _neg_ll_logistic(cols):
+    m = LogisticRegression(alpha=0.0, tol=1e-12, max_iter=100_000).fit(Xe[:, cols], ye)
+    return -log_loss(ye_test, m.predict_proba(Xe_test[:, cols])[:, 1])
+
+
+_drop_base = _neg_ll_logistic(list(range(Xe.shape[1])))
+_drop_scores = [_neg_ll_logistic([k for k in range(Xe.shape[1]) if k != j]) for j in range(Xe.shape[1])]
 fixtures["explain"] = {
     "X": Xe.tolist(), "y": ye.tolist(), "Xtest": Xe_test.tolist(), "ytest": ye_test.tolist(),
     "permutation": {"maxDepth": 3, "permutations": _perms, "baseline": float(_tree.score(Xe_test, ye_test)),
@@ -1246,6 +1255,9 @@ fixtures["explain"] = {
     "boostingLeaf": {"minSamplesLeaf": 5, "proba": GradientBoostingClassifier(
         n_estimators=20, learning_rate=0.1, max_depth=2, min_samples_leaf=5, random_state=0
     ).fit(Xe, ye).predict_proba(Xe_test)[:, 1].tolist()},
+    # drop-column importance: logistic refits without each column, scored by negative log loss
+    "dropColumn": {"baseline": float(_drop_base), "scores": [float(v) for v in _drop_scores],
+                   "importances": [float(_drop_base - v) for v in _drop_scores]},
     "pd": _pd,
     "shapley": {"background": Xe[:12].tolist(),
                 "rows": [_shapley_by_orders(_gbp, Xe_test[i], Xe[:12]) | {"x": Xe_test[i].tolist()} for i in [0, 5]]},

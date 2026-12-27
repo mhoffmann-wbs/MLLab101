@@ -44,6 +44,33 @@ sich ihre Wichtigkeit**. Alter und Jahre im Job laufen zusammen (Korrelation 0,7
 sich auf das andere stützen. Beide können dadurch weniger wichtig aussehen, als sie sind, und ein Merkmal mit echtem
 Effekt kann nahe null landen, weil ein Zwilling einspringt.
 
+## Die Spalte stattdessen weglassen
+
+Stelle **Beispiel** auf **Weglassen & neu trainieren**. Statt eine Spalte des einen trainierten Modells zu mischen,
+**trainierst du das Modell ohne diese Spalte neu** und bewertest es auf denselben Testzeilen. Der Unterschied zum vollen
+Modell ist die **Drop-Column-Wichtigkeit** des Merkmals. Beide Diagramme dieses Beispiels messen den **Log Loss**, nicht
+die Genauigkeit: Ein Neutraining verschiebt viele knappe Wahrscheinlichkeiten ein wenig, die Genauigkeit zählt aber nur
+die, die 0,5 überqueren, und springt deshalb auf 120 Zeilen um ganze Entscheidungen. Der Log Loss reagiert auf jede
+Wahrscheinlichkeit.
+
+Die beiden Methoden beantworten verschiedene Fragen. Die Permutation Importance fragt, wie sehr **dieses trainierte
+Modell** eine Spalte **nutzt**. Die Drop-Column-Wichtigkeit fragt, wie sehr **das Modell** sie **braucht**: ob ein ohne sie
+trainiertes Modell genauso gut sein kann. Einkommen (0,109) und Schuldenquote (0,071) werden so oder so gebraucht. Beim
+Rest gehen die Antworten auseinander:
+
+- Die Jahre im Job bekommen eine Permutation Importance von 0,060, aber eine Drop-Column-Wichtigkeit von nur 0,006, das
+  Alter 0,027 gegenüber 0,002. Das trainierte Modell stützt sich auf sie, doch ein Modell, das ohne eines von beiden
+  trainiert wird, nutzt das andere oder die übrigen Spalten und verliert fast nichts. Selbst beide zusammen wegzulassen
+  schadet hier nicht (−0,005): Mit 240 Trainingszeilen ist der kleine echte Effekt der Jahre im Job sein Rauschen nicht
+  wert.
+- Die Antragsnummer bekommt beim Mischen 0,026, weil die Vorhersagen des Modells von ihr abhängen und das Mischen
+  Rauschen hinzufügt. Weggelassen landet sie **negativ** (−0,011): Das Modell ist ohne sie besser. Die
+  Drop-Column-Wichtigkeit zeigt das auswendig gelernte Rauschen am direktesten.
+
+Die Drop-Column-Wichtigkeit hat ihren Preis: ein komplettes Neutraining pro Merkmal, hier sieben Boosting-Modelle statt
+einem. Bei vielen Merkmalen oder einem langsamen Modell summiert sich das, deshalb ist die Permutation Importance das
+Werkzeug für den Alltag.
+
 <TryThis>
 
 - Ordne die sechs Merkmale, bevor du etwas mischst. Mische dann jedes einige Male. Reicht eine Mischung, oder springen die Ergebnisse?
@@ -53,6 +80,9 @@ Effekt kann nahe null landen, weil ein Zwilling einspringt.
 - Stelle **Berechnet auf** auf Trainingszeilen. Welche Balken wachsen am stärksten, und was sagt das darüber, was das Modell auswendig gelernt hat?
 - Das Alter hat in diesen Daten keinen eigenen Effekt, nur die Jahre im Job. Warum bekommt das Alter trotzdem eine kleine Permutation Importance?
 - Sieh dir die Whisker auf den Testzeilen an: Welche Nachbarn im Ranking sind zu knapp, um sie zu unterscheiden?
+- Wechsle zu **Weglassen & neu trainieren** und ordne die Merkmale neu, diesmal danach, wie sehr das Modell sie _braucht_. Lass dann jedes weg. Welches Merkmal kostet weniger als erwartet?
+- Vergleiche die beiden Diagramme im Modus Algorithmus. Welche Merkmale nutzt das trainierte Modell stärker, als es sie braucht?
+- Warum kann die Antragsnummer weggelassen negativ ausfallen, gemischt aber positiv?
 
 </TryThis>
 
@@ -63,9 +93,16 @@ Wiederholung _k_ von _K_ gemischt wurde:
 
 <Formula tex={String.raw`\text{Wichtigkeit}_j = s - \frac{1}{K}\sum_{k=1}^{K} s_{k,j}`} />
 
+Die Drop-Column-Wichtigkeit ersetzt den gemischten Score durch den Score _s<sub>−j</sub>_ eines Modells, das ohne Spalte
+_j_ neu trainiert wurde (mit dem Log Loss als Score dreht sich das Vorzeichen um, damit ein größerer Verlust eine größere
+Wichtigkeit bedeutet):
+
+<Formula tex={String.raw`\text{Wichtigkeit}_j^{\text{drop}} = s - s_{-j}`} />
+
 ## Fazit
 
 Die Permutation Importance stellt dem Modell eine faire Frage: Wie viel schlechter bist du ohne die Information dieser
 Spalte? Sie braucht keinen Blick ins Innere des Modells, funktioniert mit jedem Score und belohnt, auf zurückgehaltenen
 Daten berechnet, kein auswendig gelerntes Rauschen wie die eingebaute Wichtigkeit. Lies sie zusammen mit ihrer Streuung
-und denk daran, dass korrelierte Merkmale sich die Anerkennung teilen.
+und denk daran, dass korrelierte Merkmale sich die Anerkennung teilen. Willst du wissen, ob das Modell ohne ein Merkmal auskommt, lass es weg und trainiere neu:
+Das kostet ein Training pro Merkmal, trennt aber Nutzen von Brauchen.

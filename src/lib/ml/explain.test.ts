@@ -4,6 +4,8 @@ import {
 	allOrders,
 	coalitionValue,
 	decide,
+	dropColumn,
+	dropColumnImportance,
 	equalizeThresholds,
 	minimaxThresholds,
 	ensembleImportances,
@@ -18,7 +20,8 @@ import {
 	type Predict
 } from './explain.ts';
 import type { Matrix } from './linalg.ts';
-import { accuracy } from './metrics.ts';
+import { fitLogistic, predictProba } from './logistic.ts';
+import { accuracy, logLoss } from './metrics.ts';
 import { expectClose, fx } from './testing.ts';
 import { growTree, treePredict } from './tree.ts';
 
@@ -58,6 +61,39 @@ describe('permutation importance', () => {
 		const r = permutationImportance(treeClass, X, e.y, accuracy, { features: [4] });
 		expect(r.importances).toHaveLength(1);
 		expect(r.importances[0]).toHaveLength(5);
+	});
+});
+
+describe('drop-column importance', () => {
+	it('refits a logistic regression without each column and matches sklearn (negative log loss)', () => {
+		// logistic refits: boosting would hit ties between equally good splits on this small set
+		const fit = (Z: Matrix, y: ArrayLike<number>): Predict => {
+			const lr = fitLogistic(Z, y);
+			return (W) => W.map((r) => predictProba(lr, r));
+		};
+		const negLogLoss = (y: ArrayLike<number>, q: ArrayLike<number>) => -logLoss(y, q);
+		const d = dropColumnImportance(fit, X, e.y, e.Xtest as Matrix, e.ytest, negLogLoss);
+		// sklearn's lbfgs stops ~1e-7 short of Newton's optimum on the unscaled noise column
+		expectClose(d.baseline, e.dropColumn.baseline, 1e-6);
+		closeAll(d.scores, e.dropColumn.scores, 1e-6);
+		closeAll(d.importances, e.dropColumn.importances, 1e-3, 1e-6);
+		expect(d.predictions).toHaveLength(p);
+		expect(d.basePredictions).toHaveLength(e.ytest.length);
+	});
+
+	it('dropColumn removes exactly one column', () => {
+		expect(
+			dropColumn(
+				[
+					[1, 2, 3],
+					[4, 5, 6]
+				],
+				1
+			)
+		).toEqual([
+			[1, 3],
+			[4, 6]
+		]);
 	});
 });
 

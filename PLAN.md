@@ -467,6 +467,14 @@ move here.
       Nesterov and Adam settle at 0.60; momentum at μ = 0.9 passes through the deep valley and rolls back. Which
       valley wins jumps with η and μ. Local minimum drawn as a ring, scenario line per surface, axis ticks show halves.
       Python variant matches the app for all four defaults
+- [x] _Permutation importance:_ "Drop & refit": the chapter model is trained again without each column (new
+      `dropColumnImportance`/`dropColumn` in `explain.ts`, which also return each refit's predictions; tested
+      against sklearn with logistic refits, because boosting ties between equal splits once a column is gone on the
+      small fixture set; on the loan data the boosted refits match sklearn exactly). Both charts scored by test log
+      loss (accuracy jumps by whole decisions after a refit: dropping years in job "gains" 4.2 pp). Drop vs
+      permutation: income 0.109 / 0.144, debt 0.071 / 0.094, years 0.006 / 0.060, age 0.002 / 0.027, district
+      −0.002 / 0.002, application number −0.011 / 0.026; years and age dropped together −0.005. Seven fits take
+      ~0.2 s, done the first time the example opens. Glossary term drop-column importance
 
 ### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
@@ -584,7 +592,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Convolution:_ a second layer on the pooled maps; stride 2 instead of pooling.
 - _Optimisers:_ a surface with a saddle point; RMSprop; noisy (stochastic) gradients.
 
-- _Permutation importance:_ scored by log loss or AUC instead of accuracy (smoother on 120 rows); drop-column importance (refit without the feature) next to it.
+- _Permutation importance:_ scored by AUC instead of accuracy.
 - _Partial dependence & ICE:_ a 2-D partial dependence of income × debt ratio (contours); centred ICE lines (c-ICE).
 - _Shapley values by hand:_ the same applicant on the log-odds scale (additive over the trees); sampling a few hundred orders (permutation SHAP) vs. the exact values.
 - _Coefficients that mislead:_ bootstrap refits that show how far the years-in-job / age pair wanders along the valley.

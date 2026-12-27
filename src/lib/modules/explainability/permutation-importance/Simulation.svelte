@@ -2,17 +2,23 @@
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { APPLICATION_FEATURES } from '#lib/data/applications.ts';
 	import {
+		dropColumnImportance,
 		ensembleImportances,
 		permutationImportance,
 		permuteColumn,
-		randomPermutations
+		randomPermutations,
+		type DropColumnImportance,
+		type PermutationImportance,
+		type Predict
 	} from '#lib/ml/explain.ts';
-	import { accuracy } from '#lib/ml/metrics.ts';
+	import { boostPredict, fitBoosting } from '#lib/ml/ensemble.ts';
+	import type { Matrix } from '#lib/ml/linalg.ts';
+	import { accuracy, logLoss } from '#lib/ml/metrics.ts';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Scoreboard from '#lib/ui/Scoreboard.svelte';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
-	import { FEATURE_LABELS, loanModel } from '../model.ts';
+	import { FEATURE_LABELS, LOAN_MODEL, loanModel } from '../model.ts';
 	import ImportanceBars from './ImportanceBars.svelte';
 	import { python } from './python.ts';
 
@@ -63,7 +69,34 @@
 			bestBar: 'Algorithm (perfect agreement)',
 			ppPoints: '{v} pp',
 			rankTable: 'Your ranking and the algorithm’s',
-			rankTableAlg: 'Algorithm'
+			rankTableAlg: 'Algorithm',
+			exShuffle: 'Shuffle a column',
+			exDrop: 'Drop & refit',
+			scenarioShuffle:
+				'One fitted model, 120 test rows: shuffle one column and see how much accuracy the model loses.',
+			scenarioDrop:
+				'Train the model again without one column and score it on the 120 test rows by log loss (lower is better).',
+			dropHint:
+				'Rank the features by how much the model needs them, most important on top. Then drop one column at a time: the model is trained again on the other five, and the test log loss shows what it lost.',
+			dropShort: 'Drop',
+			dropAria: 'Drop {f} and refit',
+			llAfter: 'Log loss',
+			llChange: 'Change',
+			resetDrops: 'Reset',
+			baselineLL: 'Test log loss with all six columns',
+			dropTableTitle:
+				'First six test rows: P(repaid) with all columns and after refitting without {f}',
+			noDrop:
+				'Drop a column and the first six test rows appear here, with the probability of repayment before and after the refit.',
+			pAll: 'P(repaid), all columns',
+			pWithout: 'P(repaid), refit',
+			dropTitle:
+				'Drop-column importance: rise in test log loss when the model is refitted without the feature',
+			permLLTitle:
+				'Permutation importance on the same scale: rise in test log loss (bar = mean, whisker = ±1 std, dots = 10 repeats)',
+			algRankDrop: 'Algorithm rank (drop column)',
+			metricNoteDrop:
+				'Spearman rank correlation between your ranking and the drop-column ranking: 1 means the same order, 0 unrelated, −1 reversed.'
 		},
 		de: {
 			rankTitle: 'Dein Ranking',
@@ -112,7 +145,34 @@
 			bestBar: 'Algorithmus (volle Übereinstimmung)',
 			ppPoints: '{v} PP',
 			rankTable: 'Dein Ranking und das des Algorithmus',
-			rankTableAlg: 'Algorithmus'
+			rankTableAlg: 'Algorithmus',
+			exShuffle: 'Spalte mischen',
+			exDrop: 'Weglassen & neu trainieren',
+			scenarioShuffle:
+				'Ein trainiertes Modell, 120 Testzeilen: Mische eine Spalte und sieh, wie viel Genauigkeit das Modell verliert.',
+			scenarioDrop:
+				'Trainiere das Modell ohne eine Spalte neu und bewerte es auf den 120 Testzeilen mit dem Log Loss (kleiner ist besser).',
+			dropHint:
+				'Ordne die Merkmale danach, wie sehr das Modell sie braucht, das wichtigste nach oben. Dann lässt du jeweils eine Spalte weg: Das Modell wird auf den übrigen fünf neu trainiert, und der Log Loss auf den Testzeilen zeigt, was ihm fehlt.',
+			dropShort: 'Weglassen',
+			dropAria: '{f} weglassen und neu trainieren',
+			llAfter: 'Log Loss',
+			llChange: 'Änderung',
+			resetDrops: 'Zurücksetzen',
+			baselineLL: 'Log Loss auf den Testzeilen mit allen sechs Spalten',
+			dropTableTitle:
+				'Erste sechs Testzeilen: P(zurückgezahlt) mit allen Spalten und nach Neutraining ohne {f}',
+			noDrop:
+				'Lass eine Spalte weg, dann erscheinen hier die ersten sechs Testzeilen mit der Rückzahlungswahrscheinlichkeit vor und nach dem Neutraining.',
+			pAll: 'P(zurückgezahlt), alle Spalten',
+			pWithout: 'P(zurückgezahlt), neu trainiert',
+			dropTitle:
+				'Drop-Column-Wichtigkeit: Anstieg des Log Loss auf den Testzeilen, wenn das Modell ohne das Merkmal neu trainiert wird',
+			permLLTitle:
+				'Permutation Importance auf derselben Skala: Anstieg des Log Loss auf den Testzeilen (Balken = Mittel, Whisker = ±1 Std., Punkte = 10 Wiederholungen)',
+			algRankDrop: 'Rang des Algorithmus (Drop Column)',
+			metricNoteDrop:
+				'Spearman-Rangkorrelation zwischen deinem Ranking und dem Drop-Column-Ranking: 1 heißt gleiche Reihenfolge, 0 kein Zusammenhang, −1 umgekehrt.'
 		}
 	};
 
@@ -130,8 +190,45 @@
 	const baseDecisions = m.classify(m.Xtest);
 	const baseAcc = accuracy(m.ytest, baseDecisions);
 
+	let example = $state<'shuffle' | 'drop'>('shuffle');
 	let mode = $state<'manual' | 'model'>('manual');
 	let rows = $state<'test' | 'train'>('test');
+	const isDrop = $derived(example === 'drop');
+	function setExample(v: 'shuffle' | 'drop') {
+		example = v;
+		reset();
+		resetDrops();
+		rows = 'test';
+	}
+
+	// Drop & refit: seven boosted models (all columns, then one per dropped column), about 0.2 s,
+	// fitted the first time the example is opened. Both charts are scored by log loss.
+	const negLogLoss = (y: ArrayLike<number>, p: ArrayLike<number>) => -logLoss(y, p);
+	const fitLoan = (X: Matrix, y: ArrayLike<number>): Predict => {
+		const b = fitBoosting(X, y, { loss: 'log_loss', ...LOAN_MODEL });
+		return (Z) => Z.map((r) => boostPredict(b, r));
+	};
+	let dropCache: { drop: DropColumnImportance; perm: PermutationImportance } | undefined;
+	function dropData() {
+		dropCache ??= {
+			drop: dropColumnImportance(fitLoan, m.Xtrain, m.ytrain, m.Xtest, m.ytest, negLogLoss),
+			perm: permutationImportance(m.proba, m.Xtest, m.ytest, negLogLoss, {
+				permutations: randomPermutations(m.Xtest.length, REPEATS, 1)
+			})
+		};
+		return dropCache;
+	}
+	const dd = $derived(isDrop ? dropData() : null);
+	let dropped = $state<Record<number, true>>({});
+	let lastDrop = $state<number | null>(null);
+	function dropFeature(f: number) {
+		dropped[f] = true;
+		lastDrop = f;
+	}
+	function resetDrops() {
+		dropped = {};
+		lastDrop = null;
+	}
 
 	// You: ranking (feature indices, most important first) and shuffle results
 	let order = $state<number[]>([3, 5, 0, 4, 2, 1]);
@@ -187,7 +284,8 @@
 		sortDesc(v).forEach((f, pos) => (r[f] = pos + 1));
 		return r;
 	}
-	const algRanks = ranksOf(permTest.mean);
+	const algRanksShuffle = ranksOf(permTest.mean);
+	const algRanks = $derived(dd ? ranksOf(dd.drop.importances) : algRanksShuffle);
 	const yourRanks = $derived.by(() => {
 		const r = new Array<number>(N_FEATURES);
 		order.forEach((f, pos) => (r[f] = pos + 1));
@@ -226,6 +324,47 @@
 		return [Math.min(0, ...all) - 0.005, Math.max(...all) + 0.03];
 	});
 	const rowsName = $derived(rows === 'test' ? L.testRows : L.trainRows);
+	const f4 = (v: number) => fmt(lang, v, 3);
+	const signed = (v: number) => (v > 0 ? '+' : '') + fmt(lang, v, 3);
+	const dropRows = $derived(
+		dd
+			? sortDesc(dd.drop.importances).map((f) => ({
+					label: label(f),
+					value: dd.drop.importances[f],
+					mark: markCode(f)
+				}))
+			: []
+	);
+	const permLLRows = $derived(
+		dd
+			? sortDesc(dd.perm.mean).map((f) => ({
+					label: label(f),
+					value: dd.perm.mean[f],
+					values: dd.perm.importances[f],
+					std: dd.perm.std[f],
+					mark: markCode(f)
+				}))
+			: []
+	);
+	const dropDomain = $derived.by((): [number, number] => {
+		if (!dd) return [0, 1];
+		const all = [...dd.perm.importances.flat(), ...dd.drop.importances];
+		return [Math.min(0, ...all) - 0.005, Math.max(...all) + 0.01];
+	});
+	const dropTable = $derived(
+		dd && lastDrop !== null
+			? Array.from({ length: SHOWN_ROWS }, (_, i) => ({
+					i,
+					y: m.ytest[i],
+					before: dd.drop.basePredictions[i],
+					after: dd.drop.predictions[lastDrop!][i]
+				}))
+			: []
+	);
+	const exampleOptions = $derived([
+		{ value: 'shuffle' as const, label: L.exShuffle },
+		{ value: 'drop' as const, label: L.exDrop }
+	]);
 
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
@@ -254,12 +393,23 @@
 </script>
 
 <div class="panel sim">
+	<div class="fields top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="hint scenario">{isDrop ? L.scenarioDrop : L.scenarioShuffle}</p>
+	</div>
 	<div class="fields">
 		<div class="field">
 			<span class="label">{t(lang, 'fit.mode')}</span>
 			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 		</div>
-		{#if mode === 'model'}
+		{#if mode === 'model' && !isDrop}
 			<div class="field">
 				<span class="label">{L.computedOn}</span>
 				<SegmentedControl label={L.computedOn} options={rowOptions} bind:value={rows} />
@@ -267,7 +417,95 @@
 		{/if}
 	</div>
 
-	{#if mode === 'manual'}
+	{#if mode === 'manual' && dd}
+		<p class="hint">{L.dropHint}</p>
+		<div class="tablewrap">
+			<table class="rank tabular">
+				<caption>{L.rankTitle}</caption>
+				<thead>
+					<tr>
+						<th scope="col">{L.rank}</th>
+						<th scope="col">{L.feature}</th>
+						<th scope="col"><span class="sr">{L.order}</span></th>
+						<th scope="col"><span class="sr">{L.dropShort}</span></th>
+						<th scope="col" class="num">{L.llAfter}</th>
+						<th scope="col" class="num">{L.llChange}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each order as f, pos (f)}
+						<tr class:sel={lastDrop === f}>
+							<td>{pos + 1}</td>
+							<th scope="row">{label(f)}</th>
+							<td
+								><div class="mv">
+									<button
+										type="button"
+										class="arrow"
+										aria-label={fill(L.up, { f: label(f) })}
+										disabled={pos === 0}
+										onclick={() => move(pos, -1)}>▲</button
+									>
+									<button
+										type="button"
+										class="arrow"
+										aria-label={fill(L.down, { f: label(f) })}
+										disabled={pos === N_FEATURES - 1}
+										onclick={() => move(pos, 1)}>▼</button
+									>
+								</div></td
+							>
+							<td>
+								<Button
+									aria-label={fill(L.dropAria, { f: label(f) })}
+									onclick={() => dropFeature(f)}>{L.dropShort}</Button
+								>
+							</td>
+							<td class="num">{dropped[f] ? f4(-dd.drop.scores[f]) : '–'}</td>
+							<td class="num">{dropped[f] ? signed(dd.drop.importances[f]) : '–'}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<p class="sr" aria-live="polite">{moved}</p>
+		<div class="row">
+			<p class="base">
+				<strong>{L.baselineLL}:</strong> <span class="tabular">{f4(-dd.drop.baseline)}</span>
+			</p>
+			<Button onclick={resetDrops} disabled={lastDrop === null}>{L.resetDrops}</Button>
+		</div>
+
+		<div class="readout" role="status">
+			{#if lastDrop !== null}
+				<h4>{fill(L.dropTableTitle, { f: label(lastDrop) })}</h4>
+				<div class="tablewrap">
+					<table class="rows tabular">
+						<thead>
+							<tr>
+								<th scope="col">{L.row}</th>
+								<th scope="col">{L.repaid}</th>
+								<th scope="col" class="num">{L.pAll}</th>
+								<th scope="col" class="num">{L.pWithout}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each dropTable as r (r.i)}
+								<tr>
+									<td>{r.i + 1}</td>
+									<td>{r.y === 1 ? L.yes : L.no}</td>
+									<td class="num">{fmt(lang, r.before, 2)}</td>
+									<td class="num">{fmt(lang, r.after, 2)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{:else}
+				<p class="hint">{L.noDrop}</p>
+			{/if}
+		</div>
+	{:else if mode === 'manual'}
 		<p class="hint">{L.rankHint}</p>
 		<div class="tablewrap">
 			<table class="rank tabular">
@@ -374,6 +612,47 @@
 				<p class="hint">{L.noShuffle}</p>
 			{/if}
 		</div>
+	{:else if dd}
+		<p class="base">
+			<strong>{L.baselineLL}:</strong> <span class="tabular">{f4(-dd.drop.baseline)}</span>
+		</p>
+		<div class="charts">
+			<ImportanceBars
+				rows={dropRows}
+				color="var(--series-2)"
+				format={f4}
+				title={L.dropTitle}
+				domain={dropDomain}
+			/>
+			<ImportanceBars
+				rows={permLLRows}
+				color="var(--series-4)"
+				format={f4}
+				title={L.permLLTitle}
+				domain={dropDomain}
+			/>
+		</div>
+		<div class="tablewrap">
+			<table class="rank tabular">
+				<caption>{L.rankTable}</caption>
+				<thead>
+					<tr>
+						<th scope="col">{L.feature}</th>
+						<th scope="col" class="num">{L.yourRank}</th>
+						<th scope="col" class="num">{L.algRankDrop}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each order as f (f)}
+						<tr>
+							<th scope="row">{label(f)}</th>
+							<td class="num">{yourRanks[f]}</td>
+							<td class="num">{algRanks[f]}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{:else}
 		<p class="base">
 			<strong>{fill(L.baselineOn, { rows: rowsName })}:</strong>
@@ -430,11 +709,11 @@
 			matchedText=""
 			showGap={false}
 		/>
-		<p class="hint">{L.metricNote}</p>
+		<p class="hint">{isDrop ? L.metricNoteDrop : L.metricNote}</p>
 	</div>
 </div>
 
-<PythonPanel code={python({ rows })} />
+<PythonPanel code={python({ rows, example })} />
 
 <style>
 	.sim {
@@ -446,6 +725,12 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.75rem 2rem;
+	}
+	.top {
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.field {
 		display: grid;

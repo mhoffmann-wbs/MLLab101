@@ -78,6 +78,55 @@ export function permutationImportance(
 	return { baseline, importances, mean, std };
 }
 
+/** A copy of X without column `feature`. */
+export function dropColumn(X: Matrix, feature: number): Matrix {
+	return X.map((row) => row.filter((_, j) => j !== feature));
+}
+
+export interface DropColumnImportance {
+	/** Score of the model fitted on all columns. */
+	baseline: number;
+	/** scores[feature] = score of the model refitted without that column. */
+	scores: number[];
+	/** baseline − scores[feature]: how much worse the refitted model is. */
+	importances: number[];
+	/** Predictions on the evaluation rows: of the full model, and of each refit. */
+	basePredictions: number[];
+	predictions: number[][];
+}
+
+/**
+ * Drop-column importance: refit the model once per feature without that column and score it
+ * on the evaluation rows. Unlike permutation importance it asks how much the *model family*
+ * needs a feature, not how much one fitted model uses it: a correlated twin can take over,
+ * and a noise column the model overfitted on gets a negative importance.
+ * `fit(X, y)` returns the fitted model's predict function.
+ */
+export function dropColumnImportance(
+	fit: (X: Matrix, y: ArrayLike<number>) => Predict,
+	Xtrain: Matrix,
+	ytrain: ArrayLike<number>,
+	Xeval: Matrix,
+	yeval: ArrayLike<number>,
+	score: Score,
+	{ features }: { features?: number[] } = {}
+): DropColumnImportance {
+	const p = Xtrain[0]?.length ?? 0;
+	const basePredictions = fit(Xtrain, ytrain)(Xeval);
+	const baseline = score(yeval, basePredictions);
+	const predictions = (features ?? Array.from({ length: p }, (_, j) => j)).map((f) =>
+		fit(dropColumn(Xtrain, f), ytrain)(dropColumn(Xeval, f))
+	);
+	const scores = predictions.map((pr) => score(yeval, pr));
+	return {
+		baseline,
+		scores,
+		importances: scores.map((s) => baseline - s),
+		basePredictions,
+		predictions
+	};
+}
+
 /**
  * Impurity decrease per feature of one tree (sklearn `tree_.compute_feature_importances`):
  * Σ over the splits on a feature of n·impurity − n_left·impurity_left − n_right·impurity_right,
