@@ -475,6 +475,12 @@ move here.
       permutation: income 0.109 / 0.144, debt 0.071 / 0.094, years 0.006 / 0.060, age 0.002 / 0.027, district
       −0.002 / 0.002, application number −0.011 / 0.026; years and age dropped together −0.005. Seven fits take
       ~0.2 s, done the first time the example opens. Glossary term drop-column importance
+- [x] _Partial dependence & ICE:_ "Centred lines" (c-ICE, new `centerIce` in `explain.ts`): every ICE line minus its
+      value at the first grid point; default feature debt ratio, lines coloured by income (under 30 / 30–45 / 45 k€
+      or more), y range from the centred lines. Debt ratio: lines start between P = 0.07 and 0.98; centred they end
+      between −0.80 and −0.01 (middle half −0.49 to −0.20), the average at −0.35; under 30 k€ −0.44, from 45 k€ −0.22.
+      The sketch starts at 0 with its first handle pinned there. Python variant (`centered=True`) matches. ICE glossary
+      entry mentions c-ICE
 
 ### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
@@ -593,7 +599,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Optimisers:_ a surface with a saddle point; RMSprop; noisy (stochastic) gradients.
 
 - _Permutation importance:_ scored by AUC instead of accuracy.
-- _Partial dependence & ICE:_ a 2-D partial dependence of income × debt ratio (contours); centred ICE lines (c-ICE).
+- _Partial dependence & ICE:_ a 2-D partial dependence of income × debt ratio (contours).
 - _Shapley values by hand:_ the same applicant on the log-odds scale (additive over the trees); sampling a few hundred orders (permutation SHAP) vs. the exact values.
 - _Coefficients that mislead:_ bootstrap refits that show how far the years-in-job / age pair wanders along the valley.
 - _Fairness metrics:_ calibration within groups; equalised odds (TPR and FPR together).

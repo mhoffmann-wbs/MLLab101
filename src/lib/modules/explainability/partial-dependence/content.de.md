@@ -23,6 +23,20 @@ zwischen deiner Skizze und der PD-Kurve; mit dem Schalter blendest du die Kurve 
 Wechsle dann zu **Algorithmus** und drück den Knopf. Zuerst erscheinen fünf einzelne Anträge, jeder mit eigener Linie und
 einem Punkt, wo er wirklich liegt, dann alle 240 Linien und schließlich ihr Mittelwert in Orange.
 
+## Zentrierte Linien
+
+Im Diagramm zur Schuldenquote beginnen die 240 Linien auf sehr unterschiedlichen Höhen, von P = 0,07 bis 0,98. So ist
+schwer zu sehen, welche weit fallen und welche sich kaum bewegen. Stelle **Beispiel** auf **Zentrierte Linien**: Jede
+Linie wird so verschoben, dass sie am linken Ende des Gitters bei 0 beginnt. Das ist der **zentrierte ICE-Plot** (c-ICE).
+Jede Linie zeigt jetzt nur noch, wie stark sich P(zurückgezahlt) dieses Antrags ändert, und der orange Mittelwert ist die
+PD-Kurve, genauso verschoben.
+
+Die Linien sind nach Einkommen gefärbt. Bei der Schuldenquote enden sie zwischen −0,80 und −0,01, die mittlere Hälfte
+zwischen −0,49 und −0,20. Anträge unter 30 T€ Einkommen verlieren im Schnitt 0,44, die mit 45 T€ oder mehr nur 0,22. Der
+Mittelwert von −0,35 beschreibt fast niemanden: Der Fächer der Linien ist das ehrliche Bild. Ein Teil des Unterschieds
+kommt von der Wahrscheinlichkeitsskala (wer mit hohem Einkommen nahe 0,95 startet, hat pro Schritt in Log-Odds weniger
+Platz nach unten), ein Teil ist das, was die Bäume gelernt haben.
+
 <TryThis>
 
 - Skizziere zuerst das **Einkommen** und blende dann die PD-Kurve ein. Wo steigt sie am stärksten, wo ist sie flach? Ein Baummodell kann nur Stufen zeichnen: Was heißt das für deine glatte Skizze?
@@ -31,6 +45,8 @@ einem Punkt, wo er wirklich liegt, dann alle 240 Linien und schließlich ihr Mit
 - Vergleiche im selben Diagramm einen Antrag mit hohem und einen mit niedrigem Einkommen. Warum kostet derselbe Anstieg der Schuldenquote den einen mehr?
 - Wechsle zu **Jahre im Job** und sieh dir die gestrichelten Teile an. Warum bekäme eine 21-Jährige eine Linie bis 20 Jahre im Job? Welcher Anteil aller ICE-Punkte ist unmöglich?
 - Vergleiche die Kurve für **Jahre im Job** mit der für das **Einkommen**: Welcher von beiden würdest du mehr trauen, und warum?
+- Wechsle zu **Zentrierte Linien** und skizziere die zentrierte Kurve der Schuldenquote: Wie weit fällt P(zurückgezahlt) im Mittel zwischen 9 % und 44 %? Bau sie dann auf und vergleiche die violetten mit den blauen Linien.
+- Welche Anträge gewinnen im zentrierten Einkommens-Diagramm am meisten durch ein höheres Einkommen? Beschreibt der Mittelwert eine typische Linie?
 
 </TryThis>
 
@@ -42,6 +58,9 @@ PD an einem Gitterwert v ist die mittlere Vorhersage, wenn jeder Antrag den Wert
 
 Dabei ist f das P(zurückgezahlt) des Modells, x<sub>i</sub> der Antrag i und x<sub>ij</sub> sein Merkmal j. Eine ICE-Linie ist
 ein einzelner Summand dieser Summe, über v aufgetragen.
+Eine zentrierte ICE-Linie zieht den Wert der Linie am ersten Gitterpunkt v<sub>1</sub> ab:
+
+<Formula tex={String.raw`\text{cICE}_i(v) = f\bigl(x_i \text{ mit } x_{ij} := v\bigr) - f\bigl(x_i \text{ mit } x_{ij} := v_1\bigr)`} />
 
 **Der Mittelwert kann die Linien verbergen.** Eine flache PD-Kurve kann aus Linien bestehen, die steigen, und anderen,
 die fallen. Die Schuldenquote zeigt eine mildere Form: Unter 25 % ist der Mittelwert fast flach, doch viele einzelne

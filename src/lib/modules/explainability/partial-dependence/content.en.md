@@ -22,6 +22,18 @@ and the PD curve; the switch reveals the curve itself.
 Then switch to **Algorithm** and press the button. It first shows five single applicants, each with a line of their own
 and a dot where they really are, then all 240 lines, then their average in orange.
 
+## Centred lines
+
+In the debt-ratio chart the 240 lines start at very different heights, from P = 0.07 to 0.98, so it is hard to see
+which of them fall far and which hardly move. Switch **Example** to **Centred lines**: every line is shifted so that it
+starts at 0 at the left end of the grid. This is the **centred ICE plot** (c-ICE). Each line now shows only how much that
+applicant's P(repaid) changes, and the orange average is the PD curve shifted the same way.
+
+The lines are coloured by income. For debt ratio they end between −0.80 and −0.01, the middle half between −0.49 and
+−0.20. Applicants earning under 30 k€ lose 0.44 on average, those earning 45 k€ or more only 0.22. The average of −0.35
+describes almost nobody: the fan of lines is the honest picture. Part of the gap is the probability scale (a high
+earner starting near 0.95 has less room to fall per step in log-odds), part is what the trees learned.
+
 <TryThis>
 
 - Sketch **income** first, then reveal the PD curve. Where does it rise fastest, and where is it flat? A tree model can only draw steps, so what happens to a smooth sketch?
@@ -30,6 +42,8 @@ and a dot where they really are, then all 240 lines, then their average in orang
 - In the same chart, compare an applicant with high income and one with low income. Why does the same rise in debt ratio cost one of them more?
 - Switch to **years in job** and look at the dashed parts. Why would a 21-year-old have a line at 20 years in the job? Which share of all ICE points is impossible?
 - Compare the **years in job** curve with the **income** one: which of the two would you trust more, and why?
+- Switch to **Centred lines** and sketch the centred debt-ratio curve: how far does P(repaid) fall on average between 9 % and 44 %? Then build it and compare the violet and the blue lines.
+- In the centred income chart, which applicants gain the most from a higher income? Does the average describe a typical line?
 
 </TryThis>
 
@@ -41,6 +55,9 @@ PD at a grid value v is the average prediction when every applicant is given the
 
 Here f is the model's P(repaid), x<sub>i</sub> is applicant i, and x<sub>ij</sub> is their feature j. One ICE line is a
 single term of that sum, plotted over v.
+A centred ICE line subtracts the line's own value at the first grid point v<sub>1</sub>:
+
+<Formula tex={String.raw`\text{cICE}_i(v) = f\bigl(x_i \text{ with } x_{ij} := v\bigr) - f\bigl(x_i \text{ with } x_{ij} := v_1\bigr)`} />
 
 **The average can hide the lines.** A flat PD curve may be made of lines that go up and lines that go down. The debt
 ratio shows a milder version: below 25 % the average is almost flat, yet many individual lines wiggle, and above 25 % the

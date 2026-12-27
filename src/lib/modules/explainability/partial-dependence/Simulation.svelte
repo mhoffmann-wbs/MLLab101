@@ -2,7 +2,7 @@
 	import { line, scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { APPLICATION_FEATURES } from '#lib/data/applications.ts';
-	import { partialDependence, type PartialDependence } from '#lib/ml/explain.ts';
+	import { centerIce, partialDependence, type PartialDependence } from '#lib/ml/explain.ts';
 	import { FEATURE_LABELS, loanModel } from '../model.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
@@ -26,7 +26,10 @@
 	/** Steps of the algorithm's animation: 5 single applicants, all of them, the average. */
 	const N_PICK = 5;
 	const LAST_STEP = N_PICK + 2;
-	const Y_DOMAIN = [0, 1] as const;
+	const Y_DOMAIN: [number, number] = [0, 1];
+	/** Income bands that colour the centred lines (k€). */
+	const LOW_INCOME = 30;
+	const HIGH_INCOME = 45;
 
 	const text = {
 		en: {
@@ -62,7 +65,24 @@
 				'Over the grid the PD curve moves from {a} to {b}. The 240 individual lines move by between {lo} and {hi}.',
 			debt: 'Below 25 % the PD curve is almost flat ({d1}), but only {flat} of the 240 lines are: the others wiggle between {lo1} and {hi1}. Above 25 % the lines change by between {lo2} and {hi2}, the average by {d2}. Over the whole range the lines of applicants earning at least 45 k€ change by {hiInc} on average, those under 30 k€ by {loInc}: the average hides that they react differently.',
 			years:
-				'{pct} % of all ICE points are impossible: years in job cannot exceed age − 20, so they are dashed. The worst case is an applicant aged {age} (years in job at most {max}): {n} of the 20 grid values are larger. The PD average still counts these made-up applicants.'
+				'{pct} % of all ICE points are impossible: years in job cannot exceed age − 20, so they are dashed. The worst case is an applicant aged {age} (years in job at most {max}): {n} of the 20 grid values are larger. The PD average still counts these made-up applicants.',
+			exPlain: 'All lines',
+			exCentred: 'Centred lines',
+			scenarioCentred:
+				'The same 240 lines, each shifted to start at 0 at the left end of the grid: you compare how far an applicant’s P(repaid) moves, not where it starts.',
+			yAxisC: 'Change in P(repaid)',
+			chartC:
+				'Chart of the change in the predicted probability of repayment against one feature, every line starting at 0: your sketch, and in the algorithm mode one thin line per applicant and their average.',
+			hintC:
+				'Every centred line starts at 0, so the first handle stays there. Drag the other five to sketch how much P(repaid) changes on average as the feature grows.',
+			handleC: 'Handle at {x}: change {y}',
+			legLow: 'applicant earning under 30 k€',
+			legMid: 'earning 30–45 k€',
+			legHigh: 'earning 45 k€ or more',
+			legPdC: 'partial dependence, centred (average)',
+			metricC: 'RMSD to the centred PD curve',
+			centred:
+				'At the right end of the grid the centred lines lie between {lo} and {hi}, the middle half between {q1} and {q3}; the average moves by {pd}. Applicants under 30 k€ move by {loInc} on average, those earning 45 k€ or more by {hiInc}.'
 		},
 		de: {
 			feature: 'Merkmal',
@@ -97,7 +117,24 @@
 				'Über das Gitter bewegt sich die PD-Kurve von {a} nach {b}. Die 240 einzelnen Linien bewegen sich um {lo} bis {hi}.',
 			debt: 'Unter 25 % ist die PD-Kurve fast flach ({d1}), aber nur {flat} der 240 Linien sind es: Die übrigen wackeln zwischen {lo1} und {hi1}. Über 25 % ändern sich die Linien um {lo2} bis {hi2}, der Mittelwert um {d2}. Über den ganzen Bereich ändern sich die Linien von Anträgen mit mindestens 45 T€ Einkommen im Schnitt um {hiInc}, die unter 30 T€ um {loInc}: Der Mittelwert verbirgt, dass sie unterschiedlich reagieren.',
 			years:
-				'{pct} % aller ICE-Punkte sind unmöglich: Jahre im Job können nicht größer sein als Alter − 20, deshalb sind sie gestrichelt. Der schlimmste Fall ist ein Antrag mit Alter {age} (Jahre im Job höchstens {max}): {n} der 20 Gitterwerte sind größer. Der PD-Mittelwert zählt diese erfundenen Anträge trotzdem mit.'
+				'{pct} % aller ICE-Punkte sind unmöglich: Jahre im Job können nicht größer sein als Alter − 20, deshalb sind sie gestrichelt. Der schlimmste Fall ist ein Antrag mit Alter {age} (Jahre im Job höchstens {max}): {n} der 20 Gitterwerte sind größer. Der PD-Mittelwert zählt diese erfundenen Anträge trotzdem mit.',
+			exPlain: 'Alle Linien',
+			exCentred: 'Zentrierte Linien',
+			scenarioCentred:
+				'Dieselben 240 Linien, jede so verschoben, dass sie am linken Ende des Gitters bei 0 beginnt: Du vergleichst, wie weit sich P(zurückgezahlt) eines Antrags bewegt, nicht wo es startet.',
+			yAxisC: 'Änderung von P(zurückgezahlt)',
+			chartC:
+				'Diagramm der Änderung der vorhergesagten Rückzahlungswahrscheinlichkeit gegen ein Merkmal, jede Linie beginnt bei 0: deine Skizze und im Algorithmus-Modus je eine dünne Linie pro Antrag sowie ihr Mittelwert.',
+			hintC:
+				'Jede zentrierte Linie beginnt bei 0, deshalb bleibt der erste Griff dort. Zieh die anderen fünf, um zu skizzieren, wie stark sich P(zurückgezahlt) im Mittel ändert, wenn das Merkmal wächst.',
+			handleC: 'Griff bei {x}: Änderung {y}',
+			legLow: 'Antrag mit unter 30 T€ Einkommen',
+			legMid: '30–45 T€ Einkommen',
+			legHigh: '45 T€ Einkommen oder mehr',
+			legPdC: 'Partial Dependence, zentriert (Mittelwert)',
+			metricC: 'RMSD zur zentrierten PD-Kurve',
+			centred:
+				'Am rechten Ende des Gitters liegen die zentrierten Linien zwischen {lo} und {hi}, die mittlere Hälfte zwischen {q1} und {q3}; der Mittelwert bewegt sich um {pd}. Anträge unter 30 T€ bewegen sich im Schnitt um {loInc}, die mit 45 T€ oder mehr um {hiInc}.'
 		}
 	};
 
@@ -129,19 +166,40 @@
 		return [0.02, 0.25, 0.5, 0.75, 0.98].map((q) => byAge[Math.floor(q * (byAge.length - 1))]);
 	})();
 
+	let example = $state<'plain' | 'centred'>('plain');
 	let feature = $state<Feature>('income');
 	let mode = $state<'manual' | 'model'>('manual');
 	let reveal = $state<'off' | 'on'>('off');
-	let sketch = $state<Record<Feature, number[]>>({
-		income: HANDLE_IDX.map(() => START_Y),
-		debtRatio: HANDLE_IDX.map(() => START_Y),
-		yearsInJob: HANDLE_IDX.map(() => START_Y)
+	const freshSketch = (y: number) => ({
+		income: HANDLE_IDX.map(() => y),
+		debtRatio: HANDLE_IDX.map(() => y),
+		yearsInJob: HANDLE_IDX.map(() => y)
 	});
+	/** One sketch per feature and example: centred sketches start (and stay) at 0 on the left. */
+	let sketches = $state({ plain: freshSketch(START_Y), centred: freshSketch(0) });
+	const isC = $derived(example === 'centred');
+	const sketch = $derived(sketches[example]);
 	let ran = $state(false);
 	const stepper = new Stepper({ interval: 1200 });
 
 	const fi = $derived(APPLICATION_FEATURES.indexOf(feature));
-	const pd = $derived(pdFor(feature));
+	const pdRaw = $derived(pdFor(feature));
+	/** What the chart shows: the ICE lines as they are, or centred at the first grid value. */
+	const pd = $derived(isC ? centerIce(pdRaw) : pdRaw);
+	/** Centred y range: the lines' range, padded and rounded out to tenths. */
+	const yDomain = $derived.by((): [number, number] => {
+		if (!isC) return Y_DOMAIN;
+		const all = pd.ice.flat();
+		return [
+			Math.floor((Math.min(...all) - 0.03) * 10) / 10,
+			Math.ceil((Math.max(...all) + 0.03) * 10) / 10
+		];
+	});
+	const incomeBand = model.Xtrain.map((r) =>
+		r[0] < LOW_INCOME ? 'low' : r[0] >= HIGH_INCOME ? 'high' : 'mid'
+	);
+	/** The dot of an applicant's own value, on the chart's scale. */
+	const ownY = (r: number) => probTrain[r] - (isC ? pdRaw.ice[r][0] : 0);
 	const grid = $derived(pd.grid);
 	const xDomain = $derived<[number, number]>([grid[0], grid[grid.length - 1]]);
 	const featureValues = $derived(model.Xtrain.map((r) => r[fi]));
@@ -156,7 +214,7 @@
 		HANDLE_IDX.map((g, k) => ({ x: grid[g], y: sketch[feature][k] }))
 	);
 	function setHandles(next: Point[]) {
-		sketch[feature] = next.map((p) => Number(p.y.toFixed(2)));
+		sketches[example][feature] = next.map((p, k) => (isC && k === 0 ? 0 : Number(p.y.toFixed(2))));
 	}
 	/** Your sketch, linearly interpolated at the grid. */
 	const yours = $derived(
@@ -228,7 +286,20 @@
 				n: grid.length - feasible[worst]
 			};
 		}
-		return { ...out, debt, years };
+		let centred = null;
+		if (isC) {
+			const sorted = [...total].sort((a, b) => a - b);
+			const q = (p: number) => sorted[Math.floor(p * (sorted.length - 1))];
+			const band = (b: string) => mean(total.filter((_, i) => incomeBand[i] === b));
+			centred = {
+				q1: q(0.25),
+				q3: q(0.75),
+				pd: pd.average[last],
+				loInc: band('low'),
+				hiInc: band('high')
+			};
+		}
+		return { ...out, debt, years, centred };
 	});
 
 	$effect(() => () => stepper.pause());
@@ -237,6 +308,13 @@
 		stepper.pause();
 		ran = false;
 		stepper.load(0, { play: false });
+	}
+	function setExample(next: 'plain' | 'centred') {
+		if (next === example) return;
+		example = next;
+		feature = next === 'centred' ? 'debtRatio' : 'income';
+		reveal = 'off';
+		clearFit();
 	}
 	function setFeature(next: Feature) {
 		if (next === feature) return;
@@ -255,7 +333,7 @@
 	function reset() {
 		clearFit();
 		reveal = 'off';
-		for (const f of FEATURES) sketch[f] = HANDLE_IDX.map(() => START_Y);
+		sketches = { plain: freshSketch(START_Y), centred: freshSketch(0) };
 	}
 
 	let boxWidth = $state(0);
@@ -268,6 +346,10 @@
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
+	const exampleOptions = $derived([
+		{ value: 'plain' as const, label: L.exPlain },
+		{ value: 'centred' as const, label: L.exCentred }
+	]);
 	const revealOptions = $derived([
 		{ value: 'off' as const, label: lang === 'de' ? 'aus' : 'off' },
 		{ value: 'on' as const, label: lang === 'de' ? 'an' : 'on' }
@@ -275,14 +357,22 @@
 	const legendItems = $derived([
 		{ label: L.legRug, color: 'var(--series-1)', kind: 'swatch' as const, opacity: 0.4 },
 		{ label: L.legYours, color: 'var(--series-3)', dashed: mode === 'model' },
-		...(selected.length || showAll ? [{ label: L.legIce, color: 'var(--series-1)' }] : []),
+		...(showAll && isC
+			? [
+					{ label: L.legLow, color: 'var(--series-7)' },
+					{ label: L.legMid, color: 'var(--ink-2)' },
+					{ label: L.legHigh, color: 'var(--series-1)' }
+				]
+			: selected.length || showAll
+				? [{ label: L.legIce, color: 'var(--series-1)' }]
+				: []),
 		...((selected.length || showAll) && feature === 'yearsInJob'
 			? [{ label: L.legImpossible, color: 'var(--series-1)', dashed: true }]
 			: []),
 		...(selected.length
 			? [{ label: L.legOwn, color: 'var(--series-1)', kind: 'dot' as const }]
 			: []),
-		...(showPd ? [{ label: L.legPd, color: 'var(--series-2)' }] : [])
+		...(showPd ? [{ label: isC ? L.legPdC : L.legPd, color: 'var(--series-2)' }] : [])
 	]);
 
 	const caption = $derived.by(() => {
@@ -306,6 +396,30 @@
 	const insight = $derived.by(() => {
 		if (!(mode === 'model' && step >= LAST_STEP)) return [];
 		const f = facts;
+		if (f.centred) {
+			const c = f.centred;
+			const out = [
+				fill(L.centred, {
+					lo: signed(f.lo),
+					hi: signed(f.hi),
+					q1: signed(c.q1),
+					q3: signed(c.q3),
+					pd: signed(c.pd),
+					loInc: signed(c.loInc),
+					hiInc: signed(c.hiInc)
+				})
+			];
+			if (f.years)
+				out.push(
+					fill(L.years, {
+						pct: fmt(lang, f.years.pct, 0),
+						age: f.years.age,
+						max: f.years.max,
+						n: f.years.n
+					})
+				);
+			return out;
+		}
 		const lines = [
 			fill(L.general, {
 				a: fmt(lang, f.a, 2),
@@ -358,6 +472,17 @@
 <div class="panel sim">
 	<div class="top">
 		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{isC ? L.scenarioCentred : L.scenario}</p>
+	</div>
+	<div class="top">
+		<div class="field">
 			<span class="label">{L.feature}</span>
 			<SegmentedControl
 				label={L.feature}
@@ -365,7 +490,6 @@
 				bind:value={() => feature, setFeature}
 			/>
 		</div>
-		<p class="note scenario">{L.scenario}</p>
 	</div>
 	<div class="field">
 		<span class="label">{t(lang, 'fit.mode')}</span>
@@ -398,14 +522,20 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
+			<Chart label={isC ? L.chartC : L.chart} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const x = scaleLinear().domain(xDomain).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(Y_DOMAIN).range([innerHeight, 0])}
+					{@const y = scaleLinear().domain(yDomain).range([innerHeight, 0])}
 					{@const path = line<number>()
 						.x((_, k) => x(grid[k]))
 						.y((v) => y(v))}
-					<AxisY scale={y} {innerWidth} label={L.yAxis} grid format={(v) => fmt(lang, v, 1)} />
+					<AxisY
+						scale={y}
+						{innerWidth}
+						label={isC ? L.yAxisC : L.yAxis}
+						grid
+						format={(v) => fmt(lang, v, 1)}
+					/>
 					<AxisX
 						scale={x}
 						{innerHeight}
@@ -421,9 +551,10 @@
 					{#if showAll}
 						{#each pd.ice as l, i (i)}
 							{@const n = feasible[i]}
-							<path class="ice" d={path(l.slice(0, n)) ?? undefined} />
+							{@const band = isC ? incomeBand[i] : ''}
+							<path class="ice {band}" d={path(l.slice(0, n)) ?? undefined} />
 							{#if n < l.length}
-								<path class="ice impossible" d={segment(l, n - 1, x, y)} />
+								<path class="ice impossible {band}" d={segment(l, n - 1, x, y)} />
 							{/if}
 						{/each}
 					{/if}
@@ -431,12 +562,13 @@
 						{@const l = pd.ice[r]}
 						{@const n = feasible[r]}
 						{@const own = model.Xtrain[r][fi]}
-						<path class="ice own" d={path(l.slice(0, n)) ?? undefined} />
+						{@const band = isC ? incomeBand[r] : ''}
+						<path class="ice own {band}" d={path(l.slice(0, n)) ?? undefined} />
 						{#if n < l.length}
-							<path class="ice own impossible" d={segment(l, n - 1, x, y)} />
+							<path class="ice own impossible {band}" d={segment(l, n - 1, x, y)} />
 						{/if}
 						{#if own >= xDomain[0] && own <= xDomain[1]}
-							<circle class="pt" cx={x(own)} cy={y(probTrain[r])} r="5" />
+							<circle class="pt" cx={x(own)} cy={y(ownY(r))} r="5" />
 						{/if}
 					{/each}
 					{#if showPd}
@@ -466,18 +598,19 @@
 							stepY={0.01}
 							radius={8}
 							color="var(--series-3)"
-							describe={(p) => fill(L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 2) })}
+							describe={(p) =>
+								fill(isC ? L.handleC : L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 2) })}
 						/>
 					{/if}
 				{/snippet}
 			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+			{#if mode === 'manual'}<p class="hint">{isC ? L.hintC : L.hint}</p>{/if}
 			<Legend items={legendItems} />
 		</div>
 
 		<div class="readout">
 			<Scoreboard
-				metric={L.metric}
+				metric={isC ? L.metricC : L.metric}
 				yoursLabel={L.yourSketch}
 				yours={rmsd}
 				best={0}
@@ -496,7 +629,9 @@
 	</div>
 </div>
 
-<PythonPanel code={python({ feature, handleIdx: HANDLE_IDX, sketch: sketch[feature] })} />
+<PythonPanel
+	code={python({ feature, handleIdx: HANDLE_IDX, sketch: sketch[feature], centred: isC })}
+/>
 
 <style>
 	.sim {
@@ -561,6 +696,17 @@
 	.ice.impossible {
 		stroke-dasharray: 3 3;
 		stroke-opacity: 0.06;
+	}
+	.ice.low {
+		stroke: var(--series-7);
+		stroke-opacity: 0.14;
+	}
+	.ice.mid {
+		stroke: var(--ink-2);
+		stroke-opacity: 0.05;
+	}
+	.ice.high {
+		stroke-opacity: 0.12;
 	}
 	.ice.own {
 		stroke-opacity: 0.9;

@@ -222,6 +222,16 @@ export function partialDependence(
 }
 
 /**
+ * Centred ICE lines (c-ICE, sklearn's `centered=True`): every line minus its own value at the
+ * first grid point, so all lines start at 0 and differ only in how far they move. The average
+ * of the centred lines is the PD curve shifted to start at 0.
+ */
+export function centerIce(pd: PartialDependence): PartialDependence {
+	const ice = pd.ice.map((l) => l.map((v) => v - l[0]));
+	return { grid: pd.grid, ice, average: pd.average.map((v) => v - pd.average[0]) };
+}
+
+/**
  * The value of a coalition S for one row x (interventional): the mean prediction over the
  * background rows with the features in S replaced by x's values. With S empty this is the
  * base value (the mean prediction), with every feature it is the prediction for x.

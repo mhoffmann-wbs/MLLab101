@@ -1631,8 +1631,8 @@ export const terms: GlossaryTerm[] = [
 		id: 'ice-curve',
 		term: { en: 'ICE curve', de: 'ICE-Kurve' },
 		definition: {
-			en: 'Individual conditional expectation: the model’s prediction for one row while one feature runs over a grid and the row’s other values stay fixed. The partial dependence curve is the average of all ICE curves.',
-			de: 'Individual Conditional Expectation: die Vorhersage des Modells für eine Zeile, während ein Feature ein Raster durchläuft und die übrigen Werte der Zeile fest bleiben. Die Partial-Dependence-Kurve ist der Mittelwert aller ICE-Kurven.'
+			en: 'Individual conditional expectation: the model’s prediction for one row while one feature runs over a grid and the row’s other values stay fixed. The partial dependence curve is the average of all ICE curves. Centred ICE curves (c-ICE) all start at 0, so they show only how far each prediction moves.',
+			de: 'Individual Conditional Expectation: die Vorhersage des Modells für eine Zeile, während ein Feature ein Raster durchläuft und die übrigen Werte der Zeile fest bleiben. Die Partial-Dependence-Kurve ist der Mittelwert aller ICE-Kurven. Zentrierte ICE-Kurven (c-ICE) beginnen alle bei 0 und zeigen so nur, wie weit sich jede Vorhersage bewegt.'
 		},
 		modules: ['explainability/partial-dependence'],
 		see: ['partial-dependence', 'ale-plot']

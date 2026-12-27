@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { boostPredict, fitBoosting } from './ensemble.ts';
 import {
 	allOrders,
+	centerIce,
 	coalitionValue,
 	decide,
 	dropColumn,
@@ -134,6 +135,20 @@ describe('partial dependence', () => {
 			r.ice.forEach((row, i) => closeAll(row, c.ice[i], 1e-7));
 		});
 	}
+
+	it('centred ICE lines start at 0 and average to the shifted PD curve', () => {
+		const r = partialDependence(gbProba, X, 0);
+		const c = centerIce(r);
+		for (const l of c.ice) expect(l[0]).toBe(0);
+		const avg = r.grid.map((_, k) => c.ice.reduce((s, l) => s + l[k], 0) / c.ice.length);
+		closeAll(c.average, avg, 1e-9, 1e-12);
+		closeAll(
+			c.average,
+			r.average.map((v) => v - r.average[0]),
+			1e-12,
+			1e-15
+		);
+	});
 });
 
 describe('Shapley values', () => {
