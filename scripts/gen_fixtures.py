@@ -1265,6 +1265,41 @@ fixtures["explain"] = {
                "rates": [{k: float(v) for k, v in r.items()} for r in _rates]},
 }
 
+# --- Clustering playground: mean shift and spectral clustering (own generator) ------
+from sklearn.cluster import MeanShift, SpectralClustering, estimate_bandwidth
+from sklearn.datasets import make_blobs as _blobs_pg, make_moons as _moons_pg
+from sklearn.manifold import spectral_embedding
+from sklearn.neighbors import kneighbors_graph
+
+prng = np.random.default_rng(404)
+Xms, _ = _blobs_pg(60, centers=[[2, 2], [6, 3], [4, 7]], cluster_std=0.8, random_state=4)
+Xms = np.round(np.vstack([Xms, prng.uniform(0, 8, (6, 2))]), 2)
+ms_cases = []
+for bw in [0.8, 1.5, 3.0]:
+    m = MeanShift(bandwidth=bw).fit(Xms)
+    ms_cases.append({"bandwidth": bw, "centers": m.cluster_centers_.tolist(), "labels": m.labels_.tolist()})
+fixtures["meanShift"] = {
+    "X": Xms.tolist(),
+    "cases": ms_cases,
+    "estimate": {str(q): float(estimate_bandwidth(Xms, quantile=q)) for q in [0.2, 0.3]},
+}
+
+# Spectral clustering on unrounded moons (no tied neighbour distances); the graph is connected
+Xsp, _ = _moons_pg(70, noise=0.06, random_state=8)
+Asp = kneighbors_graph(Xsp, 8, include_self=True)
+Asp = 0.5 * (Asp + Asp.T)
+emb = spectral_embedding(Asp, n_components=3, drop_first=False, random_state=0)
+sp_cases = []
+for k, nn in [(2, 8), (3, 8), (2, 5)]:
+    sc = SpectralClustering(k, affinity="nearest_neighbors", n_neighbors=nn, random_state=0).fit(Xsp)
+    sp_cases.append({"k": k, "nNeighbors": nn, "labels": sc.labels_.tolist()})
+fixtures["spectral"] = {
+    "X": Xsp.tolist(),
+    "affinity8": Asp.toarray().tolist(),
+    "embedding3": emb.T.tolist(),
+    "cases": sp_cases,
+}
+
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

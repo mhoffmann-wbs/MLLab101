@@ -47,24 +47,61 @@ export function clusterDistance(X: Matrix, A: number[], B: number[], method: Lin
 /**
  * The n − 1 merges, in order. Leaves are ids 0…n−1, the cluster made by merge i gets id n + i.
  * Ties go to the pair with the smallest ids.
+ *
+ * The distances of a merged cluster to all others come from the Lance–Williams update instead
+ * of `clusterDistance` on the member lists (same values, O(n²) per merge), so a few hundred
+ * points stay fast.
  */
 export function linkage(X: Matrix, method: Linkage): Merge[] {
 	const n = X.length;
-	const members = new Map<number, number[]>(X.map((_, i) => [i, [i]]));
+	// D[s][t]: distance between the clusters in slots s and t; a merged cluster reuses a slot
+	const D = X.map((x) => Float64Array.from(X, (z) => Math.sqrt(sqDistance(x, z))));
+	const size = new Array<number>(n).fill(1);
+	// Active clusters in increasing id order: [slot, id]; new ids are the largest, so they go last
+	let active: [number, number][] = X.map((_, i) => [i, i]);
 	const merges: Merge[] = [];
 	for (let step = 0; step < n - 1; step++) {
-		const ids = [...members.keys()].sort((u, v) => u - v);
-		let best: Merge | null = null;
-		for (let u = 0; u < ids.length; u++)
-			for (let v = u + 1; v < ids.length; v++) {
-				const d = clusterDistance(X, members.get(ids[u])!, members.get(ids[v])!, method);
-				if (!best || d < best.distance) best = { a: ids[u], b: ids[v], distance: d, size: 0 };
+		let bu = 0;
+		let bv = 1;
+		let best = Infinity;
+		for (let u = 0; u < active.length; u++) {
+			const row = D[active[u][0]];
+			for (let v = u + 1; v < active.length; v++) {
+				const d = row[active[v][0]];
+				if (d < best) {
+					best = d;
+					bu = u;
+					bv = v;
+				}
 			}
-		const merged = [...members.get(best!.a)!, ...members.get(best!.b)!];
-		members.delete(best!.a);
-		members.delete(best!.b);
-		members.set(n + step, merged);
-		merges.push({ ...best!, size: merged.length });
+		}
+		const [si, a] = active[bu];
+		const [sj, b] = active[bv];
+		const ni = size[si];
+		const nj = size[sj];
+		for (const [sk] of active) {
+			if (sk === si || sk === sj) continue;
+			const dik = D[si][sk];
+			const djk = D[sj][sk];
+			const nk = size[sk];
+			let d: number;
+			if (method === 'single') d = Math.min(dik, djk);
+			else if (method === 'complete') d = Math.max(dik, djk);
+			else if (method === 'average') d = (ni * dik + nj * djk) / (ni + nj);
+			else
+				d = Math.sqrt(
+					Math.max(
+						0,
+						((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * best * best) / (ni + nj + nk)
+					)
+				);
+			D[si][sk] = d;
+			D[sk][si] = d;
+		}
+		size[si] = ni + nj;
+		active = active.filter(([s]) => s !== si && s !== sj);
+		active.push([si, n + step]);
+		merges.push({ a, b, distance: best, size: ni + nj });
 	}
 	return merges;
 }
