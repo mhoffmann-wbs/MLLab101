@@ -2,7 +2,7 @@ export interface Params {
 	/** Delivery stops: km east, km north. */
 	stops: { x: number; y: number }[];
 	k: number;
-	/** Your depots (k of them). */
+	/** The starting depots (k of them): yours, or the random start in Algorithm mode. */
 	depots: [number, number][];
 	/** Streets example: the street of each stop (0 = south, 1 = north). */
 	streets?: number[];
@@ -28,10 +28,10 @@ street = np.array(${JSON.stringify(streets)})  # 0 = southern street, 1 = northe
 		: ''
 }
 
-# Your depots (k = ${k}) as the starting point; n_init=1 runs Lloyd's algorithm once from them
+# The starting depots (k = ${k}); n_init=1 runs Lloyd's algorithm once from them
 yours = np.array([${depots.map((p) => pair(p[0], p[1])).join(', ')}])
 start = KMeans(n_clusters=${k}, init=yours, n_init=1).fit(X)
-print("from your depots, inertia =", round(start.inertia_, 1), "after", start.n_iter_, "iterations")
+print("from the starting depots, inertia =", round(start.inertia_, 1), "after", start.n_iter_, "iterations")
 print(np.round(start.cluster_centers_, 2))
 
 # Ten k-means++ starts, the best result is kept
@@ -42,7 +42,7 @@ ${
 	streets
 		? `
 # Does the grouping follow the streets? 1 = exactly, 0 = no better than chance
-print("adjusted Rand index, your depots:", round(adjusted_rand_score(street, start.labels_), 2))
+print("adjusted Rand index, from the start:", round(adjusted_rand_score(street, start.labels_), 2))
 print("adjusted Rand index, best K-Means:", round(adjusted_rand_score(street, best.labels_), 2))
 
 # A Gaussian mixture can stretch each group into a long ellipse. Started from K-Means

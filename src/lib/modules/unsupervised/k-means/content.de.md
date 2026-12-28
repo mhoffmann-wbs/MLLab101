@@ -16,14 +16,17 @@ statt in runde Viertel.
 
 <Simulation />
 
-Wechsle jetzt zu **Algorithmus**. Er startet bei _deinen_ Depots und wiederholt zwei Schritte, zusammen **Lloyds
-Algorithmus**: Zuerst wird jeder Stopp seinem nächsten Depot zugeordnet, dann rückt jedes Depot auf den Mittelwert der
-Stopps, die es gerade bekommen hat. Beide Schritte können die Inertia nur senken oder gleich lassen; der Algorithmus
-hört auf, wenn kein Stopp mehr das Depot wechselt. Die gestrichelten Spuren zeigen, wo jedes Depot vorher war.
+Wechsle jetzt zu **Algorithmus**. Er startet bei _deinen_ Depots, oder bei Depots auf zufällig gewählten Stopps, wenn
+du **Zufälliger Start** drückst, und wiederholt zwei Schritte, zusammen **Lloyds Algorithmus**: Zuerst wird jeder Stopp
+seinem nächsten Depot zugeordnet, dann rückt jedes Depot auf den Mittelwert der Stopps, die es gerade bekommen hat.
+Geh die Schritte einzeln mit dem Knopf **Weiter** durch oder drück Play. Beide Schritte können die Inertia nur senken
+oder gleich lassen; der Algorithmus hört auf, wenn kein Stopp mehr das Depot wechselt. Die gestrichelten Spuren zeigen,
+wo jedes Depot vorher war. Du kannst ein Depot vor dem ersten Schritt oder mitten im Lauf ziehen, und der Algorithmus
+macht dort weiter, wo du es hingesetzt hast.
 
 Das heißt nicht, dass er die _beste_ Aufstellung findet. Er findet das nächstgelegene lokale Optimum, und welches das
 ist, hängt vom Start ab. Darum lässt man K-Means mehrmals von zufälligen Startpunkten laufen (k-means++ streut sie
-weit auseinander) und behält das beste Ergebnis. Probier es mit dem zweiten Knopf aus.
+weit auseinander) und behält das beste Ergebnis. Probier es mit **Beste von 10 zufälligen k-means++-Starts** aus.
 
 ## Lange, schmale Gruppen
 
@@ -38,7 +41,7 @@ Rand Index etwa 0). Der Algorithmus hat keinen Fehler gemacht: Er hat gefunden, 
 ähnlicher Größe stecken in der Zielfunktion, und lange oder ungleiche Gruppen passen nicht dazu.
 
 Eine **Gaußsche Mischung** gibt jeder Gruppe ihre eigene Form, wenn nötig eine lange, schmale Ellipse. Im Modus
-Algorithmus passt der dritte Knopf eine von 10 zufälligen Starts aus an und findet die beiden Straßen. Vom K-Means-Split
+Algorithmus passt der Knopf für die Gaußsche Mischung eine von 10 zufälligen Starts aus an und findet die beiden Straßen. Vom K-Means-Split
 aus gestartet, wie es scikit-learn standardmäßig tut, bleibt EM in diesem Split hängen; auch hier kommt es also auf die
 Neustarts an.
 
@@ -46,7 +49,8 @@ Neustarts an.
 
 - Setz bei k = 3 zwei Depots ins südliche Viertel und eins in die Mitte zwischen die beiden nördlichen, und starte den Algorithmus. Landet er bei einem Depot pro Viertel? Vergleiche seine Inertia mit der besten Lösung.
 - Drück „Beste von 10 zufälligen k-means++-Starts“ ein paarmal, auch mit anderem k. Ist das Ergebnis je schlechter als die beste Lösung in der Anzeige?
-- Geh langsam Schritt für Schritt durch und beobachte die Inertia. Warum kann keiner der beiden Schritte sie vergrößern?
+- Geh mit **Weiter** Schritt für Schritt durch und beobachte die Inertia nach jedem Schritt. Warum kann keiner der beiden Schritte sie vergrößern?
+- Drück mehrmals **Zufälliger Start** und lass jeden Lauf bis zum Ende laufen. Wie oft endet er mit einem Depot pro Viertel? Zieh mitten in einem schlechten Lauf ein Depot ins leere Viertel: Behält der Algorithmus es dort?
 - Schau auf die Ellbogenkurve, während du k von 2 auf 5 stellst. Ab wann lohnt sich ein weiteres Depot kaum noch, und was sagt die Silhouette dort?
 - Stell k = 5 ein. Welche Depots teilen sich ein echtes Viertel, und ist das Ergebnis dadurch nützlicher?
 - Setz in **Zwei lange Straßen** in die Mitte jeder Straße ein Depot. Vergleiche Inertia und Übereinstimmung mit den Straßen mit der besten Lösung. Starte dann den Algorithmus von dort: Bewegt er sich?

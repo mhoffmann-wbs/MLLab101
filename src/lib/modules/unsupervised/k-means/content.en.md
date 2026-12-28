@@ -16,14 +16,16 @@ neighbourhoods.
 
 <Simulation />
 
-Now switch to **Algorithm**. It starts from _your_ depots and repeats two steps, which together are **Lloyd's algorithm**:
-first every stop is assigned to its nearest depot, then every depot moves to the mean of the stops it just got. Both
-steps can only lower the inertia or keep it, so the algorithm stops when no stop changes its depot any more. The dashed
-trails show where each depot has been.
+Now switch to **Algorithm**. It starts from _your_ depots, or from depots on randomly chosen stops if you press
+**Random start**, and repeats two steps, which together are **Lloyd's algorithm**: first every stop is assigned to its
+nearest depot, then every depot moves to the mean of the stops it just got. Take the steps one at a time with the
+**Next** button, or press Play. Both steps can only lower the inertia or keep it, so the algorithm stops when no stop
+changes its depot any more. The dashed trails show where each depot has been. You can drag a depot before the first
+step or in the middle of a run, and the algorithm continues from where you put it.
 
 That does not mean it finds the _best_ placement. It finds the nearest local optimum, and which one that is depends on
 where you started. That is why K-Means is run several times from random starts (k-means++ spreads them out) and the best
-result is kept. Press the second button to see it.
+result is kept. Press **Best of 10 random k-means++ starts** to see it.
 
 ## Long, thin groups
 
@@ -37,15 +39,16 @@ inertia is 133 km², much lower, and the grouping has nothing to do with the str
 algorithm has not made a mistake: it found what it optimises. Round groups of similar size are built into the
 objective, and long or unequal groups do not fit it.
 
-A **Gaussian mixture** gives every group its own shape, a long thin ellipse if needed. In Algorithm mode the third
-button fits one from 10 random starts and finds the two streets. Started from the K-Means split, which is
+A **Gaussian mixture** gives every group its own shape, a long thin ellipse if needed. In Algorithm mode the Gaussian
+mixture button fits one from 10 random starts and finds the two streets. Started from the K-Means split, which is
 scikit-learn's default, EM stays stuck in that split, so the restarts matter here too.
 
 <TryThis>
 
 - With k = 3, put two depots in the southern neighbourhood and one in the middle between the two northern ones, then run the algorithm. Does it end up with one depot per neighbourhood? Compare its inertia with the best fit.
 - Press "Best of 10 random k-means++ starts" a few times and also with a different k. Is the restart result ever worse than the best fit on the scoreboard?
-- Step through slowly and watch the inertia. Why can neither step make it larger?
+- Step through with **Next** and watch the inertia after each step. Why can neither step make it larger?
+- Press **Random start** several times and run each to the end. How often does it end with one depot per neighbourhood? Halfway through a bad run, drag one depot into the empty neighbourhood: does the algorithm keep it there?
 - Look at the elbow chart while you change k from 2 to 5. Where does adding a depot stop paying off, and what does the silhouette say there?
 - Set k = 5. Which depots end up sharing one real neighbourhood, and is the result any more useful?
 - In **Two long streets**, put one depot in the middle of each street. Compare the inertia and the agreement with the streets with the best fit. Then run the algorithm from there: does it move?

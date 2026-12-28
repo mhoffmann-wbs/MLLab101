@@ -9,9 +9,9 @@
 		kmeansPath,
 		silhouette,
 		adjustedRandIndex,
-		type KMeansState,
-		type KMeansStep
+		type KMeansState
 	} from '#lib/ml/kmeans.ts';
+	import { createRng } from '#lib/ml/rng.ts';
 	import { covEllipse, fitGmmRestarts, predictComponent } from '#lib/ml/gmm.ts';
 	import { deliveryStops, streetOf, streetStops, STOP_BOUNDS } from '#lib/data/clusters.ts';
 	import Chart from '#lib/viz/Chart.svelte';
@@ -62,14 +62,23 @@
 			legStops: 'stops (by nearest depot)',
 			legDepot: 'depot',
 			legTrail: 'where the depots came from',
-			phaseInit: 'Start: your depots, no stop assigned yet.',
-			phaseAssign: 'Assign each stop to the nearest depot.',
-			phaseUpdate: 'Move each depot to the mean of its stops.',
-			phaseDone: 'Nothing changes any more: converged.',
+			phaseInit:
+				'Start: your depots, no stop assigned yet. Drag them if you like, then take the first step.',
+			phaseRandom:
+				'Start: depots on {k} randomly chosen stops, no stop assigned yet. Drag them if you like, then take the first step.',
+			phaseMoved: 'Restarted from where you dragged the depots. Take the next step.',
+			phaseAssign: 'Every stop joined its nearest depot.',
+			phaseUpdate: 'Every depot moved to the mean of its stops.',
+			phaseDone: 'Nothing changes any more: converged after {n} moves.',
+			fromYours: 'Start from your depots',
+			random: 'Random start',
+			nextAssign: 'Next: assign stops',
+			nextUpdate: 'Next: move depots',
+			converged: 'Converged',
+			dragHint: 'Drag a depot at any time to restart from there.',
 			restarts: 'Best of 10 random k-means++ starts',
 			restartsNote:
 				'Ten starts from spread-out random stops, each run to the end; the lowest inertia wins.',
-			restart: 'Start again from your depots',
 			metric: 'Inertia',
 			unit: 'km²',
 			bestOf: 'Best of 10 starts',
@@ -102,14 +111,23 @@
 			legStops: 'Stopps (nach nächstem Depot)',
 			legDepot: 'Depot',
 			legTrail: 'woher die Depots kamen',
-			phaseInit: 'Start: deine Depots, noch kein Stopp zugeordnet.',
-			phaseAssign: 'Jeden Stopp dem nächsten Depot zuordnen.',
-			phaseUpdate: 'Jedes Depot auf den Mittelwert seiner Stopps verschieben.',
-			phaseDone: 'Nichts ändert sich mehr: konvergiert.',
+			phaseInit:
+				'Start: deine Depots, noch kein Stopp zugeordnet. Zieh sie, wenn du willst, und mach dann den ersten Schritt.',
+			phaseRandom:
+				'Start: Depots auf {k} zufällig gewählten Stopps, noch kein Stopp zugeordnet. Zieh sie, wenn du willst, und mach dann den ersten Schritt.',
+			phaseMoved: 'Neu gestartet, wo du die Depots hingezogen hast. Mach den nächsten Schritt.',
+			phaseAssign: 'Jeder Stopp hat sich dem nächsten Depot angeschlossen.',
+			phaseUpdate: 'Jedes Depot ist auf den Mittelwert seiner Stopps gewandert.',
+			phaseDone: 'Nichts ändert sich mehr: konvergiert nach {n} Verschiebungen.',
+			fromYours: 'Von deinen Depots starten',
+			random: 'Zufälliger Start',
+			nextAssign: 'Weiter: Stopps zuordnen',
+			nextUpdate: 'Weiter: Depots verschieben',
+			converged: 'Konvergiert',
+			dragHint: 'Zieh jederzeit ein Depot, um von dort neu zu starten.',
 			restarts: 'Beste von 10 zufälligen k-means++-Starts',
 			restartsNote:
 				'Zehn Starts von verstreuten zufälligen Stopps aus, jeder bis zum Ende gerechnet; die kleinste Inertia gewinnt.',
-			restart: 'Neu von deinen Depots starten',
 			metric: 'Inertia',
 			unit: 'km²',
 			bestOf: 'Beste von 10 Starts',
@@ -157,8 +175,8 @@
 		return (bestByK[`${example}${k}`] ??= fitKMeans(X, k, FIT));
 	}
 
+	/** The restarts or the mixture, shown instead of the Lloyd run while set. */
 	type Run =
-		| { kind: 'lloyd'; k: number; start: string; path: KMeansStep[] }
 		| { kind: 'restarts'; k: number; fit: KMeansState & { inertia: number } }
 		| { kind: 'gmm'; k: number; fit: KMeansState; ellipses: Ellipse[] };
 	interface Ellipse {
@@ -182,22 +200,40 @@
 		{ value: 'town' as const, label: L.exTown },
 		{ value: 'streets' as const, label: L.exStreets }
 	]);
-	let run = $state<Run | null>(null);
-	const stepper = new Stepper({ interval: 600 });
+	let run = $state.raw<Run | null>(null);
+	const stepper = new Stepper({ interval: 700 });
 
 	const depots = $derived(depotsAll.slice(0, k));
-	const startKey = $derived(JSON.stringify(depots));
 	const yourCentroids = $derived(depots.map((p) => [p.x, p.y]));
-	const active = $derived(
-		mode === 'model' && run && run.k === k && (run.kind !== 'lloyd' || run.start === startKey)
-			? run
-			: null
+	const active = $derived(mode === 'model' && run && run.k === k ? run : null);
+
+	/** Start depots of the Lloyd run (Algorithm mode) and where they came from. */
+	let start = $state<Point[]>([]);
+	let source = $state<'yours' | 'random' | 'moved'>('yours');
+	let randomSeed = 1;
+	const path = $derived(
+		start.length
+			? kmeansPath(
+					X,
+					start.map((p) => [p.x, p.y])
+				)
+			: []
 	);
-	const step = $derived(active?.kind === 'lloyd' ? active.path[stepper.index] : null);
+	// A new start begins at its first state, paused: you take the steps
+	$effect(() => {
+		stepper.load(path.length, { play: false });
+	});
+	// Entering Algorithm mode or changing k: start from your depots
+	$effect(() => {
+		if (mode === 'model' && start.length !== k) useYours();
+	});
+	const lloyd = $derived(mode === 'model' && !active && path.length > 0);
+	const index = $derived(Math.min(stepper.index, Math.max(0, path.length - 1)));
+	const step = $derived(lloyd ? path[index] : null);
 
 	/** What the map shows: centroids and (possibly not yet assigned) labels. */
 	const shown = $derived.by(() => {
-		if (active?.kind === 'restarts' || active?.kind === 'gmm') return active.fit;
+		if (active) return active.fit;
 		if (step) return step;
 		return { centroids: yourCentroids, labels: assignLabels(X, yourCentroids) };
 	});
@@ -214,8 +250,8 @@
 
 	/** Centroid positions of all earlier states, per cluster, for the trail. */
 	const trail = $derived.by(() => {
-		if (!step || active?.kind !== 'lloyd') return [];
-		const states = active.path.slice(0, stepper.index + 1);
+		if (!step) return [];
+		const states = path.slice(0, index + 1);
 		return depots.map((_, c) => {
 			const pts: Point[] = [];
 			for (const s of states) {
@@ -226,27 +262,46 @@
 			return pts;
 		});
 	});
-	const finished = $derived(
-		step !== null && active?.kind === 'lloyd' && stepper.index === active.path.length - 1
+	const finished = $derived(step !== null && index >= path.length - 1);
+	const moves = $derived(path.slice(0, index + 1).filter((s) => s.phase === 'update').length);
+	const phaseText = $derived.by(() => {
+		if (!step) return '';
+		if (finished) return fill(L.phaseDone, { n: moves });
+		if (step.phase === 'init')
+			return source === 'random'
+				? fill(L.phaseRandom, { k })
+				: source === 'moved'
+					? L.phaseMoved
+					: L.phaseInit;
+		return step.phase === 'assign' ? L.phaseAssign : L.phaseUpdate;
+	});
+	const nextLabel = $derived(
+		finished ? L.converged : step?.phase === 'assign' ? L.nextUpdate : L.nextAssign
 	);
-	const phaseText = $derived(
-		!step
-			? ''
-			: finished
-				? L.phaseDone
-				: step.phase === 'init'
-					? L.phaseInit
-					: step.phase === 'assign'
-						? L.phaseAssign
-						: L.phaseUpdate
-	);
+	/** The current step's depots as draggable handles; a drag restarts from there. */
+	const handles = $derived(step ? step.centroids.map(([x, y]) => ({ x, y })) : []);
+	function setStartHandles(next: Point[]) {
+		if (index > 0) source = 'moved';
+		start = next.map((p) => ({ x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)) }));
+	}
 
 	$effect(() => () => stepper.pause());
 
-	function runLloyd() {
-		const path = kmeansPath(X, yourCentroids);
-		run = { kind: 'lloyd', k, start: startKey, path };
-		stepper.load(path.length);
+	function useYours() {
+		start = depots.map((p) => ({ ...p }));
+		source = 'yours';
+		run = null;
+	}
+	function useRandom() {
+		const rng = createRng(randomSeed++);
+		const picks: number[] = [];
+		while (picks.length < k) {
+			const i = Math.floor(rng.next() * stops.length);
+			if (!picks.includes(i)) picks.push(i);
+		}
+		start = picks.map((i) => ({ x: stops[i].x, y: stops[i].y }));
+		source = 'random';
+		run = null;
 	}
 	function runRestarts() {
 		stepper.pause();
@@ -270,6 +325,7 @@
 		stepper.pause();
 		stepper.load(0, { play: false });
 		run = null;
+		start = [];
 		k = ex.k;
 		depotsAll = ex.start.map((p) => ({ ...p }));
 	}
@@ -298,7 +354,7 @@
 	]);
 	const fmtI = (v: number) => fmt(lang, v, 1);
 	const fmtNum = (v: number) => v.toLocaleString(lang);
-	const algoText = $derived(active !== null);
+	const algoText = $derived(mode === 'model');
 	/** Closed 2-σ outline of a Gaussian, sampled in data space and mapped through the scales. */
 	function outline(e: Ellipse, x: (v: number) => number, y: (v: number) => number): string {
 		const c = Math.cos(e.angle);
@@ -342,14 +398,20 @@
 	{#if mode === 'model'}
 		<div class="controls">
 			<div class="buttons">
-				<Button variant="primary" onclick={runLloyd}
-					>{active?.kind === 'lloyd' ? L.restart : t(lang, 'fit.run')}</Button
-				>
+				<Button onclick={useYours}>{L.fromYours}</Button>
+				<Button onclick={useRandom}>{L.random}</Button>
 				<Button onclick={runRestarts}>{L.restarts}</Button>
 				{#if example === 'streets'}<Button onclick={runGmm}>{L.gmm}</Button>{/if}
 			</div>
 		</div>
-		<PlayControls {stepper} />
+		{#if lloyd}
+			<div class="buttons">
+				<Button variant="primary" onclick={() => stepper.step(1)} disabled={finished}
+					>{nextLabel}</Button
+				>
+			</div>
+			<PlayControls {stepper} />
+		{/if}
 		<p class="phase" role="status">
 			{#if active?.kind === 'restarts'}{L.restartsNote}{:else if active?.kind === 'gmm'}{L.gmmNote}{:else}{phaseText}{/if}
 		</p>
@@ -428,6 +490,33 @@
 									y: fmt(lang, p.y, 1)
 								})}
 						/>
+					{:else if lloyd}
+						{#each shown.centroids as c, i (i)}
+							<circle
+								class="halo"
+								cx={x(c[0])}
+								cy={y(c[1])}
+								r="13"
+								style="--c: {clusterColor(i)}"
+							/>
+						{/each}
+						<DraggablePoints
+							bind:points={() => handles, setStartHandles}
+							xScale={x}
+							yScale={y}
+							{innerWidth}
+							{innerHeight}
+							stepX={0.1}
+							stepY={0.1}
+							radius={9}
+							color="var(--ink)"
+							describe={(p) =>
+								fill(L.depot, {
+									n: handles.indexOf(p) + 1,
+									x: fmt(lang, p.x, 1),
+									y: fmt(lang, p.y, 1)
+								})}
+						/>
 					{:else}
 						{#each shown.centroids as c, i (i)}
 							<circle
@@ -441,7 +530,9 @@
 					{/if}
 				{/snippet}
 			</Chart>
-			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
+			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{:else if lloyd}<p class="hint">
+					{L.dragHint}
+				</p>{/if}
 			<Legend items={legendItems} />
 		</div>
 
@@ -507,7 +598,7 @@
 	code={python({
 		stops,
 		k,
-		depots: depots.map((p) => [p.x, p.y]),
+		depots: (lloyd ? start : depots).map((p) => [p.x, p.y]),
 		streets: example === 'streets' ? streetOf : undefined
 	})}
 />
@@ -591,6 +682,12 @@
 		fill: color-mix(in srgb, var(--c) 10%, transparent);
 		stroke: var(--c);
 		stroke-width: 2;
+	}
+	.halo {
+		fill: none;
+		stroke: var(--c);
+		stroke-width: 4;
+		pointer-events: none;
 	}
 	.depot {
 		fill: var(--c);

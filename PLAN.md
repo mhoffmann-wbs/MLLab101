@@ -588,6 +588,8 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       draggable, and a drag mid-run restarts from there
 - [x] Glossary (mean shift, bandwidth, spectral clustering), learning path "Find structure without labels", a11y audit at
       zero in both themes for all seven views (EN/DE), 2-column grid at narrow width
+- K-Means module got the same Algorithm mode: start from your depots or a random start, step with "Next"
+  (assign / move), drag a depot before or during the run to restart from there
 - Dendrogram leaf dots shrink with the number of leaves (≥ 0.8 px), so 300 leaves no longer form a solid band
 
 ## Additional examples (backlog)
