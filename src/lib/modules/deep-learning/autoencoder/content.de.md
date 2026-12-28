@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -97,3 +98,5 @@ hört sie jetzt bei _z_ auf.
 besser als die besten geraden Linien. Der Encoder ist eine schnelle Durchschnittsschätzung; der beste Code für eine
 einzelne Ziffer kann trotzdem besser sein. In der Praxis begegnet dir diese Idee als **Variational Autoencoder**, der
 die leeren Bereiche der Karte sinnvoll macht, sodass du neue Ziffern zeichnen kannst, indem du einen Punkt wählst.
+
+<MnistCredit />

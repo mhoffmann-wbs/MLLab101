@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import Reconstruction from './Reconstruction.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
@@ -108,3 +109,5 @@ Mit den Koordinaten z_j = w_jᵀ(x − μ) ist ein aus den ersten k Komponenten 
 **Fazit:** Die PCA dreht die Daten so, dass die ersten Achsen möglichst viel Varianz tragen. Die erste Achse findest du,
 indem du eine Gerade drehst, bis die Projektionen am weitesten streuen; der Algorithmus findet alle auf einmal. Behältst
 du die ersten k, bekommst du eine kompakte Beschreibung, die wenig verliert, solange die Merkmale zusammen variieren.
+
+<MnistCredit />

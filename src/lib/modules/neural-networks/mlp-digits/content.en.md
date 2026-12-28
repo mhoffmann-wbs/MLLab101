@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -85,3 +86,5 @@ set. The penalty α · Σ w² keeps weights small.
 choose (size, learning rate, batch size, epochs) decides how well that works, and only the test digits, which the
 network never trained on, tell you the truth. Those features are tied to pixel positions: a digit moved by one pixel
 can fool the network, unless the training data show it such moves.
+
+<MnistCredit />

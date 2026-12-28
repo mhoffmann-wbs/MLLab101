@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import Reconstruction from './Reconstruction.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
@@ -102,3 +103,5 @@ With z_j = w_jᵀ(x − μ) as the coordinates, an image rebuilt from the first 
 **Takeaway:** PCA rotates the data so that the first axes carry as much variance as possible. You can find the first
 axis by turning a line until the projections spread out the most; the algorithm finds all of them at once. Keep the
 first k and you get a compact description that loses little, as long as the features move together.
+
+<MnistCredit />

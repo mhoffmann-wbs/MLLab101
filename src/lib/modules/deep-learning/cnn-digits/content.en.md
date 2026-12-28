@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -93,3 +94,5 @@ weights everywhere, which is why it can be so much smaller.
 independent of where exactly they were found, and a second layer combines them into larger parts. You can design the first
 layer by hand and it works: four edge kernels come within two test digits of a net that learns every layer, and with
 little data they even generalise a little more calmly.
+
+<MnistCredit />

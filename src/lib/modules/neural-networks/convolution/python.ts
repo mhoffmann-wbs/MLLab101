@@ -1,6 +1,6 @@
 import type { Grid } from '#lib/ml/conv.ts';
 import { loadDigitsPython } from '#lib/python/digits.ts';
-import { DIGIT_LABELS } from './helpers.ts';
+import { DIGIT_INDICES } from './helpers.ts';
 
 export interface Params {
 	which: number;
@@ -31,11 +31,9 @@ from scipy.signal import correlate2d
 
 ${loadDigitsPython}
 
-# Six handwritten digits as 14x14 grey values (0-16), scaled to 0-1:
-# the first image of each of these labels in the 600 digits
+# Six handwritten digits (a 1, 7, 4, 0, 3 and 8) as 14x14 grey values (0-16), scaled to 0-1
 X, y = load_digits14()
-labels = ${JSON.stringify(DIGIT_LABELS)}
-digits = np.array([X[np.argmax(y == label)] for label in labels]).reshape(6, 14, 14) / 16
+digits = X[${JSON.stringify(DIGIT_INDICES)}].reshape(6, 14, 14) / 16
 
 which, shift, padding = ${which}, ${shift}, "${padding}"
 img = digits[which]
@@ -111,11 +109,9 @@ from scipy.signal import correlate2d
 
 ${loadDigitsPython}
 
-# Six handwritten digits as 14x14 grey values (0-16), scaled to 0-1:
-# the first image of each of these labels in the 600 digits
+# Six handwritten digits (a 1, 7, 4, 0, 3 and 8) as 14x14 grey values (0-16), scaled to 0-1
 X, y = load_digits14()
-labels = ${JSON.stringify(DIGIT_LABELS)}
-digits = np.array([X[np.argmax(y == label)] for label in labels]).reshape(6, 14, 14) / 16
+digits = X[${JSON.stringify(DIGIT_INDICES)}].reshape(6, 14, 14) / 16
 
 # The target: the strength of vertical edges, whichever way they go
 sobel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=float)

@@ -1,11 +1,14 @@
 import { correlate2d, type Grid } from '#lib/ml/conv.ts';
 import type { Digit } from '#lib/data/digits.ts';
 
-/** The digits on offer: the first image of each of these labels in the bundled set. */
-export const DIGIT_LABELS = [1, 7, 4, 0, 3, 8];
+/**
+ * The digits on offer, by index in the bundled set: a 1, 7, 4, 0, 3 and 8. The 1 (index 106) is picked for an
+ * upright stroke, so the vertical-edge kernel has a clean edge to find; the others are the first of their label.
+ */
+export const DIGIT_INDICES = [106, 6, 3, 10, 2, 0];
 
 export function pickDigits(all: Digit[]): Digit[] {
-	return DIGIT_LABELS.map((l) => all.find((d) => d.label === l)!);
+	return DIGIT_INDICES.map((i) => all[i]);
 }
 
 export const roundK = (v: number) => Math.round(v * 1e4) / 1e4;

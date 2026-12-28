@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -90,3 +91,5 @@ gradient flows through the decoder by the same backpropagation that trains the w
 than the best straight lines. The encoder is a fast, average guess; the best code for one digit can still be better.
 In practice you will meet this idea as the **variational autoencoder**, which makes the empty regions of the map
 meaningful, so that you can draw new digits by picking a point.
+
+<MnistCredit />

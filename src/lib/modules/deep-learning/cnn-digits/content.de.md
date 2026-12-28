@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -99,3 +100,5 @@ Gewicht. Das CNN verwendet dieselben wenigen Gewichte überall wieder, deshalb k
 unabhängig davon, wo genau sie gefunden wurden, und eine zweite Schicht verbindet sie zu größeren Teilen. Die erste
 Schicht kannst du von Hand entwerfen, und es funktioniert: Vier Kantenkernel liegen höchstens zwei Testziffern hinter
 einem Netz, das jede Schicht lernt, und bei wenig Daten generalisieren sie sogar etwas ruhiger.
+
+<MnistCredit />

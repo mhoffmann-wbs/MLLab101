@@ -1,5 +1,7 @@
 """A small, balanced subset of MNIST, shrunk to 14×14, for the digit modules.
 
+MNIST: Yann LeCun, Corinna Cortes, Christopher J. C. Burges; CC BY-SA 3.0, so the subset carries the same
+licence (credited in the CSV header and on the pages, src/lib/ui/MnistCredit.svelte).
 Each 28×28 MNIST digit is shrunk by averaging 2×2 blocks, and its ink (0-255) is rounded to 0-16.
 
 Writes:    src/lib/data/digits.json   ({"images": [[196 ints 0–16], …], "labels": [...]}, bundled with the app)
@@ -34,5 +36,10 @@ OUT_JSON.write_text(
     json.dumps({"images": images.tolist(), "labels": labels.tolist()}, separators=(",", ":")) + "\n"
 )
 OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
-np.savetxt(OUT_CSV, np.column_stack([labels, images]), fmt="%d", delimiter=",")
+HEADER = (
+    "A selection of 600 digits from the MNIST database (Yann LeCun, Corinna Cortes, Christopher J. C. Burges),\n"
+    "shrunk to 14x14 pixels, ink 0-16. Licence: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).\n"
+    "Columns: label, then the 196 pixels row by row. Made by MLLab101's scripts/gen_digits.py."
+)
+np.savetxt(OUT_CSV, np.column_stack([labels, images]), fmt="%d", delimiter=",", header=HEADER)
 print(f"wrote {OUT_JSON} and {OUT_CSV} ({len(idx)} images, 14×14)")

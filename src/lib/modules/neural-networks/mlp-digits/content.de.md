@@ -1,4 +1,5 @@
 <script>
+	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -89,3 +90,5 @@ gemittelt über den Trainingssatz. Die Strafe α · Σ w² hält die Gewichte kl
 wählst (Größe, Lernrate, Batchgröße, Epochen), entscheidet, wie gut das klappt, und nur die Testziffern, mit denen das
 Netz nie trainiert hat, sagen dir die Wahrheit. Diese Merkmale hängen an Pixelpositionen: Eine um einen Pixel
 verschobene Ziffer kann das Netz täuschen, außer die Trainingsdaten zeigen ihm solche Verschiebungen.
+
+<MnistCredit />
