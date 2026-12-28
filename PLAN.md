@@ -67,6 +67,8 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 3. **Hierarchical clustering.** _You:_ merge the two closest clusters by clicking; then drag the dendrogram cut.
 4. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
 5. **PCA.** _You:_ rotate the projection axis by hand and maximise the explained variance; reconstruction with k components.
+6. **Clustering playground.** Pick a shape (blobs, smiley, moons, rings, packed circles, density bars, stretched,
+   uniform, your own drawing), add noise, compare six models side by side, then open one and fit it yourself.
 
 ### 6 Time series (`time-series`)
 
@@ -570,6 +572,23 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - Batch normalisation: 6 × 16 sigmoid net, SGD, batch 20. Without batch norm the spread of a unit's z over the batch
   shrinks 0.148 → 0.00001 by layer 6, the first layer's gradient is 3e-7 and the loss stays at 0.691; with it val
   0.450 after 100 epochs (lr 0.3). The default unit (layer 3) has σ²_B = 3.9e-5, so ε = 1e-5 matters: x̂ spreads 0.891
+
+### Phase 13 – Clustering playground ✅ (2026-12-28)
+
+- [x] Engine: `meanShift.ts` (flat-kernel climbs, sklearn's peak merging, `estimateBandwidth`), `spectral.ts`
+      (k-NN affinity, normalised-Laplacian embedding with sklearn's sign flip, K-Means on it), `eigen.ts`
+      (Householder + QL, for a few hundred points); `linkage` now uses Lance–Williams updates (same merges, O(n²) per
+      merge). Tested against sklearn (`MeanShift`, `estimate_bandwidth`, `kneighbors_graph`, `spectral_embedding`,
+      `SpectralClustering` labels via ARI) and against the textbook linkage
+- [x] Dataset `shapes.ts`: blobs (1–6, five spreads), smiley, two moons, rings, packed circles, density bars, stretched,
+      uniform, your drawing; noise 0–50 % on every shape, scored as one more part
+- [x] Module _Clustering playground_: shape picker, compare grid (ARI or silhouette, click to open), one view per model
+      with You/Algorithm modes, shared settings, URL hash state, Python snippet (all six scores match sklearn on the
+      noisy smiley). K-Means steps from your centres or a random start, one assign/move at a time; centres stay
+      draggable, and a drag mid-run restarts from there
+- [x] Glossary (mean shift, bandwidth, spectral clustering), learning path "Find structure without labels", a11y audit at
+      zero in both themes for all seven views (EN/DE), 2-column grid at narrow width
+- Dendrogram leaf dots shrink with the number of leaves (≥ 0.8 px), so 300 leaves no longer form a solid band
 
 ## Additional examples (backlog)
 

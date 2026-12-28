@@ -96,7 +96,12 @@
 		<path d={l.rightPath} stroke={l.color} class:hl={highlight === l.i} />
 	{/each}
 	{#each layout.leaves as leaf (leaf)}
-		<circle cx={xScale(layout.nodes[leaf].x)} cy={yScale(0)} r="3" fill={leafColor(leaf)} />
+		<circle
+			cx={xScale(layout.nodes[leaf].x)}
+			cy={yScale(0)}
+			r={Math.max(0.8, Math.min(3, (0.35 * innerWidth) / Math.max(1, n)))}
+			fill={leafColor(leaf)}
+		/>
 		{#if leafLabels}
 			<text class="leaf" x={xScale(layout.nodes[leaf].x)} y={yScale(0) + 16} text-anchor="middle"
 				>{leafLabels[leaf]}</text

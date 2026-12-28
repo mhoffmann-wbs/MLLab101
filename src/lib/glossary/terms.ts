@@ -969,6 +969,36 @@ export const terms: GlossaryTerm[] = [
 		see: ['k-means', 'gaussian-mixture']
 	},
 	{
+		id: 'mean-shift',
+		term: { en: 'Mean shift', de: 'Mean Shift' },
+		definition: {
+			en: 'A clustering method that puts a window of fixed radius (the bandwidth) on every point and moves each window to the mean of the points inside it until it stops. The windows end on the density peaks, and each peak is a cluster, so the number of clusters is not chosen in advance.',
+			de: 'Ein Clustering-Verfahren, das auf jeden Punkt ein Fenster mit festem Radius (der Bandbreite) setzt und jedes Fenster auf den Mittelwert der Punkte darin verschiebt, bis es stehen bleibt. Die Fenster landen auf den Dichtegipfeln, und jeder Gipfel ist ein Cluster. Die Anzahl der Cluster wird also nicht vorher gewählt.'
+		},
+		modules: ['unsupervised/clustering-playground'],
+		see: ['bandwidth', 'dbscan', 'k-means']
+	},
+	{
+		id: 'bandwidth',
+		term: { en: 'Bandwidth', de: 'Bandbreite (Bandwidth)' },
+		definition: {
+			en: 'The radius of the window in mean shift (more generally, the width of a smoothing kernel). Small values find many small peaks, large values merge them into a few.',
+			de: 'Der Radius des Fensters bei Mean Shift (allgemein die Breite eines Glättungskerns). Kleine Werte finden viele kleine Gipfel, große verschmelzen sie zu wenigen.'
+		},
+		modules: ['unsupervised/clustering-playground'],
+		see: ['mean-shift']
+	},
+	{
+		id: 'spectral-clustering',
+		term: { en: 'Spectral clustering', de: 'Spektrales Clustering' },
+		definition: {
+			en: 'Clustering through a similarity graph: connect each point with its nearest neighbours, place the points using the eigenvectors of the graph Laplacian, and run K-Means there. Points that are connected through the graph end up close together, so rings and curved shapes can be separated.',
+			de: 'Clustering über einen Ähnlichkeitsgraphen: Verbinde jeden Punkt mit seinen nächsten Nachbarn, platziere die Punkte mithilfe der Eigenvektoren der Laplace-Matrix des Graphen und lass dort K-Means laufen. Punkte, die über den Graphen verbunden sind, landen dicht beieinander, so lassen sich Ringe und gekrümmte Formen trennen.'
+		},
+		modules: ['unsupervised/clustering-playground'],
+		see: ['clustering', 'k-means']
+	},
+	{
 		id: 'em-algorithm',
 		term: { en: 'EM algorithm', de: 'EM-Algorithmus' },
 		definition: {

@@ -83,6 +83,7 @@ export const learningPaths: LearningPath[] = [
 			'unsupervised/gaussian-mixture',
 			'unsupervised/dbscan',
 			'unsupervised/hierarchical',
+			'unsupervised/clustering-playground',
 			'unsupervised/pca'
 		]
 	},
