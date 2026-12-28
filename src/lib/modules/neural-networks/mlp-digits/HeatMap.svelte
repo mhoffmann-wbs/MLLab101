@@ -1,9 +1,11 @@
 <!--
-	An 8×8 picture of 64 signed numbers: positive values in series-1 (blue), negative in series-2
+	A 14×14 picture of 196 signed numbers (one per pixel): positive values in series-1 (blue), negative in series-2
 	(orange), opacity proportional to |value| / max. Every cell has a tooltip with its sign and value,
 	so the sign never relies on colour alone.
 -->
 <script lang="ts">
+	import { DIGIT_SIDE as N } from '#lib/data/digits.ts';
+
 	let {
 		values,
 		max,
@@ -19,20 +21,20 @@
 	} = $props();
 </script>
 
-<svg width={size} height={size} viewBox="0 0 8 8" role="img" aria-hidden="true" class="map">
+<svg width={size} height={size} viewBox="0 0 {N} {N}" role="img" aria-hidden="true" class="map">
 	{#each values as v, i (i)}
 		<rect
-			x={i % 8}
-			y={Math.floor(i / 8)}
-			width="1"
-			height="1"
+			x={i % N}
+			y={Math.floor(i / N)}
+			width="1.02"
+			height="1.02"
 			fill={v >= 0 ? 'var(--series-1)' : 'var(--series-2)'}
 			fill-opacity={max > 0 ? Math.min(1, Math.abs(v) / max) : 0}
 		>
-			<title>{describe(Math.floor(i / 8) + 1, (i % 8) + 1, v)}</title>
+			<title>{describe(Math.floor(i / N) + 1, (i % N) + 1, v)}</title>
 		</rect>
 	{/each}
-	<rect class="frame" x="0" y="0" width="8" height="8" />
+	<rect class="frame" x="0" y="0" width={N} height={N} />
 </svg>
 
 <style>
@@ -43,6 +45,6 @@
 	.frame {
 		fill: none;
 		stroke: var(--axis);
-		stroke-width: 0.08;
+		stroke-width: 0.14;
 	}
 </style>

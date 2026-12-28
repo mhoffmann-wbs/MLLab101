@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { loadDigits } from '#lib/data/digits.ts';
+	import { DIGIT_PIXELS, DIGIT_SIDE, loadDigits } from '#lib/data/digits.ts';
 	import {
 		createTrainer,
 		forward,
@@ -28,7 +28,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import HeatMap from './HeatMap.svelte';
-	import DrawPad from './DrawPad.svelte';
+	import DrawPad from '#lib/ui/DrawPad.svelte';
 	import { python } from './python.ts';
 	import { DIRECTIONS, augment, shiftTestSet } from './shift.ts';
 	import type { TrainMessage, TrainRequest } from './train.worker.ts';
@@ -42,7 +42,7 @@
 		learningRate: 0.01,
 		batchSize: 32,
 		epochs: 40,
-		alpha: 1e-4,
+		alpha: 1,
 		seed: 1
 	};
 
@@ -52,7 +52,7 @@
 			exScanned: 'As scanned',
 			exShifted: 'Shifted test digits',
 			scenarioScanned:
-				'600 handwritten digits, 8×8 pixels each: the network learns from the first 480 and is scored on the last 120.',
+				'600 handwritten digits, 14×14 pixels each: the network learns from the first 480 and is scored on the last 120.',
 			scenarioShifted:
 				'The same network, but every test digit has moved by one pixel: right, left, down or up in turn. The training digits are unchanged, unless you add shifted copies of them.',
 			augment: 'Training digits',
@@ -97,7 +97,7 @@
 			trainAcc: 'Training accuracy',
 			unitsTitle: 'What the hidden units look at',
 			unitsText:
-				'Each hidden unit has one weight per pixel. Drawn as an 8×8 picture, blue pixels excite the unit and orange pixels inhibit it; full colour means |w| ≥ {m}. The bar under each picture shows how strongly the unit fires for the digit on the drawing pad. Pick a unit to look closer.',
+				'Each hidden unit has one weight per pixel. Drawn as a 14×14 picture, blue pixels excite the unit and orange pixels inhibit it; full colour means |w| ≥ {m}. The bar under each picture shows how strongly the unit fires for the digit on the drawing pad. Pick a unit to look closer.',
 			unit: 'Unit {n}',
 			unitDesc: 'Hidden unit {n}, activation {a}',
 			weightsOf: 'Weights of unit {n}',
@@ -107,7 +107,7 @@
 			detail:
 				'z = {z} (sum of the contributions {s} plus the bias {b}), so the activation is ReLU(z) = {a}.',
 			drawTitle: 'Draw a digit',
-			drawLabel: 'Drawing pad, 8 by 8 pixels',
+			drawLabel: 'Drawing pad, 14 by 14 pixels',
 			drawHint:
 				'Paint with mouse or finger; or move with the arrow keys and press Space to switch a pixel on or off.',
 			cellName: 'Row {r}, column {c}, value {v} of 16',
@@ -137,7 +137,7 @@
 			exScanned: 'Wie gescannt',
 			exShifted: 'Verschobene Testziffern',
 			scenarioScanned:
-				'600 handgeschriebene Ziffern zu je 8×8 Pixeln: Das Netz lernt aus den ersten 480 und wird auf den letzten 120 bewertet.',
+				'600 handgeschriebene Ziffern zu je 14×14 Pixeln: Das Netz lernt aus den ersten 480 und wird auf den letzten 120 bewertet.',
 			scenarioShifted:
 				'Dasselbe Netz, aber jede Testziffer ist um einen Pixel gerutscht: abwechselnd nach rechts, links, unten und oben. Die Trainingsziffern bleiben, wie sie sind, außer du nimmst verschobene Kopien dazu.',
 			augment: 'Trainingsziffern',
@@ -183,7 +183,7 @@
 			trainAcc: 'Trainingsgenauigkeit',
 			unitsTitle: 'Worauf die versteckten Neuronen achten',
 			unitsText:
-				'Jedes versteckte Neuron hat ein Gewicht pro Pixel. Als 8×8-Bild gezeichnet, regen blaue Pixel das Neuron an und orange Pixel hemmen es; volle Farbe heißt |w| ≥ {m}. Der Balken unter jedem Bild zeigt, wie stark das Neuron bei der Ziffer auf dem Zeichenfeld feuert. Wähl ein Neuron, um genauer hinzusehen.',
+				'Jedes versteckte Neuron hat ein Gewicht pro Pixel. Als 14×14-Bild gezeichnet, regen blaue Pixel das Neuron an und orange Pixel hemmen es; volle Farbe heißt |w| ≥ {m}. Der Balken unter jedem Bild zeigt, wie stark das Neuron bei der Ziffer auf dem Zeichenfeld feuert. Wähl ein Neuron, um genauer hinzusehen.',
 			unit: 'Neuron {n}',
 			unitDesc: 'Verstecktes Neuron {n}, Aktivierung {a}',
 			weightsOf: 'Gewichte von Neuron {n}',
@@ -193,7 +193,7 @@
 			detail:
 				'z = {z} (Summe der Beiträge {s} plus Bias {b}), die Aktivierung ist also ReLU(z) = {a}.',
 			drawTitle: 'Zeichne eine Ziffer',
-			drawLabel: 'Zeichenfeld, 8 mal 8 Pixel',
+			drawLabel: 'Zeichenfeld, 14 mal 14 Pixel',
 			drawHint:
 				'Mal mit Maus oder Finger; oder bewege dich mit den Pfeiltasten und schalte mit der Leertaste einen Pixel an oder aus.',
 			cellName: 'Zeile {r}, Spalte {c}, Wert {v} von 16',
@@ -289,7 +289,7 @@
 		};
 	}
 	const startNet = (hidden: number, seed: number) =>
-		initMlp([64, hidden, 10], 'relu', 'softmax', createRng(seed));
+		initMlp([DIGIT_PIXELS, hidden, 10], 'relu', 'softmax', createRng(seed));
 
 	// --- the example ---
 	let example = $state<'scanned' | 'shifted'>('scanned');
@@ -302,7 +302,7 @@
 	let lrIdx = $state({ adam: 2, sgd: 4 });
 	let batchS = $state<'8' | '32' | '480'>('32');
 	let epochs = $state(30);
-	let alphaS = $state<'0' | '0.0001' | '0.01' | '0.1'>('0.0001');
+	let alphaS = $state<'0' | '0.0001' | '0.01' | '0.1' | '1'>('0.0001');
 	let seed = $state(1);
 	let augS = $state<'off' | 'on'>('off');
 	const cfg = $derived({
@@ -317,7 +317,7 @@
 		seed
 	});
 
-	// --- your run: one epoch per request to a Web Worker (2400 digits take ~125 ms an epoch) ---
+	// --- your run: one epoch per request to a Web Worker (2400 digits take ~60–110 ms an epoch) ---
 	let you = $state.raw<Snap[] | null>(null);
 	let training = $state(false);
 	let failed = $state(false);
@@ -418,7 +418,7 @@
 		ref = { steps, done: false };
 		let id = 0;
 		const tick = () => {
-			for (let k = 0; k < 4 && tr.epoch < REF.epochs; k++) steps.push(snap(tr.step(), set, d));
+			steps.push(snap(tr.step(), set, d)); // one epoch (~30 ms) per frame
 			const done = tr.epoch >= REF.epochs;
 			ref = { steps: [...steps], done };
 			if (done) stepper.load(steps.length, { play: false });
@@ -460,7 +460,7 @@
 	const accent = $derived(showingAlgo ? 'var(--series-2)' : 'var(--series-3)');
 
 	// --- the drawing pad ---
-	let pad = $state<number[]>(Array(64).fill(0));
+	let pad = $state<number[]>(Array(DIGIT_PIXELS).fill(0));
 	let testIdx = $state<number | null>(0);
 	let tool = $state<'paint' | 'erase'>('paint');
 	function onDraw(next: number[]) {
@@ -546,7 +546,8 @@
 		{ value: '0' as const, label: '0' },
 		{ value: '0.0001' as const, label: '10⁻⁴' },
 		{ value: '0.01' as const, label: '10⁻²' },
-		{ value: '0.1' as const, label: '10⁻¹' }
+		{ value: '0.1' as const, label: '10⁻¹' },
+		{ value: '1' as const, label: '1' }
 	];
 	const toolOptions = $derived([
 		{ value: 'paint' as const, label: L.paint },
@@ -573,17 +574,25 @@
 </script>
 
 {#snippet digit(px: readonly number[], size: number)}
-	<svg width={size} height={size} viewBox="0 0 8 8" aria-hidden="true" class="digit">
-		<rect width="8" height="8" fill="var(--surface)" />
+	<svg
+		width={size}
+		height={size}
+		viewBox="0 0 {DIGIT_SIDE} {DIGIT_SIDE}"
+		aria-hidden="true"
+		class="digit"
+	>
+		<rect width={DIGIT_SIDE} height={DIGIT_SIDE} fill="var(--surface)" />
 		{#each px as v, i (i)}
-			<rect
-				x={i % 8}
-				y={Math.floor(i / 8)}
-				width="1"
-				height="1"
-				fill="var(--ink)"
-				fill-opacity={v / 16}
-			/>
+			{#if v > 0}
+				<rect
+					x={i % DIGIT_SIDE}
+					y={Math.floor(i / DIGIT_SIDE)}
+					width="1.02"
+					height="1.02"
+					fill="var(--ink)"
+					fill-opacity={v / 16}
+				/>
+			{/if}
 		{/each}
 	</svg>
 {/snippet}
@@ -675,7 +684,7 @@
 					lr: fmt(lang, REF.learningRate, 2),
 					b: REF.batchSize,
 					e: REF.epochs,
-					a: '10⁻⁴',
+					a: fmt(lang, REF.alpha, 0),
 					s: REF.seed
 				})}
 			</p>
@@ -839,7 +848,7 @@
 					<SegmentedControl label={L.tool} options={toolOptions} bind:value={tool} />
 					<Button
 						onclick={() => {
-							pad = Array(64).fill(0);
+							pad = Array(DIGIT_PIXELS).fill(0);
 							testIdx = null;
 						}}>{L.clear}</Button
 					>

@@ -1,3 +1,5 @@
+import { DIGIT_PIXELS, DIGIT_SIDE } from '#lib/data/digits.ts';
+import { loadDigitsPython } from '#lib/python/digits.ts';
 import type { FrameworkCode } from '#lib/python/frameworks.ts';
 import {
 	BATCH_SIZE,
@@ -19,15 +21,12 @@ export interface Params {
 const num = (v: number) => String(Number(v.toPrecision(6)));
 
 /** Same 600 digits as the other digit modules: 60 per class, shuffled; the first 480 train, the last 120 test. */
-const data = `# --- The data: the same 600 digits as in the app (60 per class, shuffled) ---
-digits = load_digits()
-rng = np.random.default_rng(101)
-idx = np.concatenate(
-    [rng.choice(np.flatnonzero(digits.target == d), 60, replace=False) for d in range(10)]
-)
-rng.shuffle(idx)
-X = digits.data[idx] / 16  # pixels 0-16 -> 0-1
-y = digits.target[idx]     # only used to colour the map: the autoencoder never sees the labels
+const data = `${loadDigitsPython}
+
+# --- The data: the same 600 digits as in the app (60 per class, shuffled) ---
+X, y = load_digits14()
+X = X / 16  # pixels 0-16 -> 0-1
+# y is only used to colour the map: the autoencoder never sees the labels
 X_train, X_test, y_test = X[:${N_TRAIN}], X[${N_TRAIN}:], y[${N_TRAIN}:]  # first ${N_TRAIN} train, last ${600 - N_TRAIN} held out`;
 
 const start = `# --- The random start: the app's generator (mulberry32) and Glorot weights ---
@@ -54,8 +53,8 @@ def glorot(sizes, next_float):
     return params
 
 # the encoder and the decoder each have their own generator
-encoder_start = glorot([64, ${HIDDEN}, 2], mulberry32(1))
-decoder_start = glorot([2, ${HIDDEN}, 64], mulberry32(2))`;
+encoder_start = glorot([${DIGIT_PIXELS}, ${HIDDEN}, 2], mulberry32(1))
+decoder_start = glorot([2, ${HIDDEN}, ${DIGIT_PIXELS}], mulberry32(2))`;
 
 const settings = `LEARNING_RATE = ${LEARNING_RATE}
 BATCH_SIZE = ${BATCH_SIZE}
@@ -67,16 +66,16 @@ YOUR_CODE = np.array([${num(p.code[0])}, ${num(p.code[1])}])
 BEST_STEPS, BEST_STEP_SIZE = ${BEST_STEPS}, ${BEST_STEP_SIZE}`;
 
 function numpy(p: Params): string {
-	return `import numpy as np
+	return `import io
+import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
 
 ${data}
 
 ${start}
 params = encoder_start + decoder_start  # W1, b1, W2, b2 | W3, b3, W4, b4
 
-# --- The network, written out: 64 -> ${HIDDEN} (ReLU) -> 2 (the code) -> ${HIDDEN} (ReLU) -> 64 ---
+# --- The network, written out: ${DIGIT_PIXELS} -> ${HIDDEN} (ReLU) -> 2 (the code) -> ${HIDDEN} (ReLU) -> ${DIGIT_PIXELS} ---
 def encode(X, params):
     W1, b1, W2, b2 = params[:4]
     return np.maximum(X @ W1 + b1, 0) @ W2 + b2
@@ -86,13 +85,13 @@ def decode(Z, params):
     return np.maximum(Z @ W3 + b3, 0) @ W4 + b4
 
 def mse(X, Xhat):
-    return np.mean((X - Xhat) ** 2, axis=-1)  # mean over the 64 pixels, one number per digit
+    return np.mean((X - Xhat) ** 2, axis=-1)  # mean over the ${DIGIT_PIXELS} pixels, one number per digit
 
 def gradients(X, params):
     W1, b1, W2, b2, W3, b3, W4, b4 = params
     h1 = np.maximum(X @ W1 + b1, 0); z = h1 @ W2 + b2
     h2 = np.maximum(z @ W3 + b3, 0); out = h2 @ W4 + b4
-    d = 2 * (out - X) / out.size  # gradient of the mean squared error (all rows, all 64 pixels)
+    d = 2 * (out - X) / out.size  # gradient of the mean squared error (all rows, all ${DIGIT_PIXELS} pixels)
     gW4, gb4 = h2.T @ d, d.sum(0)
     d = (d @ W4.T) * (h2 > 0)
     gW3, gb3 = z.T @ d, d.sum(0)
@@ -167,7 +166,7 @@ for a, (name, img) in zip(ax[1:], [
     ("your code", decode(YOUR_CODE, params)),
     ("best code", decode(best_code, params)),
 ]):
-    a.imshow(img.reshape(8, 8), cmap="gray_r", vmin=0, vmax=1)
+    a.imshow(img.reshape(${DIGIT_SIDE}, ${DIGIT_SIDE}), cmap="gray_r", vmin=0, vmax=1)
     a.set_title(f"{name}: {mse(x, img):.4f}")
     a.axis("off")
 plt.tight_layout()
@@ -176,11 +175,11 @@ plt.show()
 }
 
 function pytorch(p: Params): string {
-	return `import numpy as np
+	return `import io
+import numpy as np
 import torch
 import torch.nn as nn
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
 
 torch.set_default_dtype(torch.float64)  # the app computes in float64
 
@@ -188,9 +187,9 @@ ${data}
 
 ${start}
 
-# --- The network: encoder 64 -> ${HIDDEN} -> 2, decoder 2 -> ${HIDDEN} -> 64 ---
-encoder = nn.Sequential(nn.Linear(64, ${HIDDEN}), nn.ReLU(), nn.Linear(${HIDDEN}, 2))
-decoder = nn.Sequential(nn.Linear(2, ${HIDDEN}), nn.ReLU(), nn.Linear(${HIDDEN}, 64))
+# --- The network: encoder ${DIGIT_PIXELS} -> ${HIDDEN} -> 2, decoder 2 -> ${HIDDEN} -> ${DIGIT_PIXELS} ---
+encoder = nn.Sequential(nn.Linear(${DIGIT_PIXELS}, ${HIDDEN}), nn.ReLU(), nn.Linear(${HIDDEN}, 2))
+decoder = nn.Sequential(nn.Linear(2, ${HIDDEN}), nn.ReLU(), nn.Linear(${HIDDEN}, ${DIGIT_PIXELS}))
 with torch.no_grad():  # copy the app's start in: Linear's weight is our W transposed
     for layer, (W, b) in zip([encoder[0], encoder[2]], zip(encoder_start[0::2], encoder_start[1::2])):
         layer.weight.copy_(torch.tensor(W.T)); layer.bias.copy_(torch.tensor(b))
@@ -203,7 +202,7 @@ ${settings}
 optimizer = torch.optim.Adam(
     list(encoder.parameters()) + list(decoder.parameters()), lr=LEARNING_RATE, eps=1e-8
 )
-loss_fn = nn.MSELoss()  # mean over all rows and all 64 pixels
+loss_fn = nn.MSELoss()  # mean over all rows and all ${DIGIT_PIXELS} pixels
 
 Xtr, Xte = torch.tensor(X_train), torch.tensor(X_test)
 for epoch in range(1, EPOCHS + 1):
@@ -258,7 +257,7 @@ with torch.no_grad():
     shown = [("target", x), ("encoder's code", decoder(encoder_code)), ("your code", decoder(your_code)),
              ("best code", decoder(best_code))]
 for a, (name, img) in zip(ax[1:], shown):
-    a.imshow(img.numpy().reshape(8, 8), cmap="gray_r", vmin=0, vmax=1)
+    a.imshow(img.numpy().reshape(${DIGIT_SIDE}, ${DIGIT_SIDE}), cmap="gray_r", vmin=0, vmax=1)
     a.set_title(f"{name}: {loss_fn(img, x).item():.4f}")
     a.axis("off")
 plt.tight_layout()
@@ -267,13 +266,13 @@ plt.show()
 }
 
 function keras(p: Params): string {
-	return `import os
+	return `import io
+import os
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 import numpy as np
 import tensorflow as tf
 from tensorflow import keras
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
 
 keras.backend.set_floatx("float64")  # the app computes in float64
 
@@ -281,12 +280,12 @@ ${data}
 
 ${start}
 
-# --- The network: encoder 64 -> ${HIDDEN} -> 2, decoder 2 -> ${HIDDEN} -> 64 ---
+# --- The network: encoder ${DIGIT_PIXELS} -> ${HIDDEN} -> 2, decoder 2 -> ${HIDDEN} -> ${DIGIT_PIXELS} ---
 encoder = keras.Sequential([
-    keras.Input((64,)), keras.layers.Dense(${HIDDEN}, activation="relu"), keras.layers.Dense(2),
+    keras.Input((${DIGIT_PIXELS},)), keras.layers.Dense(${HIDDEN}, activation="relu"), keras.layers.Dense(2),
 ])
 decoder = keras.Sequential([
-    keras.Input((2,)), keras.layers.Dense(${HIDDEN}, activation="relu"), keras.layers.Dense(64),
+    keras.Input((2,)), keras.layers.Dense(${HIDDEN}, activation="relu"), keras.layers.Dense(${DIGIT_PIXELS}),
 ])
 encoder.set_weights(encoder_start)  # Dense kernels are fan_in x fan_out, like our W
 decoder.set_weights(decoder_start)
@@ -327,7 +326,7 @@ z = tf.Variable(encoder_code.reshape(1, 2))
 path = [z.numpy()[0].copy()]
 for _ in range(BEST_STEPS):
     with tf.GradientTape() as tape:
-        error = tf.reduce_mean((decoder(z) - x.reshape(1, 64)) ** 2)
+        error = tf.reduce_mean((decoder(z) - x.reshape(1, ${DIGIT_PIXELS})) ** 2)
     z.assign_sub(BEST_STEP_SIZE * tape.gradient(error, z))  # plain gradient step, not Adam
     path.append(z.numpy()[0].copy())
 best_code = path[-1]
@@ -345,7 +344,7 @@ ax[0].set(title="the 2-D map of the test digits")
 shown = [("target", x), ("encoder's code", decode(encoder_code)), ("your code", decode(YOUR_CODE)),
          ("best code", decode(best_code))]
 for a, (name, img) in zip(ax[1:], shown):
-    a.imshow(img.reshape(8, 8), cmap="gray_r", vmin=0, vmax=1)
+    a.imshow(img.reshape(${DIGIT_SIDE}, ${DIGIT_SIDE}), cmap="gray_r", vmin=0, vmax=1)
     a.set_title(f"{name}: {mse(x, img):.4f}")
     a.axis("off")
 plt.tight_layout()

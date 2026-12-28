@@ -4,7 +4,7 @@
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
 
-Eine handgeschriebene Ziffer ist ein Gitter aus 64 Grauwerten. Ein voll verbundenes Netz würde jedes Pixel als
+Eine handgeschriebene Ziffer ist ein Gitter aus 196 Grauwerten (14×14). Ein voll verbundenes Netz würde jedes Pixel als
 unabhängige Eingabe behandeln und müsste "einen senkrechten Strich" für jede Stelle im Bild neu lernen. Eine
 **Faltungsschicht** nutzt stattdessen ein kleines Muster für das ganze Bild. Dieses Muster ist der **Kernel**, hier
 3×3 Gewichte. Schieb ihn über das Bild: An jeder Position multiplizierst du die neun Pixel darunter mit den neun
@@ -33,7 +33,7 @@ Auch ein CNN lernt per Gradientenabstieg: Sobald die Schichten gestapelt sind, g
 <TryThis>
 
 - Wähle die Vorlage **Senkrechte Kante (Sobel x)** bei der Ziffer 1. Wo leuchten die Striche in der Merkmalskarte auf, und wo wird sie blau?
-- Stell das Padding von **valid** auf **same**. Die Merkmalskarte wächst von 6×6 auf 8×8. Was passiert im äußeren Ring, und warum sind die Zahlen dort anders?
+- Stell das Padding von **valid** auf **same**. Die Merkmalskarte wächst von 12×12 auf 14×14. Was passiert im äußeren Ring, und warum sind die Zahlen dort anders?
 - Drück mehrmals **Ziffer um ein Pixel nach rechts schieben** und vergleiche die Änderungen von ReLU-Karte und gepoolter Karte. Macht Pooling das Bild stabiler?
 - Wähle **Rätsel B** und versuch, es von Hand zu finden, bevor du den Algorithmus laufen lässt. Such in der Zielkarte nach einer Kantenrichtung und prüfe dann deinen MSE.
 - Wähle **Senkrechte Kante** und dreh dann von Hand alle Vorzeichen um. Warum reagiert ein einzelner Kernel mit ReLU auf eine Kante von dunkel nach hell, aber nicht auf eine von hell nach dunkel, und was bräuchte ein CNN, um beide zu erkennen? (Das Beispiel **Beide Kanten (zwei Kernel)** beantwortet es.)
@@ -49,22 +49,22 @@ Auch ein CNN lernt per Gradientenabstieg: Sobald die Schichten gestapelt sind, g
 Wechsle zum Beispiel **Beide Kanten (zwei Kernel)**. Das Ziel ist jetzt die Stärke senkrechter Kanten in beide
 Richtungen, |Sobel x ⋆ Bild|: Die linke und die rechte Seite eines Strichs sollen beide aufleuchten. Ein Kernel mit ReLU
 schafft das nicht, denn ReLU behält nur ein Vorzeichen der Antwort. Der Kernel für senkrechte Kanten allein kommt auf
-einen MSE von 2,95, etwa die Hälfte des mittleren Quadrats des Ziels, weil er nur eine Seite jedes Strichs aufleuchten
-lässt. Der beste lineare Kernel (kleinste Quadrate) kommt auf 1,905, und ein einzelner Kernel mit ReLU kommt auch nicht
-weiter als etwa 1,90.
+einen MSE von 0,86, etwa die Hälfte des mittleren Quadrats des Ziels (1,70), weil er nur eine Seite jedes Strichs aufleuchten
+lässt. Der beste lineare Kernel (kleinste Quadrate) kommt auf 0,46, und ein einzelner Kernel mit ReLU kommt auch nicht
+weiter als etwa 0,45.
 
 Also bekommt das Netz einen zweiten Kernel. Die Karte jedes Kernels läuft durch ihre eigene ReLU, und eine zweite Schicht
 addiert die beiden Karten. Du bearbeitest beide Kernel. Kernel 1 startet als senkrechte Kante, Kernel 2 als Identität
-(MSE 2,45). Dreh die Vorzeichen der senkrechten Kante um und setz sie in Kernel 2, dann ist die Ausgabe genau das Ziel:
+(MSE 0,75). Dreh die Vorzeichen der senkrechten Kante um und setz sie in Kernel 2, dann ist die Ausgabe genau das Ziel:
 Ein Kernel fängt die Kanten von dunkel nach hell, der andere die von hell nach dunkel.
 
 <Formula tex={String.raw`\text{Ausgabe}(r, c) = \mathrm{ReLU}\bigl((K_1 \star X)(r, c)\bigr) + \mathrm{ReLU}\bigl((K_2 \star X)(r, c)\bigr)`} />
 
 Eine geschlossene Lösung gibt es nicht mehr: Die ReLU schaltet Teile des Gradienten jedes Kernels ab. **Algorithmus**
 lässt Adam auf allen 18 Gewichten laufen, ab deinen beiden Kerneln. Vom Standardstart aus bewegt sich Kernel 1 kaum, und
-Kernel 2 wird von selbst zur umgedrehten Kante. Nach 200 Schritten mit Lernrate 0,05 liegt der MSE bei 1,5·10⁻³. Startet
+Kernel 2 wird von selbst zur umgedrehten Kante. Nach 200 Schritten mit Lernrate 0,05 liegt der MSE bei 5·10⁻⁶. Startet
 er mit zwei gleichen Kerneln, bleibt er hängen: Beide bekommen in jedem Schritt denselben Gradienten und bleiben
-Zwillinge, bei 2,95 für zwei senkrechte Kanten und bei 1,90 für zwei Identitäten. Echte Netze starten jeden Kernel
+Zwillinge und kommen nie unter das, was ein einzelner Kernel schafft: 0,86 für zwei senkrechte Kanten und 0,45 für zwei Identitäten. Echte Netze starten jeden Kernel
 deshalb mit anderen Zufallswerten.
 
 ## Die wichtigsten Formeln

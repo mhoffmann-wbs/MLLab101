@@ -1,3 +1,4 @@
+import { loadDigitsPython } from '#lib/python/digits.ts';
 export interface Params {
 	/** [height, arm span] in cm, one row per person. */
 	people: number[][];
@@ -110,15 +111,14 @@ plt.legend()
 plt.show()
 `;
 
-export const pythonDigits = ({ k }: DigitsParams) => `import numpy as np
+export const pythonDigits = ({ k }: DigitsParams) => `import io
+import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
 from sklearn.decomposition import PCA
 
-# Note: the page uses a 600-digit subset (60 per digit) of this dataset,
-# here we load all 1797 digits, so the numbers differ slightly.
-digits = load_digits()
-X = digits.data            # 1797 images of 8x8 pixels, flattened to 64 values (0-16)
+${loadDigitsPython}
+
+X, target = load_digits14()  # 600 images of 14x14 pixels, flattened to 196 values (0-16)
 
 k = ${k}
 pca = PCA().fit(X)
@@ -131,11 +131,11 @@ small = PCA(n_components=k).fit(X)
 X_back = small.inverse_transform(small.transform(X))
 
 # One example of each digit: original on top, reconstruction below
-first = [np.where(digits.target == d)[0][0] for d in range(10)]
+first = [np.where(target == d)[0][0] for d in range(10)]
 fig, axes = plt.subplots(2, 10, figsize=(10, 2.4))
 for col, i in enumerate(first):
-    axes[0, col].imshow(X[i].reshape(8, 8), cmap="gray_r", vmin=0, vmax=16)
-    axes[1, col].imshow(X_back[i].reshape(8, 8), cmap="gray_r", vmin=0, vmax=16)
+    axes[0, col].imshow(X[i].reshape(14, 14), cmap="gray_r", vmin=0, vmax=16)
+    axes[1, col].imshow(X_back[i].reshape(14, 14), cmap="gray_r", vmin=0, vmax=16)
 for ax in axes.ravel():
     ax.axis("off")
 plt.show()
@@ -143,7 +143,7 @@ plt.show()
 # The first components as images ("eigen-digits"): red positive, blue negative
 fig, axes = plt.subplots(1, 6, figsize=(8, 1.6))
 for i, ax in enumerate(axes):
-    ax.imshow(pca.components_[i].reshape(8, 8), cmap="coolwarm")
+    ax.imshow(pca.components_[i].reshape(14, 14), cmap="coolwarm")
     ax.set_title(f"PC{i + 1}")
     ax.axis("off")
 plt.show()

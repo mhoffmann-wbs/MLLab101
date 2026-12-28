@@ -1,4 +1,4 @@
-import type { Digit } from '#lib/data/digits.ts';
+import { DIGIT_SIDE, type Digit } from '#lib/data/digits.ts';
 import {
 	cnnNet,
 	createDeepTrainer,
@@ -11,8 +11,8 @@ import { targetRows } from '#lib/ml/nn.ts';
 import { createRng } from '#lib/ml/rng.ts';
 
 /**
- * The module's fixed setup: 1×8×8 → conv 4 (3×3) → ReLU → pool 2 → conv 8 (3×3) → ReLU → pool 2 →
- * dense 32 → 10, softmax; Adam (0.01), batches of 32 in data order, 20 epochs, start seed 1.
+ * The module's fixed setup: 1×14×14 → conv 4 (3×3) → ReLU → pool 2 (7×7) → conv 8 (3×3) → ReLU → pool 2 (3×3, the odd
+ * border is dropped) → dense 72 → 10, softmax; Adam (0.01), batches of 32 in data order, 20 epochs, start seed 1.
  */
 export const EPOCHS = 20;
 export const LEARNING_RATE = 0.01;
@@ -52,7 +52,7 @@ export function prepareData(digits: readonly Pick<Digit, 'pixels' | 'label'>[]):
 export const startNet = (): DeepNet =>
 	cnnNet(
 		{
-			input: [1, 8, 8],
+			input: [1, DIGIT_SIDE, DIGIT_SIDE],
 			blocks: [
 				{ filters: FILTERS_1, k: 3, pool: 2 },
 				{ filters: FILTERS_2, k: 3, pool: 2 }

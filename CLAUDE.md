@@ -43,7 +43,7 @@ npm test                        # vitest, all tests once
 npx vitest run src/lib/ml/linreg.test.ts -t "gradient descent"   # single file / single test
 BASE_PATH=/MLLab101 npm run build && BASE_PATH=/MLLab101 npx vite preview   # build as served on GitHub Pages
 .venv/bin/python scripts/gen_fixtures.py   # regenerate scikit-learn/statsmodels reference values (setup: python3 -m venv .venv && .venv/bin/pip install numpy scipy scikit-learn statsmodels pandas)
-.venv/bin/python scripts/gen_digits.py     # regenerate the bundled 8×8 digits subset (src/lib/data/digits.json)
+.venv/bin/python scripts/gen_digits.py     # regenerate the bundled 14×14 MNIST digits subset (digits.json + static/data/digits14.csv)
 .venv/bin/python scripts/gen_fixtures_torch.py   # PyTorch/Keras reference values for the deep-learning chapter (needs torch + tensorflow in .venv; not run in CI)
 ```
 
@@ -103,7 +103,7 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `apartments.ts`: rent against size;
   - `synthetic.ts`: `blobs` (classes or clusters), `moons`, and `seasonalSeries`, a daily series with trend, yearly
     season, weekend effect and holidays, whose true parts are known;
-  - `digits.ts`: `loadDigits()` lazily loads the bundled subset of sklearn digits.
+  - `digits.ts`: `loadDigits()` lazily loads the bundled 14×14 MNIST subset (`DIGIT_SIDE`, `DIGIT_PIXELS`); snippets load the same table via `lib/python/digits.ts`.
   - `applications.ts`: loan applications for the explainability chapter (a noise column, a correlated pair, a group
     with a lower base rate and a proxy district). The chapter's shared model, its fit and the Python preamble live in
     `modules/explainability/model.ts`; its settings make sklearn grow exactly the app's trees.

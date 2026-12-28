@@ -10,7 +10,7 @@ import { optimizePath, type OptimizerConfig } from './optimizers.ts';
 export type Grid = number[][];
 export type Padding = 'valid' | 'same';
 
-/** 64 values row by row → 8×8 grid (any square length). */
+/** n² values row by row → n×n grid (e.g. 196 → 14×14). */
 export function toGrid(pixels: readonly number[], width = Math.round(Math.sqrt(pixels.length))) {
 	return Array.from({ length: pixels.length / width }, (_, r) =>
 		pixels.slice(r * width, (r + 1) * width)

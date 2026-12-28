@@ -60,20 +60,20 @@ the pixels below, is PCA on the raw values the right choice.
 - Run the sweep and watch the dot on the curve. Where does the curve change slowest, and what does that mean for how precisely you must aim?
 - In **Different units**, set the units to m, kg and rotate your axis by hand. How far can you tilt it away from straight up before you lose much? What does that tell you about the role height plays?
 - Run the sweep once and compare the table for all four choices of units. Which choice treats both features fairly, and what does PC1 keep of each?
-- In the digit example below, how many components do you need to keep 90 % of the variance? Compare that with 64 pixels.
+- In the digit example below, how many components do you need to keep 90 % of the variance? Compare that with 196 pixels.
 - Look at the first components as images. What do they seem to detect? Then think about why PCA subtracts the mean first: what would the first component describe if you did not?
 
 </TryThis>
 
 ## Compressing digits
 
-Now the same idea in 64 dimensions. Each handwritten digit is an 8×8 image, so a list of 64 pixel values. PCA finds 64
+Now the same idea in 196 dimensions. Each handwritten digit is a 14×14 image, so a list of 196 pixel values. PCA finds 196
 directions in this space, again ordered by how much variance they capture. Describing an image by its coordinates on
-only the first **k** components stores _k_ numbers instead of 64. To see what is lost, rebuild the image from those
+only the first **k** components stores _k_ numbers instead of 196. To see what is lost, rebuild the image from those
 _k_ numbers and compare it with the original.
 
 Drag **k** from 1 upwards. With one component, every digit is a blurry version of the same average shape, brighter or
-darker. With a handful, the digits become recognisable. The chart shows how much of the variance the first k components
+darker. With a few dozen, the digits become recognisable. The chart shows how much of the variance the first k components
 keep, and the small images show the components themselves: each one is a pattern of pixels that gets added to the
 average image, with blue pixels weighted positively and orange ones negatively.
 

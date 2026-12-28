@@ -3,7 +3,7 @@
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt } from '#lib/i18n/index.ts';
 	import { fitPca, pcaReconstruct, type PcaModel } from '#lib/ml/pca.ts';
-	import { loadDigits, type Digit } from '#lib/data/digits.ts';
+	import { loadDigits, DIGIT_SIDE, DIGIT_PIXELS, type Digit } from '#lib/data/digits.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -14,7 +14,8 @@
 	import { pythonDigits } from './python.ts';
 
 	const EIGEN = 8;
-	const MAX_K = 64;
+	const MAX_K = DIGIT_PIXELS;
+	const SIDE = DIGIT_SIDE;
 
 	const text = {
 		en: {
@@ -24,8 +25,8 @@
 			original: 'Original',
 			rebuilt: 'Rebuilt from k components',
 			eigen: 'The first components as images (blue = positive weight, orange = negative)',
-			keep: '{k} of 64 components keep {s} % of the variance.',
-			store: 'Each image is stored with {k} numbers instead of 64.',
+			keep: '{k} of {n} components keep {s} % of the variance.',
+			store: 'Each image is stored with {k} numbers instead of {n}.',
 			cumChart:
 				'Line chart of the cumulative share of variance kept by the first k components, with the current k marked.',
 			cumAxis: 'number of components k',
@@ -41,8 +42,8 @@
 			original: 'Original',
 			rebuilt: 'Aus k Komponenten rekonstruiert',
 			eigen: 'Die ersten Komponenten als Bilder (blau = positives Gewicht, orange = negatives)',
-			keep: '{k} von 64 Komponenten erhalten {s} % der Varianz.',
-			store: 'Jedes Bild wird mit {k} statt 64 Zahlen gespeichert.',
+			keep: '{k} von {n} Komponenten erhalten {s} % der Varianz.',
+			store: 'Jedes Bild wird mit {k} statt {n} Zahlen gespeichert.',
 			cumChart:
 				'Liniendiagramm des kumulierten Varianzanteils der ersten k Komponenten, mit dem aktuellen k markiert.',
 			cumAxis: 'Anzahl der Komponenten k',
@@ -111,13 +112,13 @@
 	color: (v: number) => { fill: string; opacity: number },
 	label: string
 )}
-	<svg class="tile" viewBox="0 0 8 8" role="img" aria-label={label}>
-		<rect width="8" height="8" class="bg" />
+	<svg class="tile" viewBox="0 0 {SIDE} {SIDE}" role="img" aria-label={label}>
+		<rect width={SIDE} height={SIDE} class="bg" />
 		{#each values as v, i (i)}
 			{@const c = color(v)}
 			<rect
-				x={i % 8}
-				y={Math.floor(i / 8)}
+				x={i % SIDE}
+				y={Math.floor(i / SIDE)}
 				width="1.02"
 				height="1.02"
 				fill={c.fill}
@@ -163,8 +164,8 @@
 
 		<div class="main">
 			<div class="readout">
-				<p class="keep tabular">{fill(L.keep, { k, s: pct(kept) })}</p>
-				<p class="note">{fill(L.store, { k })}</p>
+				<p class="keep tabular">{fill(L.keep, { k, n: MAX_K, s: pct(kept) })}</p>
+				<p class="note">{fill(L.store, { k, n: MAX_K })}</p>
 				<Chart
 					label={L.cumChart}
 					height={190}
@@ -174,7 +175,12 @@
 						{@const sx = scaleLinear().domain([1, MAX_K]).range([0, innerWidth])}
 						{@const sy = scaleLinear().domain([0, 100]).range([innerHeight, 0])}
 						<AxisY scale={sy} {innerWidth} ticks={4} grid format={(v) => `${v} %`} />
-						<AxisX scale={sx} {innerHeight} tickValues={[1, 16, 32, 48, 64]} label={L.cumAxis} />
+						<AxisX
+							scale={sx}
+							{innerHeight}
+							tickValues={[1, 50, 100, 150, MAX_K]}
+							label={L.cumAxis}
+						/>
 						<Line points={curve} xScale={sx} yScale={sy} color="var(--series-1)" />
 						<line class="marker" x1={sx(k)} x2={sx(k)} y1={0} y2={innerHeight} />
 						<circle class="mark" cx={sx(k)} cy={sy(kept * 100)} r="5.5" />

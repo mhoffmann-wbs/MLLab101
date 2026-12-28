@@ -43,7 +43,7 @@
 			training: 'Training the autoencoder … epoch {e} of {n}',
 			youTitle: 'You are the encoder',
 			youText:
-				'Each dot on the map is a test digit, placed where the trained encoder puts it and labelled with its true class. The decoder is fixed: it turns any point of the map back into an 8×8 picture. Drag the green marker, or move it with the arrow keys, until the decoder rebuilds the target digit as well as it can.',
+				'Each dot on the map is a test digit, placed where the trained encoder puts it and labelled with its true class. The decoder is fixed: it turns any point of the map back into an 14×14 picture. Drag the green marker, or move it with the arrow keys, until the decoder rebuilds the target digit as well as it can.',
 			target: 'Target: test digit {i} of {n}, a {c}',
 			prev: 'Previous digit',
 			next: 'Next digit',
@@ -51,8 +51,8 @@
 			imgEnc: 'Encoder’s code',
 			imgYours: 'Your code',
 			imgBest: 'Best code, step {s}',
-			imgLabel: '{name}: 8×8 picture, reconstruction error {v}',
-			imgTargetLabel: 'Target: the test digit as it is, an 8×8 picture of a {c}',
+			imgLabel: '{name}: 14×14 picture, reconstruction error {v}',
+			imgTargetLabel: 'Target: the test digit as it is, an 14×14 picture of a {c}',
 			explore:
 				'Drag the marker into an empty region between the clusters: the decoder still draws something there, usually a blur or a morph of the neighbouring digits.',
 			metric: 'Reconstruction error of this digit (MSE, lower is better)',
@@ -110,7 +110,7 @@
 			training: 'Trainiere den Autoencoder … Epoche {e} von {n}',
 			youTitle: 'Du bist der Encoder',
 			youText:
-				'Jeder Punkt auf der Karte ist eine Testziffer, dort platziert, wo der trainierte Encoder sie hinsetzt, und mit ihrer wahren Klasse beschriftet. Der Decoder ist fest: Er macht aus jedem Punkt der Karte wieder ein 8×8-Bild. Zieh den grünen Marker oder bewege ihn mit den Pfeiltasten, bis der Decoder die Zielziffer so gut wie möglich wieder aufbaut.',
+				'Jeder Punkt auf der Karte ist eine Testziffer, dort platziert, wo der trainierte Encoder sie hinsetzt, und mit ihrer wahren Klasse beschriftet. Der Decoder ist fest: Er macht aus jedem Punkt der Karte wieder ein 14×14-Bild. Zieh den grünen Marker oder bewege ihn mit den Pfeiltasten, bis der Decoder die Zielziffer so gut wie möglich wieder aufbaut.',
 			target: 'Ziel: Testziffer {i} von {n}, eine {c}',
 			prev: 'Vorherige Ziffer',
 			next: 'Nächste Ziffer',
@@ -118,8 +118,8 @@
 			imgEnc: 'Code des Encoders',
 			imgYours: 'Dein Code',
 			imgBest: 'Bester Code, Schritt {s}',
-			imgLabel: '{name}: 8×8-Bild, Rekonstruktionsfehler {v}',
-			imgTargetLabel: 'Ziel: die Testziffer, wie sie ist, ein 8×8-Bild einer {c}',
+			imgLabel: '{name}: 14×14-Bild, Rekonstruktionsfehler {v}',
+			imgTargetLabel: 'Ziel: die Testziffer, wie sie ist, ein 14×14-Bild einer {c}',
 			explore:
 				'Zieh den Marker in einen leeren Bereich zwischen den Clustern: Der Decoder zeichnet dort trotzdem etwas, meist eine Unschärfe oder einen Übergang zwischen den benachbarten Ziffern.',
 			metric: 'Rekonstruktionsfehler dieser Ziffer (MSE, niedriger ist besser)',
@@ -505,7 +505,7 @@
 					>
 						{#snippet children({ innerWidth, innerHeight })}
 							{@const sx = scaleLinear().domain([0, EPOCHS]).range([0, innerWidth])}
-							{@const sy = scaleLinear().domain([0.03, lossTop]).range([innerHeight, 0])}
+							{@const sy = scaleLinear().domain([0.02, lossTop]).range([innerHeight, 0])}
 							<AxisY
 								scale={sy}
 								{innerWidth}

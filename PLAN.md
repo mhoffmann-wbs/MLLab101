@@ -15,7 +15,7 @@ also shows scikit-learn code that mirrors the current state and can run in the b
 | Module text  | Intuition → You mode → Algorithm mode → Try this → key formula → takeaway                                                                                                                           |
 | ML engine    | Pure TS in `src/lib/ml/`. Manual and fitted parameters are scored by the same functions. Iterative fits return their path of states for animation                                                   |
 | Ground truth | Vitest against scikit-learn/statsmodels fixtures (`scripts/gen_fixtures.py` → `src/lib/ml/__fixtures__/sklearn.json`). The TS engine is never the source of truth                                   |
-| Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: sklearn `digits` (8×8), bundled                                                                      |
+| Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: MNIST subset shrunk to 14×14, bundled                                                                |
 | Data         | Neutral, seeded synthetic datasets in `src/lib/data/` (no NFL theme), rounded so Python snippets can embed them exactly                                                                             |
 | Python       | scikit-learn snippets with the exact data shown. Run with Pyodide (lazy worker) and in a normal install                                                                                             |
 | DL code      | Deep-learning modules (chapter 9): the runnable snippet uses NumPy (Pyodide). Next to it, PyTorch and Keras (TensorFlow) versions of the same model to copy and run locally; not run in the browser |
@@ -153,7 +153,7 @@ Each phase ends with a deployable state.
 - [x] Common model shape `ModelSpec` (`loss`, `fit`, optional `path`) in `lib/ml/types.ts`; `linreg` implements it
 - [x] Viz: `DecisionRegion` (class shading + boundary, binary and multi-class), `LossSurface` (log contours, path, pickable marker), grid helpers; all in `/dev/viz`
 - [x] UI: `Stepper` + `PlayControls` (start/prev/play/next, scrubber, reduced motion); linear regression uses them
-- [x] Datasets: `blobs`, `moons`, `seasonalSeries` (known trend/season/weekend/holidays), sklearn digits subset (60 per digit)
+- [x] Datasets: `blobs`, `moons`, `seasonalSeries` (known trend/season/weekend/holidays), digits subset (60 per digit; MNIST at 14×14 since 2026-12-28, was sklearn 8×8)
 - `TreeDiagram`, `NetworkDiagram` and `Dendrogram` moved to their chapters (Phases 3, 7 and 5): their shape depends on the tree, network and linkage engines.
 
 ### Phase 2 – Regression chapter (rest) ✅ (2026-12-23)
@@ -225,7 +225,7 @@ Each phase ends with a deployable state.
 - [x] Module _Convolution by hand_
 - [x] Module _Optimisers_
 - [x] `related` links between the neural-network modules; a11y audit at zero in both themes (perceptron's panel title is no longer an `h4`)
-- Live training on 480 digits (64-16-10, minibatches of 32) takes about 7 ms per epoch and reaches ~93 % on the 120 held-out digits after 40 epochs.
+- Live training on 480 digits (196-32-10, minibatches of 32) takes about 18–28 ms per epoch; the reference (α = 1) reaches 89.2 % on the 120 held-out digits after 40 epochs.
 - On the tilted ravine Adam helps little (its per-coordinate steps don't align with the valley); momentum wins by orders of magnitude. Worth saying in the optimiser module.
 
 ### Phase 8 – Data & features ✅ (2026-12-23)
@@ -447,12 +447,16 @@ move here.
       sklearn's `_backprop`; Python variant checks against it. Text gains a vanishing-gradient section; glossary term
       "Vanishing gradient"
 - [x] _MLP on digits:_ "Shifted test digits": the 120 test digits move one pixel (right, left, down, up in turn,
-      `shift.ts`). The reference net drops from 95.0 % to 35.8 %; in You mode a "Training digits" switch adds four
-      shifted copies (2400 rows, data augmentation): 16 units / 30 epochs 35.0 → 67.5 %, 32 units 87.5 %, at a cost of
+      `shift.ts`). The reference net drops from 89.2 % to 59.2 % (14×14 data); in You mode a "Training digits" switch adds four
+      shifted copies (2400 rows, data augmentation): 16 units / 30 epochs 55.8 → 79.2 %, 32 units 82.5 %, at a cost of
       a few points on the digits as scanned. Your run now trains in a Web Worker, one epoch per request (pause works
       between epochs; ~230 ms per augmented epoch), which also removed the growing main-thread long tasks of the old
       rAF loop. Accuracy chart gains a third line (as scanned); Python variant reproduces the app exactly; glossary
       term "Data augmentation"
+- [x] _All digit modules:_ the shared digits are now 600 MNIST digits shrunk to 14×14 (`scripts/gen_digits.py`,
+      0–16 per pixel) instead of sklearn's 8×8. Snippets load the same table from the site
+      (`static/data/digits14.csv`, `lib/python/digits.ts`); a shared soft-brush `DrawPad` (`lib/ui`). MLP reference
+      uses α = 1 (clean stroke-like weight pictures, 89.2 %); CNN 14→7→3 maps; all quoted numbers re-measured
 - [x] _Convolution:_ "Both edges (two kernels)": target |Sobel x ⋆ image|, two kernels each through ReLU and added
       (`sumOfRelus`, `sumOfRelusGradient`, `sumOfRelusPath` in `conv.ts`, checked against a scipy fixture that writes
       the gradient as a correlation with the masked error map). One kernel stays at ≈ 1.90 (least squares 1.905,
@@ -548,8 +552,8 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
   batch-norm statistics checked against PyTorch. The conv layer (in `deep.ts`, not a separate `conv.ts`) is checked
   against a scipy forward fixture plus finite differences, because torch was no longer installed; the autoencoder is a
   `denseNet` with a linear bottleneck
-- Performance: dense nets on the tidal flat run on the main thread (~4 ms per epoch); the digits CNN needs ~80–120 ms
-  per epoch and the 20-run regularisation grid is heavy, so both train in Web Workers. The autoencoder's 150 epochs
+- Performance: dense nets on the tidal flat run on the main thread (~4 ms per epoch); the digits CNN needs ~55–90 ms
+  per epoch (14×14) and the 20-run regularisation grid is heavy, so both train in Web Workers. The autoencoder's 150 epochs
   run on the main thread with a progress bar
 - `check_dl_snippets.py` is still open: it needs torch and tensorflow back in `.venv` (with `--no-cache-dir`)
 - Closing: learning path "From perceptron to deep nets" (8 steps), glossary terms early stopping, weight decay,

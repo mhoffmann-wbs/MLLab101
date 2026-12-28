@@ -65,21 +65,21 @@ bedeutet, wie bei den Pixeln unten, ist die PCA auf den Rohwerten die richtige W
 - Lass den Durchlauf laufen und beobachte den Punkt auf der Kurve. Wo ändert sich die Kurve am langsamsten, und was heißt das dafür, wie genau du zielen musst?
 - Stell in **Verschiedene Einheiten** die Einheiten auf m, kg und dreh deine Achse von Hand. Wie weit kannst du sie aus der Senkrechten kippen, bevor du viel verlierst? Was sagt das über die Rolle der Körpergröße?
 - Lass den Durchlauf einmal laufen und vergleiche die Tabelle für alle vier Einheiten. Welche Wahl behandelt beide Merkmale fair, und was behält PC1 von jedem?
-- Wie viele Komponenten brauchst du im Ziffernbeispiel unten, um 90 % der Varianz zu behalten? Vergleiche das mit den 64 Pixeln.
+- Wie viele Komponenten brauchst du im Ziffernbeispiel unten, um 90 % der Varianz zu behalten? Vergleiche das mit den 196 Pixeln.
 - Sieh dir die ersten Komponenten als Bilder an. Was scheinen sie zu erkennen? Und überlege, warum die PCA zuerst den Mittelwert abzieht: Was würde die erste Komponente beschreiben, wenn sie es nicht täte?
 
 </TryThis>
 
 ## Ziffern komprimieren
 
-Jetzt dieselbe Idee in 64 Dimensionen. Jede handgeschriebene Ziffer ist ein 8×8-Bild, also eine Liste von 64
-Pixelwerten. Die PCA findet in diesem Raum 64 Richtungen, wieder geordnet danach, wie viel Varianz sie erfassen. Wenn du
-ein Bild nur durch seine Koordinaten auf den ersten **k** Komponenten beschreibst, speicherst du _k_ statt 64 Zahlen. Um
+Jetzt dieselbe Idee in 196 Dimensionen. Jede handgeschriebene Ziffer ist ein 14×14-Bild, also eine Liste von 196
+Pixelwerten. Die PCA findet in diesem Raum 196 Richtungen, wieder geordnet danach, wie viel Varianz sie erfassen. Wenn du
+ein Bild nur durch seine Koordinaten auf den ersten **k** Komponenten beschreibst, speicherst du _k_ statt 196 Zahlen. Um
 zu sehen, was dabei verloren geht, baust du das Bild aus diesen _k_ Zahlen wieder auf und vergleichst es mit dem
 Original.
 
 Zieh **k** von 1 aufwärts. Mit einer Komponente ist jede Ziffer eine verschwommene Variante derselben Durchschnittsform,
-mal heller, mal dunkler. Mit einer Handvoll werden die Ziffern erkennbar. Das Diagramm zeigt, wie viel Varianz die ersten
+mal heller, mal dunkler. Mit einigen Dutzend werden die Ziffern erkennbar. Das Diagramm zeigt, wie viel Varianz die ersten
 k Komponenten behalten, und die kleinen Bilder zeigen die Komponenten selbst: Jede ist ein Pixelmuster, das zum
 Durchschnittsbild addiert wird, blaue Pixel mit positivem und orange mit negativem Gewicht.
 

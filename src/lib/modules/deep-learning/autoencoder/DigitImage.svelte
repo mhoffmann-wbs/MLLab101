@@ -1,5 +1,7 @@
-<!-- An 8×8 greyscale digit (values 0–1, dark = ink) as crisp square cells. -->
+<!-- A 14×14 greyscale digit (values 0–1, dark = ink) as crisp square cells. -->
 <script lang="ts">
+	import { DIGIT_SIDE } from '#lib/data/digits.ts';
+
 	let {
 		values,
 		label,
@@ -16,7 +18,7 @@
 
 <svg
 	class="digit"
-	viewBox="0 0 8 8"
+	viewBox="0 0 {DIGIT_SIDE} {DIGIT_SIDE}"
 	width={size}
 	role="img"
 	aria-label={label}
@@ -24,8 +26,8 @@
 >
 	{#each values as v, i (i)}
 		<rect
-			x={i % 8}
-			y={Math.floor(i / 8)}
+			x={i % DIGIT_SIDE}
+			y={Math.floor(i / DIGIT_SIDE)}
 			width="1"
 			height="1"
 			fill="color-mix(in srgb, var(--ink) {shade(v)}%, var(--surface))"

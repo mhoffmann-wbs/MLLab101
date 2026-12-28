@@ -20,14 +20,14 @@ describe('autoencoder setup', async () => {
 	const ref = reference(data);
 
 	it('reference scores: 2-D PCA and the mean digit', () => {
-		expect(ref.pcaTest).toBeCloseTo(0.0542, 4);
-		expect(ref.meanTest).toBeCloseTo(0.0761, 4);
+		expect(ref.pcaTest).toBeCloseTo(0.0418, 4);
+		expect(ref.meanTest).toBeCloseTo(0.0524, 4);
 	});
 
 	it('test MSE after 150 epochs, and the curve on the way', () => {
-		expect(run.points[150].val).toBeCloseTo(0.0448, 4);
-		expect(run.points[150].train).toBeCloseTo(0.035, 4);
-		expect(run.points[10].val).toBeCloseTo(0.0625, 4);
+		expect(run.points[150].val).toBeCloseTo(0.0397, 4);
+		expect(run.points[150].train).toBeCloseTo(0.0334, 4);
+		expect(run.points[10].val).toBeCloseTo(0.0416, 4);
 		expect(run.points[150].val).toBeLessThan(ref.pcaTest);
 	});
 
@@ -45,8 +45,8 @@ describe('autoencoder setup', async () => {
 		const path = bestCodePath(run.net, x, z0);
 		expect(path).toHaveLength(201);
 		expect(data.testLabels[0]).toBe(8);
-		expect(errorAt(run.net, x, z0)).toBeCloseTo(0.0795, 4);
-		expect(errorAt(run.net, x, path[200])).toBeCloseTo(0.0471, 4);
+		expect(errorAt(run.net, x, z0)).toBeCloseTo(0.0546, 4);
+		expect(errorAt(run.net, x, path[200])).toBeCloseTo(0.0407, 4);
 	});
 
 	it('numbers quoted in the text', () => {
@@ -60,14 +60,15 @@ describe('autoencoder setup', async () => {
 		const ae = perClass(data, reconstruct(run.net, data.test));
 		// every digit improves
 		expect(after.every((a, i) => a < before[i])).toBe(true);
-		// per class: the autoencoder against 2-D PCA (class 0, 2, 7: clearly better; 4: a tie)
-		expect(ae[0]).toBeCloseTo(0.0257, 4);
-		expect(ref.pcaPerClass[0]).toBeCloseTo(0.0373, 4);
-		expect(ae[7]).toBeCloseTo(0.0333, 4);
-		expect(ref.pcaPerClass[7]).toBeCloseTo(0.0666, 4);
-		expect(ae[4]).toBeCloseTo(0.0609, 4);
-		expect(ref.pcaPerClass[4]).toBeCloseTo(0.0607, 4);
-		expect(avg(before)).toBeCloseTo(0.0448, 4);
-		expect(avg(after)).toBeCloseTo(0.0386, 3);
+		// per class: the autoencoder against 2-D PCA (class 1: half the error of PCA; 8: PCA is better; 0: a tie)
+		expect(ae[1]).toBeCloseTo(0.0103, 4);
+		expect(ref.pcaPerClass[1]).toBeCloseTo(0.0208, 4);
+		expect(ae[8]).toBeCloseTo(0.0404, 4);
+		expect(ref.pcaPerClass[8]).toBeCloseTo(0.0377, 4);
+		expect(ae[0]).toBeCloseTo(0.0447, 4);
+		expect(ref.pcaPerClass[0]).toBeCloseTo(0.0435, 4);
+		expect(ae[2]).toBeCloseTo(0.0535, 4);
+		expect(avg(before)).toBeCloseTo(0.0397, 4);
+		expect(avg(after)).toBeCloseTo(0.0337, 4);
 	});
 });

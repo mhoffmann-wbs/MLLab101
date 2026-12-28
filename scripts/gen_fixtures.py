@@ -921,7 +921,7 @@ for kind, make in [
 fixtures["optimizers"] = {"start": [-1.2, 1.0], "steps": 40, "cases": opt_cases}
 
 # Convolution (cross-correlation, as in CNNs), ReLU and 2×2 max pooling on one digit
-img = np.array(digits_json["images"][0], dtype=float).reshape(8, 8)
+img = np.array(digits_json["images"][0], dtype=float).reshape(14, 14)
 kernels = {"edge": [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]], "sobelX": [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]],
            "blur": [[1 / 9] * 3] * 3}
 pool = lambda a: a[: a.shape[0] // 2 * 2, : a.shape[1] // 2 * 2].reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2).max(axis=(1, 3))
@@ -935,7 +935,7 @@ fixtures["conv"] = {"image": img.tolist(), "kernels": kernels, "cases": conv_cas
 
 # Two kernels, each with ReLU, summed (the second layer): output, MSE to |sobelX ⋆ x| and its gradient,
 # the gradient written as a correlation of each image with the masked error map
-sr_imgs = [np.array(digits_json["images"][i], dtype=float).reshape(8, 8) / 16 for i in range(3)]
+sr_imgs = [np.array(digits_json["images"][i], dtype=float).reshape(14, 14) / 16 for i in range(3)]
 sr_kernels = [np.array([[0.5, -0.2, 1.0], [-1.5, 0.3, 2.0], [-0.7, 0.1, 0.8]]),
               np.array([[1.0, 0.4, -1.2], [1.1, -0.6, -2.0], [0.9, 0.2, -0.5]])]
 sobel_x = np.array(kernels["sobelX"], dtype=float)

@@ -12,9 +12,9 @@ async function run(kernels: number[][] | null, epochs = EPOCHS) {
 describe('cnn-digits setup', () => {
 	it('learned (nothing frozen): scores after 20 epochs', async () => {
 		const { p } = await run(null);
-		expect(p.testAcc).toBeCloseTo(0.933, 3);
-		expect(p.testLoss).toBeCloseTo(0.174, 3);
-		expect(p.trainLoss).toBeCloseTo(0.033, 3);
+		expect(p.testAcc).toBeCloseTo(0.908, 3);
+		expect(p.testLoss).toBeCloseTo(0.394, 3);
+		expect(p.trainLoss).toBeCloseTo(0.077, 3);
 	});
 
 	it('edge kernels frozen: layer 0 stays as given, scores after 20 epochs', async () => {
@@ -22,8 +22,8 @@ describe('cnn-digits setup', () => {
 		const first = r.net.layers[0] as { K: number[]; b: number[] };
 		expect(first.K).toEqual(EDGE_KERNELS.flat());
 		expect(first.b.every((b) => b === 0)).toBe(true);
-		expect(p.testAcc).toBeCloseTo(0.942, 3);
-		expect(p.testLoss).toBeCloseTo(0.293, 3);
+		expect(p.testAcc).toBeCloseTo(0.892, 3);
+		expect(p.testLoss).toBeCloseTo(0.296, 3);
 	});
 
 	it('all-zero kernels: every map is 0, nothing is learned', async () => {

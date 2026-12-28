@@ -2,18 +2,35 @@
 <script lang="ts">
 	import { ART_H } from '#lib/ui/art.ts';
 
-	// An 8×8 "7": rows of lit pixels.
-	const ON = [[0, 1, 2, 3, 4, 5], [5], [4, 5], [4], [3, 4], [3], [2, 3], [2]];
-	const cell = 8;
+	// A 14×14 "7": rows of lit pixels.
+	const N = 14;
+	const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+	const ON = [
+		[],
+		range(2, 11),
+		range(2, 11),
+		[10, 11],
+		[9, 10],
+		[9, 10],
+		[8, 9],
+		[8, 9],
+		[7, 8],
+		[7, 8],
+		[6, 7],
+		[6, 7],
+		[6, 7],
+		[]
+	];
+	const cell = 64 / N;
 	const x0 = 8;
-	const y0 = (ART_H - 8 * cell) / 2;
+	const y0 = (ART_H - N * cell) / 2;
 	const hidden = [24, 44, 64, 84, 104];
 	const inputs = [34, 60, 86];
 	const bars = [8, 5, 6, 4, 10, 7, 5, 46, 6, 9];
 </script>
 
 <svg class="art" viewBox="0 0 240 120" aria-hidden="true" focusable="false">
-	<rect class="axis" x={x0} y={y0} width={8 * cell} height={8 * cell} />
+	<rect class="axis" x={x0} y={y0} width={N * cell} height={N * cell} />
 	{#each ON as cols, r (r)}
 		{#each cols as c (c)}
 			<rect class="fill c1" x={x0 + c * cell} y={y0 + r * cell} width={cell} height={cell} />

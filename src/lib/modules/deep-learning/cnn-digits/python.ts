@@ -1,10 +1,15 @@
+import { DIGIT_SIDE } from '#lib/data/digits.ts';
+import { loadDigitsPython } from '#lib/python/digits.ts';
 import type { FrameworkCode } from '#lib/python/frameworks.ts';
 import { BATCH_SIZE, EPOCHS, FILTERS_1, FILTERS_2, LEARNING_RATE, N_TRAIN, SEED } from './setup.ts';
+
+/** 14 -> 7 -> 3: the second pooling drops the odd last row and column, like PyTorch and Keras do. */
+const POOLED = Math.floor(DIGIT_SIDE / 2 / 2);
 
 export interface Params {
 	/** The four first-layer kernels (each 9 numbers, row by row) to freeze, or null to learn them. */
 	kernels: number[][] | null;
-	/** The 64 pixel values (0-16) on the drawing pad. */
+	/** The 196 pixel values (0-16) on the drawing pad. */
 	drawing: number[];
 }
 
@@ -13,20 +18,17 @@ const num = (v: number) => String(Number(v.toPrecision(6)));
 const kernelRows = (kernels: number[][]) =>
 	kernels.map((k) => `    [${k.map(num).join(', ')}],`).join('\n');
 const drawingRows = (drawing: number[]) =>
-	Array.from({ length: 8 }, (_, r) => `    ${drawing.slice(r * 8, r * 8 + 8).join(', ')},`).join(
-		'\n'
-	);
+	Array.from(
+		{ length: DIGIT_SIDE },
+		(_, r) => `    ${drawing.slice(r * DIGIT_SIDE, (r + 1) * DIGIT_SIDE).join(', ')},`
+	).join('\n');
 
 /** Same 600 digits as the MLP module: 60 per class, shuffled; the first 480 train, the last 120 test. */
-const data = `# --- The data: the same 600 digits as in the app (60 per class, shuffled) ---
-digits = load_digits()
-rng = np.random.default_rng(101)
-idx = np.concatenate(
-    [rng.choice(np.flatnonzero(digits.target == d), 60, replace=False) for d in range(10)]
-)
-rng.shuffle(idx)
-X = digits.data[idx] / 16  # pixels 0-16 -> 0-1
-y = digits.target[idx]
+const data = `# --- The data: the same 600 digits as in the app (14x14, 60 per class, shuffled) ---
+${loadDigitsPython}
+
+X, y = load_digits14()
+X = X / 16  # pixels 0-16 -> 0-1
 X_train, y_train = X[:${N_TRAIN}], y[:${N_TRAIN}]  # first ${N_TRAIN} train ...
 X_test, y_test = X[${N_TRAIN}:], y[${N_TRAIN}:]    # ... last ${600 - N_TRAIN} are held out`;
 
@@ -53,9 +55,9 @@ def glorot_cnn(next_float):
         draw = lambda: (2 * next_float() - 1) * bound
         K = np.array([draw() for _ in range(c_out * c_in * 9)]).reshape(c_out, c_in, 3, 3)
         out += [K, np.array([draw() for _ in range(c_out)])]  # K is [out][in][row][col]
-    bound = np.sqrt(6 / (${FILTERS_2 * 4} + 10))
+    bound = np.sqrt(6 / (${FILTERS_2 * POOLED * POOLED} + 10))
     draw = lambda: (2 * next_float() - 1) * bound
-    W = np.array([[draw() for _ in range(10)] for _ in range(${FILTERS_2 * 4})])  # fan_in x fan_out
+    W = np.array([[draw() for _ in range(10)] for _ in range(${FILTERS_2 * POOLED * POOLED})])  # fan_in x fan_out
     return out + [W, np.array([draw() for _ in range(10)])]
 
 K1, b1, K2, b2, W, b = glorot_cnn(mulberry32(${SEED}))`;
@@ -87,7 +89,7 @@ EPOCHS = ${EPOCHS}`;
 function numpy({ kernels, drawing }: Params): string {
 	return `import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
+import io
 
 ${data}
 
@@ -119,6 +121,7 @@ def conv_forward(a, K, b):
 
 def pool_forward(a):
     n, c, h, w = a.shape
+    a = a[:, :, : h // 2 * 2, : w // 2 * 2]  # an odd last row / column is dropped (7 -> 3)
     win = a.reshape(n, c, h // 2, 2, w // 2, 2).transpose(0, 1, 2, 4, 3, 5).reshape(n, c, h // 2, w // 2, 4)
     at = win.argmax(-1)  # the first maximum of each window, row by row, wins a tie
     return np.take_along_axis(win, at[..., None], -1)[..., 0], at
@@ -127,11 +130,14 @@ def pool_backward(d, at, shape):
     n, c, h, w = shape
     win = np.zeros((n, c, h // 2, w // 2, 4))
     np.put_along_axis(win, at[..., None], d[..., None], -1)  # the gradient goes to the maximum only
-    return win.reshape(n, c, h // 2, w // 2, 2, 2).transpose(0, 1, 2, 4, 3, 5).reshape(n, c, h, w)
+    full = win.reshape(n, c, h // 2, w // 2, 2, 2).transpose(0, 1, 2, 4, 3, 5).reshape(n, c, h // 2 * 2, w // 2 * 2)
+    out = np.zeros(shape)  # the dropped row / column gets no gradient
+    out[:, :, : h // 2 * 2, : w // 2 * 2] = full
+    return out
 
 def forward(x, params):
     K1, b1, K2, b2, W, b = params
-    a0 = x.reshape(-1, 1, 8, 8)
+    a0 = x.reshape(-1, 1, ${DIGIT_SIDE}, ${DIGIT_SIDE})
     z1, c1 = conv_forward(a0, K1, b1)
     a1 = np.maximum(z1, 0)
     p1, at1 = pool_forward(a1)
@@ -222,7 +228,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
+import io
 
 torch.set_default_dtype(torch.float64)  # the app computes in float64
 
@@ -235,7 +241,7 @@ ${first(kernels, 'torch')}
 model = nn.Sequential(
     nn.Conv2d(1, ${FILTERS_1}, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
     nn.Conv2d(${FILTERS_1}, ${FILTERS_2}, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(), nn.Linear(${FILTERS_2 * 4}, 10),
+    nn.Flatten(), nn.Linear(${FILTERS_2 * POOLED * POOLED}, 10),
 )
 with torch.no_grad():  # copy the app's start in: Conv2d weights are [out][in][row][col] like K ...
     model[0].weight.copy_(torch.tensor(K1)); model[0].bias.copy_(torch.tensor(b1))
@@ -249,8 +255,8 @@ optimizer = torch.optim.Adam(
     [p for p in model.parameters() if p.requires_grad], lr=LEARNING_RATE, eps=1e-8
 )
 
-Xtr = torch.tensor(X_train.reshape(-1, 1, 8, 8)); ytr = torch.tensor(y_train)
-Xte = torch.tensor(X_test.reshape(-1, 1, 8, 8)); yte = torch.tensor(y_test)
+Xtr = torch.tensor(X_train.reshape(-1, 1, ${DIGIT_SIDE}, ${DIGIT_SIDE})); ytr = torch.tensor(y_train)
+Xte = torch.tensor(X_test.reshape(-1, 1, ${DIGIT_SIDE}, ${DIGIT_SIDE})); yte = torch.tensor(y_test)
 
 history = []
 for epoch in range(1, EPOCHS + 1):
@@ -266,7 +272,7 @@ for epoch in range(1, EPOCHS + 1):
 
 ${drawingBlock(drawing)}
 with torch.no_grad():
-    p = F.softmax(model(torch.tensor(drawing.reshape(1, 1, 8, 8) / 16)), dim=1)[0].numpy()
+    p = F.softmax(model(torch.tensor(drawing.reshape(1, 1, ${DIGIT_SIDE}, ${DIGIT_SIDE}) / 16)), dim=1)[0].numpy()
 print("the network reads your drawing as", p.argmax(), "-", (100 * p).round(1).tolist(), "%")
 
 # --- The first layer's kernels and the test curves ---
@@ -291,7 +297,7 @@ import numpy as np
 import tensorflow as tf
 from tensorflow import keras
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
+import io
 
 keras.backend.set_floatx("float64")  # the app computes in float64
 
@@ -301,19 +307,19 @@ ${start}
 ${first(kernels, 'torch')}
 
 # --- The network: conv 3x3 -> ReLU -> max pool, twice, then one dense layer ---
-# Keras works on height x width x channels, so images are (8, 8, 1) and kernels are
+# Keras works on height x width x channels, so images are (${DIGIT_SIDE}, ${DIGIT_SIDE}, 1) and kernels are
 # [row][col][in][out]. Flatten then runs through the pooled maps position by position with the
 # channels innermost, the app flattens channel by channel: the dense weights are re-ordered below.
 conv1 = keras.layers.Conv2D(${FILTERS_1}, 3, padding="same", activation="relu")
 conv2 = keras.layers.Conv2D(${FILTERS_2}, 3, padding="same", activation="relu")
 dense = keras.layers.Dense(10)
 model = keras.Sequential([
-    keras.Input((8, 8, 1)), conv1, keras.layers.MaxPooling2D(2),
+    keras.Input((${DIGIT_SIDE}, ${DIGIT_SIDE}, 1)), conv1, keras.layers.MaxPooling2D(2),
     conv2, keras.layers.MaxPooling2D(2), keras.layers.Flatten(), dense,
 ])
 conv1.set_weights([K1.transpose(2, 3, 1, 0), b1])  # [out][in][row][col] -> [row][col][in][out]
 conv2.set_weights([K2.transpose(2, 3, 1, 0), b2])
-W_keras = W.reshape(${FILTERS_2}, 2, 2, 10).transpose(1, 2, 0, 3).reshape(${FILTERS_2 * 4}, 10)  # (c, y, x) -> (y, x, c)
+W_keras = W.reshape(${FILTERS_2}, ${POOLED}, ${POOLED}, 10).transpose(1, 2, 0, 3).reshape(${FILTERS_2 * POOLED * POOLED}, 10)  # (c, y, x) -> (y, x, c)
 dense.set_weights([W_keras, b])
 ${kernels ? 'conv1.trainable = False  # the first layer stays as you designed it\n' : ''}
 ${settings}
@@ -325,15 +331,15 @@ model.compile(
     metrics=["accuracy"],
 )
 fit = model.fit(
-    X_train.reshape(-1, 8, 8, 1), y_train, batch_size=BATCH_SIZE, epochs=EPOCHS, shuffle=False,
-    validation_data=(X_test.reshape(-1, 8, 8, 1), y_test), verbose=0,
+    X_train.reshape(-1, ${DIGIT_SIDE}, ${DIGIT_SIDE}, 1), y_train, batch_size=BATCH_SIZE, epochs=EPOCHS, shuffle=False,
+    validation_data=(X_test.reshape(-1, ${DIGIT_SIDE}, ${DIGIT_SIDE}, 1), y_test), verbose=0,
 )
 for epoch in range(5, EPOCHS + 1, 5):
     print(f"epoch {epoch:2d}: test accuracy {fit.history['val_accuracy'][epoch - 1]:.4f}, "
           f"test loss {fit.history['val_loss'][epoch - 1]:.4f}")
 
 ${drawingBlock(drawing)}
-logits = model.predict(drawing.reshape(1, 8, 8, 1) / 16, verbose=0)
+logits = model.predict(drawing.reshape(1, ${DIGIT_SIDE}, ${DIGIT_SIDE}, 1) / 16, verbose=0)
 p = tf.nn.softmax(logits)[0].numpy()
 print("the network reads your drawing as", p.argmax(), "-", (100 * p).round(1).tolist(), "%")
 

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { scaleLinear, scaleLog } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { loadDigits } from '#lib/data/digits.ts';
+	import { loadDigits, DIGIT_SIDE } from '#lib/data/digits.ts';
 	import {
 		correlate2d,
 		fitKernel,
@@ -77,7 +77,7 @@
 				'Shifted by {n} px. The relative change caused by the shift: ReLU map {a}, pooled map {b}.',
 			slide: 'Slide the window over the image',
 			slideStop: 'Stop sliding',
-			image: 'Image (8×8)',
+			image: `Image (${DIGIT_SIDE}×${DIGIT_SIDE})`,
 			feature: 'Feature map',
 			featureAlgo: 'Feature map (algorithm)',
 			target: 'Target map',
@@ -112,7 +112,7 @@
 			stepAxis: 'step',
 			exactMse: 'The least-squares kernel reaches an MSE of {v}: the exact answer.',
 			exactMatch: 'It is the hidden kernel.',
-			imageLabel: 'The digit as 8×8 grey values',
+			imageLabel: `The digit as ${DIGIT_SIDE}×${DIGIT_SIDE} grey values`,
 			featureLabel: 'Feature map',
 			targetLabel: 'Target map made by the hidden kernel',
 			reluLabel: 'Feature map after ReLU',
@@ -158,7 +158,7 @@
 				'Um {n} px verschoben. Relative Änderung durch die Verschiebung: ReLU-Karte {a}, gepoolte Karte {b}.',
 			slide: 'Fenster über das Bild schieben',
 			slideStop: 'Schieben beenden',
-			image: 'Bild (8×8)',
+			image: `Bild (${DIGIT_SIDE}×${DIGIT_SIDE})`,
 			feature: 'Merkmalskarte',
 			featureAlgo: 'Merkmalskarte (Algorithmus)',
 			target: 'Zielkarte',
@@ -193,7 +193,7 @@
 			stepAxis: 'Schritt',
 			exactMse: 'Der Kernel der kleinsten Quadrate erreicht einen MSE von {v}: die exakte Lösung.',
 			exactMatch: 'Es ist der versteckte Kernel.',
-			imageLabel: 'Die Ziffer als 8×8 Grauwerte',
+			imageLabel: `Die Ziffer als ${DIGIT_SIDE}×${DIGIT_SIDE} Grauwerte`,
 			featureLabel: 'Merkmalskarte',
 			targetLabel: 'Zielkarte, vom versteckten Kernel erzeugt',
 			reluLabel: 'Merkmalskarte nach ReLU',
@@ -248,13 +248,13 @@
 	let mystery = $state<'A' | 'B' | 'C'>('A');
 	let kernel = $state<Grid>(cp(IDENTITY));
 	let shift = $state(0);
-	let numbers = $state<'on' | 'off'>('on');
+	let numbers = $state<'on' | 'off'>('off');
 	let lr = $state(0.05);
 	let steps = $state(200);
 	let hover = $state<{ map: 'feat' | 'relu' | 'pool'; r: number; c: number } | null>(NO_HOVER);
 	let slideActive = $state(false);
 	const stepper = new Stepper({ interval: 50 });
-	const slide = new Stepper({ interval: 250 });
+	const slide = new Stepper({ interval: 60 });
 
 	// --- the task and the algorithm (cheap enough to always have ready) ---
 	const mysteryKernel = $derived(MYSTERIES.find((m) => m.id === mystery)!.kernel);
@@ -321,7 +321,7 @@
 
 	// --- hover / slide: which cell is being explained ---
 	const padOff = $derived(padding === 'same' ? 1 : 0);
-	const mapW = $derived(maps?.feat[0]?.length ?? 6);
+	const mapW = $derived(maps?.feat[0]?.length ?? DIGIT_SIDE - 2);
 	const focus = $derived.by(() => {
 		if (slideActive && maps)
 			return { map: 'feat' as const, r: Math.floor(slide.index / mapW), c: slide.index % mapW };
@@ -374,7 +374,7 @@
 		}
 		hover = null;
 		slideActive = true;
-		slide.load((maps?.feat.length ?? 6) * mapW);
+		slide.load((maps?.feat.length ?? DIGIT_SIDE - 2) * mapW);
 	}
 
 	function setPreset(k: Grid) {
@@ -744,7 +744,6 @@
 {#if rawDigits && example === 'two'}
 	<PythonPanel
 		code={pythonTwo({
-			digits: rawDigits.map((d) => d.pixels),
 			which: Number(which),
 			kernels: kernels2,
 			learningRate: lr2,
@@ -754,7 +753,6 @@
 {:else if rawDigits}
 	<PythonPanel
 		code={python({
-			digits: rawDigits.map((d) => d.pixels),
 			which: Number(which),
 			shift,
 			padding,

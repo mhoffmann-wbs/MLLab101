@@ -16,6 +16,7 @@
 		sumOfRelusPath,
 		type Grid
 	} from '#lib/ml/conv.ts';
+	import { DIGIT_SIDE } from '#lib/data/digits.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -40,7 +41,7 @@
 		num,
 		mseFmt
 	}: {
-		/** The six digits as 8×8 grids, 0–1. */
+		/** The six digits as 14×14 grids, 0–1. */
 		train: Grid[];
 		/** Your two kernels, learning rate and steps (kept by the page for the Python snippet). */
 		kernels: Grid[];
@@ -69,8 +70,8 @@
 				sobelY: 'Horizontal edge',
 				outline: 'Outline'
 			},
-			image: 'Image (8×8)',
-			imageLabel: 'The digit as 8×8 grey values',
+			image: `Image (${DIGIT_SIDE}×${DIGIT_SIDE})`,
+			imageLabel: `The digit as ${DIGIT_SIDE}×${DIGIT_SIDE} grey values`,
 			reluK: 'Kernel {k} after ReLU',
 			reluLabel: 'Feature map of kernel {k} after ReLU',
 			sum: 'Sum of both (output)',
@@ -116,8 +117,8 @@
 				sobelY: 'Waagerechte Kante',
 				outline: 'Umriss'
 			},
-			image: 'Bild (8×8)',
-			imageLabel: 'Die Ziffer als 8×8 Grauwerte',
+			image: `Bild (${DIGIT_SIDE}×${DIGIT_SIDE})`,
+			imageLabel: `Die Ziffer als ${DIGIT_SIDE}×${DIGIT_SIDE} Grauwerte`,
 			reluK: 'Kernel {k} nach ReLU',
 			reluLabel: 'Merkmalskarte von Kernel {k} nach ReLU',
 			sum: 'Summe beider (Ausgabe)',

@@ -1,4 +1,4 @@
-import type { Digit } from '#lib/data/digits.ts';
+import { DIGIT_PIXELS, type Digit } from '#lib/data/digits.ts';
 import {
 	createDeepTrainer,
 	deepGradient,
@@ -12,8 +12,8 @@ import { createRng } from '#lib/ml/rng.ts';
 import { fitPca, pcaReconstruct, reconstructionMse, type PcaModel } from '#lib/ml/pca.ts';
 
 /**
- * The module's fixed setup: 64 → 32 → 2 (the code) → 32 → 64, ReLU in the two hidden layers, linear
- * code and output, MSE over all 64 pixels. Adam (0.003), batches of 32 in data order, 150 epochs.
+ * The module's fixed setup: 196 → 32 → 2 (the code) → 32 → 196, ReLU in the two hidden layers, linear
+ * code and output, MSE over all 196 pixels. Adam (0.003), batches of 32 in data order, 150 epochs.
  * The encoder's start is seed 1, the decoder's seed 2.
  */
 export const EPOCHS = 150;
@@ -53,8 +53,8 @@ export function prepareData(digits: readonly Pick<Digit, 'pixels' | 'label'>[]):
 
 /** Layers 0–2 are the encoder, 3–5 the decoder. */
 export function startNet(): DeepNet {
-	const enc = denseNet([64, HIDDEN, 2], { loss: 'mse' }, createRng(1));
-	const dec = denseNet([2, HIDDEN, 64], { loss: 'mse' }, createRng(2));
+	const enc = denseNet([DIGIT_PIXELS, HIDDEN, 2], { loss: 'mse' }, createRng(1));
+	const dec = denseNet([2, HIDDEN, DIGIT_PIXELS], { loss: 'mse' }, createRng(2));
 	return { loss: 'mse', layers: [...enc.layers, ...dec.layers] };
 }
 
@@ -77,7 +77,7 @@ export const decoderOf = (net: DeepNet): DeepNet => ({ loss: 'mse', layers: net.
 export const decode = (net: DeepNet, z: readonly number[]): number[] =>
 	predictDeep(decoderOf(net), [z as number[]])[0];
 
-/** Mean squared error over the 64 pixels of one digit. */
+/** Mean squared error over the 196 pixels of one digit. */
 export const mseRow = (x: readonly number[], xhat: readonly number[]): number =>
 	x.reduce((s, v, j) => s + (v - xhat[j]) ** 2, 0) / x.length;
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { loadDigits } from '#lib/data/digits.ts';
+	import { DIGIT_PIXELS, DIGIT_SIDE, loadDigits } from '#lib/data/digits.ts';
 	import type { Grid } from '#lib/ml/conv.ts';
 	import { forwardBatch, predictDeep, type DeepNet } from '#lib/ml/deep.ts';
 	import Chart from '#lib/viz/Chart.svelte';
@@ -15,7 +15,7 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import Heatmap from './Heatmap.svelte';
 	import KernelEditor from './KernelEditor.svelte';
-	import DrawPad from './DrawPad.svelte';
+	import DrawPad from '#lib/ui/DrawPad.svelte';
 	import { python } from './python.ts';
 	import {
 		EDGE_KERNELS,
@@ -51,7 +51,7 @@
 			loading: 'Loading the digits …',
 			youTitle: 'You design the first layer',
 			youText:
-				'Four 3×3 kernels slide over the 8×8 picture. Edit the numbers or load a preset. When you press the button, these four kernels (bias 0) stay fixed and the rest of the network, a second convolution and the dense layer, learns around them for 20 epochs.',
+				'Four 3×3 kernels slide over the 14×14 picture. Edit the numbers or load a preset. When you press the button, these four kernels (bias 0) stay fixed and the rest of the network, a second convolution and the dense layer, learns around them for 20 epochs.',
 			filter: 'Filter {n}',
 			kernelLabel: 'Kernel of filter {n}',
 			cellName: 'Filter {n}, kernel row {r}, column {c}',
@@ -114,13 +114,13 @@
 			netYou: 'Net shown: your first layer, trained to epoch {e}.',
 			netAlgoStart: 'Net shown: the random start (the learned run has not reported yet).',
 			netAlgo: 'Net shown: the learned net after epoch {e}.',
-			stage1: 'Layer 1: 4 maps after convolution and ReLU (8×8)',
-			stage1p: 'After 2×2 max pooling (4×4)',
-			stage2: 'Layer 2: 8 maps after convolution and ReLU (4×4)',
-			stage2p: 'After pooling (2×2): these 32 numbers are all the dense layer gets to see',
+			stage1: 'Layer 1: 4 maps after convolution and ReLU (14×14)',
+			stage1p: 'After 2×2 max pooling (7×7)',
+			stage2: 'Layer 2: 8 maps after convolution and ReLU (7×7)',
+			stage2p: 'After pooling (3×3): these 72 numbers are all the dense layer gets to see',
 			mapName: 'Map {n}, {stage}',
 			cell: 'Row {r}, column {c}: {v}',
-			drawLabel: 'Drawing pad, 8 by 8 pixels',
+			drawLabel: 'Drawing pad, 14 by 14 pixels',
 			drawHint:
 				'Paint with mouse or finger; or move with the arrow keys and press Space to switch a pixel on or off.',
 			padCell: 'Row {r}, column {c}, value {v} of 16',
@@ -147,7 +147,7 @@
 			loading: 'Die Ziffern werden geladen …',
 			youTitle: 'Du entwirfst die erste Schicht',
 			youText:
-				'Vier 3×3-Kernel gleiten über das 8×8-Bild. Ändere die Zahlen oder lade eine Vorlage. Wenn du auf den Knopf drückst, bleiben diese vier Kernel (Bias 0) fest, und der Rest des Netzes, eine zweite Faltung und die dichte Schicht, lernt 20 Epochen lang um sie herum.',
+				'Vier 3×3-Kernel gleiten über das 14×14-Bild. Ändere die Zahlen oder lade eine Vorlage. Wenn du auf den Knopf drückst, bleiben diese vier Kernel (Bias 0) fest, und der Rest des Netzes, eine zweite Faltung und die dichte Schicht, lernt 20 Epochen lang um sie herum.',
 			filter: 'Filter {n}',
 			kernelLabel: 'Kernel von Filter {n}',
 			cellName: 'Filter {n}, Kernel-Zeile {r}, Spalte {c}',
@@ -212,14 +212,14 @@
 			netAlgoStart:
 				'Gezeigtes Netz: der zufällige Start (der gelernte Lauf hat sich noch nicht gemeldet).',
 			netAlgo: 'Gezeigtes Netz: das gelernte Netz nach Epoche {e}.',
-			stage1: 'Schicht 1: 4 Karten nach Faltung und ReLU (8×8)',
-			stage1p: 'Nach 2×2-Max-Pooling (4×4)',
-			stage2: 'Schicht 2: 8 Karten nach Faltung und ReLU (4×4)',
+			stage1: 'Schicht 1: 4 Karten nach Faltung und ReLU (14×14)',
+			stage1p: 'Nach 2×2-Max-Pooling (7×7)',
+			stage2: 'Schicht 2: 8 Karten nach Faltung und ReLU (7×7)',
 			stage2p:
-				'Nach dem Pooling (2×2): Diese 32 Zahlen sind alles, was die dichte Schicht zu sehen bekommt',
+				'Nach dem Pooling (3×3): Diese 72 Zahlen sind alles, was die dichte Schicht zu sehen bekommt',
 			mapName: 'Karte {n}, {stage}',
 			cell: 'Zeile {r}, Spalte {c}: {v}',
-			drawLabel: 'Zeichenfeld, 8 mal 8 Pixel',
+			drawLabel: 'Zeichenfeld, 14 mal 14 Pixel',
 			drawHint:
 				'Mal mit Maus oder Finger; oder bewege dich mit den Pfeiltasten und schalte mit der Leertaste einen Pixel an oder aus.',
 			padCell: 'Zeile {r}, Spalte {c}, Wert {v} von 16',
@@ -371,7 +371,7 @@
 	);
 
 	// --- the drawing pad ---
-	let pad = $state<number[]>(Array(64).fill(0));
+	let pad = $state<number[]>(Array(DIGIT_PIXELS).fill(0));
 	let testIdx = $state<number | null>(0);
 	let tool = $state<'paint' | 'erase'>('paint');
 	function onDraw(next: number[]) {
@@ -385,20 +385,23 @@
 		pad = [...data.pixels[N_TRAIN + testIdx]];
 	}
 	function shiftPad() {
-		pad = pad.map((_, i) => (i % 8 === 0 ? 0 : pad[i - 1]));
+		pad = pad.map((_, i) => (i % DIGIT_SIDE === 0 ? 0 : pad[i - 1]));
 		testIdx = null;
 	}
 
+	// 14 → pool 2 → 7 → pool 2 → 3 (the odd last row and column are dropped)
+	const S1 = DIGIT_SIDE / 2;
+	const S2 = Math.floor(S1 / 2);
 	const mapsOf = (row: readonly number[], C: number, H: number, W: number): Grid[] =>
 		Array.from({ length: C }, (_, c) =>
 			Array.from({ length: H }, (_, y) => row.slice(c * H * W + y * W, c * H * W + (y + 1) * W))
 		);
 	const pass = $derived(forwardBatch(net, [pad.map((v) => v / 16)]).acts);
 	const stages = $derived({
-		l1: mapsOf(pass[2][0], FILTERS_1, 8, 8),
-		p1: mapsOf(pass[3][0], FILTERS_1, 4, 4),
-		l2: mapsOf(pass[5][0], FILTERS_2, 4, 4),
-		p2: mapsOf(pass[6][0], FILTERS_2, 2, 2)
+		l1: mapsOf(pass[2][0], FILTERS_1, DIGIT_SIDE, DIGIT_SIDE),
+		p1: mapsOf(pass[3][0], FILTERS_1, S1, S1),
+		l2: mapsOf(pass[5][0], FILTERS_2, S1, S1),
+		p2: mapsOf(pass[6][0], FILTERS_2, S2, S2)
 	});
 	const maxOf = (g: Grid[]) => Math.max(1e-9, ...g.flat(2));
 	const max1 = $derived(maxOf(stages.l1));
@@ -501,12 +504,18 @@
 </script>
 
 {#snippet digit(px: readonly number[], size: number)}
-	<svg width={size} height={size} viewBox="0 0 8 8" aria-hidden="true" class="digit">
-		<rect width="8" height="8" fill="var(--surface)" />
+	<svg
+		width={size}
+		height={size}
+		viewBox="0 0 {DIGIT_SIDE} {DIGIT_SIDE}"
+		aria-hidden="true"
+		class="digit"
+	>
+		<rect width={DIGIT_SIDE} height={DIGIT_SIDE} fill="var(--surface)" />
 		{#each px as v, i (i)}
 			<rect
-				x={i % 8}
-				y={Math.floor(i / 8)}
+				x={i % DIGIT_SIDE}
+				y={Math.floor(i / DIGIT_SIDE)}
 				width="1"
 				height="1"
 				fill="var(--ink)"
@@ -719,7 +728,7 @@
 						<SegmentedControl label={L.tool} options={toolOptions} bind:value={tool} />
 						<Button
 							onclick={() => {
-								pad = Array(64).fill(0);
+								pad = Array(DIGIT_PIXELS).fill(0);
 								testIdx = null;
 							}}>{L.clear}</Button
 						>
@@ -736,10 +745,10 @@
 					</p>
 				</div>
 				<div class="pipeline">
-					{@render mapRow(L.stage1, stages.l1, max1, '4.6rem')}
-					{@render mapRow(L.stage1p, stages.p1, max1, '3.2rem')}
-					{@render mapRow(L.stage2, stages.l2, max2, '3.2rem')}
-					{@render mapRow(L.stage2p, stages.p2, max2, '2.2rem')}
+					{@render mapRow(L.stage1, stages.l1, max1, '5.6rem')}
+					{@render mapRow(L.stage1p, stages.p1, max1, '4.2rem')}
+					{@render mapRow(L.stage2, stages.l2, max2, '4.2rem')}
+					{@render mapRow(L.stage2p, stages.p2, max2, '3.2rem')}
 				</div>
 			</div>
 			<div class="probbox">

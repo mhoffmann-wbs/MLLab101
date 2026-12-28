@@ -4,7 +4,7 @@
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
 
-A handwritten digit is a grid of 64 grey values. A fully connected network would treat each pixel as an unrelated
+A handwritten digit is a grid of 196 grey values (14×14). A fully connected network would treat each pixel as an unrelated
 input, so it would have to learn "a vertical stroke" again for every spot in the image. A **convolutional layer** uses
 one small pattern for the whole image instead. That pattern is the **kernel**, here 3×3 weights. Slide it over the image;
 at each position multiply the nine pixels under it by the nine weights and add them up. The sum goes into the
@@ -33,7 +33,7 @@ CNN does it too: it has no closed form once the layers are stacked.
 <TryThis>
 
 - Choose the **Vertical edge (Sobel x)** preset on the digit 1. Where do the strokes light up in the feature map, and where does the map turn blue?
-- Switch the padding from **valid** to **same**. The feature map grows from 6×6 to 8×8. What happens in the outer ring, and why do the numbers there differ?
+- Switch the padding from **valid** to **same**. The feature map grows from 12×12 to 14×14. What happens in the outer ring, and why do the numbers there differ?
 - Press **Shift the digit one pixel right** a few times and compare the changes of the ReLU map and the pooled map. Does pooling make the picture steadier?
 - Pick **Mystery B** and try to find it by hand before you let the algorithm run. Look at the target for an edge direction, then check your MSE.
 - Choose **Vertical edge**, then flip all signs by hand. Why does a single kernel with ReLU respond to a dark-to-bright edge but not to a bright-to-dark one, and what would a CNN need to detect both? (The example **Both edges (two kernels)** answers it.)
@@ -48,12 +48,12 @@ CNN does it too: it has no closed form once the layers are stacked.
 
 Switch the example to **Both edges (two kernels)**. The target is now the strength of vertical edges in both directions,
 |Sobel x ⋆ image|: a stroke's left side and its right side should both light up. One kernel with ReLU cannot do this,
-because ReLU keeps only one sign of the response. The vertical-edge kernel alone reaches an MSE of 2.95, about half of
-the target's mean square, because it lights up only one side of each stroke. The best linear kernel (least squares) reaches
-1.905, and a single kernel with ReLU gets no further than about 1.90 either.
+because ReLU keeps only one sign of the response. The vertical-edge kernel alone reaches an MSE of 0.86, about half of
+the target's mean square (1.70), because it lights up only one side of each stroke. The best linear kernel (least squares) reaches
+0.46, and a single kernel with ReLU gets no further than about 0.45 either.
 
 So the network gets a second kernel. Each kernel's map goes through its own ReLU, and a second layer adds the two maps.
-You edit both kernels. Kernel 1 starts as the vertical edge and kernel 2 as the identity (MSE 2.45). Flip the signs of the
+You edit both kernels. Kernel 1 starts as the vertical edge and kernel 2 as the identity (MSE 0.75). Flip the signs of the
 vertical edge into kernel 2 and the output equals the target exactly: one kernel catches the edges from dark to bright,
 the other those from bright to dark.
 
@@ -61,9 +61,9 @@ the other those from bright to dark.
 
 There is no closed form any more: the ReLU switches parts of each kernel's gradient off. **Algorithm** runs Adam on all
 18 weights from your two kernels. From the default start, kernel 1 hardly moves and kernel 2 turns into the flipped edge
-on its own. After 200 steps at learning rate 0.05 the MSE is 1.5·10⁻³. Start it from two identical kernels and it stays
-stuck: both get the same gradient at every step, so they remain twins, at 2.95 for two vertical edges and 1.90 for two
-identities. Real networks start every kernel at different random values for exactly this reason.
+on its own. After 200 steps at learning rate 0.05 the MSE is 5·10⁻⁶. Start it from two identical kernels and it stays
+stuck: both get the same gradient at every step, so they remain twins and never get below what one kernel can do, 0.86 for two
+vertical edges and 0.45 for two identities. Real networks start every kernel at different random values for exactly this reason.
 
 ## The key formulas
 

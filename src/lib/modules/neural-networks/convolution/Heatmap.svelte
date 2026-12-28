@@ -89,6 +89,7 @@
 		border: 1px solid var(--border);
 		width: 100%;
 		max-width: calc(var(--cols) * 2.4rem);
+		container-type: inline-size;
 	}
 	.cell {
 		aspect-ratio: 1;
@@ -99,7 +100,8 @@
 		border: 0;
 		border-radius: 0;
 		font: inherit;
-		font-size: clamp(0.55rem, 1.6vw, 0.72rem);
+		/* the numbers shrink with the cells: a 12×12 map needs smaller print than a 6×6 one */
+		font-size: clamp(0.38rem, calc(100cqw / var(--cols) / 3.4), 0.72rem);
 		color: var(--ink);
 		line-height: 1;
 		min-width: 0;

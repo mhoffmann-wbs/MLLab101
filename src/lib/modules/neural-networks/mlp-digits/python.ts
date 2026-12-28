@@ -1,3 +1,5 @@
+import { loadDigitsPython } from '#lib/python/digits.ts';
+
 export interface Params {
 	hidden: number;
 	optimizer: 'adam' | 'sgd';
@@ -6,7 +8,7 @@ export interface Params {
 	epochs: number;
 	alpha: number;
 	seed: number;
-	/** The 64 pixel values (0-16) on the drawing pad. */
+	/** The 196 pixel values (0-16) on the drawing pad, row by row. */
 	drawing: number[];
 	/** 'shifted': the test digits move one pixel; `augment` adds four shifted copies of the training digits. */
 	example?: 'scanned' | 'shifted';
@@ -33,26 +35,22 @@ export const python = ({
 			? `solver="adam", learning_rate_init=${num(learningRate)}`
 			: `solver="sgd", momentum=0.0, learning_rate_init=${num(learningRate)}`;
 	const rows = Array.from(
-		{ length: 8 },
-		(_, r) => `    ${drawing.slice(r * 8, r * 8 + 8).join(', ')},`
+		{ length: 14 },
+		(_, r) => `    ${drawing.slice(r * 14, r * 14 + 14).join(', ')},`
 	);
-	return `import warnings
+	return `import io
+import warnings
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import load_digits
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics import log_loss
 from sklearn.neural_network import MLPClassifier
 
-# --- The data: the same 600 digits as in the app (60 per class, shuffled) ---
-digits = load_digits()
-rng = np.random.default_rng(101)
-idx = np.concatenate(
-    [rng.choice(np.flatnonzero(digits.target == d), 60, replace=False) for d in range(10)]
-)
-rng.shuffle(idx)
-X = digits.data[idx] / 16  # pixels 0-16 -> 0-1
-y = digits.target[idx]
+# --- The data: the same 600 digits as in the app (MNIST at 14x14, 60 per class, shuffled) ---
+${loadDigitsPython}
+
+X, y = load_digits14()
+X = X / 16  # pixels 0-16 -> 0-1
 X_train, y_train = X[:480], y[:480]  # first 480 train ...
 X_test, y_test = X[480:], y[480:]    # ... last 120 are held out
 ${
@@ -60,9 +58,9 @@ ${
 		? `
 # --- Shifted digits: every test digit moves one pixel (right, left, down, up in turn) ---
 def shift(x, dr, dc):
-    src, out = x.reshape(8, 8), np.zeros((8, 8))
-    out[max(dr, 0) : 8 + min(dr, 0), max(dc, 0) : 8 + min(dc, 0)] = src[
-        max(-dr, 0) : 8 + min(-dr, 0), max(-dc, 0) : 8 + min(-dc, 0)
+    src, out = x.reshape(14, 14), np.zeros((14, 14))
+    out[max(dr, 0) : 14 + min(dr, 0), max(dc, 0) : 14 + min(dc, 0)] = src[
+        max(-dr, 0) : 14 + min(-dr, 0), max(-dc, 0) : 14 + min(-dc, 0)
     ]
     return out.ravel()  # what is pushed over the edge is lost
 
@@ -103,7 +101,7 @@ def glorot(sizes, next_float):
         layers.append((W, b))
     return layers
 
-start = glorot([64, ${hidden}, 10], mulberry32(${seed}))
+start = glorot([196, ${hidden}, 10], mulberry32(${seed}))
 
 class FromStart(MLPClassifier):
     # replaces scikit-learn's own random start by the weights above, layer by layer
@@ -137,16 +135,16 @@ ${rows.join('\n')}
 p = clf.predict_proba(drawing.reshape(1, -1) / 16)[0]
 print("the network reads your drawing as", p.argmax(), "-", (100 * p).round(1).tolist(), "%")
 
-# --- What each hidden unit looks at: its 64 input weights as an 8x8 picture ---
+# --- What each hidden unit looks at: its 196 input weights as a 14x14 picture ---
 shown = min(${hidden}, 16)
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.4))
 axes[0].plot(clf.loss_curve_)
 axes[0].set(xlabel="epoch", ylabel="loss (mean over the epoch's batches)", title="training loss")
-maps = clf.coefs_[0].T[:shown].reshape(-1, 8, 8)
-canvas = np.full((((shown + 7) // 8) * 9, 8 * 9), np.nan)
+maps = clf.coefs_[0].T[:shown].reshape(-1, 14, 14)
+canvas = np.full((((shown + 7) // 8) * 15, 8 * 15), np.nan)
 for k, m in enumerate(maps):
     r, c = divmod(k, 8)
-    canvas[r * 9 : r * 9 + 8, c * 9 : c * 9 + 8] = m
+    canvas[r * 15 : r * 15 + 14, c * 15 : c * 15 + 14] = m
 lim = np.nanmax(np.abs(canvas))
 axes[1].imshow(canvas, cmap="RdBu", vmin=-lim, vmax=lim)
 axes[1].set(title="input weights of the first hidden units (blue +, red -)")

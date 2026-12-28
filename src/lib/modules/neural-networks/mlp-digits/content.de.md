@@ -4,13 +4,14 @@
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
 
-Eine handgeschriebene Ziffer, mit 8×8 Pixeln eingescannt, sind nur **64 Zahlen** zwischen 0 (weiß) und 16 (schwarz).
-Ein Netz mit einer versteckten Schicht macht aus diesen 64 Zahlen ein paar **versteckte Merkmale** und daraus zehn
-**Klassenwahrscheinlichkeiten**, eine pro Ziffer, die sich zu 1 addieren (ein Softmax). Jedes versteckte Neuron hat 64
-Eingangsgewichte, eines pro Pixel. Zeichnest du sie als 8×8-Bild, siehst du, wonach das Neuron sucht: Pixel mit
+Eine handgeschriebene Ziffer, mit 14×14 Pixeln eingescannt, sind nur **196 Zahlen** zwischen 0 (weiß) und 16 (schwarz).
+Ein Netz mit einer versteckten Schicht macht aus diesen 196 Zahlen ein paar **versteckte Merkmale** und daraus zehn
+**Klassenwahrscheinlichkeiten**, eine pro Ziffer, die sich zu 1 addieren (ein Softmax). Jedes versteckte Neuron hat 196
+Eingangsgewichte, eines pro Pixel. Zeichnest du sie als 14×14-Bild, siehst du, wonach das Neuron sucht: Pixel mit
 positivem Gewicht regen es an, Pixel mit negativem Gewicht hemmen es.
 
-Die Daten sind 600 Ziffern, je 60 pro Sorte. Die **ersten 480 sind der Trainingssatz**, von dem das Netz lernt; die
+Die Daten sind 600 Ziffern aus MNIST, der klassischen Sammlung handgeschriebener Ziffern, verkleinert von 28×28 auf
+14×14 Pixel, je 60 pro Sorte. Die **ersten 480 sind der Trainingssatz**, von dem das Netz lernt; die
 **letzten 120 sind der Testsatz**, den es beim Training nie zu sehen bekommt. Seine Genauigkeit dort verrät dir, wie gut
 es wirklich lesen gelernt hat.
 
@@ -26,8 +27,8 @@ Wahrscheinlichkeiten sehen, und ein Streifen zeigt die Testziffern, die das Netz
 <Simulation />
 
 Wechsle zu **Algorithmus** für das Referenz-Setup: 32 versteckte ReLU-Neuronen, Adam mit Lernrate 0,01, Batches zu 32, 40
-Epochen. Es kommt auf etwa 95 % bei den Testziffern. Das ist ein Seed; andere Seeds landen ein paar Punkte höher oder
-niedriger, und diese Streuung gehört zur Lektion. Spiel den Lauf Epoche für Epoche ab und sieh zu, wie die
+Epochen und eine starke Strafe auf große Gewichte, α = 1. Es kommt auf 89,2 % bei den Testziffern. Das ist ein Seed;
+von vier anderen Seeds landen drei bei denselben 89,2 % und einer vier Punkte tiefer, und diese Streuung gehört zur Lektion. Spiel den Lauf Epoche für Epoche ab und sieh zu, wie die
 Gewichtsbilder aus Rauschen zu Strichen und Bögen werden. Alle Batches folgen einer festen Reihenfolge (die Ziffern
 sind schon gemischt), deshalb reproduziert der Python-Code unten den Lauf exakt.
 
@@ -36,13 +37,14 @@ sind schon gemischt), deshalb reproduziert der Python-Code unten den Lauf exakt.
 - Trainiere mit **4 versteckten Neuronen**. Welche Ziffern zeigt der Streifen mit den falschen Testziffern am häufigsten? Vier Merkmale reichen kaum, um zehn Ziffern zu unterscheiden; such nach Paaren, die die meisten Striche teilen.
 - Vergleiche die Batchgröße **480 (alle)** mit **32** bei gleich vielen Epochen. Beim vollen Batch gibt es ein Update pro Epoche, bei Batch 32 fünfzehn. Welche Loss-Kurve fällt pro Epoche schneller?
 - Stell die Lernrate mit Adam auf **1**. Was machen die Kurven, und was sagt das Netz für jede Ziffer vorher?
-- Zeichne eine **7** und verändere sie Pixel für Pixel, bis das Netz eine **1** liest. Wie viel von der Ziffer musstest du entfernen?
+- Zeichne eine **7** und radiere sie Stück für Stück weg, bis das Netz eine **1** liest. Wie viel von der Ziffer musstest du entfernen?
 - Drück **Trainieren** und vergleiche die versteckten Neuronen vor und nach dem Training: Der Start ist zufälliges Rauschen, das Ende hat Struktur. Sieht jedes Neuron am Ende wie eine Ziffer aus?
+- Trainiere mit α = **10⁻⁴** und dann mit α = **1** und vergleiche die Gewichtsbilder. Bei 196 Gewichten pro Neuron und nur 480 Trainingsziffern lässt eine schwache Strafe viel vom Startrauschen stehen: Welche Bilder sehen nach Strichen aus, und welches Netz liest die Testziffern besser?
 - Vergleiche **16** und **32** versteckte Neuronen mit denselben Einstellungen. Die Trainingsgenauigkeit erreicht in beiden Fällen 100 %: Kümmert das die Testgenauigkeit?
 - Stell den Optimierer auf **SGD** und trainiere mit Lernrate 0,1. Wie viele Epochen braucht er mehr als Adam?
 - Wechsle zum Beispiel **Verschobene Testziffern** und lass den **Algorithmus** laufen. Lade ein paar falsch gelesene Testziffern aufs Zeichenfeld: Hättest du Mühe, sie zu lesen?
 - Trainiere im verschobenen Beispiel dein eigenes Netz mit **+ verschobene Kopien (2400)**, erst mit 16 versteckten Neuronen, dann mit 32. Wie nah kommst du an die Genauigkeit auf den Ziffern wie gescannt?
-- Stell im verschobenen Beispiel **4 versteckte Neuronen** ein, mit und ohne die verschobenen Kopien. Welches Netz ist näher am Raten (10 %)?
+- Stell im verschobenen Beispiel **4 versteckte Neuronen** ein, mit und ohne die verschobenen Kopien. Was gewinnen die Kopien bei den verschobenen Ziffern, und was kosten sie bei den Ziffern wie gescannt?
 
 </TryThis>
 
@@ -50,8 +52,8 @@ sind schon gemischt), deshalb reproduziert der Python-Code unten den Lauf exakt.
 
 Wechsle zum Beispiel **Verschobene Testziffern**. Das Netz ist dasselbe, ebenso seine 480 Trainingsziffern; nur die 120
 Testziffern sind um einen Pixel gerutscht, abwechselnd nach rechts, links, unten und oben. Für dich sind es dieselben
-Ziffern. Das Referenznetz liest 95,0 % davon wie gescannt, nach der Verschiebung aber nur noch **35,8 %**. Dein
-Standard-Setup schlägt sich nicht besser: 92,5 % vorher, 35,0 % danach.
+Ziffern. Das Referenznetz liest 89,2 % davon wie gescannt, nach der Verschiebung aber nur noch **59,2 %**. Dein
+Standard-Setup schlägt sich nicht besser: 84,2 % vorher, 55,8 % danach.
 
 Der Grund steckt in den Gewichtsbildern. Jedes versteckte Neuron hat ein Gewicht pro Pixelposition. Rutscht ein Strich
 um einen Pixel, landet er auf anderen Gewichten, von denen manche das Neuron hemmen statt es anzuregen. Nichts im Netz
@@ -61,8 +63,8 @@ Reihenfolge lernen.
 Im Modus **Du** kannst du in diesem Beispiel etwas dagegen tun. Wähl **+ verschobene Kopien (2400)**, dann trainiert das
 Netz mit jeder Trainingsziffer plus vier Kopien, die um einen Pixel nach rechts, links, unten und oben verschoben sind.
 Eine Kopie trägt das Label des Originals. Das heißt **Datenaugmentation**: Du zeigst dem Modell die Änderungen, die keine
-Rolle spielen sollen. Mit 16 versteckten Neuronen und 30 Epochen steigen die verschobenen Testziffern von 35,0 % auf
-67,5 %, mit 32 Neuronen auf 87,5 %. Die Unempfindlichkeit gegen Verschiebungen hat ihren Preis: Das Netz muss jedes
+Rolle spielen sollen. Mit 16 versteckten Neuronen und 30 Epochen steigen die verschobenen Testziffern von 55,8 % auf
+79,2 %, mit 32 Neuronen auf 82,5 %. Die Unempfindlichkeit gegen Verschiebungen hat ihren Preis: Das Netz muss jedes
 Muster an fünf Stellen lernen, braucht also mehr Neuronen, und jede Epoche ist fünfmal so viel Arbeit. Das nächste
 Modul, **Faltung von Hand**, baut dieselbe Idee stattdessen ins Netz ein: Ein kleiner Kern gleitet über das ganze Bild, und ein
 Strich wird gefunden, wo auch immer er liegt.

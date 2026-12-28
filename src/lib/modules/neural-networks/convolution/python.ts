@@ -1,8 +1,8 @@
 import type { Grid } from '#lib/ml/conv.ts';
+import { loadDigitsPython } from '#lib/python/digits.ts';
+import { DIGIT_LABELS } from './helpers.ts';
 
 export interface Params {
-	/** The six digits as 64 raw pixel values (0–16) each. */
-	digits: number[][];
 	which: number;
 	shift: number;
 	padding: 'valid' | 'same';
@@ -17,7 +17,6 @@ const num = (v: number) => String(Number(v.toFixed(4)));
 const rows = (g: Grid) => `[${g.map((r) => `[${r.map(num).join(', ')}]`).join(', ')}]`;
 
 export const python = ({
-	digits,
 	which,
 	shift,
 	padding,
@@ -25,19 +24,23 @@ export const python = ({
 	mystery,
 	learningRate,
 	steps
-}: Params) => `import numpy as np
+}: Params) => `import io
+import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import correlate2d
 
-# Six handwritten digits as 8x8 grey values (0-16), scaled to 0-1
-digits = np.array([
-${digits.map((d) => `    [${d.join(', ')}],`).join('\n')}
-]).reshape(6, 8, 8) / 16
+${loadDigitsPython}
+
+# Six handwritten digits as 14x14 grey values (0-16), scaled to 0-1:
+# the first image of each of these labels in the 600 digits
+X, y = load_digits14()
+labels = ${JSON.stringify(DIGIT_LABELS)}
+digits = np.array([X[np.argmax(y == label)] for label in labels]).reshape(6, 14, 14) / 16
 
 which, shift, padding = ${which}, ${shift}, "${padding}"
 img = digits[which]
 if shift:  # move the digit to the right; the left fills with zeros
-    img = np.pad(img, ((0, 0), (shift, 0)))[:, :8]
+    img = np.pad(img, ((0, 0), (shift, 0)))[:, :14]
 
 # Your kernel
 kernel = np.array(${rows(kernel)}, dtype=float)
@@ -75,7 +78,7 @@ print("your kernel: MSE =", round(mse(kernel), 4))
 
 # The exact answer: least squares on all 3x3 windows (linear regression with 9 inputs)
 A = np.vstack([
-    np.array([d[r:r + 3, c:c + 3].ravel() for r in range(6) for c in range(6)]) for d in digits
+    np.array([d[r:r + 3, c:c + 3].ravel() for r in range(12) for c in range(12)]) for d in digits
 ])
 best, *_ = np.linalg.lstsq(A, targets.ravel(), rcond=None)
 print("least-squares kernel:\\n", best.reshape(3, 3).round(3))
@@ -94,8 +97,6 @@ print(w.reshape(3, 3).round(3))
 `;
 
 export interface TwoParams {
-	/** The six digits as 64 raw pixel values (0–16) each. */
-	digits: number[][];
 	which: number;
 	kernels: Grid[];
 	learningRate: number;
@@ -103,20 +104,18 @@ export interface TwoParams {
 }
 
 /** The "Both edges (two kernels)" example: two kernels with ReLU, added, fitted to |Sobel x ⋆ image|. */
-export const pythonTwo = ({
-	digits,
-	which,
-	kernels,
-	learningRate,
-	steps
-}: TwoParams) => `import numpy as np
+export const pythonTwo = ({ which, kernels, learningRate, steps }: TwoParams) => `import io
+import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import correlate2d
 
-# Six handwritten digits as 8x8 grey values (0-16), scaled to 0-1
-digits = np.array([
-${digits.map((d) => `    [${d.join(', ')}],`).join('\n')}
-]).reshape(6, 8, 8) / 16
+${loadDigitsPython}
+
+# Six handwritten digits as 14x14 grey values (0-16), scaled to 0-1:
+# the first image of each of these labels in the 600 digits
+X, y = load_digits14()
+labels = ${JSON.stringify(DIGIT_LABELS)}
+digits = np.array([X[np.argmax(y == label)] for label in labels]).reshape(6, 14, 14) / 16
 
 # The target: the strength of vertical edges, whichever way they go
 sobel_x = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=float)
@@ -135,7 +134,7 @@ print("your two kernels: MSE =", round(mse(kernels), 4))
 
 # One kernel is not enough: the best linear kernel (least squares on all 3x3 windows)
 A = np.vstack([
-    np.array([d[r:r + 3, c:c + 3].ravel() for r in range(6) for c in range(6)]) for d in digits
+    np.array([d[r:r + 3, c:c + 3].ravel() for r in range(12) for c in range(12)]) for d in digits
 ])
 best, *_ = np.linalg.lstsq(A, targets.ravel(), rcond=None)
 print("best single kernel (no ReLU): MSE =", round(np.mean((A @ best - targets.ravel()) ** 2), 4))
