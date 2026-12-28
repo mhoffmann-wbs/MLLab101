@@ -67,6 +67,7 @@ export default {
 	'controls.prev': 'Vorheriger Schritt',
 	'controls.next': 'Nächster Schritt',
 	'controls.toStart': 'Zurück zum Anfang',
+	'controls.toEnd': 'Zum Ende springen',
 	'controls.stepOf': 'Schritt {i} von {n}',
 	'controls.steps': 'Schritt-für-Schritt-Steuerung',
 	'controls.newSeed': 'Neuer Zufallslauf',

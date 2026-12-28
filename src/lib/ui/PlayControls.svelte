@@ -1,5 +1,5 @@
 <!--
-	Buttons for a `Stepper`: back to start, previous, play/pause, next, plus a scrubber and
+	Buttons for a `Stepper`: back to start, previous, play/pause, next, to end, plus a scrubber and
 	"Step i of n". Disabled until a path is loaded.
 -->
 <script lang="ts">
@@ -38,6 +38,13 @@
 			disabled={empty || stepper.atEnd}
 			aria-label={t(lang, 'controls.next')}
 			title={t(lang, 'controls.next')}>→</button
+		>
+		<button
+			type="button"
+			onclick={() => stepper.seek(stepper.last)}
+			disabled={empty || stepper.atEnd}
+			aria-label={t(lang, 'controls.toEnd')}
+			title={t(lang, 'controls.toEnd')}>⏭</button
 		>
 	</div>
 	<label class="scrub" for={id}>

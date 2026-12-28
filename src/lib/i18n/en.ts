@@ -55,6 +55,7 @@ export default {
 	'controls.prev': 'Previous step',
 	'controls.next': 'Next step',
 	'controls.toStart': 'Back to the start',
+	'controls.toEnd': 'Jump to the end',
 	'controls.stepOf': 'Step {i} of {n}',
 	'controls.steps': 'Step-by-step controls',
 	'controls.newSeed': 'New random run',
