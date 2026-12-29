@@ -32786,6 +32786,164 @@
       ]
      ]
     }
+   ],
+   "new": [
+    "B",
+    "Z",
+    "A"
+   ],
+   "auto": [
+    {
+     "minFrequency": 1,
+     "handleUnknown": "error",
+     "names": [
+      "e_A",
+      "e_B",
+      "e_C",
+      "e_D",
+      "e_E"
+     ],
+     "Znew": null
+    },
+    {
+     "minFrequency": 1,
+     "handleUnknown": "ignore",
+     "names": [
+      "e_A",
+      "e_B",
+      "e_C",
+      "e_D",
+      "e_E"
+     ],
+     "Znew": [
+      [
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     ]
+    },
+    {
+     "minFrequency": 1,
+     "handleUnknown": "infrequent_if_exist",
+     "names": [
+      "e_A",
+      "e_B",
+      "e_C",
+      "e_D",
+      "e_E"
+     ],
+     "Znew": [
+      [
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     ]
+    },
+    {
+     "minFrequency": 2,
+     "handleUnknown": "error",
+     "names": [
+      "e_B",
+      "e_C",
+      "e_D",
+      "e_infrequent_sklearn"
+     ],
+     "Znew": null
+    },
+    {
+     "minFrequency": 2,
+     "handleUnknown": "ignore",
+     "names": [
+      "e_B",
+      "e_C",
+      "e_D",
+      "e_infrequent_sklearn"
+     ],
+     "Znew": [
+      [
+       1.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     ]
+    },
+    {
+     "minFrequency": 2,
+     "handleUnknown": "infrequent_if_exist",
+     "names": [
+      "e_B",
+      "e_C",
+      "e_D",
+      "e_infrequent_sklearn"
+     ],
+     "Znew": [
+      [
+       1.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     ]
+    }
    ]
   },
   "target": {

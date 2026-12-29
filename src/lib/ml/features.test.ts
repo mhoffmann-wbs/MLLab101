@@ -19,7 +19,9 @@ import {
 	maxStableLearningRate,
 	minMaxScale,
 	codesFromOrder,
+	fitOneHot,
 	fitTargetEncoder,
+	type HandleUnknown,
 	groupInfrequent,
 	oneHot,
 	ordinalEncode,
@@ -122,6 +124,16 @@ describe('encoding', () => {
 			expect(oneHot(I.x.map(g.map), g.categories).Z).toEqual(c.Z);
 		}
 		expect(groupInfrequent(['a', 'a'], ['a'], 2).categories).toEqual(['a']);
+	});
+
+	it('a fitted one-hot encoder handles unknown values like OneHotEncoder', () => {
+		const I = F.infrequent;
+		for (const c of I.auto) {
+			const enc = fitOneHot(I.x, c.minFrequency, c.handleUnknown as HandleUnknown);
+			expect(enc.columns.map((n) => `e_${n}`)).toEqual(c.names);
+			if (c.Znew === null) expect(() => enc.transform(I.new)).toThrow(/unknown/);
+			else expect(enc.transform(I.new)).toEqual(c.Znew);
+		}
 	});
 
 	it('orders and their codes', () => {

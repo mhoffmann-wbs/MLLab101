@@ -94,11 +94,33 @@ coefficient is a difference from Harbour. Keep all four columns and they always 
 the intercept (the _dummy variable trap_). The fit stays the same in both cases, only the way the shift is split
 between intercept and columns changes.
 
+Switch the example to **Rare & new districts** for the two problems one-hot runs into in practice. Three of the eight
+districts have only one or two training flats, so their weights follow those few flats. And Newfield does not appear
+in training at all: when its first flat comes in, the encoder has no column for it. The score is the RMSE on 29 test
+flats.
+
+In the **You** mode you are the encoder: click a district to give it its own column or put it into a shared "other"
+column. An unknown district like Newfield also goes into "other", or gets all zeros if you have not made an "other"
+column. In **Algorithm** mode, `OneHotEncoder` does the same with two settings:
+
+- `min_frequency=k` puts every district with fewer than k training flats into one "infrequent" column.
+- `handle_unknown` decides what happens to a district it has never seen: `"error"` (the default) refuses, so the
+  model crashes on the first flat in Newfield; `"ignore"` gives it a row of zeros, and the model predicts with the
+  intercept alone; `"infrequent_if_exist"` puts it into the infrequent column, next to the rare districts.
+
+With one column per district and zeros for Newfield the test RMSE is 92 €. Grouping the rare districts brings it to
+85 €, and sending Newfield to the infrequent column as well brings it to 61 €. That works here because the rare
+districts and the new one are alike: small districts on the outskirts. Grouping is an assumption too. In the energy
+example above, merging the rare classes A and G would have put the best and the worst class into one column.
+
 <TryThis>
 
 - Separate the four lines by eye until the RMSE drops below 60 €. Which district did you move furthest, and in which direction?
 - Get within 1 € of the algorithm's RMSE. Do you need to change the slope as well, or only the levels?
 - In **Algorithm** mode switch between dropping nothing and dropping the first column. Which numbers change and which stay the same? Reveal the true premiums and compare them with the "vs. Market" column.
+- Switch to **Rare & new districts**. Which districts would you put into "other"? Try to beat `min_frequency=3`.
+- Put only Brookside, the district with a single flat, into "other". What happens to Newfield's shift, and why?
+- In **Algorithm** mode set `handle_unknown` to `"error"`, then to `"ignore"`. Where does the Newfield dot go with zeros, and which rent does that stand for?
 
 </TryThis>
 
@@ -178,8 +200,9 @@ gets λ = 1 as well, which is why the cross-fitting matters even with automatic 
 - **Ordinal**: the categories have a real order with roughly even steps, or the model is a tree.
 - **One-hot**: no order and a moderate number of categories. The safe default for linear models, neural networks
   and distance-based models.
-- **Rare categories**: grouping them (`min_frequency`, `max_categories`) keeps one-hot stable, but it only makes
-  sense for categories that are alike. For ordered categories, an ordinal code is usually the better fix.
+- **Rare and new categories**: group the rare ones (`min_frequency`, `max_categories`), which only makes sense for
+  categories that are alike, and set `handle_unknown` so that a new category does not crash the model. For ordered
+  categories, an ordinal code is usually the better fix.
 - **Target encoding**: many categories, many of them rare. Always cross-fit the training rows (`fit_transform`),
   never `fit` and then `transform` on the same rows.
 

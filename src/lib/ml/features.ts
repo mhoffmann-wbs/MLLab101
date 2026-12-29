@@ -186,6 +186,40 @@ export function groupInfrequent(
 	};
 }
 
+export type HandleUnknown = 'error' | 'ignore' | 'infrequent_if_exist';
+
+/** A one-hot encoder fitted on training values, like `OneHotEncoder(min_frequency, handle_unknown)`. */
+export interface FittedOneHot {
+	/** Column categories: the frequent ones sorted, then `INFREQUENT` if any category was grouped. */
+	columns: string[];
+	/** 0/1 rows. An unknown value throws ('error'), gets zeros ('ignore') or goes to the infrequent column. */
+	transform: (values: readonly string[]) => Matrix;
+}
+
+/**
+ * `OneHotEncoder(categories='auto', min_frequency=k, handle_unknown=…)` fitted on `values`. With
+ * 'infrequent_if_exist' and no grouped category, an unknown value gets zeros, as in sklearn.
+ */
+export function fitOneHot(
+	values: readonly string[],
+	minFrequency = 1,
+	handleUnknown: HandleUnknown = 'error'
+): FittedOneHot {
+	const seen = [...new Set(values)].sort();
+	const g = groupInfrequent(values, seen, minFrequency);
+	const hasInfrequent = g.categories.includes(INFREQUENT);
+	const NONE = '\u0000unknown';
+	const map = (v: string) => {
+		if (seen.includes(v)) return g.map(v);
+		if (handleUnknown === 'error') throw new Error(`Found unknown categories ['${v}']`);
+		return handleUnknown === 'infrequent_if_exist' && hasInfrequent ? INFREQUENT : NONE;
+	};
+	return {
+		columns: g.categories,
+		transform: (vs) => oneHot(vs.map(map), g.categories, 'none', 'ignore').Z
+	};
+}
+
 /** Codes 0, 1, 2, … in the given order, as `OrdinalEncoder(categories=[order])` assigns them. */
 export const codesFromOrder = (order: readonly string[]): Record<string, number> =>
 	Object.fromEntries(order.map((c, i) => [c, i]));

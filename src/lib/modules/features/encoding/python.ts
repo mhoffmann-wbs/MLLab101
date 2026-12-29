@@ -215,3 +215,60 @@ report("OrdinalEncoder, A-G", OrdinalEncoder(categories=[[${quoted(classes)}]]))
 report("one-hot", OneHotEncoder(categories=[[${quoted(classes)}]], sparse_output=False))
 `;
 };
+
+interface RareRow {
+	size: number;
+	district: string;
+	rent: number;
+}
+
+export interface RareParams {
+	train: RareRow[];
+	test: RareRow[];
+	/** Districts that keep their own column in your encoder; the rest go to "other". */
+	own: readonly string[];
+	minFrequency: number;
+	handleUnknown: 'error' | 'ignore' | 'infrequent_if_exist';
+}
+
+export const pythonOneHotRare = ({ train, test, own, minFrequency, handleUnknown }: RareParams) => {
+	const cols = (rows: RareRow[], set: string) =>
+		`size_${set} = np.array([${rows.map((r) => r.size).join(', ')}])
+district_${set} = np.array([${quoted(rows.map((r) => r.district))}]).reshape(-1, 1)
+rent_${set} = np.array([${rows.map((r) => r.rent).join(', ')}])`;
+	return `import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+from sklearn.preprocessing import OneHotEncoder
+
+# Training flats: living area (m²), district, rent (€)
+${cols(train, 'train')}
+
+# Test flats (Newfield never appears in training)
+${cols(test, 'test')}
+
+def report(name, enc, d_train=district_train, d_test=district_test):
+    X_train = np.column_stack([size_train, enc.fit_transform(d_train)])
+    model = LinearRegression().fit(X_train, rent_train)
+    train_rmse = mean_squared_error(rent_train, model.predict(X_train)) ** 0.5
+    try:
+        X_test = np.column_stack([size_test, enc.transform(d_test)])
+    except ValueError as err:
+        print(f"{name:52s} RMSE train {train_rmse:5.1f}, test: {err}")
+        return
+    test_rmse = mean_squared_error(rent_test, model.predict(X_test)) ** 0.5
+    print(f"{name:52s} RMSE train {train_rmse:5.1f}, test {test_rmse:5.1f}")
+
+# Your encoder: these districts keep their own column, all others (also unknown ones) become "other"
+own = [${quoted(own)}]
+def group(d):
+    return np.array([x if x in own else "other" for x in d.ravel()]).reshape(-1, 1)
+report("yours", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+       group(district_train), group(district_test))
+
+# The algorithm: rare districts (fewer than min_frequency flats) share one "infrequent" column
+enc = OneHotEncoder(min_frequency=${minFrequency}, handle_unknown="${handleUnknown}", sparse_output=False)
+report("min_frequency=${minFrequency}, handle_unknown=${handleUnknown}", enc)
+print(enc.get_feature_names_out(["district"]))
+`;
+};

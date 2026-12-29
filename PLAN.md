@@ -255,8 +255,12 @@ cv=KFold(5))`, scored by test R²). Engine `fitTargetEncoder` / `targetEncode` /
   - [x] Second example in the ordinal section, _Energy class_ (2026-12-29): ordered classes A–G with A and G rare
         (`energyFlats`, 40 train / 36 test). You: put the classes in order (`OrderChips`, scrambled start), scored by
         test RMSE; Algorithm: `OrdinalEncoder` A–G vs. one-hot. Engine `groupInfrequent` (min_frequency, fixture
-        `features.infrequent`) is ready for a rare/unknown example in the one-hot section. Dividers (`---`, styled `hr`
-        on the module page) between the sections
+        `features.infrequent`). Dividers (`---`, styled `hr` on the module page) between the sections
+  - [x] Second example in the one-hot section, _Rare & new districts_ (2026-12-29): `rareDistrictFlats` (seed 4,
+        8 districts, three rare in training, Newfield only in the test set; 37 train / 29 test). You: switch each
+        district between its own column and "other"; Algorithm: `min_frequency` × `handle_unknown` (error shows the
+        ValueError, ignore = zeros, infrequent_if_exist). Engine `fitOneHot`, fixture `features.infrequent.auto`.
+        Test RMSE: all own 91.6, k=3 + ignore 84.6, k=3 + infrequent_if_exist 61.5
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_

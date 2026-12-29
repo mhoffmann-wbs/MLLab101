@@ -100,11 +100,37 @@ Koeffizient ist ein Unterschied zu Hafen. Behältst du alle vier Spalten, ergebe
 Information wie der Achsenabschnitt (die _Dummy-Variablen-Falle_). Die Anpassung bleibt in beiden Fällen gleich,
 nur die Aufteilung der Verschiebung auf Achsenabschnitt und Spalten ändert sich.
 
+Schalte das Beispiel auf **Seltene & neue Stadtteile** für die zwei Probleme, auf die One-Hot in der Praxis stößt.
+Drei der acht Stadtteile haben nur ein oder zwei Trainingswohnungen, ihre Gewichte folgen also diesen wenigen
+Wohnungen. Und Neufeld kommt im Training gar nicht vor: Wenn die erste Wohnung von dort kommt, hat der Kodierer keine
+Spalte dafür. Bewertet wird der RMSE auf 29 Testwohnungen.
+
+Im Modus **Du** bist du der Kodierer: Klick auf einen Stadtteil, um ihm eine eigene Spalte zu geben oder ihn in eine
+gemeinsame Spalte „Sonstige“ zu stecken. Ein unbekannter Stadtteil wie Neufeld landet ebenfalls in „Sonstige“, oder
+bekommt lauter Nullen, wenn du keine Spalte „Sonstige“ angelegt hast. Im Modus **Algorithmus** macht `OneHotEncoder`
+dasselbe mit zwei Einstellungen:
+
+- `min_frequency=k` steckt jeden Stadtteil mit weniger als k Trainingswohnungen in eine gemeinsame Spalte
+  „infrequent“.
+- `handle_unknown` entscheidet, was mit einem nie gesehenen Stadtteil passiert: `"error"` (der Standard) verweigert
+  ihn, das Modell stürzt also bei der ersten Wohnung in Neufeld ab; `"ignore"` gibt ihm eine Zeile aus Nullen, und das
+  Modell sagt allein mit dem Achsenabschnitt vorher; `"infrequent_if_exist"` steckt ihn in die Spalte „infrequent“,
+  zu den seltenen Stadtteilen.
+
+Mit einer Spalte pro Stadtteil und Nullen für Neufeld liegt der Test-RMSE bei 92 €. Die seltenen Stadtteile
+zusammenzulegen bringt ihn auf 85 €, und Neufeld ebenfalls in die Spalte „infrequent“ zu schicken auf 61 €. Das klappt
+hier, weil die seltenen Stadtteile und der neue einander ähneln: kleine Stadtteile am Stadtrand. Auch Zusammenlegen
+ist eine Annahme. Im Energieklassen-Beispiel oben hätte das Zusammenlegen der seltenen Klassen A und G die beste und
+die schlechteste Klasse in eine Spalte gesteckt.
+
 <TryThis>
 
 - Trenne die vier Geraden nach Augenmaß, bis der RMSE unter 60 € fällt. Welchen Stadtteil hast du am weitesten verschoben, und in welche Richtung?
 - Komm bis auf 1 € an den RMSE des Algorithmus heran. Musst du dafür auch die Steigung ändern oder nur die Niveaus?
 - Schalte im Modus **Algorithmus** zwischen „keine“ und „die erste“ Spalte weglassen um. Welche Zahlen ändern sich, welche bleiben gleich? Zeig die wahren Aufschläge und vergleiche sie mit der Spalte „zu Markt“.
+- Schalte auf **Seltene & neue Stadtteile**. Welche Stadtteile würdest du in „Sonstige“ stecken? Versuch, `min_frequency=3` zu schlagen.
+- Steck nur Bachufer, den Stadtteil mit einer einzigen Wohnung, in „Sonstige“. Was passiert mit der Verschiebung von Neufeld, und warum?
+- Stell im Modus **Algorithmus** `handle_unknown` auf `"error"`, dann auf `"ignore"`. Wohin wandert der Punkt von Neufeld mit Nullen, und für welche Miete steht das?
 
 </TryThis>
 
@@ -189,9 +215,9 @@ s_k² = 0 und bekommt ebenfalls λ = 1. Deshalb ist das Cross-Fitting auch mit a
   Baum.
 - **One-Hot**: keine Reihenfolge und eine überschaubare Zahl von Kategorien. Der sichere Standard für lineare
   Modelle, neuronale Netze und abstandsbasierte Modelle.
-- **Seltene Kategorien**: Sie zusammenzulegen (`min_frequency`, `max_categories`) hält One-Hot stabil, ergibt aber
-  nur Sinn für Kategorien, die einander ähneln. Bei geordneten Kategorien ist ein ordinaler Code meist die bessere
-  Lösung.
+- **Seltene und neue Kategorien**: Leg die seltenen zusammen (`min_frequency`, `max_categories`), was nur für
+  Kategorien Sinn ergibt, die einander ähneln, und stell `handle_unknown` so ein, dass eine neue Kategorie das Modell
+  nicht abstürzen lässt. Bei geordneten Kategorien ist ein ordinaler Code meist die bessere Lösung.
 - **Target Encoding**: viele Kategorien, viele davon selten. Kodiere die Trainingszeilen immer mit Cross-Fitting
   (`fit_transform`), nie mit `fit` und danach `transform` auf denselben Zeilen.
 

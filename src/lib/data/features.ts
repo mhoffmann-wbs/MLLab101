@@ -134,6 +134,84 @@ export function streetFlats(
 
 export const STREET_TRAIN_SIZE = 120;
 
+/** Districts for the rare-and-unknown example: four common, three rare, one only in the test set. */
+export const RARE_DISTRICTS = [
+	'Harbour',
+	'Hillside',
+	'Market',
+	'Station',
+	'Northfield',
+	'Brookside',
+	'Meadows',
+	'Newfield'
+] as const;
+export type RareDistrict = (typeof RARE_DISTRICTS)[number];
+
+/** Rent premium over Market, in €. The rare districts and the new one are alike: small outskirts, a bit cheaper. */
+export const RARE_PREMIUM: Record<RareDistrict, number> = {
+	Harbour: 180,
+	Hillside: 380,
+	Market: 0,
+	Station: -120,
+	Northfield: -60,
+	Brookside: -40,
+	Meadows: -90,
+	Newfield: -70
+};
+
+/** Flats per district. Newfield never appears in training. */
+export const RARE_COUNTS: Record<'train' | 'test', Record<RareDistrict, number>> = {
+	train: {
+		Harbour: 8,
+		Hillside: 8,
+		Market: 8,
+		Station: 8,
+		Northfield: 2,
+		Brookside: 1,
+		Meadows: 2,
+		Newfield: 0
+	},
+	test: {
+		Harbour: 4,
+		Hillside: 4,
+		Market: 4,
+		Station: 4,
+		Northfield: 3,
+		Brookside: 3,
+		Meadows: 3,
+		Newfield: 4
+	}
+};
+
+export interface RareFlat {
+	size: number;
+	district: RareDistrict;
+	rent: number;
+}
+
+/**
+ * Flats for one-hot encoding with rare and unseen categories. Rent = 350 + 10 · size + premium
+ * + noise (sd 60). 37 training and 29 test flats, each set shuffled.
+ */
+export function rareDistrictFlats(seed = 4): { train: RareFlat[]; test: RareFlat[] } {
+	const rng = createRng(seed);
+	const make = (counts: Record<RareDistrict, number>) => {
+		const rows: RareFlat[] = [];
+		for (const district of RARE_DISTRICTS)
+			for (let i = 0; i < counts[district]; i++) {
+				const size = Math.round(30 + rng.next() * 80);
+				const rent = Math.round(350 + 10 * size + RARE_PREMIUM[district] + rng.normal(0, 60));
+				rows.push({ size, district, rent });
+			}
+		for (let i = rows.length - 1; i > 0; i--) {
+			const j = Math.floor(rng.next() * (i + 1));
+			[rows[i], rows[j]] = [rows[j], rows[i]];
+		}
+		return rows;
+	};
+	return { train: make(RARE_COUNTS.train), test: make(RARE_COUNTS.test) };
+}
+
 /** Energy efficiency classes, best first. */
 export const ENERGY_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
 export type EnergyClass = (typeof ENERGY_CLASSES)[number];

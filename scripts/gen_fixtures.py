@@ -1047,6 +1047,18 @@ for k in (2, 3):
     enc = OneHotEncoder(categories=[inf_cats], min_frequency=k, sparse_output=False).fit(inf_x.reshape(-1, 1))
     inf_cases.append({"minFrequency": k, "names": enc.get_feature_names_out(["e"]).tolist(),
                       "Z": enc.transform(inf_x.reshape(-1, 1)).tolist()})
+# Fitted with categories='auto' and each handle_unknown mode: columns and the rows of new values
+inf_new = np.array(["B", "Z", "A"]).reshape(-1, 1)
+inf_auto = []
+for k in (1, 2):
+    for hu in ("error", "ignore", "infrequent_if_exist"):
+        enc = OneHotEncoder(min_frequency=k, handle_unknown=hu, sparse_output=False).fit(inf_x.reshape(-1, 1))
+        try:
+            Znew = enc.transform(inf_new).tolist()
+        except ValueError:
+            Znew = None
+        inf_auto.append({"minFrequency": k, "handleUnknown": hu, "names": enc.get_feature_names_out(["e"]).tolist(),
+                         "Znew": Znew})
 fixtures["features"] = {
     "minmax": {"X": Xs.tolist(), "Z": mm.transform(Xs).tolist(), "X2": Xs2.tolist(), "Z2": mm.transform(Xs2).tolist()},
     "knnReg": {"X": Xk.tolist(), "y": yk.tolist(), "cases": knn_reg},
@@ -1056,7 +1068,7 @@ fixtures["features"] = {
     "polyBinary": {"temp": tb.tolist(), "weekend": wb.tolist(), "y": yb.tolist(), "names": pf2.get_feature_names_out(["t", "w"]).tolist(),
                    "coef": lrb.coef_.tolist(), "intercept": float(lrb.intercept_)},
     "selection": {"X": Xf.tolist(), "y": yf.tolist(), "masks": sfs_masks, "cvAll": float(cv_all), "cv024": float(cv_024)},
-    "infrequent": {"categories": inf_cats, "x": inf_x.tolist(), "cases": inf_cases},
+    "infrequent": {"categories": inf_cats, "x": inf_x.tolist(), "cases": inf_cases, "new": inf_new.ravel().tolist(), "auto": inf_auto},
     "target": {"x": te_x.tolist(), "y": te_y.tolist(), "new": te_new.tolist(), "cases": te_cases},
     "onehotIgnore": {"categories": cats[:3], "keep": keep.tolist(), "newSize": [50.0, 80.0], "newDistrict": ["Station", "Harbour"],
                      "pred": pred_ign.tolist()},
