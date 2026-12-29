@@ -21,7 +21,7 @@ eine logarithmische Skala und startet bei s = 1, der rohen Spalte. Eine Einheit 
 senkrechte Achse zeigt s × Entfernung, die Zahl, mit der der Abstand zwischen Wohnungen tatsächlich rechnet. Die
 gestrichelte Linie reicht bis zum fünften Nachbarn. Mit auf die Fläche gestreckten Achsen ist sie eine Ellipse: hoch
 und schmal, wenn die Fläche dominiert, und breit und flach, wenn die Entfernung dominiert. Schalte die Achsen auf
-maßstabsgetreu, und sie wird zum Kreis, so wie das Modell sie sieht. Klick auf eine Wohnung, um sie zur Anfrage zu machen und zu sehen, welche Nachbarn sie
+maßstabsgetreu, und sie wird zum Kreis, so wie das Modell sie sieht, und die Wohnungen drängen sich in einem schmalen Streifen entlang des Merkmals, das weniger zählt. Klick auf eine Wohnung, um sie zur Anfrage zu machen und zu sehen, welche Nachbarn sie
 wählt. Die Anzeige vergleicht den Leave-one-out-Fehler deiner Wahl (jede Wohnung wird aus den 39 anderen vorhergesagt)
 mit dem des **StandardScalers**.
 

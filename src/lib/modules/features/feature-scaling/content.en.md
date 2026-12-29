@@ -19,7 +19,7 @@ numbers in the data: 8.0 km becomes 8,000 m. Then you can **multiply the distanc
 scale and starts at s = 1, the raw column. One unit of distance then counts as s m². The vertical axis shows
 s × distance, the number the distance between flats actually uses. The dashed line reaches as far as the fifth
 neighbour. With the axes stretched to fit, it is an ellipse: tall and narrow when size dominates and wide and flat when
-distance does. Switch the axes to scale and it becomes a circle, the way the model sees it. Click any flat to make it
+distance does. Switch the axes to scale and it becomes a circle, the way the model sees it, and the flats squeeze into a thin band along the feature that counts less. Click any flat to make it
 the query and see which neighbours it picks. The scoreboard shows the leave-one-out error of your choice (each
 flat is predicted from the 39 others) against the one of the **StandardScaler**.
 
