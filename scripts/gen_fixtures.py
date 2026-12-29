@@ -1317,5 +1317,40 @@ for m, pp in _dist_specs:
     _dist_cases.append({"metric": m, "p": pp, "D": pairwise_distances(Qd, Xd, **kw).tolist(), "looPred": pred.tolist()})
 fixtures["distances"] = {"X": Xd.tolist(), "queries": Qd.tolist(), "y": yd.tolist(), "k": 4, "cases": _dist_cases}
 
+# --- Scalers and transformers on one skewed column ----------------------------------------
+from sklearn.preprocessing import PowerTransformer, QuantileTransformer, RobustScaler
+
+srng = np.random.default_rng(53)
+# Integers, so the column has ties; three outliers; new values below, inside and beyond the range
+xs = np.concatenate([np.round(np.exp(srng.normal(np.log(42), 0.45, 37))), [265.0, 410.0, 780.0]])
+xs_new = np.array([0.5, 10.0, 17.0, 41.5, 42.0, 100.0, 780.0, 900.0])
+xs_mixed = np.round(srng.normal(1.0, 2.0, 30) ** 3, 2)  # negative and positive, skewed both ways
+_c = lambda v: v.reshape(-1, 1)
+_t = lambda m, v: m.transform(_c(v)).ravel().tolist()
+_sc_cases = []
+for name, m in [("standard", StandardScaler()), ("minmax", MinMaxScaler()), ("robust", RobustScaler()),
+                ("robust1090", RobustScaler(quantile_range=(10, 90))),
+                ("quantileUniform", QuantileTransformer(n_quantiles=1000, subsample=None)),
+                ("quantileNormal", QuantileTransformer(n_quantiles=1000, output_distribution="normal", subsample=None)),
+                ("quantileUniform10", QuantileTransformer(n_quantiles=10, subsample=None)),
+                ("quantileNormal25", QuantileTransformer(n_quantiles=25, output_distribution="normal", subsample=None)),
+                ("yeoJohnson", PowerTransformer()), ("boxCox", PowerTransformer(method="box-cox"))]:
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m.fit(_c(xs))
+    case = {"name": name, "Z": _t(m, xs), "Znew": _t(m, xs_new)}
+    if isinstance(m, PowerTransformer):
+        case["lambda"] = float(m.lambdas_[0])
+    _sc_cases.append(case)
+_pm = PowerTransformer().fit(_c(xs_mixed))
+fixtures["scalers"] = {
+    "x": xs.tolist(), "xNew": xs_new.tolist(), "cases": _sc_cases,
+    "mixed": {"x": xs_mixed.tolist(), "lambda": float(_pm.lambdas_[0]), "Z": _t(_pm, xs_mixed)},
+    "percentiles": {"q": [0, 10, 25, 50, 75, 90, 100], "v": np.percentile(xs, [0, 10, 25, 50, 75, 90, 100]).tolist()},
+    "ppf": {"p": [1e-7, 0.001, 0.02425, 0.1, 0.3, 0.5, 0.7, 0.975, 0.999, 1 - 1e-7],
+            "v": __import__("scipy").stats.norm.ppf([1e-7, 0.001, 0.02425, 0.1, 0.3, 0.5, 0.7, 0.975, 0.999, 1 - 1e-7]).tolist()},
+}
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

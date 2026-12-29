@@ -66,3 +66,52 @@ print(f"max stable learning rate, standardised: {max_lr(Z):.2f}")
 ols = LinearRegression().fit(X, y)
 print("OLS:", ols.coef_.round(2), round(ols.intercept_, 1))
 `;
+
+export interface ScalerParams {
+	/** The incomes shown in the gallery, in k€. */
+	income: number[];
+	/** The income followed through the scalers. */
+	probe: number;
+	qOutput: 'uniform' | 'normal';
+	pMethod: 'yeo-johnson' | 'box-cox';
+}
+
+export const scalerPython = ({
+	income,
+	probe,
+	qOutput,
+	pMethod
+}: ScalerParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import (MinMaxScaler, PowerTransformer, QuantileTransformer,
+                                   RobustScaler, StandardScaler)
+
+# The ${income.length} yearly household incomes shown above (k€), as one column
+income = [${income.join(', ')}]
+X = np.array(income).reshape(-1, 1)
+
+scalers = {
+    "StandardScaler": StandardScaler(),
+    "MinMaxScaler": MinMaxScaler(),
+    "RobustScaler": RobustScaler(),  # quantile_range=(25, 75)
+    "QuantileTransformer": QuantileTransformer(output_distribution="${qOutput}"),
+    "PowerTransformer": PowerTransformer(method="${pMethod}"),  # standardize=True
+}
+
+probe = ${probe}  # the income you follow through the scalers
+fig, axes = plt.subplots(2, 3, figsize=(11, 6))
+axes[0, 0].hist(income, bins=40)
+axes[0, 0].set_title("raw incomes (k€)")
+for ax, (name, scaler) in zip(axes.flat[1:], scalers.items()):
+    Z = scaler.fit_transform(X).ravel()
+    z = scaler.transform([[probe]])[0, 0]
+    print(f"{name:20s} {probe} k€ -> {z:6.2f}   median {np.median(Z):5.2f}  "
+          f"IQR {np.subtract(*np.percentile(Z, [75, 25])):5.2f}  min {Z.min():6.2f}  max {Z.max():6.2f}")
+    ax.hist(Z, bins=40, color="tab:orange")
+    ax.axvline(z, color="k", ls="--")
+    ax.set_title(name)
+
+print("fitted λ of the PowerTransformer:", scalers["PowerTransformer"].lambdas_.round(3))
+plt.tight_layout()
+plt.show()
+`;

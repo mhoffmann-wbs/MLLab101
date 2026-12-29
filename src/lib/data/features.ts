@@ -35,6 +35,19 @@ export function flats(seed = 31, n = 40): Flat[] {
 export const FLAT_SIZE_DOMAIN: [number, number] = [20, 130];
 export const FLAT_DISTANCE_DOMAIN: [number, number] = [0, 16];
 
+/** The three very high incomes added to `householdIncomes`, in k€. */
+export const EXTREME_INCOMES = [265, 410, 780];
+
+/**
+ * Yearly household income in k€ for the scaler gallery: `n` households drawn log-normally
+ * (median ≈ 42 k€, long right tail), to one decimal, in drawing order. `EXTREME_INCOMES` are the
+ * optional outliers on top.
+ */
+export function householdIncomes(seed = 52, n = 57): number[] {
+	const rng = createRng(seed);
+	return Array.from({ length: n }, () => round(Math.exp(rng.normal(Math.log(42), 0.45)), 1));
+}
+
 // --- Encoding categories ------------------------------------------------------------------
 
 export const DISTRICTS = ['Harbour', 'Hillside', 'Market', 'Station'] as const;

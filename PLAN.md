@@ -238,6 +238,11 @@ This chapter comes last because its modules reuse models from the other chapters
 - [x] Engine: `features.ts` (min-max scaling, KNN regression + leave-one-out, gradient descent on raw features and its largest stable learning rate, one-hot/ordinal encoding, `PolynomialFeatures` with sklearn's column order and names, CV MSE, greedy forward selection = `SequentialFeatureSelector`); `fitLinear` falls back to sklearn's minimum-norm solution for linearly dependent columns (one-hot without drop, binary w² = w); tested against scikit-learn
 - [x] Datasets (`data/features.ts`): `flats` (size and distance move rent equally), `districtFlats` (four districts, premium in no name order), `bikeHours` (square term + weekend interaction), `listings` (5 real, 1 redundant, 3 noise features), `pastLoans`/`newLoans` (reminders exist only after the loan)
 - [x] Module _Feature scaling_
+  - [x] Section _Five scalers compared_ (added 2026-12-29): `ScalerGallery.svelte` shows StandardScaler, MinMaxScaler,
+        RobustScaler, QuantileTransformer (uniform/normal) and PowerTransformer (Yeo–Johnson/Box–Cox) on skewed household
+        incomes (`householdIncomes`, three removable extremes) as a transfer curve with input/output histograms, a followed
+        value and dot rows of all five. Engine `scalers.ts` (numpy percentiles, `averaged_inverted_cdf` quantiles, AS 241
+        normal ppf, Brent MLE for λ), fixtures `scalers`; glossary terms robust scaling, quantile transform, power transform
 - [x] Module _Encoding categories_
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
@@ -600,7 +605,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Additional examples (backlog)
 
-- _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit), and an outlier example where StandardScaler and MinMaxScaler disagree (RobustScaler).
+- _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit). The outlier example with RobustScaler is now the scaler gallery.
 - _Encoding categories:_ an ordered category (energy class A–D) where an ordinal code is fine; target encoding for a category with many levels (and its leakage risk).
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
 - _Distance measures:_ word counts of short texts (cosine finds the same topic regardless of length, Euclidean groups by length); distance-weighted votes; Mahalanobis distance for correlated features.

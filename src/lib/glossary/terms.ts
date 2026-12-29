@@ -76,7 +76,40 @@ export const terms: GlossaryTerm[] = [
 			de: 'Das lineare Umskalieren eines Features, sodass der kleinste Trainingswert 0 und der größte 1 wird. Ein einziger Extremwert drückt alle anderen Werte zusammen.'
 		},
 		modules: ['features/feature-scaling'],
-		see: ['standardisation']
+		see: ['standardisation', 'robust-scaling']
+	},
+	{
+		id: 'robust-scaling',
+		term: { en: 'Robust scaling', de: 'Robuste Skalierung' },
+		definition: {
+			en: 'Rescaling a feature by subtracting its median and dividing by its interquartile range (RobustScaler). A few extreme values cannot move these statistics, so they do not set the scale for the other values; the extremes themselves stay extreme.',
+			de: 'Das Umskalieren eines Features, indem man den Median abzieht und durch den Interquartilsabstand teilt (RobustScaler). Ein paar Extremwerte können diese Kennzahlen nicht verschieben und legen deshalb nicht den Maßstab für die übrigen Werte fest; die Extremwerte selbst bleiben extrem.'
+		},
+		modules: ['features/feature-scaling'],
+		see: ['standardisation', 'outlier']
+	},
+	{
+		id: 'quantile-transform',
+		term: { en: 'Quantile transform', de: 'Quantil-Transformation' },
+		definition: {
+			en: 'Replacing each value of a feature by its rank among the training values (the empirical CDF), giving a uniform distribution on [0, 1], or, through the inverse normal CDF, a normal one. Outliers lose their weight, but distances between values are distorted.',
+			de: 'Das Ersetzen jedes Werts eines Features durch seinen Rang unter den Trainingswerten (die empirische Verteilungsfunktion). Das ergibt eine Gleichverteilung auf [0, 1] oder, über die inverse Normalverteilungsfunktion, eine Normalverteilung. Ausreißer verlieren ihr Gewicht, aber die Abstände zwischen den Werten werden verzerrt.'
+		},
+		modules: ['features/feature-scaling'],
+		see: ['power-transform', 'outlier']
+	},
+	{
+		id: 'power-transform',
+		term: {
+			en: 'Power transform (Box–Cox, Yeo–Johnson)',
+			de: 'Potenztransformation (Box–Cox, Yeo–Johnson)'
+		},
+		definition: {
+			en: 'Applying a power function with exponent λ to a feature, with λ fitted by maximum likelihood so that the result is as close to normal as possible. For right-skewed data λ is below 1 and the transform compresses the long tail like a logarithm (λ = 0). Box–Cox needs positive values; Yeo–Johnson also handles zero and negative ones.',
+			de: 'Das Anwenden einer Potenzfunktion mit Exponent λ auf ein Feature, wobei λ per Maximum-Likelihood so angepasst wird, dass das Ergebnis möglichst normalverteilt ist. Bei rechtsschiefen Daten liegt λ unter 1, und die Transformation staucht den langen Ausläufer wie ein Logarithmus (λ = 0). Box–Cox braucht positive Werte, Yeo–Johnson verträgt auch null und negative.'
+		},
+		modules: ['features/feature-scaling'],
+		see: ['quantile-transform', 'standardisation']
 	},
 	{
 		id: 'distance-measure',
@@ -250,8 +283,8 @@ export const terms: GlossaryTerm[] = [
 			en: 'A data point far from the pattern of the others, for example from a data error or an unusual case. Because the MSE squares the errors, one outlier can move a least-squares fit a lot.',
 			de: 'Ein Datenpunkt weit weg vom Muster der übrigen, etwa durch einen Datenfehler oder einen ungewöhnlichen Fall. Weil der MSE die Fehler quadriert, kann ein einziger Ausreißer eine Anpassung nach kleinsten Quadraten stark verschieben.'
 		},
-		modules: ['regression/linear-regression'],
-		see: ['leverage', 'mse', 'mae']
+		modules: ['regression/linear-regression', 'features/feature-scaling'],
+		see: ['leverage', 'mse', 'mae', 'robust-scaling']
 	},
 	{
 		id: 'leverage',
