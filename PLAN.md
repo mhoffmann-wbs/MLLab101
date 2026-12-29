@@ -32,7 +32,7 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 
 1. **Feature scaling.** _You:_ change the unit of one feature (m² ↔ cm²) and watch KNN neighbours and gradient descent change; then standardise.
 2. **Distance measures ★.** _You:_ pick the 5 nearest flats to a query under Euclidean, Manhattan, Chebyshev, Minkowski (p) or cosine distance; the reach shape (circle, diamond, square, superellipse, wedge) runs through your farthest pick, scoreboard = total distance. _Algorithm:_ the shape grows until it holds 5 flats; LOO RMSE of 5-NN per measure.
-3. **Encoding categories ★.** _You:_ choose one-hot vs. ordinal codes for a colour/city feature and see what a linear model makes of them.
+3. **Encoding categories ★.** Three sections: ordinal (_You:_ choose the order of codes 0–3; algorithm tries all 24 orders), one-hot (_You:_ drag one line per district; least squares + dummy trap), target encoding (_You:_ smoothing m and in-sample vs. 5-fold; `TargetEncoder` defaults, test R²).
 4. **Polynomial & interaction features ★.** _You:_ add x², x·z columns by hand so a straight-line model can fit a curve.
 5. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
 6. **Data leakage ★.** _You:_ include a "future" feature and see the too-good score collapse on new data.
@@ -244,6 +244,14 @@ This chapter comes last because its modules reuse models from the other chapters
         value and dot rows of all five. Engine `scalers.ts` (numpy percentiles, `averaged_inverted_cdf` quantiles, AS 241
         normal ppf, Brent MLE for λ), fixtures `scalers`; glossary terms robust scaling, quantile transform, power transform
 - [x] Module _Encoding categories_
+  - [x] Reworked into three sections (2026-12-29): _Ordinal_ (order only, codes fixed at 0–3; the algorithm steps
+        through all 24 orders, tie broken towards a positive code weight), _One-hot_ (draggable level per district +
+        shared slope vs. least squares; table, coefficients, drop-first), _Target encoding_ (`streetFlats`: 100 streets,
+        120 train / 80 test, many singletons; smoothing m and in-sample vs. 5-fold vs. `TargetEncoder(smooth='auto',
+cv=KFold(5))`, scored by test R²). Engine `fitTargetEncoder` / `targetEncode` / `targetEncodeCrossFit`,
+        `oneHot(..., 'ignore')`, `permutations`; fixtures `features.target`, `features.onehotIgnore`; glossary term target
+        encoding. Integer targets need `target_type="continuous"`; Pyodide's sklearn takes `cv=5, shuffle=False`, 1.9+
+        wants `cv=KFold(5)`, so the snippet branches on the version
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_
@@ -606,7 +614,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit). The outlier example with RobustScaler is now the scaler gallery.
-- _Encoding categories:_ an ordered category (energy class A–D) where an ordinal code is fine; target encoding for a category with many levels (and its leakage risk).
+- _Encoding categories:_ an ordered category (energy class A–G) where an ordinal code is fine, as a second example in the ordinal section; possible further sections: rare categories (`OneHotEncoder(min_frequency=…, handle_unknown='infrequent_if_exist')`), feature hashing (`FeatureHasher`), cyclical sin/cos encoding of hour/month (maybe in _Lag features_), native categorical splits in `HistGradientBoostingRegressor`.
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
 - _Distance measures:_ word counts of short texts (cosine finds the same topic regardless of length, Euclidean groups by length); distance-weighted votes; Mahalanobis distance for correlated features.
 - _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.

@@ -1017,6 +1017,28 @@ for kk in range(1, 6):
     sfs_masks.append(np.flatnonzero(sfs.get_support()).tolist())
 cv_all = -cross_val_score(LinearRegression(), Xf, yf, cv=KFold(5), scoring="neg_mean_squared_error").mean()
 cv_024 = -cross_val_score(LinearRegression(), Xf[:, [0, 2, 4]], yf, cv=KFold(5), scoring="neg_mean_squared_error").mean()
+# Target encoding of a continuous target: fit, transform (unseen -> mean) and cross-fitting with KFold(5).
+# Own generator, so the draws above stay unchanged. Whole-number targets: target_type must be given.
+from sklearn.preprocessing import TargetEncoder
+trng = np.random.default_rng(89)
+te_cats = [f"c{k}" for k in range(12)]
+te_w = 1 / np.arange(1, 13); te_w /= te_w.sum()
+te_x = trng.choice(te_cats, 37, p=te_w)
+te_y = np.round(50 + np.array([int(c[1:]) * 4 for c in te_x]) + trng.normal(0, 8, 37))
+te_new = np.array(["c0", "c3", "c11", "zz"])
+te_cases = []
+for sm in (0.0, 3.5, "auto"):
+    enc = TargetEncoder(smooth=sm, cv=KFold(5), target_type="continuous").fit(te_x.reshape(-1, 1), te_y)
+    cross = TargetEncoder(smooth=sm, cv=KFold(5), target_type="continuous").fit_transform(te_x.reshape(-1, 1), te_y)
+    te_cases.append({"smooth": sm, "categories": enc.categories_[0].tolist(), "encodings": enc.encodings_[0].tolist(),
+                     "mean": float(enc.target_mean_), "new": enc.transform(te_new.reshape(-1, 1))[:, 0].tolist(),
+                     "crossFit": cross[:, 0].tolist()})
+# One-hot with handle_unknown='ignore' next to a numeric column: test predictions for an unseen category
+oh_ign = OneHotEncoder(categories=[cats[:3]], handle_unknown="ignore", sparse_output=False)
+Z_ign = oh_ign.fit_transform(dist_[np.isin(dist_, cats[:3])].reshape(-1, 1))
+keep = np.isin(dist_, cats[:3])
+lr_ign = LinearRegression().fit(np.column_stack([size_[keep], Z_ign]), rent_[keep])
+pred_ign = lr_ign.predict(np.column_stack([[50.0, 80.0], oh_ign.transform(np.array([["Station"], ["Harbour"]]))]))
 fixtures["features"] = {
     "minmax": {"X": Xs.tolist(), "Z": mm.transform(Xs).tolist(), "X2": Xs2.tolist(), "Z2": mm.transform(Xs2).tolist()},
     "knnReg": {"X": Xk.tolist(), "y": yk.tolist(), "cases": knn_reg},
@@ -1026,6 +1048,9 @@ fixtures["features"] = {
     "polyBinary": {"temp": tb.tolist(), "weekend": wb.tolist(), "y": yb.tolist(), "names": pf2.get_feature_names_out(["t", "w"]).tolist(),
                    "coef": lrb.coef_.tolist(), "intercept": float(lrb.intercept_)},
     "selection": {"X": Xf.tolist(), "y": yf.tolist(), "masks": sfs_masks, "cvAll": float(cv_all), "cv024": float(cv_024)},
+    "target": {"x": te_x.tolist(), "y": te_y.tolist(), "new": te_new.tolist(), "cases": te_cases},
+    "onehotIgnore": {"categories": cats[:3], "keep": keep.tolist(), "newSize": [50.0, 80.0], "newDistrict": ["Station", "Harbour"],
+                     "pred": pred_ign.tolist()},
 }
 
 # k-NN with features in very different units (cm and g), raw and inside a StandardScaler pipeline.

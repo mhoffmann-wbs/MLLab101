@@ -86,6 +86,54 @@ export function districtFlats(seed = 41, perDistrict = 10): DistrictFlat[] {
 	return rows;
 }
 
+/** Street of a flat: many levels, and some of them are rare. */
+export const STREET_COUNT = 100;
+export const STREETS = Array.from(
+	{ length: STREET_COUNT },
+	(_, k) => `S${String(k + 1).padStart(3, '0')}`
+);
+
+export interface StreetFlat {
+	size: number;
+	street: string;
+	rent: number;
+}
+
+/**
+ * Flats on 30 streets for target encoding. Each street has its own rent premium (normal, sd
+ * 150 €, to 10 €), and some streets are much more common than others (weight ∝ 1 / rank).
+ * Rent = 300 + 10 · size + premium + noise (sd 80). Rows 0–59 are the training set, rows
+ * 60–99 the test set, so a few test streets never appear in training.
+ */
+export function streetFlats(
+	seed = 69,
+	n = 200
+): { rows: StreetFlat[]; premium: Record<string, number> } {
+	const rng = createRng(seed);
+	const premium = Object.fromEntries(
+		STREETS.map((s) => [s, Math.round(rng.normal(0, 150) / 10) * 10])
+	) as Record<string, number>;
+	const weights = STREETS.map((_, k) => (k + 1) ** -0.6);
+	const total = weights.reduce((a, b) => a + b, 0);
+	const pick = () => {
+		let u = rng.next() * total;
+		for (let k = 0; k < STREETS.length; k++) {
+			u -= weights[k];
+			if (u < 0) return STREETS[k];
+		}
+		return STREETS[STREETS.length - 1];
+	};
+	const rows = Array.from({ length: n }, () => {
+		const street = pick();
+		const size = Math.round(30 + rng.next() * 80);
+		const rent = Math.round(300 + 10 * size + premium[street] + rng.normal(0, 150));
+		return { size, street, rent };
+	});
+	return { rows, premium };
+}
+
+export const STREET_TRAIN_SIZE = 120;
+
 // --- Polynomial and interaction features --------------------------------------------------
 
 /** Bike rentals in one hour at a station, by temperature (°C) and whether it is a weekend day. */

@@ -130,11 +130,14 @@ export type Drop = 'none' | 'first';
 export function oneHot(
 	values: readonly string[],
 	categories: readonly string[],
-	drop: Drop = 'none'
+	drop: Drop = 'none',
+	/** 'ignore' gives an unknown category a row of zeros (`handle_unknown='ignore'`). */
+	unknown: 'error' | 'ignore' = 'error'
 ): { Z: Matrix; names: string[] } {
 	const kept = drop === 'first' ? categories.slice(1) : categories.slice();
-	for (const v of values)
-		if (!categories.includes(v)) throw new Error(`oneHot: unknown category ${v}`);
+	if (unknown === 'error')
+		for (const v of values)
+			if (!categories.includes(v)) throw new Error(`oneHot: unknown category ${v}`);
 	return {
 		Z: values.map((v) => kept.map((c) => (v === c ? 1 : 0))),
 		names: kept.map((c) => c)
@@ -150,6 +153,96 @@ export function ordinalEncode(
 		if (!(v in codes)) throw new Error(`ordinalEncode: no code for ${v}`);
 		return codes[v];
 	});
+}
+
+/** All orderings of the items, in lexicographic order of their positions (itertools.permutations). */
+export function permutations<T>(items: readonly T[]): T[][] {
+	if (items.length <= 1) return [items.slice()];
+	return items.flatMap((first, i) =>
+		permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [first, ...rest])
+	);
+}
+
+/** Codes 0, 1, 2, … in the given order, as `OrdinalEncoder(categories=[order])` assigns them. */
+export const codesFromOrder = (order: readonly string[]): Record<string, number> =>
+	Object.fromEntries(order.map((c, i) => [c, i]));
+
+/** Smoothing of a target encoding: a fixed m, or sklearn's empirical-Bayes estimate. */
+export type Smooth = number | 'auto';
+
+export interface TargetEncoding {
+	/** Encoded value per category seen in the fit. */
+	encodings: Record<string, number>;
+	/** Mean target of the rows the encoder was fitted on: the value of an unseen category. */
+	mean: number;
+}
+
+/**
+ * Target encoding of a continuous target (`TargetEncoder(target_type='continuous').fit`). Each
+ * category gets a blend of its mean target ȳ_k and the overall mean ȳ:
+ * - smooth = m: (n_k ȳ_k + m ȳ) / (n_k + m), i.e. m pseudo-rows at the overall mean;
+ * - smooth = 'auto': λ ȳ_k + (1 − λ) ȳ with λ = n_k σ² / (n_k σ² + s_k² / n_k), where σ² is
+ *   the variance of all targets and s_k² the sum of squared deviations within the category.
+ *
+ * `rows` restricts the fit to some rows (a training fold); categories outside them get ȳ.
+ */
+export function fitTargetEncoder(
+	values: readonly string[],
+	y: ArrayLike<number>,
+	smooth: Smooth,
+	rows?: readonly number[]
+): TargetEncoding {
+	const idx = rows ?? values.map((_, i) => i);
+	const mean = idx.reduce((s, i) => s + y[i], 0) / idx.length;
+	const sums = new Map<string, number>();
+	const counts = new Map<string, number>();
+	for (const i of idx) {
+		sums.set(values[i], (sums.get(values[i]) ?? 0) + y[i]);
+		counts.set(values[i], (counts.get(values[i]) ?? 0) + 1);
+	}
+	const encodings: Record<string, number> = {};
+	if (smooth === 'auto') {
+		const variance = idx.reduce((s, i) => s + (y[i] - mean) ** 2, 0) / idx.length;
+		const ss = new Map<string, number>();
+		for (const i of idx) {
+			const d = y[i] - sums.get(values[i])! / counts.get(values[i])!;
+			ss.set(values[i], (ss.get(values[i]) ?? 0) + d * d);
+		}
+		for (const [c, n] of counts) {
+			const lambda = (variance * n) / (variance * n + ss.get(c)! / n);
+			const catMean = sums.get(c)! / n;
+			encodings[c] = Number.isNaN(lambda) ? mean : lambda * catMean + (1 - lambda) * mean;
+		}
+	} else {
+		for (const [c, n] of counts) {
+			const denom = n + smooth;
+			encodings[c] = denom === 0 ? mean : (sums.get(c)! + smooth * mean) / denom;
+		}
+	}
+	return { encodings, mean };
+}
+
+/** Looks up each value's encoding; an unseen category gets the fitted mean. */
+export const targetEncode = (values: readonly string[], enc: TargetEncoding): number[] =>
+	values.map((v) => enc.encodings[v] ?? enc.mean);
+
+/**
+ * Cross-fitted target encoding of the training rows (`TargetEncoder(cv=KFold(k)).fit_transform`):
+ * each row is encoded by an encoder fitted on the other k − 1 folds, so its own target never
+ * enters its value. Consecutive folds, no shuffling.
+ */
+export function targetEncodeCrossFit(
+	values: readonly string[],
+	y: ArrayLike<number>,
+	smooth: Smooth,
+	k = 5
+): number[] {
+	const out = new Array<number>(values.length);
+	for (const { train, test } of kFold(values.length, k)) {
+		const enc = fitTargetEncoder(values, y, smooth, train);
+		for (const i of test) out[i] = enc.encodings[values[i]] ?? enc.mean;
+	}
+	return out;
 }
 
 // --- Polynomial and interaction features --------------------------------------------------

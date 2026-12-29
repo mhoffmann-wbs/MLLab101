@@ -18,11 +18,17 @@ import {
 	knnRegressLoo,
 	maxStableLearningRate,
 	minMaxScale,
+	codesFromOrder,
+	fitTargetEncoder,
 	oneHot,
 	ordinalEncode,
+	permutations,
+	type Smooth,
+	targetEncode,
+	targetEncodeCrossFit,
 	polynomialFeatures
 } from './features.ts';
-import { fitLinear } from './linear.ts';
+import { fitLinear, predictRow } from './linear.ts';
 import { expectClose, fx } from './testing.ts';
 
 const F = fx.features;
@@ -87,6 +93,46 @@ describe('encoding', () => {
 	it('ordinal codes are looked up per category', () => {
 		expect(ordinalEncode(['b', 'a', 'b'], { a: 0, b: 5 })).toEqual([5, 0, 5]);
 		expect(() => ordinalEncode(['c'], { a: 0 })).toThrow();
+	});
+
+	it('one-hot with unknown categories ignored predicts like sklearn', () => {
+		const c = F.onehotIgnore;
+		const keep = (F.onehot.district as string[]).flatMap((d, i) => (c.keep[i] ? [i] : []));
+		const { Z } = oneHot(
+			keep.map((i) => F.onehot.district[i]),
+			c.categories
+		);
+		const m = fitLinear(
+			keep.map((i, r) => [F.onehot.size[i], ...Z[r]]),
+			keep.map((i) => F.onehot.rent[i])
+		);
+		const Znew = oneHot(c.newDistrict, c.categories, 'none', 'ignore').Z;
+		expect(() => oneHot(c.newDistrict, c.categories)).toThrow();
+		c.newSize.forEach((s: number, r: number) =>
+			expectClose(predictRow(m, [s, ...Znew[r]]), c.pred[r], 1e-8, 1e-8)
+		);
+	});
+
+	it('orders and their codes', () => {
+		const ps = permutations(['a', 'b', 'c']);
+		expect(ps.map((p) => p.join(''))).toEqual(['abc', 'acb', 'bac', 'bca', 'cab', 'cba']);
+		expect(permutations([1, 2, 3, 4])).toHaveLength(24);
+		expect(codesFromOrder(['b', 'a'])).toEqual({ b: 0, a: 1 });
+	});
+
+	it('target encoding (fixed and auto smoothing, cross-fitting) matches TargetEncoder', () => {
+		const T = F.target;
+		for (const c of T.cases) {
+			const enc = fitTargetEncoder(T.x, T.y, c.smooth as Smooth);
+			expectClose(enc.mean, c.mean, 1e-12);
+			c.categories.forEach((cat: string, k: number) =>
+				expectClose(enc.encodings[cat], c.encodings[k], 1e-10, 1e-10)
+			);
+			targetEncode(T.new, enc).forEach((v, i) => expectClose(v, c.new[i], 1e-10, 1e-10));
+			targetEncodeCrossFit(T.x, T.y, c.smooth as Smooth).forEach((v, i) =>
+				expectClose(v, c.crossFit[i], 1e-10, 1e-10)
+			);
+		}
 	});
 });
 

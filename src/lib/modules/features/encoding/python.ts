@@ -1,49 +1,166 @@
-export interface Params {
+const quoted = (xs: readonly string[]) => xs.map((s) => `"${s}"`).join(', ');
+
+const districtData = (sizes: number[], districts: string[], rents: number[]) =>
+	`# The flats shown above: living area (m²), district, monthly rent (€)
+size = np.array([${sizes.join(', ')}])
+district = np.array([${quoted(districts)}])
+rent = np.array([${rents.join(', ')}])`;
+
+export interface OrdinalParams {
+	sizes: number[];
+	districts: string[];
+	rents: number[];
+	/** Your order: the first district gets code 0. */
+	order: readonly string[];
+}
+
+export const pythonOrdinal = ({
+	sizes,
+	districts,
+	rents,
+	order
+}: OrdinalParams) => `import itertools
+
+import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import OrdinalEncoder
+
+${districtData(sizes, districts, rents)}
+
+def fit_order(order):
+    """rent ~ size + code, where the codes 0, 1, 2, 3 follow the given order: (R², weight of the code)."""
+    enc = OrdinalEncoder(categories=[list(order)])
+    code = enc.fit_transform(district.reshape(-1, 1))
+    X = np.column_stack([size, code])
+    model = LinearRegression().fit(X, rent)
+    return model.score(X, rent), model.coef_[1]
+
+# Without categories=..., OrdinalEncoder sorts the names alphabetically
+print("alphabetical:", OrdinalEncoder().fit(district.reshape(-1, 1)).categories_[0].tolist())
+
+your_order = [${quoted(order)}]
+print(f"your order {your_order}: R² = {fit_order(your_order)[0]:.3f}")
+
+# The algorithm: try all 24 orders and keep the best. An order and its reverse score the same;
+# on a tie, prefer the one whose code has a positive weight (cheapest district = 0).
+scores = {order: fit_order(order) for order in itertools.permutations(sorted(set(district)))}
+best = max(scores, key=lambda o: (round(scores[o][0], 9), scores[o][1] > 0))
+print(f"best order {[str(d) for d in best]}: R² = {scores[best][0]:.3f}")
+`;
+
+export interface OneHotParams {
 	sizes: number[];
 	districts: string[];
 	rents: number[];
 	categories: string[];
-	/** The reader's code per category. */
-	codes: Record<string, number>;
+	/** Your lines: rent at `pivot` m² per district, and one shared slope. */
+	pivot: number;
+	slope: number;
+	levels: Record<string, number>;
 	drop: 'none' | 'first';
 }
 
-export const python = ({ sizes, districts, rents, categories, codes, drop }: Params) => {
-	const quoted = (xs: string[]) => xs.map((s) => `"${s}"`).join(', ');
-	const dict = categories.map((c) => `"${c}": ${Number(codes[c].toFixed(2))}`).join(', ');
+export const pythonOneHot = ({
+	sizes,
+	districts,
+	rents,
+	categories,
+	pivot,
+	slope,
+	levels,
+	drop
+}: OneHotParams) => {
+	const dict = categories.map((c) => `"${c}": ${levels[c]}`).join(', ');
 	return `import numpy as np
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import OneHotEncoder
 
-# The flats shown above: living area (m²), district, monthly rent (€)
-size = np.array([${sizes.join(', ')}])
-district = np.array([${quoted(districts)}])
-rent = np.array([${rents.join(', ')}])
+${districtData(sizes, districts, rents)}
 categories = [${quoted(categories)}]
 
-def report(name, X):
-    model = LinearRegression().fit(X, rent)
-    pred = model.predict(X)
-    rmse = mean_squared_error(rent, pred) ** 0.5
-    print(f"{name}: R² = {r2_score(rent, pred):.3f}, RMSE = {rmse:.0f} €")
-    return model
-
-report("size only", size.reshape(-1, 1))
-
-# Your codes: one number per district, so one extra column
-codes = {${dict}}
-code = np.array([codes[d] for d in district])
-report("your codes", np.column_stack([size, code]))
+# Your lines: one level per district (rent of a ${pivot} m² flat) and one shared slope
+level = {${dict}}
+slope = ${slope}
+pred = np.array([level[d] for d in district]) + slope * (size - ${pivot})
+print(f"your lines: RMSE = {mean_squared_error(rent, pred) ** 0.5:.1f} €")
 
 # One-hot encoding: one 0/1 column per district${drop === 'first' ? ' (the first district is dropped and becomes the baseline)' : ''}
 enc = OneHotEncoder(categories=[categories], drop=${drop === 'first' ? '"first"' : 'None'}, sparse_output=False)
 Z = enc.fit_transform(district.reshape(-1, 1))
 print(enc.get_feature_names_out(["district"]))
 print(Z[:3])
-model = report("one-hot", np.column_stack([size, Z]))
+X = np.column_stack([size, Z])
+model = LinearRegression().fit(X, rent)
+rmse = mean_squared_error(rent, model.predict(X)) ** 0.5
+print(f"one-hot: RMSE = {rmse:.1f} €, R² = {model.score(X, rent):.3f}")
 print(f"intercept = {model.intercept_:.0f}, size = {model.coef_[0]:.2f}")
 for name, coef in zip(enc.get_feature_names_out(["district"]), model.coef_[1:]):
     print(f"  {name}: {coef:+.0f}")
 `;
 };
+
+export interface TargetParams {
+	sizes: number[];
+	streets: string[];
+	rents: number[];
+	trainSize: number;
+	smooth: number | 'auto';
+	crossFit: boolean;
+}
+
+export const pythonTarget = ({
+	sizes,
+	streets,
+	rents,
+	trainSize,
+	smooth,
+	crossFit
+}: TargetParams) => `import numpy as np
+import sklearn
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold
+from sklearn.preprocessing import OneHotEncoder, TargetEncoder
+
+# The flats above: living area (m²), street, rent (€). The first ${trainSize} are the training set.
+size = np.array([${sizes.join(', ')}])
+street = np.array([${quoted(streets)}]).reshape(-1, 1)
+rent = np.array([${rents.join(', ')}])
+tr, te = slice(0, ${trainSize}), slice(${trainSize}, None)
+
+def report(name, Z_train, Z_test):
+    X_train = np.column_stack([size[tr], Z_train])
+    X_test = np.column_stack([size[te], Z_test])
+    model = LinearRegression().fit(X_train, rent[tr])
+    print(f"{name:30s} R² train {model.score(X_train, rent[tr]):.3f}, test {model.score(X_test, rent[te]):.3f}")
+
+report("size only", np.empty((${trainSize}, 0)), np.empty((len(rent) - ${trainSize}, 0)))
+
+oh = OneHotEncoder(handle_unknown="ignore", sparse_output=False).fit(street[tr])
+report(f"one-hot ({len(oh.categories_[0])} columns)", oh.transform(street[tr]), oh.transform(street[te]))
+
+# 5 consecutive folds without shuffling. scikit-learn 1.9+ takes the splitter as cv;
+# older versions (as in the browser) take cv=5 with shuffle=False. Both give the same folds.
+if tuple(int(p) for p in sklearn.__version__.split(".")[:2]) >= (1, 9):
+    folds = {"cv": KFold(5)}
+else:
+    folds = {"cv": 5, "shuffle": False}
+
+# The rents are whole numbers, so tell the encoder the target is continuous
+def encoder(smooth):
+    return TargetEncoder(smooth=smooth, target_type="continuous", **folds)
+
+# Your choice: smoothing ${smooth === 'auto' ? '"auto"' : smooth}, ${crossFit ? 'training rows encoded out-of-fold (fit_transform)' : 'training rows encoded in-sample (fit, then transform: leaks)'}
+enc = encoder(${smooth === 'auto' ? '"auto"' : `${smooth}.0`})
+${
+	crossFit
+		? 'Z_train = enc.fit_transform(street[tr], rent[tr])'
+		: 'Z_train = enc.fit(street[tr], rent[tr]).transform(street[tr])'
+}
+report("your target encoding", Z_train, enc.transform(street[te]))
+
+# The algorithm: TargetEncoder's defaults, cross-fitted
+enc = encoder("auto")
+report("TargetEncoder (auto, 5 folds)", enc.fit_transform(street[tr], rent[tr]), enc.transform(street[te]))
+print("first five streets:", {str(c): round(float(v)) for c, v in zip(enc.categories_[0][:5], enc.encodings_[0][:5])})
+`;

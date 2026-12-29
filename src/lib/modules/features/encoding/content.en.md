@@ -1,60 +1,161 @@
 <script>
 	import Simulation from './Simulation.svelte';
+	import OneHot from './OneHot.svelte';
+	import TargetEncoding from './TargetEncoding.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
 
 A linear model multiplies numbers by weights, but "district" is a name: Harbour, Hillside, Market, Station. Before
 the model can use it, you have to turn the name into numbers. This is **encoding**, and the way you do it decides
-what the model can learn.
+what the model can learn. This page covers three encoders, each with its own simulation: **ordinal** (one number per
+category), **one-hot** (one 0/1 column per category) and **target encoding** (each category replaced by the mean
+target of its rows).
 
-The quick way is an **ordinal code**: one number per district, such as 0, 1, 2, 3 in alphabetical order. The model
-gets a single new column and a single weight w₂, so a district is shifted by w₂ × its code. That has two
-consequences. Equal gaps between codes force equal gaps in rent, and the _order_ of the codes matters, although
-the names have no natural order.
+The first two use the same 40 flats in four districts. Rent grows with size, and each district adds its own premium.
 
-In the **You** mode you are the encoder. Each district has a dot on a number line from −3 to 3: drag it to change
-that district's code. Every time you move a dot, the model is fitted again, with size and code as the two
-features, and you see the four parallel lines it draws, one per district, plus R² and RMSE. Your goal is to beat
-the alphabetical order. Does it help to move a district up or down? And what happens if you also stretch the gaps?
+## Ordinal encoding
+
+An ordinal encoder gives each category a whole number: 0, 1, 2, 3. The model gets one new column and one weight w₂,
+so a district is shifted by w₂ × its code. Since the codes are fixed, the only thing you choose is the **order**:
+which district gets 0, which gets 1, and so on. scikit-learn's `OrdinalEncoder` sorts the names alphabetically unless
+you pass your own order with `categories=[...]`.
+
+In the **You** mode you are the encoder. Drag the districts between the codes. Every time you change the order, the
+model rent ~ size + code is fitted again, and you see its four parallel lines, one per district. The equal steps
+between the codes mean equal steps between the lines, so the order decides whether the lines can follow the dots.
 
 <Simulation />
 
-Switch to **Algorithm** to see **one-hot encoding**. Instead of one column with codes, each district gets its own
-column with a 1 for flats in that district and a 0 otherwise. The model now learns one shift per district, with
-no order and no spacing imposed. The table shows the encoded rows, the bars the learned shifts, and the "show the
-true premiums" switch reveals what the rents were generated with, to compare.
+Switch to **Algorithm** and press play: the algorithm tries all 4! = 24 orders and keeps the best. It starts with
+the alphabetical order, which gets R² = 0.735, and ends with Station &lt; Market &lt; Harbour &lt; Hillside at
+R² = 0.953. Even that order stays below one-hot encoding (0.968), because no order can make the three steps between
+neighbouring districts unequal.
+
+Notice that the search needed the rents to find the best order. An ordinal code is an assumption you bring along,
+and this time the data had to tell you which one to make. Target encoding, further down, takes that idea further.
+
+<TryThis>
+
+- Start from the alphabetical order. How much does the code add to size alone (R² = 0.515)?
+- Swap two neighbouring districts and watch R². Which swap helps most?
+- Find an order that scores 0.953. Then reverse it completely. Why is the score exactly the same, and what happens to the sign of the code's weight?
+- In **Algorithm** mode, look for pairs of equal bars. How many different scores are there among the 24 orders?
+
+</TryThis>
+
+With codes 0, 1, …, K−1 the model is
+
+<Formula tex={String.raw`\hat{y} = b + w_1\,\text{size} + w_2\,\text{code}(\text{district}),\qquad \text{code} \in \{0, 1, \dots, K-1\}`} />
+
+so neighbouring categories are always w₂ apart. Ordinal encoding is the right choice when the categories really
+have an order with roughly even steps, such as energy class A–G, school grades or "small / medium / large". It is
+also fine for **tree models**: a tree splits on "code ≤ 1.5" and does not care about the spacing, and with enough
+splits it can isolate any category regardless of the order.
+
+## One-hot encoding
+
+One-hot encoding gives each district its own column: 1 for flats in that district, 0 otherwise. Each column has its
+own weight, so the model learns a free shift per district, with no order and no spacing imposed.
+
+In the **You** mode you are the model. Each district's line has a dot: drag it up or down to set that district's
+level. The slider sets the slope, which all four lines share. The scoreboard compares your RMSE with least
+squares. At the start all four lines lie on top of each other: that is the model with size alone.
+
+<OneHot />
+
+In **Algorithm** mode, least squares fits the slope and the four shifts at once. The table shows the encoded rows,
+the bars the learned shifts. The "show the true premiums" switch reveals what the rents were generated with, to
+compare.
 
 Drop the first column and Harbour becomes the baseline: the intercept now describes Harbour, and every other
-coefficient is a difference from Harbour. Keep all four columns and they always add up to 1, the same information
-as the intercept (the _dummy variable trap_). The fit stays the same in both cases, only the way the shift is split
+coefficient is a difference from Harbour. Keep all four columns and they always add up to 1, the same information as
+the intercept (the _dummy variable trap_). The fit stays the same in both cases, only the way the shift is split
 between intercept and columns changes.
 
 <TryThis>
 
-- Look at the alphabetical codes 0, 1, 2, 3 and the R² of size alone. How much does the ordinal code add, and how much of the gap to one-hot is still missing?
-- Swap two districts' codes and watch R² change. Which order is best, and what does it say about the true rents of the districts?
-- Place the codes in the order and with the spacing of the true premiums. Hint: Station is cheapest and Hillside dearest; the gaps are not equal. Can you reach the algorithm's score and see the "matched" note?
-- Shift every code by the same amount, or multiply them all by 2. Does the fit change? What changes in the equation?
-- In **Algorithm** mode switch between dropping nothing and the first column. Which numbers change and which stay the same? Reveal the true premiums and compare them with the "vs. Market" column.
+- Separate the four lines by eye until the RMSE drops below 60 €. Which district did you move furthest, and in which direction?
+- Get within 1 € of the algorithm's RMSE. Do you need to change the slope as well, or only the levels?
+- In **Algorithm** mode switch between dropping nothing and dropping the first column. Which numbers change and which stay the same? Reveal the true premiums and compare them with the "vs. Market" column.
 
 </TryThis>
 
-## The formulas
-
-With an ordinal code, a district contributes one number, the same weight times a different code each time:
-
-<Formula tex={String.raw`\hat{y} = b + w_1\,\text{size} + w_2\,\text{code}(\text{district})`} />
-
-With one-hot encoding the model has a weight β for every district, and the indicator [district = k] is 1 for
+With one-hot encoding the model has a weight β_k for every district, and the indicator [district = k] is 1 for
 that district and 0 otherwise:
 
 <Formula tex={String.raw`\hat{y} = b + w_1\,\text{size} + \sum_{k} \beta_k\,[\text{district} = k]`} />
 
-Both are linear models, and both give four parallel lines with slope w₁. The ordinal code can only place the
-lines at w₂ × code, so the offsets between lines are tied to the gaps between codes. One-hot can place each line
-anywhere. With all four columns, the indicators sum to 1, so b and the β_k can be shifted against each other
-without changing a prediction. With one column dropped, this redundancy is gone.
+With all K columns the indicators add up to 1, so b and the β_k can be shifted against each other without changing
+a prediction. With one column dropped, the redundancy is gone. One-hot is the default for categories without an
+order, as long as there are not too many of them: every category costs a column, and a category with only a handful
+of rows gets a weight fitted to those few rows.
 
-**Takeaway:** a number you give to a name is an assumption about its order and spacing. Choose codes only when the
-categories really are ordered with meaningful gaps, and use one-hot encoding when they are not.
+## Target encoding
+
+Some categories have hundreds of levels: streets, postcodes, product IDs. One-hot then gives you hundreds of
+columns, many of them for levels with only one or two rows. **Target encoding** gives you a single column instead:
+each level is replaced by the mean target of its rows, here the mean rent on that street.
+
+The new data are 200 flats on 100 streets, and a few streets are far more common than the rest. The first 120 flats
+are the training set and cover 61 streets, more than half of them (34) with a single flat. The remaining 80 flats are the test set.
+The model is again rent ~ size + one encoded column, and the score that counts is R² on the test flats.
+
+A raw mean from one or two flats is mostly noise, so the encoder **smooths** it: it adds m pseudo-flats at the overall
+mean rent. A street with many flats keeps its own mean, a street with one flat moves most of the way to the overall
+mean. The second choice is which rows the encoding is computed from. **In-sample** means each training flat is
+encoded with a mean that includes its own rent. **5 folds** means the training flats are split into five blocks, and
+each block is encoded with means from the other four.
+
+In the **You** mode you pick both. The scatter plot shows each training street's raw mean against its encoded value:
+on the diagonal nothing is smoothed, on the horizontal line everything is. The bars show R² on the training flats and
+on the test flats, next to size alone and one-hot with 61 columns.
+
+<TargetEncoding />
+
+Start in-sample with m = 0. The training R² jumps from 0.55 to 0.77, but the test R² falls to 0.43, below size alone
+(0.59). The table shows why: a street with one flat is encoded as exactly that flat's rent, so in training the
+column seems to know the answer. This is **target leakage**, the same trap as in the _Data leakage_ module, built
+into the feature. Smoothing softens it, but in-sample the test score never gets past size alone.
+
+Switch to 5 folds and the training R² drops back to an honest 0.57, while the test R² rises to 0.62. Now the
+encoding is a real feature: it carries what the other flats on the street say, not the flat's own rent.
+
+In **Algorithm** mode, `TargetEncoder` does both on its own. `fit_transform` encodes the training rows with
+cross-fitting (5 folds), and with `smooth="auto"` it picks the amount of smoothing for each street from the data. New
+flats are encoded with `transform`, which uses the means of all training flats; a street never seen in training gets
+the overall mean. Test R²: 0.611, better than one-hot (0.563) and size alone, with one column instead of 61.
+
+<TryThis>
+
+- In-sample, move m from 0 to 100. What happens to the training R² and the test R², and why do they get closer?
+- Switch to 5 folds and find the m with the best test R². Can you beat `TargetEncoder`'s automatic choice?
+- Look at the table with m = 0. Find a street with a single flat and compare its encoding in-sample and with 5 folds.
+- In the scatter plot, which streets move most when you raise m: those with large or small circles?
+- One-hot fits the training flats best of all. Why does it do worst of the three encoders on the test flats?
+
+</TryThis>
+
+With m pseudo-flats, a street k with n_k flats and mean rent ȳ_k is encoded as
+
+<Formula tex={String.raw`\text{enc}(k) = \frac{n_k\,\bar{y}_k + m\,\bar{y}}{n_k + m}`} />
+
+where ȳ is the overall mean. With `smooth="auto"` the weight of the street's own mean comes from the spread of the
+target overall (σ²) and within the street (s_k², the sum of squared deviations from ȳ_k):
+
+<Formula tex={String.raw`\text{enc}(k) = \lambda_k\,\bar{y}_k + (1 - \lambda_k)\,\bar{y},\qquad \lambda_k = \frac{n_k\,\sigma^2}{n_k\,\sigma^2 + s_k^2 / n_k}`} />
+
+A street with many flats that agree with each other gets λ close to 1. A street with a single flat has s_k² = 0 and
+gets λ = 1 as well, which is why the cross-fitting matters even with automatic smoothing.
+
+## Which encoder when?
+
+- **Ordinal**: the categories have a real order with roughly even steps, or the model is a tree.
+- **One-hot**: no order and a moderate number of categories. The safe default for linear models, neural networks
+  and distance-based models.
+- **Target encoding**: many categories, many of them rare. Always cross-fit the training rows (`fit_transform`),
+  never `fit` and then `transform` on the same rows.
+
+**Takeaway:** an encoding is an assumption. An ordinal code assumes an order and equal steps, one-hot assumes nothing
+but costs a column per category, and target encoding borrows from the target, which is powerful as long as a row
+never sees its own answer.

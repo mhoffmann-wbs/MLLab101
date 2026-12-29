@@ -159,7 +159,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Jede Kategorie wird durch eine ganze Zahl ersetzt. Ein lineares Modell behandelt die Codes dann wie eine Skala mit gleichen Abständen, was nur stimmt, wenn die Kategorien wirklich diese Ordnung haben.'
 		},
 		modules: ['features/encoding'],
-		see: ['one-hot-encoding']
+		see: ['one-hot-encoding', 'target-encoding']
 	},
 	{
 		id: 'one-hot-encoding',
@@ -169,7 +169,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Eine Kategorie wird in je eine 0/1-Spalte pro Wert umgewandelt. Das Modell kann so für jede Kategorie eine eigene Verschiebung lernen, ohne dass eine Reihenfolge unterstellt wird.'
 		},
 		modules: ['features/encoding'],
-		see: ['ordinal-encoding', 'dummy-variable-trap']
+		see: ['ordinal-encoding', 'dummy-variable-trap', 'target-encoding']
+	},
+	{
+		id: 'target-encoding',
+		term: { en: 'Target encoding', de: 'Target Encoding (Zielwert-Kodierung)' },
+		definition: {
+			en: 'Replacing each category by the mean target of its rows, smoothed towards the overall mean for rare categories. It gives one column even for hundreds of categories, but the training rows must be encoded out-of-fold, or each row sees its own target.',
+			de: 'Jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetzt, bei seltenen Kategorien zum Gesamtmittel hin geglättet. Das ergibt auch bei Hunderten Kategorien eine einzige Spalte, aber die Trainingszeilen müssen out-of-fold kodiert werden, sonst sieht jede Zeile ihren eigenen Zielwert.'
+		},
+		modules: ['features/encoding'],
+		see: ['one-hot-encoding', 'data-leakage', 'cross-validation']
 	},
 	{
 		id: 'dummy-variable-trap',
