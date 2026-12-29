@@ -8,6 +8,32 @@ import { createRng } from '#lib/ml/rng.ts';
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round = (v: number, digits = 0) => Number(v.toFixed(digits));
 
+// --- Cyclical features --------------------------------------------------------------------
+
+/** One temperature reading: hour of day (0–23) and °C. */
+export interface HourReading {
+	hour: number;
+	temp: number;
+}
+
+/** True daily temperature curve: 14 °C on average, warmest at 15:00, coldest at 3:00. */
+export const tempTruth = (hour: number) => 14 + 5 * Math.cos((2 * Math.PI * (hour - 15)) / 24);
+
+/**
+ * Encoding a cycle: 36 training readings at random hours of three days (some hours have none)
+ * and a test set of two full days, one reading per hour. Noise sd 0.8 °C, rounded to 0.1 °C.
+ */
+export function hourlyTemps(seed = 1): { train: HourReading[]; test: HourReading[] } {
+	const rng = createRng(seed);
+	const reading = (hour: number) => ({
+		hour,
+		temp: round(tempTruth(hour) + rng.normal(0, 0.8), 1)
+	});
+	const train = Array.from({ length: 36 }, () => reading(Math.floor(rng.next() * 24)));
+	const test = Array.from({ length: 48 }, (_, i) => reading(i % 24));
+	return { train, test };
+}
+
 // --- Feature scaling ----------------------------------------------------------------------
 
 /** A flat: living area in m², distance to the centre in km, monthly rent in €. */

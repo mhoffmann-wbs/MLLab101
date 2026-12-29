@@ -2,6 +2,7 @@
 	import Simulation from './Simulation.svelte';
 	import OneHot from './OneHot.svelte';
 	import TargetEncoding from './TargetEncoding.svelte';
+	import Cyclical from './Cyclical.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -10,7 +11,8 @@ Ein lineares Modell multipliziert Zahlen mit Gewichten, aber „Stadtteil“ ist
 Bahnhof. Bevor das Modell damit arbeiten kann, musst du den Namen in Zahlen übersetzen. Das ist das **Kodieren**,
 und wie du es machst, bestimmt, was das Modell lernen kann. Diese Seite zeigt drei Kodierer, jeden mit eigener
 Simulation: **ordinal** (eine Zahl pro Kategorie), **One-Hot** (eine 0/1-Spalte pro Kategorie) und **Target
-Encoding** (jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetzt).
+Encoding** (jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetzt). Ein vierter Abschnitt behandelt
+**zyklische** Merkmale wie die Stunde des Tages.
 
 Die ersten beiden nutzen dieselben 40 Wohnungen in vier Stadtteilen. Die Miete wächst mit der Fläche, und jeder
 Stadtteil hat seinen eigenen Aufschlag.
@@ -209,6 +211,63 @@ s_k² = 0 und bekommt ebenfalls λ = 1. Deshalb ist das Cross-Fitting auch mit a
 
 ---
 
+## Zyklische Merkmale
+
+Manche Zahlen laufen im Kreis: die Stunde des Tages, der Wochentag, der Monat. Nach Stunde 23 kommt Stunde 0, nach
+Dezember kommt Januar. Als einfache Zahl sagt die Stunde, dass 23 Uhr und 0 Uhr 23 auseinanderliegen, so weit, wie zwei
+Stunden nur auseinanderliegen können. Für ein lineares Modell ist das doppelt ein Problem: Ein einziges Gewicht kann die
+Temperatur über den Tag nur steigen oder fallen lassen, und was es lernt, springt um Mitternacht zurück.
+
+Die Lösung: Setz die Stunde auf einen Kreis. Jede Stunde wird zu zwei Spalten, den Koordinaten ihres Punkts auf einem
+Zifferblatt:
+
+<Formula tex={String.raw`\text{Stunde} \;\mapsto\; \Big(\sin\tfrac{2\pi\,\text{Stunde}}{24},\; \cos\tfrac{2\pi\,\text{Stunde}}{24}\Big)`} />
+
+Mitternacht liegt oben, 6 Uhr rechts, Mittag unten und 23 Uhr direkt neben 0 Uhr. Unten siehst du Temperaturmessungen:
+36 zu zufälligen Stunden an drei Tagen zum Trainieren und zwei volle Tage zum Testen. Für fünf Stunden gibt es gar keine
+Trainingsmessung.
+
+Im Modus **Du** sind die beiden Gewichte von sin und cos ein Pfeil auf dem Zifferblatt. Zieh seine Spitze: Der Pfeil
+zeigt auf die wärmste Stunde, und seine Länge gibt an, wie weit die Temperatur über und unter das Niveau b schwingt. Die
+Vorhersage für eine Stunde ist das Niveau plus die Projektion ihres Punkts auf den Pfeil, und das rechte Diagramm
+zeichnet sie über zwei Tage hintereinander.
+
+<Cyclical />
+
+Im Modus **Algorithmus** passt die Methode der kleinsten Quadrate jede Kodierung an die Trainingsmessungen an:
+
+- **Rohe Stunde**, eine Spalte: Die Gerade steigt von 10,2 °C um 0 Uhr auf 16,9 °C um 23 Uhr und fällt um Mitternacht
+  um 6,7 °C. Sie kann sich weder biegen noch den Kreis schließen. Test-RMSE 2,98 °C.
+- **One-Hot**, 24 Spalten: Jede Stunde bekommt ihren eigenen Wert. Das folgt den Trainingsmessungen eng (Train-RMSE
+  0,41 °C), aber jede Stunde lernt nur aus ihren eigenen Messungen, bei neun Stunden aus einer einzigen. Die fünf Stunden ohne Messung bekommen
+  den Achsenabschnitt, 14,4 °C, sogar 1 und 2 Uhr, die zu den kältesten Stunden gehören. Test-RMSE 2,01 °C.
+- **Sin & cos**, zwei Spalten: Die Anpassung findet die wärmste Stunde um 14:59 und einen Ausschlag von ±5,1 °C (die
+  wahren Werte sind 15:00 und 5 °C). Jede Messung hilft jeder Stunde, darum sind die fehlenden Stunden kein Problem.
+  Test-RMSE 0,72 °C.
+
+<TryThis>
+
+- Dreh im Modus **Du** den Pfeil, bis er auf die wärmsten Messungen zeigt. Welche Stunde ist das, und wie lang muss der Pfeil sein?
+- Mach den Pfeil null lang. Welches Niveau ist dann am besten, und was sagt das über b?
+- Lass den Pfeil auf 3 Uhr statt auf 15 Uhr zeigen. Warum steht die Vorhersage jetzt genau auf dem Kopf?
+- Wechsle im Modus **Algorithmus** zwischen den drei Kodierungen und schau im rechten Diagramm auf Mitternacht. Welches Modell springt dort?
+- Schau dir bei One-Hot 1 und 2 Uhr auf dem Zifferblatt an (hohle Punkte). Was sagt das Modell dort vorher, und warum?
+
+</TryThis>
+
+Ausgeschrieben sind die beiden Gewichte eine Amplitude A und eine Spitzenstunde h*, darum verhalten sie sich wie ein
+einziger Pfeil:
+
+<Formula tex={String.raw`\hat{y} = b + w_s \sin\tfrac{2\pi h}{24} + w_c \cos\tfrac{2\pi h}{24} = b + A\cos\tfrac{2\pi (h - h^*)}{24},\qquad A = \sqrt{w_s^2 + w_c^2}`} />
+
+Ein Paar aus sin und cos ergibt eine glatte Welle pro Tag. Für andere Formen, etwa eine Morgen- und eine
+Abendspitze, nimm Paare mit zwei oder drei Zyklen pro Tag dazu (das sind die Fourier-Terme, die Prophet für
+Saisonalität nutzt), oder periodische Splines, `SplineTransformer(extrapolation="periodic")`. Monate haben die Periode
+12, Wochentage 7. Bäume können die rohe Stunde direkt teilen, behandeln 23 und 0 Uhr aber trotzdem als weit voneinander
+entfernt.
+
+---
+
 ## Welcher Kodierer wann?
 
 - **Ordinal**: Die Kategorien haben eine echte Reihenfolge mit ungefähr gleichen Schritten, oder das Modell ist ein
@@ -218,6 +277,8 @@ s_k² = 0 und bekommt ebenfalls λ = 1. Deshalb ist das Cross-Fitting auch mit a
 - **Seltene und neue Kategorien**: Leg die seltenen zusammen (`min_frequency`, `max_categories`), was nur für
   Kategorien Sinn ergibt, die einander ähneln, und stell `handle_unknown` so ein, dass eine neue Kategorie das Modell
   nicht abstürzen lässt. Bei geordneten Kategorien ist ein ordinaler Code meist die bessere Lösung.
+- **Zyklisch (sin & cos)**: Werte, die im Kreis laufen, etwa Stunde, Wochentag oder Monat, in linearen und
+  abstandsbasierten Modellen.
 - **Target Encoding**: viele Kategorien, viele davon selten. Kodiere die Trainingszeilen immer mit Cross-Fitting
   (`fit_transform`), nie mit `fit` und danach `transform` auf denselben Zeilen.
 

@@ -182,6 +182,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['one-hot-encoding', 'data-leakage', 'cross-validation']
 	},
 	{
+		id: 'cyclical-encoding',
+		term: { en: 'Cyclical encoding', de: 'Zyklische Kodierung (Cyclical Encoding)' },
+		definition: {
+			en: 'Encoding a value that goes round, such as the hour or the month, as the sine and cosine of its angle on a circle. The last value then sits next to the first, and two columns describe one smooth cycle.',
+			de: 'Ein Wert, der im Kreis läuft, etwa die Stunde oder der Monat, wird als Sinus und Kosinus seines Winkels auf einem Kreis kodiert. Der letzte Wert liegt dann neben dem ersten, und zwei Spalten beschreiben einen glatten Zyklus.'
+		},
+		modules: ['features/encoding'],
+		see: ['one-hot-encoding', 'fourier-terms', 'seasonality']
+	},
+	{
 		id: 'dummy-variable-trap',
 		term: { en: 'Dummy variable trap', de: 'Dummy-Variablen-Falle (Dummy Variable Trap)' },
 		definition: {

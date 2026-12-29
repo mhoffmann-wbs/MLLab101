@@ -5,6 +5,7 @@ import {
 	DISTRICTS,
 	districtFlats,
 	flats,
+	hourlyTemps,
 	LISTING_FEATURES,
 	listings,
 	newLoans,
@@ -13,6 +14,7 @@ import {
 } from '#lib/data/features.ts';
 import { adjustedRandIndex, fitKMeans } from './kmeans.ts';
 import {
+	cyclicalEncode,
 	cvMse,
 	type Drop,
 	forwardSelection,
@@ -33,7 +35,7 @@ import {
 	targetEncodeCrossFit,
 	polynomialFeatures
 } from './features.ts';
-import { fitLinear, predictRow } from './linear.ts';
+import { fitLinear, mseLinear, predictRow } from './linear.ts';
 import { expectClose, fx } from './testing.ts';
 
 const F = fx.features;
@@ -176,6 +178,47 @@ describe('encoding', () => {
 				expectClose(v, c.crossFit[i], 1e-10, 1e-10)
 			);
 		}
+	});
+});
+
+describe('cyclical encoding', () => {
+	// sklearn LinearRegression on hourlyTemps(): test RMSE raw hour 2.9755, one-hot (24 fixed
+	// categories) 2.0105, sin/cos 0.7167; sin/cos coef [-3.5698, -3.6149], intercept 14.1284
+	const { train, test } = hourlyTemps();
+	const y = train.map((r) => r.temp);
+	const yt = test.map((r) => r.temp);
+	const hours = Array.from({ length: 24 }, (_, h) => String(h));
+	const encodings = {
+		raw: (rs: typeof train) => rs.map((r) => [r.hour]),
+		onehot: (rs: typeof train) =>
+			oneHot(
+				rs.map((r) => String(r.hour)),
+				hours
+			).Z,
+		sincos: (rs: typeof train) =>
+			cyclicalEncode(
+				rs.map((r) => r.hour),
+				24
+			)
+	};
+	const testRmse = (enc: keyof typeof encodings) =>
+		Math.sqrt(mseLinear(fitLinear(encodings[enc](train), y), encodings[enc](test), yt));
+
+	it('puts hour 23 next to hour 0', () => {
+		const [a, b] = cyclicalEncode([23, 0], 24);
+		expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeCloseTo(2 * Math.sin(Math.PI / 24), 12);
+	});
+
+	it('matches sklearn for raw, one-hot and sin/cos hours', () => {
+		expect(testRmse('raw')).toBeCloseTo(2.9755, 4);
+		expect(testRmse('onehot')).toBeCloseTo(2.0105, 4);
+		expect(testRmse('sincos')).toBeCloseTo(0.7167, 4);
+		const m = fitLinear(encodings.sincos(train), y);
+		expect(m.weights[0]).toBeCloseTo(-3.5698, 4);
+		expect(m.weights[1]).toBeCloseTo(-3.6149, 4);
+		expect(m.intercept).toBeCloseTo(14.1284, 4);
+		// an hour without training readings gets the one-hot intercept
+		expect(fitLinear(encodings.onehot(train), y).intercept).toBeCloseTo(14.4159, 4);
 	});
 });
 

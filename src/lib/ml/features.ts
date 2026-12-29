@@ -221,6 +221,13 @@ export function fitOneHot(
 }
 
 /** Codes 0, 1, 2, … in the given order, as `OrdinalEncoder(categories=[order])` assigns them. */
+/**
+ * Cyclical encoding of a periodic value (hour of day, month, weekday): the point on a circle,
+ * [sin(2πv/period), cos(2πv/period)]. The last value and the first are neighbours, as on a clock.
+ */
+export const cyclicalEncode = (values: readonly number[], period: number): Matrix =>
+	values.map((v) => [Math.sin((2 * Math.PI * v) / period), Math.cos((2 * Math.PI * v) / period)]);
+
 export const codesFromOrder = (order: readonly string[]): Record<string, number> =>
 	Object.fromEntries(order.map((c, i) => [c, i]));
 

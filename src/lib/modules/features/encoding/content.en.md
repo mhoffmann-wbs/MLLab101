@@ -2,6 +2,7 @@
 	import Simulation from './Simulation.svelte';
 	import OneHot from './OneHot.svelte';
 	import TargetEncoding from './TargetEncoding.svelte';
+	import Cyclical from './Cyclical.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -10,7 +11,7 @@ A linear model multiplies numbers by weights, but "district" is a name: Harbour,
 the model can use it, you have to turn the name into numbers. This is **encoding**, and the way you do it decides
 what the model can learn. This page covers three encoders, each with its own simulation: **ordinal** (one number per
 category), **one-hot** (one 0/1 column per category) and **target encoding** (each category replaced by the mean
-target of its rows).
+target of its rows). A fourth section is about **cyclical** features such as the hour of the day.
 
 The first two use the same 40 flats in four districts. Rent grows with size, and each district adds its own premium.
 
@@ -195,6 +196,59 @@ gets λ = 1 as well, which is why the cross-fitting matters even with automatic 
 
 ---
 
+## Cyclical features
+
+Some numbers go round in a circle: the hour of the day, the weekday, the month. After hour 23 comes hour 0, after
+December comes January. As a plain number, the hour says that 23:00 and 0:00 are 23 apart, the furthest two hours can
+be. For a linear model that is a problem twice over: a single weight can only make the temperature climb or fall
+through the day, and whatever it learns jumps back at midnight.
+
+The fix is to put the hour on a circle. Each hour becomes two columns, the coordinates of its point on a clock face:
+
+<Formula tex={String.raw`\text{hour} \;\mapsto\; \Big(\sin\tfrac{2\pi\,\text{hour}}{24},\; \cos\tfrac{2\pi\,\text{hour}}{24}\Big)`} />
+
+Midnight sits at the top, 6:00 on the right, noon at the bottom, and 23:00 right next to 0:00. Below are temperature
+readings: 36 at random hours over three days, for training, and two full days, for testing. Five hours have no training
+reading at all.
+
+In the **You** mode, the two weights of sin and cos are one arrow on the clock. Drag its tip: the arrow points to the
+warmest hour, and its length is how far the temperature swings above and below the level b. The prediction for an hour
+is the level plus the projection of the hour's point onto the arrow, and the right-hand chart draws it over two days in
+a row.
+
+<Cyclical />
+
+In **Algorithm** mode, least squares fits each encoding to the training readings:
+
+- **Raw hour**, one column: the line climbs from 10.2 °C at 0:00 to 16.9 °C at 23:00 and drops 6.7 °C at midnight.
+  It can neither bend nor close the circle. Test RMSE 2.98 °C.
+- **One-hot**, 24 columns: each hour gets its own value. That follows the training readings closely (train RMSE
+  0.41 °C), but each hour learns only from its own readings, for nine hours a single one. The five hours without a reading get the
+  intercept, 14.4 °C, even 1:00 and 2:00, which are among the coldest hours. Test RMSE 2.01 °C.
+- **Sin & cos**, two columns: the fit finds the warmest hour at 14:59 and a swing of ±5.1 °C (the true values are
+  15:00 and 5 °C). Every reading helps every hour, so the missing hours are no problem. Test RMSE 0.72 °C.
+
+<TryThis>
+
+- In **You** mode, turn the arrow until it points at the warmest readings. What hour is that, and how long does the arrow have to be?
+- Set the arrow to zero length. What is the best level then, and what does that say about b?
+- Point the arrow at 3:00 instead of 15:00. Why is the prediction now exactly upside down?
+- In **Algorithm** mode, switch between the three encodings and watch midnight in the right-hand chart. Which model jumps there?
+- With one-hot, look at 1:00 and 2:00 on the clock (hollow points). What does the model predict there, and why?
+
+</TryThis>
+
+Written out, the two weights are an amplitude A and a peak hour h*, which is why they behave like one arrow:
+
+<Formula tex={String.raw`\hat{y} = b + w_s \sin\tfrac{2\pi h}{24} + w_c \cos\tfrac{2\pi h}{24} = b + A\cos\tfrac{2\pi (h - h^*)}{24},\qquad A = \sqrt{w_s^2 + w_c^2}`} />
+
+One pair of sin and cos gives one smooth wave per day. For other shapes, such as a morning and an evening rush hour,
+add pairs with two or three cycles per day (these are the Fourier terms used for seasonality in Prophet), or use
+periodic splines, `SplineTransformer(extrapolation="periodic")`. Months take a period of 12, weekdays 7. Trees can split
+the raw hour directly, but they still treat 23:00 and 0:00 as far apart.
+
+---
+
 ## Which encoder when?
 
 - **Ordinal**: the categories have a real order with roughly even steps, or the model is a tree.
@@ -203,6 +257,7 @@ gets λ = 1 as well, which is why the cross-fitting matters even with automatic 
 - **Rare and new categories**: group the rare ones (`min_frequency`, `max_categories`), which only makes sense for
   categories that are alike, and set `handle_unknown` so that a new category does not crash the model. For ordered
   categories, an ordinal code is usually the better fix.
+- **Cyclical (sin & cos)**: values that go round, such as hour, weekday or month, in linear and distance-based models.
 - **Target encoding**: many categories, many of them rare. Always cross-fit the training rows (`fit_transform`),
   never `fit` and then `transform` on the same rows.
 

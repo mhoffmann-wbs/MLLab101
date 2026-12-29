@@ -272,3 +272,69 @@ report("min_frequency=${minFrequency}, handle_unknown=${handleUnknown}", enc)
 print(enc.get_feature_names_out(["district"]))
 `;
 };
+
+interface CyclicalParams {
+	train: { hour: number; temp: number }[];
+	test: { hour: number; temp: number }[];
+	level: number;
+	wSin: number;
+	wCos: number;
+}
+
+export const pythonCyclical = ({
+	train,
+	test,
+	level,
+	wSin,
+	wCos
+}: CyclicalParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import root_mean_squared_error
+from sklearn.preprocessing import OneHotEncoder
+
+# Training readings at random hours of three days, and two full test days (hour of day, °C)
+hour = np.array(${JSON.stringify(train.map((r) => r.hour))})
+temp = np.array(${JSON.stringify(train.map((r) => r.temp))})
+hour_test = np.array(${JSON.stringify(test.map((r) => r.hour))})
+temp_test = np.array(${JSON.stringify(test.map((r) => r.temp))})
+
+def sin_cos(h, period=24):
+    """Each hour as a point on a circle: 23 and 0 are neighbours."""
+    angle = 2 * np.pi * h / period
+    return np.column_stack([np.sin(angle), np.cos(angle)])
+
+one_hot = OneHotEncoder(categories=[list(range(24))], sparse_output=False)
+encodings = {
+    "raw hour": lambda h: h.reshape(-1, 1),
+    "one-hot": lambda h: one_hot.fit_transform(h.reshape(-1, 1)),
+    "sin & cos": sin_cos,
+}
+for name, encode in encodings.items():
+    model = LinearRegression().fit(encode(hour), temp)
+    rmse = root_mean_squared_error(temp_test, model.predict(encode(hour_test)))
+    print(f"{name:10s} {encode(hour).shape[1]:2d} columns  test RMSE {rmse:.2f} °C")
+
+# Your model: level + w_sin * sin + w_cos * cos
+level, w_sin, w_cos = ${level}, ${wSin}, ${wCos}
+yours = level + sin_cos(hour_test) @ [w_sin, w_cos]
+print(f"your arrow    2 columns  test RMSE {root_mean_squared_error(temp_test, yours):.2f} °C")
+
+# The fitted weights as an arrow: direction = warmest hour, length = swing
+fit = LinearRegression().fit(sin_cos(hour), temp)
+w_s, w_c = fit.coef_
+peak = (np.arctan2(w_s, w_c) % (2 * np.pi)) / (2 * np.pi) * 24
+print(f"least squares: warmest at {peak:.2f} h, ±{np.hypot(w_s, w_c):.2f} °C around {fit.intercept_:.2f} °C")
+
+grid = np.linspace(0, 48, 961)
+plt.scatter(np.arange(48), temp_test, facecolors="none", edgecolors="C0", label="test days")
+for name, encode in encodings.items():
+    h = grid % 24 if name != "one-hot" else np.floor(grid % 24).astype(int)
+    model = LinearRegression().fit(encode(hour), temp)
+    plt.plot(grid, model.predict(encode(h)), label=name)
+plt.axvline(24, color="grey", linestyle="--")
+plt.xlabel("hours over two days")
+plt.ylabel("°C")
+plt.legend()
+plt.show()
+`;
