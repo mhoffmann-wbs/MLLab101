@@ -200,3 +200,109 @@ axes[1].set_aspect("equal")
 axes[1].set_title("t-SNE, perplexity ${perplexity}")
 plt.show()
 `;
+
+interface UmapParams {
+	nNeighbors: number;
+	minDist: number;
+}
+
+export const pythonUmap = ({ nNeighbors, minDist }: UmapParams) => `import io
+import time
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+from sklearn.decomposition import PCA
+from sklearn.manifold import TSNE
+from sklearn.neighbors import NearestNeighbors
+
+${loadDigitsPython}
+
+X, target = load_digits14()  # 600 images, 196 pixels each
+X = X.astype(float)
+N_NEIGHBORS, MIN_DIST = ${nNeighbors}, ${minDist}
+
+
+def umap_numpy(X, n_neighbors=15, min_dist=0.1, n_epochs=500, seed=0):
+    """The classic UMAP algorithm in NumPy, as in the app (umap-learn is not available in the browser)."""
+    n = len(X)
+    # 1. Neighbour graph: rho = distance to the nearest neighbour, sigma so the weights sum to log2(k)
+    dist, ind = NearestNeighbors(n_neighbors=n_neighbors).fit(X).kneighbors(X)  # itself first
+    rho, target_sum, sigma = dist[:, 1], np.log2(n_neighbors), np.ones(n)
+    for i in range(n):
+        lo, hi = 0.0, np.inf
+        for _ in range(64):
+            psum = np.exp(-np.maximum(dist[i, 1:] - rho[i], 0) / sigma[i]).sum()
+            if abs(psum - target_sum) < 1e-5:
+                break
+            if psum > target_sum:
+                hi = sigma[i]
+                sigma[i] = (lo + hi) / 2
+            else:
+                lo = sigma[i]
+                sigma[i] = sigma[i] * 2 if hi == np.inf else (lo + hi) / 2
+        sigma[i] = max(sigma[i], 1e-3 * dist[i].mean())
+    W = np.zeros((n, n))
+    W[np.repeat(np.arange(n), n_neighbors - 1), ind[:, 1:].ravel()] = np.exp(
+        -np.maximum(dist[:, 1:] - rho[:, None], 0) / sigma[:, None]).ravel()
+    W = W + W.T - W * W.T  # fuzzy union of both directions
+    W[W < W.max() / n_epochs] = 0
+    head, tail = np.nonzero(W)
+    every = W.max() / W[head, tail]  # an edge is pulled once every 'every' epochs
+    # 2. Similarity on the map: 1 / (1 + a d^2b), fitted to min_dist
+    x = np.linspace(0, 3, 300)
+    (a, b), _ = curve_fit(lambda x, a, b: 1 / (1 + a * x ** (2 * b)), x,
+                          np.where(x < min_dist, 1.0, np.exp(-(x - min_dist))))
+    # 3. Start from PCA, stretched to [0, 10], then SGD: pull along edges, push from 5 random points
+    Y = PCA(2).fit_transform(X)
+    Y = 10 * (Y - Y.min(0)) / (Y.max(0) - Y.min(0))
+    rng, nxt = np.random.default_rng(seed), every.copy()
+    for t in range(n_epochs):
+        alpha = 1 - t / n_epochs
+        e = np.nonzero(nxt <= t)[0]
+        nxt[e] += every[e]
+        j, k = head[e], tail[e]
+        d = Y[j] - Y[k]
+        d2 = np.maximum((d ** 2).sum(1, keepdims=True), 1e-12)
+        g = np.clip(-2 * a * b * d2 ** (b - 1) / (a * d2 ** b + 1) * d, -4, 4)
+        np.add.at(Y, j, alpha * g)
+        np.add.at(Y, k, -alpha * g)
+        j = np.repeat(j, 5)
+        d = Y[j] - Y[rng.integers(n, size=len(j))]
+        d2 = (d ** 2).sum(1, keepdims=True)
+        g = np.clip(2 * b / ((0.001 + d2) * (a * d2 ** b + 1)) * d, -4, 4)
+        np.add.at(Y, j, alpha * g)
+    return Y
+
+
+start = time.perf_counter()
+try:
+    import umap  # pip install umap-learn
+
+    Z_umap = umap.UMAP(n_neighbors=N_NEIGHBORS, min_dist=MIN_DIST, init="pca", random_state=0).fit_transform(X)
+except ImportError:
+    Z_umap = umap_numpy(X, N_NEIGHBORS, MIN_DIST)
+t_umap = time.perf_counter() - start
+start = time.perf_counter()
+Z_tsne = TSNE(perplexity=30, random_state=0).fit_transform(X)
+t_tsne = time.perf_counter() - start
+
+
+def nearest_agrees(Z):
+    """Share of points whose nearest other point shows the same digit."""
+    _, ind = NearestNeighbors(n_neighbors=2).fit(Z).kneighbors(Z)
+    return np.mean(target[ind[:, 1]] == target)
+
+
+print(f"196 pixels: {nearest_agrees(X):.1%}")
+print(f"t-SNE map: {nearest_agrees(Z_tsne):.1%} in {t_tsne:.1f} s")
+print(f"UMAP map:  {nearest_agrees(Z_umap):.1%} in {t_umap:.1f} s")
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 5))
+for ax, name, Z in zip(axes, ["t-SNE", f"UMAP (n_neighbors={N_NEIGHBORS}, min_dist={MIN_DIST})"], [Z_tsne, Z_umap]):
+    ax.scatter(Z[:, 0], Z[:, 1], c=target, cmap="tab10", s=60, alpha=0.4)
+    for d in range(10):
+        for x, y in Z[target == d]:
+            ax.text(x, y, str(d), ha="center", va="center", fontsize=6)
+    ax.set_title(name)
+plt.show()
+`;

@@ -713,6 +713,16 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
         the 10 nearest sheet neighbours kept, PCA 49 %, t-SNE ≈ 85 % at 30 (76 % at 5, 72 % at 100); sklearn gives the
         same 49 % / 85 %. Colours fade series-1 → series-2 along the roll
 - [x] Glossary (t-SNE, perplexity, KL divergence), learning path "Find structure without labels"
+- [x] Section _UMAP for comparison_ (added 2026-12-29): engine `umap.ts`, the classic algorithm of umap-learn
+      (`compatibility_layout=True`) with exact neighbours: `nearestNeighbours`, `smoothKnnDist` (ρ, σ by bisection),
+      `fuzzyGraph` (fuzzy union), `findAB` (Levenberg–Marquardt like `curve_fit`), `pcaStart`, `UmapRunner` (SGD with
+      negative sampling, one epoch per step). Tested against umap-learn 0.6.1: kNN, ρ/σ, every graph edge and a/b
+      exactly (float32 tolerance); full runs on the 600 digits by nearest-neighbour agreement (within 0.04 of three
+      umap-learn seeds; its SGD uses numba's own random numbers). `UmapCompare.svelte`: t-SNE (perplexity 30) and UMAP
+      side by side from the PCA map, n_neighbors 5/15/50, min_dist 0/0.1/0.5, agreement and measured times. Results:
+      UMAP ≈ 78 % (5: 82 %, 50: 73 %, min_dist 0.5: 70 %) vs t-SNE 85 %; optimisation ≈ 0.45 s vs 1.6 s. The snippet
+      uses umap-learn if installed, otherwise a NumPy version of the same algorithm (runs in Pyodide, 78 %). Glossary
+      term UMAP; umap-learn added to the fixture setup in CLAUDE.md
 
 ## Additional examples (backlog)
 
@@ -733,7 +743,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _t-SNE:_ UMAP as a comparison.
+- _t-SNE:_ UMAP on the "What the map hides" shapes and the Swiss roll (group sizes, distances, noise; min_dist).
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
@@ -754,7 +764,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Later ideas (from the playground's wishlist)
 
-UMAP, anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
+Anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
 transfer learning and LSTM go to LLM_Explorer (pretrained weights, too heavy in pure TS).
 
 ## Porting notes (playground → TS)

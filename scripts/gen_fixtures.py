@@ -1491,5 +1491,41 @@ for name, Xt, perp in [
     })
 fixtures["tsne"] = _tsne_cases
 
+# --- UMAP (umap-learn, classic layout) ----------------------------------------------------
+# The graph and a, b are deterministic and compared exactly; the SGD uses numba's own random
+# numbers, so for full runs only the nearest-neighbour agreement of the maps is compared.
+import warnings as _w
+import umap as _umap
+from umap.umap_ import find_ab_params as _find_ab, fuzzy_simplicial_set as _fss, smooth_knn_dist as _skd
+
+_ux = _dX[np.concatenate([np.where(_dy == c)[0][:8] for c in range(10)])]  # 80 digits
+_uk = 10
+_ud, _ui = NearestNeighbors(n_neighbors=_uk).fit(_ux).kneighbors(_ux)
+_sig, _rho = _skd(_ud.astype(np.float32), float(_uk))
+_G = _fss(_ux, _uk, np.random.RandomState(0), "euclidean", knn_indices=_ui, knn_dists=_ud.astype(np.float32))[0].tocoo()
+
+
+def _nn_agree(E, y):
+    D = ((E[:, None, :] - E[None, :, :]) ** 2).sum(-1)
+    np.fill_diagonal(D, np.inf)
+    return float((y[D.argmin(1)] == y).mean())
+
+
+_umap_runs = []
+with _w.catch_warnings():
+    _w.simplefilter("ignore")
+    for _nn, _md in [(15, 0.1), (5, 0.1), (50, 0.1), (15, 0.5)]:
+        _agree = [_nn_agree(_umap.UMAP(n_neighbors=_nn, min_dist=_md, init="pca", random_state=s, compatibility_layout=True)
+                            .fit_transform(_dX), _dy) for s in range(3)]
+        _umap_runs.append({"nNeighbors": _nn, "minDist": _md, "agreement": _agree})
+fixtures["umap"] = {
+    # X: the first 8 digits of each class in digits.json (the test picks them the same way)
+    "k": _uk, "indices": _ui.tolist(), "dists": _ud.tolist(), "sigma": _sig.tolist(), "rho": _rho.tolist(),
+    "graph": [[int(i), int(j), float(w)] for i, j, w in sorted(zip(_G.row, _G.col, _G.data))],
+    "ab": [{"minDist": m, "a": float(a), "b": float(b)} for m in (0.0, 0.05, 0.1, 0.25, 0.5, 0.8)
+           for a, b in [_find_ab(1.0, m)]],
+    "runs": _umap_runs,
+}
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

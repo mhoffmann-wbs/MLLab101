@@ -3,6 +3,7 @@
 	import Simulation from './Simulation.svelte';
 	import AllDigits from './AllDigits.svelte';
 	import MapHides from './MapHides.svelte';
+	import UmapCompare from './UmapCompare.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -132,6 +133,61 @@ nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, u
 - Folge in **Biskuitrolle** den Farben von Blau nach Orange in beiden Diagrammen. Wo legt PCA die beiden Enden der Rolle hin, und wo t-SNE?
 
 </TryThis>
+
+## UMAP zum Vergleich
+
+**UMAP** (Uniform Manifold Approximation and Projection) zeichnet dieselbe Art Karte, aus derselben Idee: Nachbarn in
+den Pixeln sollen Nachbarn auf der Karte sein. Es kommt auf einem anderen Weg dorthin:
+
+- Statt einer Perplexität schaut jede Ziffer auf eine feste Zahl nächster Nachbarn, `n_neighbors`. Der nächste bekommt
+  das Gewicht 1, die anderen weniger, sodass die Gewichte zusammen log2 von `n_neighbors` ergeben. Danach werden beide
+  Richtungen vereint: Ein Paar gilt als verbunden, wenn eine der beiden Ziffern die andere unter ihren Nachbarn hat.
+  Das Ergebnis ist ein **Graph** mit nur wenigen Kanten pro Ziffer, kein Gewicht für jedes Paar.
+- Auf der Karte sind zwei Punkte im Abstand d ähnlich nach 1 / (1 + a·d^(2b)), einer Kurve wie die Student-t-Verteilung
+  von t-SNE, deren Form aus `min_dist` kommt: wie nah sich Punkte kommen dürfen, bevor sie als gleich gelten.
+- Das Layout zieht die beiden Enden jeder Kante zusammen und stößt jede Ziffer von ein paar **zufälligen** Ziffern ab,
+  statt jedes Paar auseinanderzudrücken. Sein Aufwand wächst mit der Zahl der Kanten, nicht mit der Zahl der Paare.
+
+Beide Karten unten starten von der PCA-Karte und laufen gleichzeitig. Wähle `n_neighbors` und `min_dist` und drück
+**Beide starten**.
+
+<UmapCompare />
+
+- **Die Gruppen sind dieselben.** Beide Karten trennen die zehn Ziffern, und beide legen 4, 7 und 9 nah zusammen. UMAP
+  packt jede Gruppe enger und lässt mehr leeren Raum zwischen ihnen.
+- **Nächste Nachbarn:** Mit `n_neighbors` 15 zeigt der nächste Nachbar auf der UMAP-Karte für etwa 78 % der Ziffern
+  dieselbe Ziffer, auf der t-SNE-Karte für 85 %, in den Pixeln für 85,8 %. Mit 5 Nachbarn erreicht UMAP etwa 82 %, mit 50
+  nur etwa 73 %: Mehr Nachbarn machen die Karte gröber, wie eine höhere Perplexität. umap-learn landet bei denselben
+  Werten; einzelne Läufe unterscheiden sich um ein, zwei Prozentpunkte.
+- **`min_dist`** ändert, wie eng die Gruppen sind, nicht, welche entstehen. Mit 0 türmen sich die Ziffern zu dichten
+  Klumpen, mit 0,5 verteilen sie sich, und die Übereinstimmung fällt auf etwa 70 %.
+- **Tempo:** Mit 600 Ziffern ist die Optimierung von UMAP hier schon ein paarmal schneller, aber beide sind in
+  Sekunden fertig. Der eigentliche Unterschied kommt bei großen Daten: Der Aufwand
+  von UMAP pro Epoche wächst mit den Kanten seines Graphen, der von exaktem t-SNE mit allen Paaren. Mit genäherten
+  Nachbarn bildet umap-learn Millionen von Punkten ab.
+- **Neue Punkte:** umap-learn hat ein `transform`, das neue Daten auf eine bestehende Karte setzt; TSNE in scikit-learn
+  hat keins.
+- **Alles aus „Was die Karte verschweigt“ gilt auch für UMAP:** Gruppengrößen und Abstände zwischen Gruppen sind nicht
+  verlässlich. Ein großer Teil der groben Anordnung kommt vom Start, und beide Karten starten hier von PCA.
+
+<TryThis>
+
+- Lass es mit `n_neighbors` 5, 15 und 50 laufen. Welche Ziffern verschmelzen zuerst, wenn die Zahl der Nachbarn wächst?
+- Stell `min_dist` auf 0 und dann auf 0,5. Ändert sich die Übereinstimmung stark? Ändern sich die Gruppen oder nur ihre Größe?
+- Vergleiche, wo die 3en, 5en und 8en auf beiden Karten liegen. Welche Ziffernpaare berühren sich auf beiden?
+
+</TryThis>
+
+Das Gewicht einer Kante von Ziffer i zu ihrem Nachbarn j (ρ_i ist der Abstand zum nächsten Nachbarn, σ_i ist so
+gewählt, dass die Gewichte der k Nachbarn zusammen log2 k ergeben), die Vereinigung beider Richtungen und die Ähnlichkeit
+auf der Karte:
+
+<Formula tex={String.raw`w_{j\mid i} = \exp\!\left(-\frac{d_{ij} - \rho_i}{\sigma_i}\right), \qquad w_{ij} = w_{j\mid i} + w_{i\mid j} - w_{j\mid i}\, w_{i\mid j}, \qquad q_{ij} = \frac{1}{1 + a \lVert y_i - y_j\rVert^{2b}}`} />
+
+UMAP minimiert die Kreuzentropie zwischen w und q. Der erste Term zieht verbundene Punkte zusammen, der zweite stößt
+unverbundene ab:
+
+<Formula tex={String.raw`\mathrm{CE} = \sum_{i \neq j} w_{ij} \log\frac{w_{ij}}{q_{ij}} + \left(1 - w_{ij}\right) \log\frac{1 - w_{ij}}{1 - q_{ij}}`} />
 
 ## Die wichtigsten Formeln
 

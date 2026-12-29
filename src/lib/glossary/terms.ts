@@ -1205,7 +1205,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Ein Verfahren, das hochdimensionale Daten als 2-D-Karte zeichnet, auf der Nachbarn Nachbarn bleiben. Es erhält, wer wem nahe ist, nicht die Größe von Gruppen oder die Abstände zwischen ihnen.'
 		},
 		modules: ['unsupervised/t-sne'],
-		see: ['perplexity', 'kl-divergence', 'pca']
+		see: ['perplexity', 'kl-divergence', 'pca', 'umap']
+	},
+	{
+		id: 'umap',
+		term: { en: 'UMAP', de: 'UMAP' },
+		definition: {
+			en: 'Uniform manifold approximation and projection: a 2-D map like t-SNE, built from a graph of each point’s nearest neighbours and laid out by pulling neighbours together and pushing random points apart. n_neighbors sets how local the graph is, min_dist how tightly points may pack.',
+			de: 'Uniform Manifold Approximation and Projection: eine 2-D-Karte wie bei t-SNE, gebaut aus einem Graphen der nächsten Nachbarn jedes Punkts und ausgelegt, indem Nachbarn zusammengezogen und zufällige Punkte abgestoßen werden. n_neighbors bestimmt, wie lokal der Graph ist, min_dist, wie eng Punkte sich drängen dürfen.'
+		},
+		modules: ['unsupervised/t-sne'],
+		see: ['t-sne', 'perplexity']
 	},
 	{
 		id: 'perplexity',

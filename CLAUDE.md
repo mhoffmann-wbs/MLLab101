@@ -42,7 +42,7 @@ npm run lint                    # prettier --check + eslint; `npm run format` fi
 npm test                        # vitest, all tests once
 npx vitest run src/lib/ml/linreg.test.ts -t "gradient descent"   # single file / single test
 BASE_PATH=/MLLab101 npm run build && BASE_PATH=/MLLab101 npx vite preview   # build as served on GitHub Pages
-.venv/bin/python scripts/gen_fixtures.py   # regenerate scikit-learn/statsmodels reference values (setup: python3 -m venv .venv && .venv/bin/pip install numpy scipy scikit-learn statsmodels pandas)
+.venv/bin/python scripts/gen_fixtures.py   # regenerate scikit-learn/statsmodels reference values (setup: python3 -m venv .venv && .venv/bin/pip install numpy scipy scikit-learn statsmodels pandas umap-learn)
 .venv/bin/python scripts/gen_digits.py     # regenerate the bundled 14×14 MNIST digits subset (digits.json + static/data/digits14.csv)
 .venv/bin/python scripts/gen_fixtures_torch.py   # PyTorch/Keras reference values for the deep-learning chapter (needs torch + tensorflow in .venv; not run in CI)
 ```
