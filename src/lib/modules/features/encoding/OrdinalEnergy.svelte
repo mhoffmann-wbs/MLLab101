@@ -1,20 +1,14 @@
 <!--
-	One-hot encoding, energy-class example: an ordered category whose end classes are rare. You:
-	drag one line per class, scored on test flats. Algorithm: plain one-hot, one-hot with rare
-	classes grouped (min_frequency=3), and the ordinal code A=0 … G=6, side by side.
+	Ordinal encoding, energy-class example: the order is given by the labels (A best … G worst),
+	and the end classes are rare. You: put the classes in order, scored on test flats. Algorithm:
+	OrdinalEncoder with the order A–G, next to plain one-hot.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { fitLinear, mseLinear, predictRow, type LinearModel } from '#lib/ml/linear.ts';
-	import {
-		codesFromOrder,
-		groupInfrequent,
-		INFREQUENT,
-		oneHot,
-		ordinalEncode
-	} from '#lib/ml/features.ts';
+	import { codesFromOrder, oneHot, ordinalEncode } from '#lib/ml/features.ts';
 	import {
 		ENERGY_CLASSES,
 		ENERGY_PREMIUM,
@@ -26,38 +20,37 @@
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
 	import Line from '#lib/viz/Line.svelte';
-	import DraggablePoints, { type Point } from '#lib/viz/DraggablePoints.svelte';
-	import Slider from '#lib/ui/Slider.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Scoreboard from '#lib/ui/Scoreboard.svelte';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { dodge } from './districts.ts';
-	import { pythonOneHotEnergy, type EnergyEncoder } from './python.ts';
+	import OrderChips from './OrderChips.svelte';
+	import { pythonOrdinalEnergy, type EnergyEncoder } from './python.ts';
 
 	let { mode, header }: { mode: 'manual' | 'model'; header: Snippet } = $props();
 
 	const text = {
 		en: {
-			slope: 'Slope, shared by all classes (€ per m²)',
-			handle: 'Class {n}: {y} € at {x} m². Arrow keys up and down move the line.',
-			help: 'Drag the dot on each line up or down, or focus it and use the arrow keys. A and G have only one training flat each: where would you put their lines?',
+			slotsTitle: 'Your order: which class gets which code?',
+			code: 'code {c}',
+			chip: 'Class {n}, code {c}. Arrow keys move it.',
+			help: 'Drag a class onto another code, or focus it and use the arrow keys. The order is not in the data but in the labels: A is the best class, G the worst.',
 			xAxis: 'Living area (m²)',
 			yAxis: 'Rent per month (€)',
 			chart:
 				'Scatter plot of flat size against rent. Each flat is a circle with its energy class letter; training flats are filled, test flats hollow. Seven parallel lines show the model for each class.',
 			legTrain: 'training flat',
 			legTest: 'test flat',
-			legYours: 'your lines',
+			legYours: 'your order',
 			legAlgo: 'algorithm',
 			metric: 'RMSE on test flats (€)',
-			trainNote: 'Your lines on the training flats: RMSE = {e} €.',
-			levelsTitle: 'Your rent for a {p} m² flat',
+			trainNote: 'Your order on the training flats: RMSE = {e} €.',
+			equation: 'rent ≈ {b} + {s} · size {c} · code',
 			encoder: 'Encoder',
 			encOneHot: 'one-hot',
-			encMinFreq: 'one-hot, min_frequency=3',
-			encOrdinal: 'ordinal A–G',
-			scoresTitle: 'RMSE (€) of the three encoders',
+			encOrdinal: 'OrdinalEncoder, A–G',
+			scoresTitle: 'RMSE (€) of both encoders',
 			colEncoder: 'encoder',
 			colTrain: 'train',
 			colTest: 'test',
@@ -75,32 +68,29 @@
 			revealOff: 'hide',
 			noteOneHot:
 				'Plain one-hot gives A and G their own column each, fitted to a single flat. Both flats happen to be cheap for their class, so A lands far below its true premium and G far below its own. Reveal the true premiums to compare: the test flats in A and G pay for it.',
-			noteMinFreq:
-				'min_frequency=3 puts every class with fewer than three training flats into one "infrequent" column. Here that is A and G, the best and the worst class, so they share one shift halfway between. The columns are stable now, but the merge is wrong for an ordered category.',
 			noteOrdinal:
-				'The ordinal code A=0, …, G=6 gives one column and one weight: every step down the scale costs the same amount. A and G borrow their shift from the trend of all classes, and the single flats barely matter.'
+				'OrdinalEncoder with the order A–G gives one column and one weight: every step down the scale costs the same. A and G borrow their shift from the trend of all classes, so their single training flats barely matter.'
 		},
 		de: {
-			slope: 'Steigung, für alle Klassen gleich (€ pro m²)',
-			handle:
-				'Klasse {n}: {y} € bei {x} m². Mit den Pfeiltasten hoch und runter verschiebst du die Gerade.',
-			help: 'Zieh den Punkt auf jeder Geraden nach oben oder unten oder fokussiere ihn und nutze die Pfeiltasten. A und G haben nur je eine Trainingswohnung: Wo würdest du ihre Geraden hinlegen?',
+			slotsTitle: 'Deine Reihenfolge: Welche Klasse bekommt welchen Code?',
+			code: 'Code {c}',
+			chip: 'Klasse {n}, Code {c}. Mit den Pfeiltasten verschieben.',
+			help: 'Zieh eine Klasse auf einen anderen Code oder fokussiere sie und nutze die Pfeiltasten. Die Reihenfolge steckt nicht in den Daten, sondern in den Namen: A ist die beste Klasse, G die schlechteste.',
 			xAxis: 'Wohnfläche (m²)',
 			yAxis: 'Miete pro Monat (€)',
 			chart:
 				'Streudiagramm von Wohnfläche gegen Miete. Jede Wohnung ist ein Kreis mit dem Buchstaben ihrer Energieklasse; Trainingswohnungen sind gefüllt, Testwohnungen hohl. Sieben parallele Geraden zeigen das Modell für jede Klasse.',
 			legTrain: 'Trainingswohnung',
 			legTest: 'Testwohnung',
-			legYours: 'deine Geraden',
+			legYours: 'deine Reihenfolge',
 			legAlgo: 'Algorithmus',
 			metric: 'RMSE auf Testwohnungen (€)',
-			trainNote: 'Deine Geraden auf den Trainingswohnungen: RMSE = {e} €.',
-			levelsTitle: 'Deine Miete für eine Wohnung mit {p} m²',
+			trainNote: 'Deine Reihenfolge auf den Trainingswohnungen: RMSE = {e} €.',
+			equation: 'Miete ≈ {b} + {s} · Fläche {c} · Code',
 			encoder: 'Kodierer',
 			encOneHot: 'One-Hot',
-			encMinFreq: 'One-Hot, min_frequency=3',
-			encOrdinal: 'ordinal A–G',
-			scoresTitle: 'RMSE (€) der drei Kodierer',
+			encOrdinal: 'OrdinalEncoder, A–G',
+			scoresTitle: 'RMSE (€) beider Kodierer',
 			colEncoder: 'Kodierer',
 			colTrain: 'Training',
 			colTest: 'Test',
@@ -118,10 +108,8 @@
 			revealOff: 'verbergen',
 			noteOneHot:
 				'Einfaches One-Hot gibt A und G je eine eigene Spalte, angepasst an eine einzige Wohnung. Beide Wohnungen sind zufällig günstig für ihre Klasse, also landet A weit unter seinem wahren Aufschlag und G weit unter seinem. Zeig die wahren Aufschläge zum Vergleich: Die Testwohnungen in A und G bezahlen dafür.',
-			noteMinFreq:
-				'min_frequency=3 steckt jede Klasse mit weniger als drei Trainingswohnungen in eine gemeinsame Spalte „infrequent“. Hier sind das A und G, die beste und die schlechteste Klasse, also teilen sie sich eine Verschiebung irgendwo dazwischen. Die Spalten sind jetzt stabil, aber für eine geordnete Kategorie ist die Zusammenlegung falsch.',
 			noteOrdinal:
-				'Der ordinale Code A=0, …, G=6 ergibt eine Spalte und ein Gewicht: Jede Stufe nach unten kostet gleich viel. A und G leihen sich ihre Verschiebung vom Trend aller Klassen, und die einzelnen Wohnungen fallen kaum ins Gewicht.'
+				'OrdinalEncoder mit der Reihenfolge A–G ergibt eine Spalte und ein Gewicht: Jede Stufe nach unten kostet gleich viel. A und G leihen sich ihre Verschiebung vom Trend aller Klassen, ihre einzelnen Trainingswohnungen fallen kaum ins Gewicht.'
 		}
 	};
 
@@ -142,11 +130,6 @@
 	const RENT_DOMAIN: [number, number] = [400, 1800];
 
 	// --- The three encoders, each fitted on the training flats ---
-	const grouped = groupInfrequent(
-		train.map((r) => r.energy),
-		CLASSES,
-		3
-	);
 	const codes = codesFromOrder(CLASSES);
 	const encoders: Record<
 		EnergyEncoder,
@@ -160,14 +143,6 @@
 					CLASSES
 				).Z
 		},
-		minfreq: {
-			columns: grouped.categories,
-			encode: (rows) =>
-				oneHot(
-					rows.map((r) => grouped.map(r.energy)),
-					grouped.categories
-				).Z
-		},
 		ordinal: {
 			columns: ['code'],
 			encode: (rows) =>
@@ -177,9 +152,10 @@
 				).map((v) => [v])
 		}
 	};
+	const ENCODERS: EnergyEncoder[] = ['ordinal', 'onehot'];
 	const rmse = (m: LinearModel, X: number[][], y: number[]) => Math.sqrt(mseLinear(m, X, y));
 	const fits = Object.fromEntries(
-		(Object.keys(encoders) as EnergyEncoder[]).map((k) => {
+		ENCODERS.map((k) => {
 			const enc = encoders[k];
 			const X = train.map((r, i) => [r.size, ...enc.encode(train)[i]]);
 			const Xt = test.map((r, i) => [r.size, ...enc.encode(test)[i]]);
@@ -213,48 +189,28 @@
 		}
 	>;
 
-	// --- Your lines ---
-	const PIVOT = 70;
-	const HANDLE_X = Object.fromEntries(
-		CLASSES.map((c, i) => [c, Math.round(35 + (i * 70) / (CLASSES.length - 1))])
-	) as Record<EnergyClass, number>;
-	const sizeOnly = fitLinear(
-		train.map((r) => [r.size]),
-		yTrain
-	);
-	const startSlope = Number(sizeOnly.weights[0].toFixed(1));
-	const startLevel = Math.round((sizeOnly.intercept + sizeOnly.weights[0] * PIVOT) / 5) * 5;
-	const startLevels = () =>
-		Object.fromEntries(CLASSES.map((c) => [c, startLevel])) as Record<EnergyClass, number>;
-
-	let slope = $state(startSlope);
-	let levels = $state<Record<EnergyClass, number>>(startLevels());
-	let encoder = $state<EnergyEncoder>('onehot');
+	// --- Your order ---
+	/** A scrambled start: the right order is yours to bring. */
+	const START: EnergyClass[] = ['D', 'G', 'B', 'E', 'A', 'F', 'C'];
+	let order = $state<EnergyClass[]>([...START]);
+	let encoder = $state<EnergyEncoder>('ordinal');
 	let reveal = $state<'on' | 'off'>('off');
 
-	const yourPred = (c: EnergyClass, x: number) => levels[c] + slope * (x - PIVOT);
-	const yourRmse = (rows: EnergyFlat[]) =>
-		Math.sqrt(
-			rows.reduce((s, r) => s + (r.rent - yourPred(r.energy, r.size)) ** 2, 0) / rows.length
-		);
-	const yoursTest = $derived(yourRmse(test));
-	const yoursTrain = $derived(yourRmse(train));
-
-	const handles = $derived<Point[]>(
-		CLASSES.map((c) => ({ x: HANDLE_X[c], y: yourPred(c, HANDLE_X[c]) }))
-	);
-	function setHandles(next: Point[]) {
-		const k = next.findIndex((p, i) => p.y !== handles[i].y);
-		if (k < 0) return;
-		const c = CLASSES[k];
-		levels[c] = Math.round(next[k].y - slope * (HANDLE_X[c] - PIVOT));
-	}
-	const classAt = (x: number) => CLASSES.find((c) => HANDLE_X[c] === x) ?? CLASSES[0];
+	const yours = $derived.by(() => {
+		const c = codesFromOrder(order);
+		const enc = (rows: EnergyFlat[]) => rows.map((r) => [r.size, c[r.energy]]);
+		const model = fitLinear(enc(train), yTrain);
+		return {
+			model,
+			codes: c,
+			train: rmse(model, enc(train), yTrain),
+			test: rmse(model, enc(test), yTest)
+		};
+	});
 
 	function reset() {
-		slope = startSlope;
-		levels = startLevels();
-		encoder = 'onehot';
+		order = [...START];
+		encoder = 'ordinal';
 		reveal = 'off';
 	}
 
@@ -262,12 +218,9 @@
 	const fit = $derived(fits[encoder]);
 	const encName = $derived<Record<EnergyEncoder, string>>({
 		onehot: L.encOneHot,
-		minfreq: L.encMinFreq,
 		ordinal: L.encOrdinal
 	});
-	const encoderOptions = $derived(
-		(Object.keys(encoders) as EnergyEncoder[]).map((k) => ({ value: k, label: encName[k] }))
-	);
+	const encoderOptions = $derived(ENCODERS.map((k) => ({ value: k, label: encName[k] })));
 	const revealOptions = $derived([
 		{ value: 'off' as const, label: L.revealOff },
 		{ value: 'on' as const, label: L.revealOn }
@@ -290,7 +243,12 @@
 	}
 	const lines = $derived(
 		shown
-			? CLASSES.map((c) => segment(levels[c] - slope * PIVOT, slope))
+			? CLASSES.map((c) =>
+					segment(
+						yours.model.intercept + yours.model.weights[1] * yours.codes[c],
+						yours.model.weights[0]
+					)
+				)
 			: CLASSES.map((c) => segment(fit.base[c], fit.model.weights[0]))
 	);
 	const color = $derived(shown ? 'var(--series-3)' : 'var(--series-2)');
@@ -302,7 +260,7 @@
 		const rest = idx.filter((i) => counts[train[i].energy] >= 3).slice(0, 8 - rare.length);
 		return [...rare, ...rest];
 	})();
-	const colName = (c: string) => (c === INFREQUENT ? 'infrequent' : c);
+	const signed = (v: number, d = 0) => (v < 0 ? '−' : '+') + ' ' + fmt(lang, Math.abs(v), d);
 	const sgn = (v: number) => (v < 0 ? '−' : '+') + fmt(lang, Math.abs(v), 0);
 	const fmtNum = (v: number) => String(v);
 
@@ -314,17 +272,16 @@
 	{@render header()}
 
 	{#if shown}
-		<div class="controls">
-			<Slider
-				label={L.slope}
-				bind:value={slope}
-				min={0}
-				max={20}
-				step={0.1}
-				format={(v) => fmt(lang, v, 1)}
+		<div>
+			<p class="subhead">{L.slotsTitle}</p>
+			<OrderChips
+				bind:order
+				name={(c) => c}
+				codeLabel={(i) => fill(L.code, { c: i })}
+				chipLabel={(c, i) => fill(L.chip, { n: c, c: i })}
 			/>
+			<p class="note">{L.help}</p>
 		</div>
-		<p class="note">{L.help}</p>
 	{:else}
 		<div class="controls">
 			<div class="field">
@@ -382,24 +339,6 @@
 							<text dy="0.34em">{r.energy}</text>
 						</g>
 					{/each}
-					{#if shown}
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
-							xScale={x}
-							yScale={y}
-							{innerWidth}
-							{innerHeight}
-							stepY={5}
-							radius={8}
-							color="var(--series-3)"
-							describe={(p) =>
-								fill(L.handle, {
-									n: classAt(p.x),
-									y: fmt(lang, p.y, 0),
-									x: fmt(lang, p.x, 0)
-								})}
-						/>
-					{/if}
 				{/snippet}
 			</Chart>
 			<ul class="legend">
@@ -424,20 +363,21 @@
 		<div class="readout">
 			<Scoreboard
 				metric={L.metric}
-				yours={yoursTest}
-				best={shown ? fits.onehot.test : fit.test}
-				bestLabel={shown ? `${t(lang, 'fit.model')}: ${L.encOneHot}` : encName[encoder]}
+				yours={yours.test}
+				best={shown ? fits.ordinal.test : fit.test}
+				bestLabel={shown ? `${t(lang, 'fit.model')}: ${L.encOrdinal}` : encName[encoder]}
 				tolerance={0.01}
 				format={(v) => fmt(lang, v, 1)}
 			/>
 			{#if shown}
-				<p class="note tabular">{fill(L.trainNote, { e: fmt(lang, yoursTrain, 1) })}</p>
-				<p class="subhead">{fill(L.levelsTitle, { p: PIVOT })}</p>
-				<ul class="levels tabular">
-					{#each CLASSES as c (c)}
-						<li><span>{c}</span><strong>{fmt(lang, levels[c], 0)} €</strong></li>
-					{/each}
-				</ul>
+				<p class="eq tabular">
+					{fill(L.equation, {
+						b: fmt(lang, yours.model.intercept, 0),
+						s: fmt(lang, yours.model.weights[0], 2),
+						c: signed(yours.model.weights[1], 1)
+					})}
+				</p>
+				<p class="note tabular">{fill(L.trainNote, { e: fmt(lang, yours.train, 1) })}</p>
 			{:else}
 				<p class="subhead">{L.scoresTitle}</p>
 				<table class="tabular">
@@ -450,7 +390,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each Object.keys(encoders) as EnergyEncoder[] as k (k)}
+						{#each ENCODERS as k (k)}
 							<tr class:sel={k === encoder}>
 								<th scope="row">{encName[k]}</th>
 								<td class="num">{encoders[k].columns.length}</td>
@@ -475,7 +415,7 @@
 								<th>{L.colSize}</th>
 								<th>{L.colClass}</th>
 								{#each encoders[encoder].columns as c (c)}
-									<th class="num">{c === 'code' ? L.colCode : colName(c)}</th>
+									<th class="num">{c === 'code' ? L.colCode : c}</th>
 								{/each}
 							</tr>
 						</thead>
@@ -517,11 +457,7 @@
 				</table>
 			</div>
 			<p class="note wide">
-				{encoder === 'onehot'
-					? L.noteOneHot
-					: encoder === 'minfreq'
-						? L.noteMinFreq
-						: L.noteOrdinal}
+				{encoder === 'onehot' ? L.noteOneHot : L.noteOrdinal}
 			</p>
 		</div>
 	{/if}
@@ -529,7 +465,7 @@
 
 <PythonPanel
 	label={lang === 'de' ? 'Python-Code: Energieklassen' : 'Python code: energy classes'}
-	code={pythonOneHotEnergy({ train, test, classes: CLASSES, pivot: PIVOT, slope, levels })}
+	code={pythonOrdinalEnergy({ train, test, classes: CLASSES, order })}
 />
 
 <style>
@@ -624,18 +560,9 @@
 		color: var(--ink-2);
 		margin: 0;
 	}
-	.levels {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 0.1rem;
-		font-size: 0.9rem;
-	}
-	.levels li {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
+	.eq {
+		font-weight: 700;
+		margin: 0.25rem 0 0;
 	}
 	.algo {
 		display: grid;

@@ -40,12 +40,30 @@ Beachte, dass die Suche die Mieten brauchte, um die beste Reihenfolge zu finden.
 Annahme, die du mitbringst, und hier mussten erst die Daten verraten, welche. Target Encoding, weiter unten, treibt
 diese Idee weiter.
 
+Schalte das Beispiel auf **Energieklasse** für eine Kategorie, die wirklich eine Reihenfolge hat. Die Klassen reichen
+von A (beste) bis G, und jede Stufe nach unten kostet ungefähr gleich viel Miete. Sie beginnen in einer zufälligen
+Reihenfolge: Bring sie in die Reihenfolge, die du kennst. Eine Suche ist hier nicht nötig, denn die Reihenfolge ergibt
+sich aus der Bedeutung der Namen, nicht aus den Mieten, und du gibst sie `OrdinalEncoder(categories=[["A", …, "G"]])`
+mit. A und G haben nur je eine Trainingswohnung, deshalb zählt der RMSE auf 36 Testwohnungen. Im Modus **Algorithmus**
+vergleichst du den ordinalen Code mit One-Hot:
+
+- **ordinal A–G**: eine Spalte, und jede Stufe nach unten kostet gleich viel (etwa 66 €). A und G folgen dem Trend
+  aller Klassen: 61 € auf den Testwohnungen.
+- **One-Hot**: sieben Spalten. Es passt die Trainingswohnungen am besten an (44 €), aber A und G folgen je ihrer
+  einzigen Wohnung, und auf den Testwohnungen steigt der Fehler auf 80 €.
+
+Mit einer echten Reihenfolge braucht ein ordinaler Code weniger Gewichte, und er hilft genau dort, wo One-Hot am
+schwächsten ist: bei den seltenen Ausprägungen.
+
 <TryThis>
 
 - Beginne mit der alphabetischen Reihenfolge. Wie viel bringt der Code gegenüber der Fläche allein (R² = 0,515)?
 - Vertausche zwei benachbarte Stadtteile und beobachte R². Welcher Tausch hilft am meisten?
 - Finde eine Reihenfolge mit 0,953. Dreh sie dann komplett um. Warum ist der Wert genau gleich, und was passiert mit dem Vorzeichen des Code-Gewichts?
 - Such im Modus **Algorithmus** nach Paaren gleich hoher Balken. Wie viele verschiedene Werte gibt es unter den 24 Reihenfolgen?
+- Schalte auf **Energieklasse** und bring die Klassen in Reihenfolge. Erreichst du den Test-RMSE von `OrdinalEncoder`? Spielt es eine Rolle, ob du von A nach G oder von G nach A gehst?
+- Beginne mit A bis G und vertausche nur A und G. Warum schadet das Verschieben zweier seltener Klassen dem Testfehler so sehr (von 61 € auf 134 €)?
+- Zeig im Modus **Algorithmus** die wahren Aufschläge und vergleiche die Verschiebungen von A und G bei beiden Kodierern.
 
 </TryThis>
 
@@ -54,7 +72,7 @@ Mit den Codes 0, 1, …, K−1 lautet das Modell
 <Formula tex={String.raw`\hat{y} = b + w_1\,\text{Fläche} + w_2\,\text{Code}(\text{Stadtteil}),\qquad \text{Code} \in \{0, 1, \dots, K-1\}`} />
 
 benachbarte Kategorien liegen also immer w₂ auseinander. Die ordinale Kodierung ist die richtige Wahl, wenn die
-Kategorien wirklich eine Reihenfolge mit ungefähr gleichen Schritten haben, etwa Energieklasse A–G (das zweite Beispiel im Abschnitt zu One-Hot), Schulnoten
+Kategorien wirklich eine Reihenfolge mit ungefähr gleichen Schritten haben, etwa Energieklasse A–G (das zweite Beispiel oben), Schulnoten
 oder „klein / mittel / groß“. Sie passt auch für **Baummodelle**: Ein Baum teilt bei „Code ≤ 1,5“ und kümmert sich
 nicht um die Abstände, und mit genug Teilungen kann er jede Kategorie abtrennen, egal in welcher Reihenfolge.
 
@@ -82,31 +100,11 @@ Koeffizient ist ein Unterschied zu Hafen. Behältst du alle vier Spalten, ergebe
 Information wie der Achsenabschnitt (die _Dummy-Variablen-Falle_). Die Anpassung bleibt in beiden Fällen gleich,
 nur die Aufteilung der Verschiebung auf Achsenabschnitt und Spalten ändert sich.
 
-Schalte das Beispiel auf **Energieklasse** für eine Kategorie, die geordnet ist und seltene Ausprägungen hat. Die
-Klassen reichen von A (beste) bis G, und jede Stufe nach unten kostet ungefähr gleich viel Miete. A und G haben nur
-je eine Trainingswohnung. Hier zählt der RMSE auf 36 Testwohnungen, denn ein Gewicht, das an eine einzige Wohnung
-angepasst ist, zeigt seine Schwäche erst bei neuen Wohnungen. Im Modus **Du** legst du sieben Geraden. Im Modus
-**Algorithmus** schaltest du zwischen drei Kodierern um:
-
-- **One-Hot**: sieben Spalten. Es passt die Trainingswohnungen am besten an (RMSE 44 €), aber A und G folgen je einer
-  einzigen Wohnung, und auf den Testwohnungen steigt der Fehler auf 80 €.
-- **One-Hot mit `min_frequency=3`**: Jede Klasse mit weniger als drei Trainingswohnungen kommt in eine gemeinsame
-  Spalte „infrequent“. Das ist scikit-learns Standardmittel gegen seltene Kategorien, und es funktioniert, wenn die
-  seltenen Kategorien einander ähneln. Hier legt es die beste und die schlechteste Klasse zusammen: 105 € auf den
-  Testwohnungen.
-- **ordinal A–G**: eine Spalte, und jede Stufe nach unten kostet gleich viel (etwa 66 €). A und G folgen dem Trend
-  aller Klassen: 61 € auf den Testwohnungen.
-
-Hat eine Kategorie eine echte Reihenfolge, hilft ein ordinaler Code genau dort, wo One-Hot am schwächsten ist: bei den
-seltenen Ausprägungen.
-
 <TryThis>
 
 - Trenne die vier Geraden nach Augenmaß, bis der RMSE unter 60 € fällt. Welchen Stadtteil hast du am weitesten verschoben, und in welche Richtung?
 - Komm bis auf 1 € an den RMSE des Algorithmus heran. Musst du dafür auch die Steigung ändern oder nur die Niveaus?
 - Schalte im Modus **Algorithmus** zwischen „keine“ und „die erste“ Spalte weglassen um. Welche Zahlen ändern sich, welche bleiben gleich? Zeig die wahren Aufschläge und vergleiche sie mit der Spalte „zu Markt“.
-- Schalte auf **Energieklasse**. Lege zuerst die Geraden für B bis F nach Augenmaß und entscheide dann, wo A und G hingehören. Schlägst du einfaches One-Hot auf den Testwohnungen (80 €)? Und den ordinalen Code (61 €)?
-- Sieh dir im Modus **Algorithmus** mit `min_frequency=3` die kodierte Tabelle an. Welche Spalte teilen sich die Wohnungen in A und G, und welche Verschiebung bekommt sie im Vergleich zu den wahren Aufschlägen?
 
 </TryThis>
 

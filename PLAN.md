@@ -252,10 +252,11 @@ cv=KFold(5))`, scored by test R²). Engine `fitTargetEncoder` / `targetEncode` /
         `oneHot(..., 'ignore')`, `permutations`; fixtures `features.target`, `features.onehotIgnore`; glossary term target
         encoding. Integer targets need `target_type="continuous"`; Pyodide's sklearn takes `cv=5, shuffle=False`, 1.9+
         wants `cv=KFold(5)`, so the snippet branches on the version
-  - [x] Second example in the one-hot section, _Energy class_ (2026-12-29): ordered classes A–G with A and G rare
-        (`energyFlats`, 40 train / 36 test), scored by test RMSE; Algorithm mode compares one-hot, one-hot with
-        `min_frequency=3` (merges A with G: worst) and ordinal A–G (best). Engine `groupInfrequent`, fixture
-        `features.infrequent`. Dividers (`---`, styled `hr` on the module page) between the sections
+  - [x] Second example in the ordinal section, _Energy class_ (2026-12-29): ordered classes A–G with A and G rare
+        (`energyFlats`, 40 train / 36 test). You: put the classes in order (`OrderChips`, scrambled start), scored by
+        test RMSE; Algorithm: `OrdinalEncoder` A–G vs. one-hot. Engine `groupInfrequent` (min_frequency, fixture
+        `features.infrequent`) is ready for a rare/unknown example in the one-hot section. Dividers (`---`, styled `hr`
+        on the module page) between the sections
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_

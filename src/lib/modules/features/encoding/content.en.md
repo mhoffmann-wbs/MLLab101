@@ -37,12 +37,29 @@ neighbouring districts unequal.
 Notice that the search needed the rents to find the best order. An ordinal code is an assumption you bring along,
 and this time the data had to tell you which one to make. Target encoding, further down, takes that idea further.
 
+Switch the example to **Energy class** for a category that does have an order. The classes run from A (best) to G,
+and each step down costs roughly the same rent. They start in a scrambled order: put them in the order you know. No
+search is needed here, because the order comes from the meaning of the labels, not from the rents, and you hand it to
+`OrdinalEncoder(categories=[["A", …, "G"]])`. A and G have only one training flat each, so the score is the RMSE on 36
+test flats. In **Algorithm** mode you compare the ordinal code with one-hot:
+
+- **ordinal A–G**: one column, and every step down the scale costs the same (about 66 €). A and G follow the trend of
+  all classes: 61 € on the test flats.
+- **one-hot**: seven columns. It fits the training flats best (44 €), but A and G each follow their single flat, and
+  on the test flats the error rises to 80 €.
+
+With a real order, an ordinal code needs fewer weights, and it helps exactly where one-hot is weakest: at the rare
+levels.
+
 <TryThis>
 
 - Start from the alphabetical order. How much does the code add to size alone (R² = 0.515)?
 - Swap two neighbouring districts and watch R². Which swap helps most?
 - Find an order that scores 0.953. Then reverse it completely. Why is the score exactly the same, and what happens to the sign of the code's weight?
 - In **Algorithm** mode, look for pairs of equal bars. How many different scores are there among the 24 orders?
+- Switch to **Energy class** and put the classes in order. Do you reach `OrdinalEncoder`'s test RMSE? Does it matter whether you go from A to G or from G to A?
+- Start from A to G and swap only A and G. Why does moving two rare classes hurt the test error so much (from 61 € to 134 €)?
+- In **Algorithm** mode, reveal the true premiums and compare the shifts of A and G under both encoders.
 
 </TryThis>
 
@@ -51,7 +68,7 @@ With codes 0, 1, …, K−1 the model is
 <Formula tex={String.raw`\hat{y} = b + w_1\,\text{size} + w_2\,\text{code}(\text{district}),\qquad \text{code} \in \{0, 1, \dots, K-1\}`} />
 
 so neighbouring categories are always w₂ apart. Ordinal encoding is the right choice when the categories really
-have an order with roughly even steps, such as energy class A–G (the second example in the one-hot section), school grades or "small / medium / large". It is
+have an order with roughly even steps, such as energy class A–G (the second example above), school grades or "small / medium / large". It is
 also fine for **tree models**: a tree splits on "code ≤ 1.5" and does not care about the spacing, and with enough
 splits it can isolate any category regardless of the order.
 
@@ -77,28 +94,11 @@ coefficient is a difference from Harbour. Keep all four columns and they always 
 the intercept (the _dummy variable trap_). The fit stays the same in both cases, only the way the shift is split
 between intercept and columns changes.
 
-Switch the example to **Energy class** for a category that is ordered and has rare levels. The classes run from A
-(best) to G, and each step down costs roughly the same rent. A and G have only one training flat each. Here the score
-is the RMSE on 36 test flats, because a weight fitted to a single flat only shows its weakness on new flats. In **You**
-mode you place seven lines. In **Algorithm** mode you switch between three encoders:
-
-- **one-hot**: seven columns. It fits the training flats best (RMSE 44 €), but A and G each follow a single flat, and
-  on the test flats the error rises to 80 €.
-- **one-hot with `min_frequency=3`**: every class with fewer than three training flats goes into one shared
-  "infrequent" column. This is scikit-learn's standard remedy for rare categories, and it works when the rare
-  categories are alike. Here it merges the best and the worst class: 105 € on the test flats.
-- **ordinal A–G**: one column, and every step down the scale costs the same (about 66 €). A and G follow the trend of
-  all classes: 61 € on the test flats.
-
-When a category has a real order, an ordinal code helps exactly where one-hot is weakest: at the rare levels.
-
 <TryThis>
 
 - Separate the four lines by eye until the RMSE drops below 60 €. Which district did you move furthest, and in which direction?
 - Get within 1 € of the algorithm's RMSE. Do you need to change the slope as well, or only the levels?
 - In **Algorithm** mode switch between dropping nothing and dropping the first column. Which numbers change and which stay the same? Reveal the true premiums and compare them with the "vs. Market" column.
-- Switch to **Energy class**. Place the lines for B to F by eye first, then decide where A and G belong. Can you beat plain one-hot on the test flats (80 €)? And the ordinal code (61 €)?
-- In **Algorithm** mode with `min_frequency=3`, look at the encoded table. Which column do the A and G flats share, and which shift does it get compared with the true premiums?
 
 </TryThis>
 
