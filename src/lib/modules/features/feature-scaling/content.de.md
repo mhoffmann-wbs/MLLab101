@@ -17,8 +17,10 @@ stattdessen in Metern, ist es umgekehrt.
 
 Im Modus **Du** legst du fest, wie viel ein Kilometer zählt: **1 km zählt wie s m²**. Der Regler läuft von 0,1 bis 1000
 auf einer logarithmischen Skala. s = 1 sind die Rohdaten mit der Entfernung in km, s = 1000 ist die Entfernung in
-Metern. Die gestrichelte Ellipse reicht bis zum fünften Nachbarn: Sie ist hoch und schmal, wenn die Fläche dominiert,
-und breit und flach, wenn die Entfernung dominiert. Klick auf eine Wohnung, um sie zur Anfrage zu machen und zu sehen, welche Nachbarn sie
+Metern. Die senkrechte Achse zeigt s × Entfernung, die Zahl, mit der der Abstand zwischen Wohnungen tatsächlich rechnet.
+Die gestrichelte Linie reicht bis zum fünften Nachbarn. Mit auf die Fläche gestreckten Achsen ist sie eine Ellipse: hoch
+und schmal, wenn die Fläche dominiert, und breit und flach, wenn die Entfernung dominiert. Schalte die Achsen auf
+maßstabsgetreu, und sie wird zum Kreis, so wie das Modell sie sieht. Klick auf eine Wohnung, um sie zur Anfrage zu machen und zu sehen, welche Nachbarn sie
 wählt. Die Anzeige vergleicht den Leave-one-out-Fehler deiner Wahl (jede Wohnung wird aus den 39 anderen vorhergesagt)
 mit dem des **StandardScalers**.
 

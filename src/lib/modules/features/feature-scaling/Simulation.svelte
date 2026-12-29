@@ -37,14 +37,17 @@
 			presetM: 'Distance in metres',
 			presetStd: 'StandardScaler',
 			sizeAxis: 'Size (m²)',
-			distAxis: 'Distance to the centre (km)',
+			distAxis: 's × distance to the centre (km counted as m²)',
+			view: 'Axes',
+			viewFill: 'Stretched to fit',
+			viewEqual: 'To scale (1:1)',
 			chart:
-				'Scatter plot of 40 flats by size and distance to the centre; dot size shows the rent. One flat is the query, its five nearest neighbours under the chosen scaling are linked and circled by an ellipse.',
+				'Scatter plot of 40 flats by size and by s times the distance to the centre, the two numbers the nearest-neighbour distance uses; dot size shows the rent. One flat is the query, its five nearest neighbours are linked and enclosed by the region that reaches the 5th neighbour.',
 			flat: 'Flat: {size} m², {dist} km, rent {rent} €. Click to make it the query.',
 			legFlats: 'flats (size = rent)',
 			legQuery: 'query flat',
 			legNb: '5 nearest',
-			hint: 'Click any flat to make it the query. The ellipse reaches as far as the 5th neighbour: tall and narrow when km count little (size decides), wide and flat when they count a lot (distance decides).',
+			hint: 'Click any flat to make it the query. The dashed line marks every point as far away as the 5th neighbour. Stretched to fit, both axes fill the box, so this line is an ellipse: tall and narrow when km count little (size decides), wide and flat when they count a lot (distance decides). To scale, one unit is equally long on both axes: the line is a circle, and the flats squeeze into a thin band along the feature that counts less.',
 			queryTitle: 'Query flat',
 			queryInfo: '{size} m², {dist} km from the centre',
 			predicted: 'Predicted rent (mean of the 5)',
@@ -98,14 +101,17 @@
 			presetM: 'Entfernung in Metern',
 			presetStd: 'StandardScaler',
 			sizeAxis: 'Fläche (m²)',
-			distAxis: 'Entfernung zum Zentrum (km)',
+			distAxis: 's × Entfernung zum Zentrum (km als m²)',
+			view: 'Achsen',
+			viewFill: 'Auf Fläche gestreckt',
+			viewEqual: 'Maßstabsgetreu (1:1)',
 			chart:
-				'Streudiagramm von 40 Wohnungen nach Fläche und Entfernung zum Zentrum; die Punktgröße zeigt die Miete. Eine Wohnung ist die Anfrage, ihre fünf nächsten Nachbarn unter der gewählten Skalierung sind verbunden und von einer Ellipse umschlossen.',
+				'Streudiagramm von 40 Wohnungen nach Fläche und nach s mal der Entfernung zum Zentrum, den beiden Zahlen, mit denen der Nächste-Nachbarn-Abstand rechnet; die Punktgröße zeigt die Miete. Eine Wohnung ist die Anfrage, ihre fünf nächsten Nachbarn sind verbunden und von der Linie umschlossen, die bis zum 5. Nachbarn reicht.',
 			flat: 'Wohnung: {size} m², {dist} km, Miete {rent} €. Klick macht sie zur Anfrage.',
 			legFlats: 'Wohnungen (Größe = Miete)',
 			legQuery: 'Anfrage-Wohnung',
 			legNb: '5 nächste',
-			hint: 'Klick auf eine Wohnung, um sie zur Anfrage zu machen. Die Ellipse reicht bis zum 5. Nachbarn: hoch und schmal, wenn km wenig zählen (die Fläche entscheidet), breit und flach, wenn sie viel zählen (die Entfernung entscheidet).',
+			hint: 'Klick auf eine Wohnung, um sie zur Anfrage zu machen. Die gestrichelte Linie markiert alle Punkte, die so weit weg sind wie der 5. Nachbar. Auf die Fläche gestreckt füllen beide Achsen den Kasten, die Linie ist also eine Ellipse: hoch und schmal, wenn km wenig zählen (die Fläche entscheidet), breit und flach, wenn sie viel zählen (die Entfernung entscheidet). Maßstabsgetreu ist eine Einheit auf beiden Achsen gleich lang: Die Linie ist ein Kreis, und die Wohnungen drängen sich in einem schmalen Streifen entlang des Merkmals, das weniger zählt.',
 			queryTitle: 'Anfrage-Wohnung',
 			queryInfo: '{size} m², {dist} km vom Zentrum',
 			predicted: 'Vorhergesagte Miete (Mittel der 5)',
@@ -215,6 +221,7 @@
 	let logS = $state(0);
 	let query = $state(startQuery);
 	let ran = $state(false);
+	let view = $state<'fill' | 'equal'>('fill');
 	const stepper = new Stepper({ interval: 60 });
 	$effect(() => () => stepper.pause());
 
@@ -240,6 +247,7 @@
 		ran = false;
 		logS = 0;
 		query = startQuery;
+		view = 'fill';
 	}
 
 	const fmtS = (v: number) =>
@@ -280,6 +288,26 @@
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
+	const viewOptions = $derived([
+		{ value: 'fill' as const, label: L.viewFill },
+		{ value: 'equal' as const, label: L.viewEqual }
+	]);
+	/**
+	 * Plot domains in the units the distance uses: size in m², s × distance.
+	 * Stretched: each axis spans its data. To scale: one unit has the same length in px on both
+	 * axes, so the axis with room to spare is widened around its centre.
+	 */
+	function domains(w: number, h: number): { x: [number, number]; y: [number, number] } {
+		const xd = FLAT_SIZE_DOMAIN;
+		const yd: [number, number] = [FLAT_DISTANCE_DOMAIN[0] * s, FLAT_DISTANCE_DOMAIN[1] * s];
+		if (view === 'fill' || w <= 0 || h <= 0) return { x: xd, y: yd };
+		const k = Math.min(w / (xd[1] - xd[0]), h / (yd[1] - yd[0]));
+		const around = (d: [number, number], span: number): [number, number] => {
+			const c = (d[0] + d[1]) / 2;
+			return [c - span / 2, c + span / 2];
+		};
+		return { x: around(xd, w / k), y: around(yd, h / k) };
+	}
 	const legendItems = $derived([
 		{ label: L.legFlats, color: 'var(--series-1)', kind: 'dot' as const },
 		{ label: L.legQuery, color: 'var(--ink)', kind: 'dot' as const },
@@ -319,35 +347,40 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
+			<div class="field view">
+				<span class="label">{L.view}</span>
+				<SegmentedControl label={L.view} options={viewOptions} bind:value={view} />
+			</div>
 			<Chart
 				label={L.chart}
 				height={chartHeight}
-				margin={{ top: 12, right: 12, bottom: 44, left: 52 }}
+				margin={{ top: 12, right: 16, bottom: 44, left: 72 }}
 			>
 				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(FLAT_SIZE_DOMAIN).range([0, innerWidth])}
-					{@const yS = scaleLinear().domain(FLAT_DISTANCE_DOMAIN).range([innerHeight, 0])}
+					{@const dom = domains(innerWidth, innerHeight)}
+					{@const x = scaleLinear().domain(dom.x).range([0, innerWidth])}
+					{@const yS = scaleLinear().domain(dom.y).range([innerHeight, 0])}
 					<clipPath id="{uid}-clip">
 						<rect width={innerWidth} height={innerHeight} />
 					</clipPath>
-					<AxisY scale={yS} {innerWidth} label={L.distAxis} grid format={fmtNum} />
+					<AxisY scale={yS} {innerWidth} label={L.distAxis} labelOffset={58} grid format={fmtNum} />
 					<AxisX scale={x} {innerHeight} label={L.sizeAxis} ticks={6} format={fmtNum} />
 					<g clip-path="url(#{uid}-clip)">
 						<ellipse
 							class="reach"
 							cx={x(X[query][0])}
-							cy={yS(X[query][1])}
+							cy={yS(scaled[query][1])}
 							rx={Math.abs(x(radius) - x(0))}
-							ry={Math.abs(yS(radius / s) - yS(0))}
+							ry={Math.abs(yS(radius) - yS(0))}
 						/>
 					</g>
 					{#each nbs as b (b.index)}
 						<line
 							class="link"
 							x1={x(X[query][0])}
-							y1={yS(X[query][1])}
+							y1={yS(scaled[query][1])}
 							x2={x(X[b.index][0])}
-							y2={yS(X[b.index][1])}
+							y2={yS(scaled[b.index][1])}
 						/>
 					{/each}
 					{#each data as f, i (i)}
@@ -369,13 +402,13 @@
 								}
 							}}
 						>
-							<circle class="hit" cx={x(f.size)} cy={yS(f.distance)} r="11" />
+							<circle class="hit" cx={x(f.size)} cy={yS(scaled[i][1])} r="11" />
 							<circle
 								class="pt"
 								class:nb={nbSet.has(i)}
 								class:q={i === query}
 								cx={x(f.size)}
-								cy={yS(f.distance)}
+								cy={yS(scaled[i][1])}
 								r={i === query ? Math.max(7, radiusOf(f.rent)) : radiusOf(f.rent)}
 							/>
 						</g>
@@ -607,6 +640,9 @@
 	}
 	.plot {
 		min-width: 0;
+	}
+	.view {
+		margin-bottom: 0.4rem;
 	}
 	.hint {
 		margin: 0.25rem 0 0.5rem;

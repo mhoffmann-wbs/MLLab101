@@ -15,9 +15,11 @@ in the distance between two flats, a difference of one m² counts as much as one
 Measure the distance in metres instead, and it is the other way round.
 
 In the **You** mode you decide how much a kilometre counts: **1 km counts as s m²**. The slider runs from 0.1 to 1000
-on a log scale. s = 1 is the raw data with the distance in km, s = 1000 is the distance in metres. The dashed ellipse
-reaches as far as the fifth neighbour: it is tall and narrow when size dominates and wide and flat when distance does. Click any flat to
-make it the query and see which neighbours it picks. The scoreboard shows the leave-one-out error of your choice (each
+on a log scale. s = 1 is the raw data with the distance in km, s = 1000 is the distance in metres. The vertical axis
+shows s × distance, the number the distance between flats actually uses. The dashed line reaches as far as the fifth
+neighbour. With the axes stretched to fit, it is an ellipse: tall and narrow when size dominates and wide and flat when
+distance does. Switch the axes to scale and it becomes a circle, the way the model sees it. Click any flat to make it
+the query and see which neighbours it picks. The scoreboard shows the leave-one-out error of your choice (each
 flat is predicted from the 39 others) against the one of the **StandardScaler**.
 
 <Simulation />

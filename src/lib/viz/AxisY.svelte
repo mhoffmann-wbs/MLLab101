@@ -8,6 +8,7 @@
 		ticks = 5,
 		format = (v: number) => String(v),
 		label,
+		labelOffset = 40,
 		grid = true
 	}: {
 		scale: ContinuousScale;
@@ -17,6 +18,8 @@
 		ticks?: number;
 		format?: (v: number) => string;
 		label?: string;
+		/** Distance of the rotated label from the axis line (px); raise it for wide tick labels. */
+		labelOffset?: number;
 		grid?: boolean;
 	} = $props();
 
@@ -33,7 +36,7 @@
 	{#if label}
 		<text
 			class="label"
-			transform="translate({-40},{(r0 + r1) / 2}) rotate(-90)"
+			transform="translate({-labelOffset},{(r0 + r1) / 2}) rotate(-90)"
 			text-anchor="middle">{label}</text
 		>
 	{/if}
