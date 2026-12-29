@@ -223,6 +223,11 @@ export function pcaStart(pcaMap: readonly (readonly number[])[], rng: Rng): Floa
 	return rescale(Y);
 }
 
+/** A start from a given map (e.g. one you drew), stretched to [0, 10] on each axis like every start. */
+export function mapStart(Y: Float64Array): Float64Array {
+	return rescale(Y);
+}
+
 /** Random start, uniform in [−10, 10]², stretched to [0, 10] like every start. */
 export function randomUmapStart(n: number, rng: Rng): Float64Array {
 	return rescale(Float64Array.from({ length: 2 * n }, () => -10 + 20 * rng.next()));
@@ -237,7 +242,9 @@ function rescale(Y: Float64Array): Float64Array {
 			lo = Math.min(lo, Y[i]);
 			hi = Math.max(hi, Y[i]);
 		}
-		for (let i = d; i < Y.length; i += 2) out[i] = (10 * (Y[i] - lo)) / (hi - lo);
+		// A flat axis stays at 0, as umap-learn sets a zero span to 1
+		const span = hi - lo || 1;
+		for (let i = d; i < Y.length; i += 2) out[i] = (10 * (Y[i] - lo)) / span;
 	}
 	return out;
 }
@@ -357,4 +364,122 @@ export function umap(
 	const run = new UmapRunner(fuzzyGraph(X, nNeighbors), start, options);
 	run.step(run.nEpochs);
 	return run.Y;
+}
+
+/**
+ * The directed weights of point i before the union: its k − 1 nearest other points with
+ * w_{j|i} = exp(−(d_ij − ρ_i) / σ_i), nearest first. They add up to log2 k (up to the tolerance of
+ * the σ search), and the nearest always gets 1.
+ */
+export function directedWeights(
+	graph: UmapGraph,
+	i: number
+): { j: number; d: number; w: number }[] {
+	const out: { j: number; d: number; w: number }[] = [];
+	graph.indices[i].forEach((j, p) => {
+		if (j === i) return;
+		const d = graph.dists[i][p];
+		const x = d - graph.rho[i];
+		out.push({ j, d, w: x <= 0 || graph.sigma[i] === 0 ? 1 : Math.exp(-x / graph.sigma[i]) });
+	});
+	return out;
+}
+
+/** The union weights as a dense n × n matrix (0 for pairs without an edge). */
+export function weightMatrix(graph: UmapGraph): Float64Array {
+	const { n } = graph;
+	const W = new Float64Array(n * n);
+	for (let e = 0; e < graph.head.length; e++)
+		W[graph.head[e] * n + graph.tail[e]] = graph.weight[e];
+	return W;
+}
+
+/** q is kept within [ε, 1 − ε] so that two points on the same spot cost a lot, not infinitely much. */
+export const CE_EPS = 1e-4;
+
+/**
+ * The fuzzy-set cross-entropy between the graph (weights w) and the map (q = 1 / (1 + a d^{2b})),
+ * summed over all pairs i < j:
+ *
+ *   w log(w / q) + (1 − w) log((1 − w) / (1 − q)).
+ *
+ * It is 0 only if every q equals its w. Pairs without an edge (w = 0) only push: they cost
+ * −log(1 − q), which grows as the two points get close. `W` is `weightMatrix(graph)`, and `scale`
+ * stretches the whole map first.
+ */
+export function crossEntropy(
+	W: Float64Array,
+	Y: Float64Array,
+	a: number,
+	b: number,
+	scale = 1
+): number {
+	const n = Y.length / 2;
+	const s2 = scale * scale;
+	let ce = 0;
+	for (let i = 0; i < n; i++)
+		for (let j = i + 1; j < n; j++) {
+			const d2 = s2 * ((Y[2 * i] - Y[2 * j]) ** 2 + (Y[2 * i + 1] - Y[2 * j + 1]) ** 2);
+			let q = 1 / (1 + a * d2 ** b);
+			q = q < CE_EPS ? CE_EPS : q > 1 - CE_EPS ? 1 - CE_EPS : q;
+			const w = W[i * n + j];
+			if (w > 0) ce += w * Math.log(w / q);
+			if (w < 1) ce += (1 - w) * Math.log((1 - w) / (1 - q));
+		}
+	return ce;
+}
+
+/**
+ * The stretch c of a map with the lowest cross-entropy, and that cross-entropy: the score of a
+ * layout regardless of its size (golden-section search on log c between `lo` and `hi`).
+ */
+export function bestScale(
+	W: Float64Array,
+	Y: Float64Array,
+	a: number,
+	b: number,
+	lo = 1e-3,
+	hi = 1e3
+): { scale: number; ce: number } {
+	const loss = (logC: number) => crossEntropy(W, Y, a, b, Math.exp(logC));
+	const g = (Math.sqrt(5) - 1) / 2;
+	let x0 = Math.log(lo);
+	let x1 = Math.log(hi);
+	let c = x1 - g * (x1 - x0);
+	let d = x0 + g * (x1 - x0);
+	let fc = loss(c);
+	let fd = loss(d);
+	while (x1 - x0 > 1e-5) {
+		if (fc < fd) {
+			x1 = d;
+			d = c;
+			fd = fc;
+			c = x1 - g * (x1 - x0);
+			fc = loss(c);
+		} else {
+			x0 = c;
+			c = d;
+			fc = fd;
+			d = x0 + g * (x1 - x0);
+			fd = loss(d);
+		}
+	}
+	const scale = Math.exp((x0 + x1) / 2);
+	return { scale, ce: loss(Math.log(scale)) };
+}
+
+/** Every `every`-th epoch of a full run (the start and the end always included), for animation. */
+export function umapPath(
+	graph: UmapGraph,
+	start: Float64Array,
+	options: UmapOptions = {},
+	every = 5
+): { epoch: number; Y: Float64Array }[] {
+	const run = new UmapRunner(graph, start, options);
+	const path = [{ epoch: 0, Y: Float64Array.from(run.Y) }];
+	while (!run.done) {
+		run.step(Math.min(every, run.nEpochs - run.epoch));
+		path.push({ epoch: run.epoch, Y: Float64Array.from(run.Y) });
+	}
+	return path;
 }

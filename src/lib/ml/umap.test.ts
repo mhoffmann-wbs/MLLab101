@@ -5,12 +5,19 @@ import { createRng } from './rng.ts';
 import { nearestNeighbourAgreement, unflatMap } from './tsne.ts';
 import { expectClose, fx } from './testing.ts';
 import {
+	bestScale,
+	crossEntropy,
+	directedWeights,
 	findAB,
 	fuzzyGraph,
+	mapStart,
 	nearestNeighbours,
 	pcaStart,
+	randomUmapStart,
 	smoothKnnDist,
-	UmapRunner
+	umapPath,
+	UmapRunner,
+	weightMatrix
 } from './umap.ts';
 
 const u = { ...fx.umap, X: [] as number[][] };
@@ -77,4 +84,81 @@ describe('UMAP layout on all 600 digits', () => {
 			// umap-learn's own runs (three seeds) vary by about ±0.015
 			expect(Math.abs(agree - ref)).toBeLessThan(0.04);
 		}, 20000);
+});
+
+describe('UMAP module: 24 digits, the cross-entropy of any map', () => {
+	const h = fx.umapHand;
+	// The first 8 ones, fours and eights in digits.json, as the module picks them
+	const X = [1, 4, 8].flatMap((c) =>
+		digits.images.filter((_, i) => digits.labels[i] === c).slice(0, 8)
+	);
+	const map = Float64Array.from(h.map.flat());
+
+	it('the graph with n_neighbors 5 matches umap-learn edge by edge', () => {
+		const W = weightMatrix(fuzzyGraph(X, 5));
+		const n = X.length;
+		let edges = 0;
+		for (const v of W) if (v > 0) edges++;
+		expect(edges).toBe(h.graph5.length);
+		for (const [i, j, w] of h.graph5) expectClose(W[i * n + j], w, 1e-4, 1e-6);
+	});
+
+	it('directed weights: nearest gets 1, they sum to log2 k', () => {
+		const g = fuzzyGraph(X, 5);
+		for (let i = 0; i < X.length; i++) {
+			const dw = directedWeights(g, i);
+			expect(dw).toHaveLength(4);
+			expect(dw[0].w).toBe(1);
+			expectClose(
+				dw.reduce((s, e) => s + e.w, 0),
+				Math.log2(5),
+				1e-4
+			);
+		}
+	});
+
+	for (const c of h.cases)
+		it(`n_neighbors ${c.k}, min_dist ${c.minDist}: cross-entropy and best size as in NumPy`, () => {
+			const W = weightMatrix(fuzzyGraph(X, c.k));
+			const { a, b } = findAB(c.minDist);
+			expectClose(crossEntropy(W, map, a, b), c.ce, 1e-5);
+			const best = bestScale(W, map, a, b);
+			expectClose(best.ce, c.bestCe, 1e-5);
+			expectClose(best.scale, c.bestScale, 1e-3);
+		});
+
+	for (const c of h.cases.filter((c) => c.minDist === 0.1))
+		it(`n_neighbors ${c.k}: our runs from random starts score like umap-learn's`, () => {
+			const g = fuzzyGraph(X, c.k);
+			const W = weightMatrix(g);
+			const { a, b } = findAB(c.minDist);
+			const ours = [0, 1, 2, 3, 4].map((seed) => {
+				const r = new UmapRunner(g, randomUmapStart(X.length, createRng(seed)), {
+					minDist: c.minDist,
+					seed
+				});
+				r.step(r.nEpochs);
+				return crossEntropy(W, r.Y, a, b);
+			});
+			const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+			// umap-learn's runs spread by about ±2 around their mean; the map from a grid is 3–4× worse
+			expect(Math.abs(mean(ours) - mean(c.umapCe))).toBeLessThan(4);
+			expect(Math.min(...ours)).toBeLessThan(c.bestCe / 2);
+		});
+
+	it('a start from your map is stretched to [0, 10] on both axes; the path ends at the full run', () => {
+		const start = mapStart(map);
+		for (const d of [0, 1]) {
+			const axis = Array.from({ length: X.length }, (_, i) => start[2 * i + d]);
+			expect(Math.min(...axis)).toBe(0);
+			expect(Math.max(...axis)).toBeCloseTo(10, 12);
+		}
+		const g = fuzzyGraph(X, 5);
+		const path = umapPath(g, start, { seed: 3 }, 7);
+		expect(path[0].epoch).toBe(0);
+		expect(path.at(-1)!.epoch).toBe(500);
+		const r = new UmapRunner(g, start, { seed: 3 });
+		r.step(500);
+		expect(Array.from(path.at(-1)!.Y)).toEqual(Array.from(r.Y));
+	});
 });

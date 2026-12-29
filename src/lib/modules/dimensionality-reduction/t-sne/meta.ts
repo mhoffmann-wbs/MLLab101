@@ -9,6 +9,7 @@ export default {
 	},
 	related: [
 		'dimensionality-reduction/pca',
+		'dimensionality-reduction/umap',
 		'deep-learning/autoencoder',
 		'deep-learning/embeddings',
 		'features/distance-measures'

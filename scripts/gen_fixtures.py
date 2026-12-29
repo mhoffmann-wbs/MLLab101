@@ -1542,6 +1542,55 @@ fixtures["umap"] = {
     "runs": _umap_runs,
 }
 
+# UMAP module: the 24 digits you arrange (the first 8 ones, fours and eights), their graphs, the
+# fuzzy-set cross-entropy of a fixed map (q clipped to [1e-4, 1 - 1e-4], as the app does) and of
+# umap-learn's own maps from random starts.
+from scipy.optimize import minimize_scalar as _minsc
+
+_hx = _dX[np.concatenate([np.where(_dy == c)[0][:8] for c in (1, 4, 8)])]
+_hn = len(_hx)
+
+
+def _hgraph(k):
+    d, i = NearestNeighbors(n_neighbors=k).fit(_hx).kneighbors(_hx)
+    return _fss(_hx, k, np.random.RandomState(0), "euclidean", knn_indices=i, knn_dists=d.astype(np.float32))[0]
+
+
+def _hce(W, Y, a, b, scale=1.0):
+    D2 = (scale ** 2) * ((Y[:, None, :] - Y[None, :, :]) ** 2).sum(-1)
+    q = np.clip(1 / (1 + a * D2 ** b), 1e-4, 1 - 1e-4)
+    iu = np.triu_indices(len(Y), 1)
+    w, q = W[iu], q[iu]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t1 = np.where(w > 0, w * np.log(w / q), 0.0)
+        t2 = np.where(w < 1, (1 - w) * np.log((1 - w) / (1 - q)), 0.0)
+    return float((t1 + t2).sum())
+
+
+_hmap = np.array([[1.7 * (i % 6), 1.3 * (i // 6) + 0.2 * (i % 3)] for i in range(_hn)])
+_hcases = []
+for _k in (4, 5, 8):
+    _W = _hgraph(_k).toarray()
+    for _md in (0.0, 0.1, 0.5):
+        _a, _b = _find_ab(1.0, _md)
+        _best = _minsc(lambda lc: _hce(_W, _hmap, _a, _b, np.exp(lc)), bounds=(np.log(1e-3), np.log(1e3)), method="bounded",
+                       options={"xatol": 1e-8})
+        with _w.catch_warnings():
+            _w.simplefilter("ignore")
+            _runs = []
+            for _s in range(5):
+                _E = _umap.UMAP(n_neighbors=_k, min_dist=_md, init="random", random_state=_s, n_epochs=500,
+                                compatibility_layout=True).fit_transform(_hx).astype(float)
+                _runs.append(_hce(_W, _E, _a, _b))
+        _hcases.append({"k": _k, "minDist": _md, "ce": _hce(_W, _hmap, _a, _b),
+                        "bestScale": float(np.exp(_best.x)), "bestCe": float(_best.fun), "umapCe": _runs})
+_hG = _hgraph(5).tocoo()
+fixtures["umapHand"] = {
+    "map": _hmap.tolist(),
+    "graph5": [[int(i), int(j), float(w)] for i, j, w in sorted(zip(_hG.row, _hG.col, _hG.data))],
+    "cases": _hcases,
+}
+
 # --- Histogram gradient boosting with native categorical splits ------------------------------
 from sklearn.ensemble import HistGradientBoostingRegressor as _HGB
 

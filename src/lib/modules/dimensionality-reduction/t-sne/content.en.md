@@ -3,7 +3,6 @@
 	import Simulation from './Simulation.svelte';
 	import AllDigits from './AllDigits.svelte';
 	import MapHides from './MapHides.svelte';
-	import UmapCompare from './UmapCompare.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -126,56 +125,10 @@ default step size every t-SNE run is chaotic, and tiny rounding differences grow
 
 ## UMAP for comparison
 
-**UMAP** (uniform manifold approximation and projection) draws the same kind of map, from the same idea: neighbours in
-the pixels should be neighbours on the map. It gets there by a different route:
-
-- Instead of a perplexity, every digit looks at a fixed number of nearest neighbours, `n_neighbors`. The nearest one
-  gets the weight 1, the others less, so that the weights add up to log2 of `n_neighbors`. The two directions are then
-  joined: a pair counts as connected if either digit has the other among its neighbours. The result is a **graph**
-  with only a few edges per digit, not a weight for every pair.
-- On the map, two points at distance d are similar by 1 / (1 + a·d^(2b)), a curve like t-SNE's Student t whose shape
-  comes from `min_dist`: how close points may get before they count as the same.
-- The layout pulls the two ends of every edge together and pushes each digit away from a few **random** digits,
-  instead of pushing every pair apart. Its cost grows with the number of edges, not with the number of pairs.
-
-Both maps below start from the PCA map and run at the same time. Choose `n_neighbors` and `min_dist`, then press
-**Run both**.
-
-<UmapCompare />
-
-- **The groups are the same.** Both maps separate the ten digits, and both put 4, 7 and 9 close together. UMAP packs
-  each group tighter and leaves more empty space between them.
-- **Nearest neighbours:** with `n_neighbors` 15, the nearest neighbour on the UMAP map shows the same digit for about
-  78 % of the digits, on the t-SNE map for 85 %, in the pixels for 85.8 %. With 5 neighbours UMAP reaches about 82 %,
-  with 50 only about 73 %: more neighbours make the map coarser, like a higher perplexity. umap-learn lands at the same
-  values; single runs differ by a percentage point or two.
-- **`min_dist`** changes how tight the groups are, not which ones form. With 0 the digits pile up into dense clumps,
-  with 0.5 they spread out and the agreement falls to about 70 %.
-- **Speed:** with 600 digits, UMAP's optimisation is already a few times faster here, but both finish within
-  seconds. The real difference comes with large data: UMAP's work per
-  epoch grows with the edges of its graph, exact t-SNE's with all pairs. With approximate neighbours, umap-learn maps
-  millions of points.
-- **New points:** umap-learn has a `transform` that places new data on an existing map; scikit-learn's TSNE has none.
-- **Everything in "What the map hides" also holds for UMAP:** group sizes and the distances between groups are not
-  reliable. Much of the coarse layout comes from the start, and both maps here start from PCA.
-
-<TryThis>
-
-- Run with `n_neighbors` 5, 15 and 50. Which digits merge first as the number of neighbours grows?
-- Set `min_dist` to 0 and then to 0.5. Does the agreement change much? Do the groups change, or only their size?
-- Compare where the 3s, 5s and 8s lie on both maps. Which pairs of digits touch on both?
-
-</TryThis>
-
-The weight of an edge from digit i to its neighbour j (ρ_i is the distance to the nearest neighbour, σ_i is chosen so
-that the weights of the k neighbours add up to log2 k), the union of both directions, and the similarity on the map:
-
-<Formula tex={String.raw`w_{j\mid i} = \exp\!\left(-\frac{d_{ij} - \rho_i}{\sigma_i}\right), \qquad w_{ij} = w_{j\mid i} + w_{i\mid j} - w_{j\mid i}\, w_{i\mid j}, \qquad q_{ij} = \frac{1}{1 + a \lVert y_i - y_j\rVert^{2b}}`} />
-
-UMAP minimises the cross-entropy between w and q. The first term pulls connected points together, the second pushes
-unconnected ones apart:
-
-<Formula tex={String.raw`\mathrm{CE} = \sum_{i \neq j} w_{ij} \log\frac{w_{ij}}{q_{ij}} + \left(1 - w_{ij}\right) \log\frac{1 - w_{ij}}{1 - q_{ij}}`} />
+**UMAP** draws the same kind of map by a different route: it ties every digit to a fixed number of nearest neighbours,
+which gives a sparse graph instead of a weight for every pair, and then lays out the graph with pulls along its edges
+and pushes from a few random points. Its work grows with the number of edges, not with the number of pairs. In the
+[UMAP module](../umap/) you untangle such a graph by hand and race UMAP against t-SNE on all 600 digits.
 
 ## The key formulas
 

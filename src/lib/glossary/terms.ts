@@ -1238,8 +1238,38 @@ export const terms: GlossaryTerm[] = [
 			en: 'Uniform manifold approximation and projection: a 2-D map like t-SNE, built from a graph of each point’s nearest neighbours and laid out by pulling neighbours together and pushing random points apart. n_neighbors sets how local the graph is, min_dist how tightly points may pack.',
 			de: 'Uniform Manifold Approximation and Projection: eine 2-D-Karte wie bei t-SNE, gebaut aus einem Graphen der nächsten Nachbarn jedes Punkts und ausgelegt, indem Nachbarn zusammengezogen und zufällige Punkte abgestoßen werden. n_neighbors bestimmt, wie lokal der Graph ist, min_dist, wie eng Punkte sich drängen dürfen.'
 		},
-		modules: ['dimensionality-reduction/t-sne'],
-		see: ['t-sne', 'perplexity']
+		modules: ['dimensionality-reduction/umap', 'dimensionality-reduction/t-sne'],
+		see: ['t-sne', 'neighbour-graph', 'negative-sampling', 'min-dist']
+	},
+	{
+		id: 'neighbour-graph',
+		term: { en: 'Neighbour graph (fuzzy graph)', de: 'Nachbarschaftsgraph (unscharfer Graph)' },
+		definition: {
+			en: 'The first step of UMAP: every point is tied to its n_neighbors nearest points, the nearest with weight 1 and the others less, so that each point’s weights add up to the same total. Both directions are then joined, so two points are tied if either picked the other.',
+			de: 'Der erste Schritt von UMAP: Jeder Punkt wird mit seinen n_neighbors nächsten Punkten verbunden, der nächste mit Gewicht 1 und die anderen schwächer, sodass die Gewichte jedes Punkts dieselbe Summe ergeben. Danach werden beide Richtungen verbunden, sodass zwei Punkte verbunden sind, wenn einer den anderen gewählt hat.'
+		},
+		modules: ['dimensionality-reduction/umap'],
+		see: ['umap', 'knn']
+	},
+	{
+		id: 'negative-sampling',
+		term: { en: 'Negative sampling', de: 'Negative Sampling' },
+		definition: {
+			en: 'Pushing a point away from a few points drawn at random instead of from every other point. UMAP pairs every pull along an edge with 5 such pushes, so its work grows with the number of edges, not with the number of pairs.',
+			de: 'Einen Punkt von ein paar zufällig gezogenen Punkten wegdrücken statt von allen anderen. UMAP kombiniert jeden Zug entlang einer Kante mit 5 solchen Stößen, sodass sein Aufwand mit der Zahl der Kanten wächst, nicht mit der Zahl der Paare.'
+		},
+		modules: ['dimensionality-reduction/umap'],
+		see: ['umap']
+	},
+	{
+		id: 'min-dist',
+		term: { en: 'min_dist', de: 'min_dist' },
+		definition: {
+			en: 'The setting of UMAP that says how close two points may get on the map before they count as fully similar. Small values let groups pack into dense clumps, large values spread them out; which groups form barely changes.',
+			de: 'Die Einstellung von UMAP, die sagt, wie nah sich zwei Punkte auf der Karte kommen dürfen, bevor sie als völlig ähnlich gelten. Kleine Werte lassen Gruppen zu dichten Klumpen zusammenrücken, große verteilen sie; welche Gruppen entstehen, ändert sich kaum.'
+		},
+		modules: ['dimensionality-reduction/umap'],
+		see: ['umap']
 	},
 	{
 		id: 'perplexity',

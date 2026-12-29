@@ -87,7 +87,8 @@ export const learningPaths: LearningPath[] = [
 			'clustering/hierarchical',
 			'clustering/clustering-playground',
 			'dimensionality-reduction/pca',
-			'dimensionality-reduction/t-sne'
+			'dimensionality-reduction/t-sne',
+			'dimensionality-reduction/umap'
 		]
 	},
 	{

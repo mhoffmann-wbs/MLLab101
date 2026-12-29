@@ -21,7 +21,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
-	import { pythonUmap } from './python.ts';
+	import { pythonCompare } from './python.ts';
 
 	const NEIGHBOURS = [5, 15, 50];
 	const MIN_DISTS = [0, 0.1, 0.5];
@@ -345,7 +345,7 @@
 	{/if}
 </div>
 
-<PythonPanel code={pythonUmap({ nNeighbors, minDist })} label={L.pythonLabel} />
+<PythonPanel code={pythonCompare({ nNeighbors, minDist })} label={L.pythonLabel} />
 
 <style>
 	.sim {

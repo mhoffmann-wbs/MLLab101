@@ -84,11 +84,14 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 2. **t-SNE.** _You:_ arrange 24 handwritten digits so that each digit's closest digits on the map match its closest
    digits in pixels (neighbour lists, force arrows, map size); _Algorithm:_ exact t-SNE from your map or a random
    start, early exaggeration visible in the KL curve; then all 600 digits, PCA vs t-SNE, perplexity 5/30/100.
+3. **UMAP ★.** _You:_ untangle the neighbour graph of 24 digits (first 8 ones, fours, eights) by dragging; click a
+   digit for ρ, σ, its directed weights and the union weights; n_neighbors 3–10, min_dist 0/0.1/0.25/0.5; score =
+   fuzzy-set cross-entropy at the map's best size. _Algorithm:_ umap-learn's SGD from your map or a random start, every
+   5th epoch, cross-entropy curve; scoreboard against the best of 5 random runs. Section "All 600 digits: UMAP next to
+   t-SNE" (moved from the t-SNE module).
 
-Backlog (new modules, so that the chapter grows past two):
+Backlog (more modules for the chapter):
 
-- **UMAP ★.** Its own module instead of a section in t-SNE (the engine `umap.ts` exists): _You:_ set n_neighbors and
-  min_dist and predict the map; the fuzzy neighbour graph; UMAP on the "What the map hides" shapes and the Swiss roll.
 - **Kernel PCA / MDS ★.** _You:_ place points so that the map distances match the table (classical MDS = PCA on
   distances); kernel PCA unrolls rings that linear PCA can't separate.
 - **NMF ★.** Parts-based compression of the digits: non-negative components look like strokes, PCA's do not; topic
@@ -758,6 +761,23 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       uses umap-learn if installed, otherwise a NumPy version of the same algorithm (runs in Pyodide, 78 %). Glossary
       term UMAP; umap-learn added to the fixture setup in CLAUDE.md
 
+### Phase 16 – UMAP ✅ (2026-12-29)
+
+- [x] Engine (`umap.ts`): `directedWeights`, `weightMatrix`, `crossEntropy` (fuzzy-set cross-entropy over all pairs,
+      q clipped to [1e-4, 1 − 1e-4]), `bestScale` (golden section on log c), `mapStart` (umap-learn's per-axis stretch
+      to [0, 10] for any start; a flat axis keeps span 1), `umapPath`. Fixture `umapHand`: umap-learn's graph of the 24
+      digits, cross-entropy and best size of a fixed map for n_neighbors 4/5/8 × min_dist 0/0.1/0.5 (NumPy), and the
+      cross-entropy of five umap-learn runs from random starts; our runs land within 4 of their mean
+- [x] Module _UMAP_ (order 60): numbers for n_neighbors 5, min_dist 0.1: grid start 102.4, grouped by label ≈ 87 (17 of
+      63 edges join different digits), UMAP best of 5 ≈ 28, a map tuned directly on the cross-entropy ≈ 21 (looks the
+      same: same group spread and edge lengths), UMAP's map with every group spread ×3 ≈ 39. Runs are chaotic: Node
+      gives 27.8 for the best of 5, Chrome 28.5. The algorithm view follows the current step with 18 px thumbnails
+- [x] `UmapCompare` and its snippet moved from t-SNE; the t-SNE section "UMAP for comparison" is now a short pointer.
+      Both snippets share a NumPy UMAP (`fuzzy_graph`, `find_ab`, `stretch`, `umap_layout`) and use umap-learn with
+      `compatibility_layout=True` when installed
+- [x] Glossary: neighbour graph, negative sampling, min_dist; UMAP term points to the module; learning path
+      "Find structure without labels" ends with UMAP
+
 ## Additional examples (backlog)
 
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
@@ -774,6 +794,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
+
+- _UMAP:_ the "What the map hides" shapes and the Swiss roll (group sizes, distances, noise; min_dist); `transform`:
+  place new digits on an existing map (start at the weighted mean of their neighbours, then optimise with the map
+  fixed), something t-SNE cannot do.
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
