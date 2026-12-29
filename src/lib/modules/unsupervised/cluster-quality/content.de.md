@@ -1,5 +1,6 @@
 <script>
 	import Simulation from './Simulation.svelte';
+	import ExternalScores from './ExternalScores.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -84,6 +85,60 @@ Inertia kann nur Gruppierungen derselben Daten in derselben Einheit vergleichen,
 
 </TryThis>
 
+## Bewerten mit bekannten Gruppen
+
+Manchmal kennst du die wahren Gruppen doch, zumindest für einen Teil der Daten: eine beschriftete Stichprobe, ein
+Benchmark oder Daten, die du selbst gebaut hast. Dann kann ein **externes** Maß eine Gruppierung direkt mit ihnen
+vergleichen. „Richtige Antworten“ zu zählen geht nicht, denn Clusternummern bedeuten nichts: Ob die Cluster 1, 2, 3 oder
+3, 1, 2 heißen, ist dieselbe Gruppierung. Externe Maße schauen deshalb darauf, was beide Gruppierungen über dieselben
+Punkte sagen.
+
+- Der **Rand-Index** betrachtet jedes Punktpaar: Sind sich beide Gruppierungen einig, ob die zwei zusammengehören? Er
+  ist der Anteil der Paare, bei denen sie übereinstimmen.
+- Der **Adjusted Rand Index** (ARI) zieht ab, was zufällige Labels erreichen würden, und skaliert neu: 1 für dieselbe
+  Gruppierung, etwa 0 für Zufall, negativ für schlechter als Zufall.
+- Die **normalisierte Transinformation** (NMI) fragt, wie viel der Cluster eines Punkts über seine wahre Gruppe verrät,
+  von 0 (nichts) bis 1 (alles). Sie ist der Mittelwert zweier Hälften: **Homogenität** (jeder Cluster enthält nur eine
+  wahre Gruppe) und **Vollständigkeit** (jede wahre Gruppe liegt in einem einzigen Cluster).
+
+Unten stammen 36 Punkte aus drei Gruppen A, B und C; A und B berühren sich. Die Form eines Punkts ist seine wahre Gruppe,
+die Farbe sein Cluster. Klick im Modus **Du** Punkte an, um sie in einen anderen Cluster zu schieben, oder starte mit
+einer Vorgabe. Im Modus **Algorithmus** gruppiert K-Means sie für k = 2 bis 5. Die Tabelle zeigt, wie sich die wahren
+Gruppen auf die Cluster verteilen.
+
+<ExternalScores />
+
+- **Wahre Gruppen:** Jedes Maß ist 1.
+- **K-Means, k = 3:** Drei Punkte von B landen bei A. ARI 0,77, NMI 0,82. Eine gute Gruppierung, aber nicht die wahre,
+  und das kann dir nur ein externes Maß sagen.
+- **A und B verschmelzen:** Die Vollständigkeit bleibt 1 (keine Gruppe wird zerschnitten), die Homogenität fällt auf
+  0,58 (ein Cluster enthält zwei Gruppen). ARI 0,56, NMI 0,73.
+- **C teilen:** das Gegenteil. Die Homogenität bleibt 1, die Vollständigkeit fällt auf 0,83. ARI 0,86, NMI 0,90. Eine
+  Gruppe zu teilen kostet weniger, als zwei zu verschmelzen, weil weniger Paare betroffen sind.
+- **Zufällige Labels** mit drei Clustern erreichen einen Rand-Index von etwa 0,56 und eine NMI von etwa 0,06, obwohl sie
+  nichts über die Gruppen wissen. Das Diagramm zeigt, dass beide mit der Zahl zufälliger Cluster wachsen (bei 12: 0,65
+  und 0,21). Nur der ARI bleibt bei 0. Nimm das bereinigte Maß, oder `adjusted_mutual_info_score` statt NMI, wenn du
+  Gruppierungen mit unterschiedlich vielen Clustern vergleichst.
+
+<TryThis>
+
+- Drück **A und B verschmelzen** und dann **C teilen**. Welches von Homogenität und Vollständigkeit fällt jeweils, und warum?
+- Klick ausgehend von den wahren Gruppen einen Punkt von A so lange an, bis er eine eigene Farbe hat (ein Cluster mit einem Punkt). Welches Maß merkt das kaum, welches schon?
+- Drück ein paarmal **Zufällige Labels**. Wie weit bleiben Rand-Index und NMI von 0 entfernt, und der ARI?
+- Geh im Modus **Algorithmus** von k = 3 auf k = 5. Wie ändern sich Homogenität und Vollständigkeit?
+- Versuch, den ARI von K-Means (0,77) von Hand zu schlagen, ohne einfach die wahren Gruppen zu kopieren: Korrigiere nur die Punkte, wo sich A und B berühren.
+
+</TryThis>
+
+Mit n_ij Punkten in wahrer Gruppe i und Cluster j, Zeilensummen a_i, Spaltensummen b_j und n Punkten insgesamt
+vergleicht der ARI die Paare, die beide Gruppierungen zusammenlegen, mit dem, was Zufall ergäbe:
+
+<Formula tex={String.raw`\text{ARI} = \frac{\sum_{ij}\binom{n_{ij}}{2} - E}{\tfrac12\left[\sum_i\binom{a_i}{2} + \sum_j\binom{b_j}{2}\right] - E}, \qquad E = \frac{\sum_i\binom{a_i}{2}\sum_j\binom{b_j}{2}}{\binom{n}{2}}`} />
+
+Die NMI teilt die Transinformation I(Y; C) der wahren Gruppen Y und der Cluster C durch den Mittelwert ihrer Entropien:
+
+<Formula tex={String.raw`\text{NMI} = \frac{I(Y; C)}{\tfrac12\left[H(Y) + H(C)\right]}, \qquad h = \frac{I(Y; C)}{H(Y)}, \quad c = \frac{I(Y; C)}{H(C)}`} />
+
 ## Die vier Maße
 
 Inertia, mit μ_c(i) der Mitte (dem Mittelwert) der Gruppe von Punkt i:
@@ -107,9 +162,8 @@ Gruppe j zu ihrer Mitte. Niedriger ist besser, 0 ist das Minimum:
 
 <Formula tex={String.raw`DB = \frac{1}{k} \sum_{i=1}^{k} \max_{j \neq i} \frac{\sigma_i + \sigma_j}{\lVert \mu_i - \mu_j \rVert}`} />
 
-Alle vier sind **interne** Maße: Sie verwenden nur die Punkte. Wenn du für manche Daten die wahren Gruppen kennst,
-vergleicht ein **externes** Maß wie der Adjusted Rand Index die Gruppierung direkt mit ihnen (das K-Means-Modul nutzt
-ihn für die zwei Straßen). In scikit-learn heißen die internen Maße `silhouette_score`, `silhouette_samples`,
+Alle vier sind **interne** Maße: Sie verwenden nur die Punkte. Wenn du die wahren Gruppen kennst, nimm stattdessen
+ein **externes** Maß (siehe den Abschnitt oben). In scikit-learn heißen die internen Maße `silhouette_score`, `silhouette_samples`,
 `calinski_harabasz_score` und `davies_bouldin_score` in `sklearn.metrics`, und die Inertia ist
 `KMeans(...).inertia_`.
 

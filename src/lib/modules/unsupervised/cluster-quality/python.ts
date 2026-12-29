@@ -66,3 +66,42 @@ right.legend()
 plt.tight_layout()
 plt.show()
 `;
+
+interface ExternalParams {
+	points: { x: number; y: number }[];
+	truth: number[];
+	/** The grouping shown: yours or K-Means. */
+	labels: number[];
+	k: number;
+}
+
+export const pythonExternal = ({ points, truth, labels, k }: ExternalParams) => `import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.metrics import (adjusted_rand_score, homogeneity_completeness_v_measure,
+                             normalized_mutual_info_score, rand_score)
+from sklearn.metrics.cluster import contingency_matrix
+
+# The 36 points shown above (km east, km north), their true group and the grouping shown
+X = np.array([${points.map((p) => `[${p.x}, ${p.y}]`).join(', ')}])
+truth = np.array(${JSON.stringify(truth)})
+labels = np.array(${JSON.stringify(labels)})
+
+def report(name, labels):
+    h, c, _ = homogeneity_completeness_v_measure(truth, labels)
+    print(f"{name}: Rand {rand_score(truth, labels):.2f}  ARI {adjusted_rand_score(truth, labels):.2f}  "
+          f"NMI {normalized_mutual_info_score(truth, labels):.2f}  "
+          f"homogeneity {h:.2f}  completeness {c:.2f}")
+
+print(contingency_matrix(truth, labels))  # rows: true groups, columns: clusters
+report("shown grouping", labels)
+report(f"K-Means, k = ${k}", KMeans(${k}, n_init=50, random_state=0).fit_predict(X))
+
+# Random labels: the Rand index and NMI rise with the number of clusters, ARI stays near 0
+rng = np.random.default_rng(1)
+for k_random in (2, 3, 6, 12):
+    draws = [rng.integers(k_random, size=len(truth)) for _ in range(200)]
+    print(f"random, {k_random:2d} clusters:",
+          f"Rand {np.mean([rand_score(truth, d) for d in draws]):.2f}",
+          f"NMI {np.mean([normalized_mutual_info_score(truth, d) for d in draws]):.2f}",
+          f"ARI {np.mean([adjusted_rand_score(truth, d) for d in draws]):.2f}")
+`;

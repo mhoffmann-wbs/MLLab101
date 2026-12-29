@@ -657,6 +657,12 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] `DraggablePoints`: `onactivate` callback; its background rect only takes pointer events with `addOnClick`
       (layers below, e.g. the perceptron's hover targets, now get them)
 - [x] Glossary (Calinski–Harabasz, Davies–Bouldin), learning path, link from K-Means
+- [x] Section _Scoring against known groups_ (added 2026-12-29): `ExternalScores.svelte` on `knownGroups` (36 points,
+      three groups, A and B touching; shape = true group, colour = cluster). You: click points to cycle their cluster,
+      presets true / merge A+B / split C / random; Algorithm: K-Means k = 2…5. Contingency table, Rand index, ARI, NMI,
+      homogeneity, completeness; chance chart for random labels with k = 2…12 (Rand 0.50 → 0.65, NMI 0.04 → 0.21, ARI
+      0). K-Means k = 3: ARI 0.77, NMI 0.82; merge: H 0.58, C 1; split: H 1, C 0.83. Engine `contingency`, `randIndex`,
+      `normalizedMutualInfo`, `homogeneityCompleteness` (tested against sklearn); glossary term NMI
 - K-Means uses 50 restarts in the app and the snippet. Up to k = 4 every preset matches sklearn exactly; at k = 5 on
   "clear" and "close" the app finds a slightly lower inertia than `KMeans(n_init=50)` (19.13 vs 19.18, 8.42 vs 8.51).
 
@@ -701,8 +707,8 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _Judging clusters:_ an external-score section (adjusted Rand index / NMI against known groups); scores across
-  algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap statistic.
+- _Judging clusters:_ scores across algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap
+  statistic; adjusted mutual information next to NMI.
 - _t-SNE:_ a Swiss roll or another curved shape next to PCA; UMAP as a comparison.
 
 - _Exponential smoothing:_ damped trend.

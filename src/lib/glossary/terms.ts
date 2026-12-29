@@ -1078,8 +1078,21 @@ export const terms: GlossaryTerm[] = [
 			en: 'How well a clustering agrees with a known grouping of the same points, counted over all pairs and corrected for chance. 1 is the same grouping, whatever the cluster numbers; about 0 is no better than random.',
 			de: 'Wie gut ein Clustering mit einer bekannten Gruppierung derselben Punkte übereinstimmt, gezählt über alle Paare und um den Zufall bereinigt. 1 ist dieselbe Gruppierung, egal wie die Cluster nummeriert sind; etwa 0 ist nicht besser als Zufall.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/dbscan', 'unsupervised/hierarchical'],
-		see: ['k-means', 'gaussian-mixture']
+		modules: ['unsupervised/cluster-quality', 'unsupervised/k-means', 'unsupervised/dbscan'],
+		see: ['normalized-mutual-information', 'k-means', 'gaussian-mixture']
+	},
+	{
+		id: 'normalized-mutual-information',
+		term: {
+			en: 'Normalised mutual information (NMI)',
+			de: 'Normalisierte Transinformation (NMI)'
+		},
+		definition: {
+			en: 'How much a point’s cluster tells you about its known group, scaled from 0 (nothing) to 1 (the same grouping). It averages homogeneity (each cluster holds one group) and completeness (each group sits in one cluster). It is not corrected for chance and grows with the number of clusters.',
+			de: 'Wie viel der Cluster eines Punkts über seine bekannte Gruppe verrät, skaliert von 0 (nichts) bis 1 (dieselbe Gruppierung). Sie mittelt Homogenität (jeder Cluster enthält eine Gruppe) und Vollständigkeit (jede Gruppe liegt in einem Cluster). Sie ist nicht um den Zufall bereinigt und wächst mit der Zahl der Cluster.'
+		},
+		modules: ['unsupervised/cluster-quality'],
+		see: ['adjusted-rand-index']
 	},
 	{
 		id: 'mean-shift',

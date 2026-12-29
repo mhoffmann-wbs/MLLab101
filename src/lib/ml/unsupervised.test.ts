@@ -52,9 +52,13 @@ import {
 import {
 	calinskiHarabasz,
 	calinskiHarabaszParts,
+	contingency,
 	daviesBouldin,
 	daviesBouldinParts,
+	homogeneityCompleteness,
 	matchLabels,
+	normalizedMutualInfo,
+	randIndex,
 	silhouetteParts,
 	silhouetteSamples,
 	withinSS
@@ -446,4 +450,56 @@ describe('matchLabels', () => {
 		// one more cluster than the reference: the extra one gets the free number
 		expect(matchLabels([0, 0, 1, 1], [1, 1, 0, 2])).toEqual([0, 0, 1, 2]);
 	});
+});
+
+describe('external cluster scores', () => {
+	// sklearn rand_score, adjusted_rand_score, normalized_mutual_info_score,
+	// homogeneity_completeness_v_measure and contingency_matrix on the same labelings
+	const cases: [string, number[], number[], number[], number[][]][] = [
+		[
+			'split',
+			[0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2],
+			[0, 0, 5, 5, 1, 1, 1, 1, 2, 2, 2, 2],
+			[0.9393939394, 0.8358208955, 0.9048504845, 1, 0.8262346571],
+			[
+				[2, 0, 0, 2],
+				[0, 4, 0, 0],
+				[0, 0, 4, 0]
+			]
+		],
+		[
+			'merge',
+			[0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2],
+			[0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2],
+			[0.7575757576, 0.5217391304, 0.7336804367, 0.5793801643, 1],
+			[
+				[4, 0],
+				[4, 0],
+				[0, 4]
+			]
+		],
+		[
+			'mixed',
+			[0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3],
+			[3, 3, 1, 1, 1, 0, 0, 0, 2, 2, 2, 1],
+			[0.7272727273, 0.1378809869, 0.5104259823, 0.5104259823, 0.5104259823],
+			[
+				[0, 1, 0, 2],
+				[1, 2, 0, 0],
+				[2, 0, 2, 0],
+				[0, 1, 1, 0]
+			]
+		],
+		['one cluster', [0, 0, 1, 1, 2, 2], [7, 7, 7, 7, 7, 7], [0.2, 0, 0, 0, 1], [[2], [2], [2]]]
+	];
+	for (const [name, a, b, [ri, ari, nmi, h, c], table] of cases)
+		it(`matches sklearn: ${name}`, () => {
+			expectClose(randIndex(a, b), ri, 1e-9);
+			expectClose(adjustedRandIndex(a, b), ari, 1e-9);
+			expectClose(normalizedMutualInfo(a, b), nmi, 1e-9);
+			const hc = homogeneityCompleteness(a, b);
+			expectClose(hc.homogeneity, h, 1e-9);
+			expectClose(hc.completeness, c, 1e-9);
+			expect(contingency(a, b).table).toEqual(table);
+		});
 });

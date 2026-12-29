@@ -1,5 +1,6 @@
 <script>
 	import Simulation from './Simulation.svelte';
+	import ExternalScores from './ExternalScores.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -80,6 +81,59 @@ compare groupings of the same data in the same units, never two datasets.
 
 </TryThis>
 
+## Scoring against known groups
+
+Sometimes you do know the true groups, at least for part of the data: a labelled sample, a benchmark, or data you built
+yourself. Then an **external** score can compare a grouping with them directly. Counting "right answers" does not work,
+because cluster numbers mean nothing: calling the clusters 1, 2, 3 or 3, 1, 2 is the same grouping. External scores
+therefore look at what both groupings say about the same points.
+
+- The **Rand index** looks at every pair of points: do both groupings agree on whether the two belong together? It is
+  the share of pairs on which they agree.
+- The **adjusted Rand index** (ARI) subtracts what random labels would reach and rescales: 1 for the same grouping,
+  about 0 for chance, negative for worse than chance.
+- **Normalised mutual information** (NMI) asks how much knowing a point's cluster tells you about its true group, from
+  0 (nothing) to 1 (everything). It is the mean of two halves: **homogeneity** (each cluster holds only one true group)
+  and **completeness** (each true group sits in a single cluster).
+
+Below, 36 points come from three groups A, B and C; A and B touch. The shape of a point is its true group, the colour
+its cluster. In the **You** mode, click points to move them to another cluster, or start from a preset. In
+**Algorithm** mode, K-Means groups them for k = 2 to 5. The table shows how the true groups are spread over the
+clusters.
+
+<ExternalScores />
+
+- **True groups:** every score is 1.
+- **K-Means, k = 3:** three points of B end up with A. ARI 0.77, NMI 0.82. It is a good grouping, but not the true one,
+  and only an external score can tell you that.
+- **Merge A and B:** completeness stays 1 (no group is cut), homogeneity falls to 0.58 (one cluster holds two groups).
+  ARI 0.56, NMI 0.73.
+- **Split C:** the opposite. Homogeneity stays 1, completeness falls to 0.83. ARI 0.86, NMI 0.90. Splitting a group
+  costs less than merging two, because fewer pairs are affected.
+- **Random labels** with three clusters reach a Rand index of about 0.56 and an NMI of about 0.06, though they know
+  nothing about the groups. The chart shows that both grow with the number of random clusters (with 12: 0.65 and
+  0.21). Only the ARI stays at 0. Use the adjusted score, or `adjusted_mutual_info_score` instead of NMI, when you
+  compare groupings with different numbers of clusters.
+
+<TryThis>
+
+- Press **Merge A and B** and then **Split C**. Which of homogeneity and completeness falls each time, and why?
+- From the true groups, click one point of A until it has a colour of its own (a cluster with one point). Which score barely notices, which one does?
+- Press **Random labels** a few times. How far do the Rand index and NMI stay from 0, and the ARI?
+- In **Algorithm** mode, go from k = 3 to k = 5. How do homogeneity and completeness change?
+- Try to beat K-Means' ARI of 0.77 by hand without just copying the true groups: fix only the points where A and B touch.
+
+</TryThis>
+
+With n_ij points in true group i and cluster j, row sums a_i and column sums b_j, and n points in total, the ARI
+compares the pairs that both groupings put together with what chance would give:
+
+<Formula tex={String.raw`\text{ARI} = \frac{\sum_{ij}\binom{n_{ij}}{2} - E}{\tfrac12\left[\sum_i\binom{a_i}{2} + \sum_j\binom{b_j}{2}\right] - E}, \qquad E = \frac{\sum_i\binom{a_i}{2}\sum_j\binom{b_j}{2}}{\binom{n}{2}}`} />
+
+NMI divides the mutual information I(Y; C) of the true groups Y and the clusters C by the mean of their entropies:
+
+<Formula tex={String.raw`\text{NMI} = \frac{I(Y; C)}{\tfrac12\left[H(Y) + H(C)\right]}, \qquad h = \frac{I(Y; C)}{H(Y)}, \quad c = \frac{I(Y; C)}{H(C)}`} />
+
 ## The four scores
 
 Inertia, with μ_c(i) the centre (mean) of the group of point i:
@@ -102,9 +156,8 @@ centre. Lower is better, 0 is the minimum:
 
 <Formula tex={String.raw`DB = \frac{1}{k} \sum_{i=1}^{k} \max_{j \neq i} \frac{\sigma_i + \sigma_j}{\lVert \mu_i - \mu_j \rVert}`} />
 
-All four are **internal** scores: they use only the points. If you do know the true groups for some data, an
-**external** score such as the adjusted Rand index compares the grouping with them directly (the K-Means module uses
-it for the two streets). In scikit-learn, the internal scores are `silhouette_score`, `silhouette_samples`,
+All four are **internal** scores: they use only the points. When you know the true groups, use an **external**
+score instead (see the section above). In scikit-learn, the internal scores are `silhouette_score`, `silhouette_samples`,
 `calinski_harabasz_score` and `davies_bouldin_score` in `sklearn.metrics`, and inertia is `KMeans(...).inertia_`.
 
 **Takeaway:** inertia measures only how tight the groups are, grows with squared distances and units, and always

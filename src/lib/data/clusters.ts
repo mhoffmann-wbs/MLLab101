@@ -389,3 +389,19 @@ export const tsneShapes: Record<'sizes' | 'distances' | 'noise', ShapeSet> = {
 	]),
 	noise: shapeBlobs(6, [[0, 0, 1, 120]])
 };
+
+/**
+ * Judging clusters, external scores: 36 points (km) from three known groups of 12, the first two
+ * touching, so K-Means with k = 3 puts a few points into the wrong group.
+ */
+export const knownGroups: ScoreLayout = layout(
+	blobs(1, {
+		centers: [
+			[2.8, 6.8],
+			[4.6, 6.2],
+			[6.5, 2.8]
+		],
+		n: 12,
+		sd: 0.75
+	})
+);

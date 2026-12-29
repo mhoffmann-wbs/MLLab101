@@ -219,3 +219,85 @@ export function matchLabels(reference: ArrayLike<number>, labels: ArrayLike<numb
 	})(0, 0);
 	return Array.from(labels, (l) => best.map[l]);
 }
+
+// --- External scores: a grouping against known true groups --------------------------------
+
+/**
+ * Contingency table: `table[r][c]` counts the points in true group `rows[r]` and cluster
+ * `cols[c]` (`sklearn.metrics.cluster.contingency_matrix`, ids sorted).
+ */
+export function contingency(
+	truth: ArrayLike<number>,
+	labels: ArrayLike<number>
+): { rows: number[]; cols: number[]; table: number[][] } {
+	const rows = [...new Set(Array.from(truth))].sort((a, b) => a - b);
+	const cols = [...new Set(Array.from(labels))].sort((a, b) => a - b);
+	const table = rows.map(() => new Array<number>(cols.length).fill(0));
+	for (let i = 0; i < truth.length; i++) table[rows.indexOf(truth[i])][cols.indexOf(labels[i])]++;
+	return { rows, cols, table };
+}
+
+const pairs = (m: number) => (m * (m - 1)) / 2;
+
+/** Rand index (`rand_score`): share of point pairs on which both groupings agree (same / different). */
+export function randIndex(truth: ArrayLike<number>, labels: ArrayLike<number>): number {
+	const n = truth.length;
+	if (n < 2) return 1;
+	const { table } = contingency(truth, labels);
+	let same = 0;
+	let rowPairs = 0;
+	const colSums = new Array<number>(table[0].length).fill(0);
+	for (const row of table) {
+		let r = 0;
+		row.forEach((v, c) => {
+			same += pairs(v);
+			r += v;
+			colSums[c] += v;
+		});
+		rowPairs += pairs(r);
+	}
+	const colPairs = colSums.reduce((s, v) => s + pairs(v), 0);
+	// agreeing pairs = together in both + apart in both
+	return (pairs(n) + 2 * same - rowPairs - colPairs) / pairs(n);
+}
+
+const entropy = (counts: number[], n: number) =>
+	counts.reduce((s, v) => (v > 0 ? s - (v / n) * Math.log(v / n) : s), 0);
+
+/** Entropies of both groupings and their mutual information (natural log). */
+export function informationParts(truth: ArrayLike<number>, labels: ArrayLike<number>) {
+	const n = truth.length;
+	const { table } = contingency(truth, labels);
+	const rowSums = table.map((r) => r.reduce((a, b) => a + b, 0));
+	const colSums = table[0].map((_, c) => table.reduce((s, r) => s + r[c], 0));
+	let mi = 0;
+	table.forEach((row, r) =>
+		row.forEach((v, c) => {
+			if (v > 0) mi += (v / n) * Math.log((n * v) / (rowSums[r] * colSums[c]));
+		})
+	);
+	return { hTruth: entropy(rowSums, n), hLabels: entropy(colSums, n), mi: Math.max(mi, 0) };
+}
+
+/**
+ * Normalised mutual information with the arithmetic mean of both entropies, sklearn's default
+ * (`normalized_mutual_info_score`). It equals the V-measure. 1 when both groupings are the same.
+ */
+export function normalizedMutualInfo(truth: ArrayLike<number>, labels: ArrayLike<number>): number {
+	const { hTruth, hLabels, mi } = informationParts(truth, labels);
+	if (hTruth === 0 && hLabels === 0) return 1;
+	const denom = (hTruth + hLabels) / 2;
+	return denom === 0 ? 0 : mi / denom;
+}
+
+/**
+ * Homogeneity (each cluster holds one true group only) and completeness (each true group sits in
+ * one cluster), as in `homogeneity_completeness_v_measure`.
+ */
+export function homogeneityCompleteness(truth: ArrayLike<number>, labels: ArrayLike<number>) {
+	const { hTruth, hLabels, mi } = informationParts(truth, labels);
+	return {
+		homogeneity: hTruth === 0 ? 1 : mi / hTruth,
+		completeness: hLabels === 0 ? 1 : mi / hLabels
+	};
+}
