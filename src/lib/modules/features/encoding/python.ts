@@ -164,3 +164,77 @@ enc = encoder("auto")
 report("TargetEncoder (auto, 5 folds)", enc.fit_transform(street[tr], rent[tr]), enc.transform(street[te]))
 print("first five streets:", {str(c): round(float(v)) for c, v in zip(enc.categories_[0][:5], enc.encodings_[0][:5])})
 `;
+
+export type EnergyEncoder = 'onehot' | 'minfreq' | 'ordinal';
+
+interface EnergyRow {
+	size: number;
+	energy: string;
+	rent: number;
+}
+
+export interface EnergyParams {
+	train: EnergyRow[];
+	test: EnergyRow[];
+	classes: readonly string[];
+	/** Your lines: rent at `pivot` m² per class, and one shared slope. */
+	pivot: number;
+	slope: number;
+	levels: Record<string, number>;
+}
+
+export const pythonOneHotEnergy = ({
+	train,
+	test,
+	classes,
+	pivot,
+	slope,
+	levels
+}: EnergyParams) => {
+	const cols = (rows: EnergyRow[], set: string) =>
+		`size_${set} = np.array([${rows.map((r) => r.size).join(', ')}])
+energy_${set} = np.array([${quoted(rows.map((r) => r.energy))}]).reshape(-1, 1)
+rent_${set} = np.array([${rows.map((r) => r.rent).join(', ')}])`;
+	const dict = classes.map((c) => `"${c}": ${levels[c]}`).join(', ');
+	return `import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
+
+classes = [${quoted(classes)}]
+
+# Training flats: living area (m²), energy class, rent (€)
+${cols(train, 'train')}
+
+# Test flats
+${cols(test, 'test')}
+
+def rmse(y_true, pred):
+    return mean_squared_error(y_true, pred) ** 0.5
+
+# Your lines: one level per class (rent of a ${pivot} m² flat) and one shared slope
+level = {${dict}}
+slope = ${slope}
+def yours(size, energy):
+    return np.array([level[e] for e in energy.ravel()]) + slope * (size - ${pivot})
+train_rmse = rmse(rent_train, yours(size_train, energy_train))
+test_rmse = rmse(rent_test, yours(size_test, energy_test))
+print(f"{'your lines':28s} RMSE train {train_rmse:5.1f}, test {test_rmse:5.1f}")
+
+encoders = {
+    "one-hot": OneHotEncoder(categories=[classes], sparse_output=False),
+    "one-hot, min_frequency=3": OneHotEncoder(categories=[classes], min_frequency=3, sparse_output=False),
+    "ordinal A-G": OrdinalEncoder(categories=[classes]),
+}
+for name, enc in encoders.items():
+    X_train = np.column_stack([size_train, enc.fit_transform(energy_train)])
+    X_test = np.column_stack([size_test, enc.transform(energy_test)])
+    model = LinearRegression().fit(X_train, rent_train)
+    train_rmse = rmse(rent_train, model.predict(X_train))
+    test_rmse = rmse(rent_test, model.predict(X_test))
+    print(f"{name:28s} RMSE train {train_rmse:5.1f}, test {test_rmse:5.1f}")
+
+# min_frequency=3 groups every class with fewer than 3 training flats into one column
+print(encoders["one-hot, min_frequency=3"].get_feature_names_out(["energy"]))
+`;
+};

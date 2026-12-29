@@ -163,6 +163,29 @@ export function permutations<T>(items: readonly T[]): T[][] {
 	);
 }
 
+/** Name sklearn gives the column of grouped rare categories. */
+export const INFREQUENT = 'infrequent_sklearn';
+
+/**
+ * Rare categories grouped into one, as `OneHotEncoder(min_frequency=k)` does: every category
+ * seen fewer than k times in `values` is mapped to `INFREQUENT`. Returns the mapped values and
+ * the column categories (the frequent ones in their given order, then `INFREQUENT` if any).
+ */
+export function groupInfrequent(
+	values: readonly string[],
+	categories: readonly string[],
+	minFrequency: number
+): { categories: string[]; map: (v: string) => string } {
+	const counts = new Map<string, number>();
+	for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+	const rare = new Set(categories.filter((c) => (counts.get(c) ?? 0) < minFrequency));
+	const kept = categories.filter((c) => !rare.has(c));
+	return {
+		categories: rare.size ? [...kept, INFREQUENT] : kept,
+		map: (v) => (rare.has(v) ? INFREQUENT : v)
+	};
+}
+
 /** Codes 0, 1, 2, … in the given order, as `OrdinalEncoder(categories=[order])` assigns them. */
 export const codesFromOrder = (order: readonly string[]): Record<string, number> =>
 	Object.fromEntries(order.map((c, i) => [c, i]));

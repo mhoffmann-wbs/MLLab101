@@ -252,6 +252,10 @@ cv=KFold(5))`, scored by test R²). Engine `fitTargetEncoder` / `targetEncode` /
         `oneHot(..., 'ignore')`, `permutations`; fixtures `features.target`, `features.onehotIgnore`; glossary term target
         encoding. Integer targets need `target_type="continuous"`; Pyodide's sklearn takes `cv=5, shuffle=False`, 1.9+
         wants `cv=KFold(5)`, so the snippet branches on the version
+  - [x] Second example in the one-hot section, _Energy class_ (2026-12-29): ordered classes A–G with A and G rare
+        (`energyFlats`, 40 train / 36 test), scored by test RMSE; Algorithm mode compares one-hot, one-hot with
+        `min_frequency=3` (merges A with G: worst) and ordinal A–G (best). Engine `groupInfrequent`, fixture
+        `features.infrequent`. Dividers (`---`, styled `hr` on the module page) between the sections
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_
@@ -614,7 +618,8 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit). The outlier example with RobustScaler is now the scaler gallery.
-- _Encoding categories:_ an ordered category (energy class A–G) where an ordinal code is fine, as a second example in the ordinal section; possible further sections: rare categories (`OneHotEncoder(min_frequency=…, handle_unknown='infrequent_if_exist')`), feature hashing (`FeatureHasher`), cyclical sin/cos encoding of hour/month (maybe in _Lag features_), native categorical splits in `HistGradientBoostingRegressor`.
+- _Encoding categories:_ possible further sections: feature hashing (`FeatureHasher`), cyclical sin/cos encoding of
+  hour/month (maybe in _Lag features_), native categorical splits in `HistGradientBoostingRegressor`.
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
 - _Distance measures:_ word counts of short texts (cosine finds the same topic regardless of length, Euclidean groups by length); distance-weighted votes; Mahalanobis distance for correlated features.
 - _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.

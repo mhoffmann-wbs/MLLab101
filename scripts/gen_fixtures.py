@@ -1039,6 +1039,14 @@ Z_ign = oh_ign.fit_transform(dist_[np.isin(dist_, cats[:3])].reshape(-1, 1))
 keep = np.isin(dist_, cats[:3])
 lr_ign = LinearRegression().fit(np.column_stack([size_[keep], Z_ign]), rent_[keep])
 pred_ign = lr_ign.predict(np.column_stack([[50.0, 80.0], oh_ign.transform(np.array([["Station"], ["Harbour"]]))]))
+# Rare categories grouped by OneHotEncoder(min_frequency=k): names, columns, and a category that is unknown
+inf_cats = ["A", "B", "C", "D", "E"]
+inf_x = np.array(list("BBBCCDDDDAEB"))
+inf_cases = []
+for k in (2, 3):
+    enc = OneHotEncoder(categories=[inf_cats], min_frequency=k, sparse_output=False).fit(inf_x.reshape(-1, 1))
+    inf_cases.append({"minFrequency": k, "names": enc.get_feature_names_out(["e"]).tolist(),
+                      "Z": enc.transform(inf_x.reshape(-1, 1)).tolist()})
 fixtures["features"] = {
     "minmax": {"X": Xs.tolist(), "Z": mm.transform(Xs).tolist(), "X2": Xs2.tolist(), "Z2": mm.transform(Xs2).tolist()},
     "knnReg": {"X": Xk.tolist(), "y": yk.tolist(), "cases": knn_reg},
@@ -1048,6 +1056,7 @@ fixtures["features"] = {
     "polyBinary": {"temp": tb.tolist(), "weekend": wb.tolist(), "y": yb.tolist(), "names": pf2.get_feature_names_out(["t", "w"]).tolist(),
                    "coef": lrb.coef_.tolist(), "intercept": float(lrb.intercept_)},
     "selection": {"X": Xf.tolist(), "y": yf.tolist(), "masks": sfs_masks, "cvAll": float(cv_all), "cv024": float(cv_024)},
+    "infrequent": {"categories": inf_cats, "x": inf_x.tolist(), "cases": inf_cases},
     "target": {"x": te_x.tolist(), "y": te_y.tolist(), "new": te_new.tolist(), "cases": te_cases},
     "onehotIgnore": {"categories": cats[:3], "keep": keep.tolist(), "newSize": [50.0, 80.0], "newDistrict": ["Station", "Harbour"],
                      "pred": pred_ign.tolist()},

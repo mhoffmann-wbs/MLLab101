@@ -134,6 +134,56 @@ export function streetFlats(
 
 export const STREET_TRAIN_SIZE = 120;
 
+/** Energy efficiency classes, best first. */
+export const ENERGY_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
+export type EnergyClass = (typeof ENERGY_CLASSES)[number];
+
+/** Rent premium of each class over D, in €: falls from A to G in roughly even steps. */
+export const ENERGY_PREMIUM: Record<EnergyClass, number> = {
+	A: 200,
+	B: 140,
+	C: 80,
+	D: 0,
+	E: -60,
+	F: -110,
+	G: -170
+};
+
+/** Flats per class: A and G are rare in the training set (one flat each). */
+export const ENERGY_COUNTS: Record<'train' | 'test', Record<EnergyClass, number>> = {
+	train: { A: 1, B: 4, C: 8, D: 12, E: 10, F: 4, G: 1 },
+	test: { A: 3, B: 4, C: 7, D: 8, E: 7, F: 4, G: 3 }
+};
+
+export interface EnergyFlat {
+	size: number;
+	energy: EnergyClass;
+	rent: number;
+}
+
+/**
+ * Flats with an ordered category for the one-hot section's second example. Rent = 350 +
+ * 10 · size + class premium + noise (sd 60). 40 training and 36 test flats, each set shuffled.
+ */
+export function energyFlats(seed = 18): { train: EnergyFlat[]; test: EnergyFlat[] } {
+	const rng = createRng(seed);
+	const make = (counts: Record<EnergyClass, number>) => {
+		const rows: EnergyFlat[] = [];
+		for (const energy of ENERGY_CLASSES)
+			for (let i = 0; i < counts[energy]; i++) {
+				const size = Math.round(30 + rng.next() * 80);
+				const rent = Math.round(350 + 10 * size + ENERGY_PREMIUM[energy] + rng.normal(0, 60));
+				rows.push({ size, energy, rent });
+			}
+		for (let i = rows.length - 1; i > 0; i--) {
+			const j = Math.floor(rng.next() * (i + 1));
+			[rows[i], rows[j]] = [rows[j], rows[i]];
+		}
+		return rows;
+	};
+	return { train: make(ENERGY_COUNTS.train), test: make(ENERGY_COUNTS.test) };
+}
+
 // --- Polynomial and interaction features --------------------------------------------------
 
 /** Bike rentals in one hour at a station, by temperature (°C) and whether it is a weekend day. */

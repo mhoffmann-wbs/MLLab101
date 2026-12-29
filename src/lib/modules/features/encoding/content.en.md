@@ -14,6 +14,8 @@ target of its rows).
 
 The first two use the same 40 flats in four districts. Rent grows with size, and each district adds its own premium.
 
+---
+
 ## Ordinal encoding
 
 An ordinal encoder gives each category a whole number: 0, 1, 2, 3. The model gets one new column and one weight w₂,
@@ -49,9 +51,11 @@ With codes 0, 1, …, K−1 the model is
 <Formula tex={String.raw`\hat{y} = b + w_1\,\text{size} + w_2\,\text{code}(\text{district}),\qquad \text{code} \in \{0, 1, \dots, K-1\}`} />
 
 so neighbouring categories are always w₂ apart. Ordinal encoding is the right choice when the categories really
-have an order with roughly even steps, such as energy class A–G, school grades or "small / medium / large". It is
+have an order with roughly even steps, such as energy class A–G (the second example in the one-hot section), school grades or "small / medium / large". It is
 also fine for **tree models**: a tree splits on "code ≤ 1.5" and does not care about the spacing, and with enough
 splits it can isolate any category regardless of the order.
+
+---
 
 ## One-hot encoding
 
@@ -73,11 +77,28 @@ coefficient is a difference from Harbour. Keep all four columns and they always 
 the intercept (the _dummy variable trap_). The fit stays the same in both cases, only the way the shift is split
 between intercept and columns changes.
 
+Switch the example to **Energy class** for a category that is ordered and has rare levels. The classes run from A
+(best) to G, and each step down costs roughly the same rent. A and G have only one training flat each. Here the score
+is the RMSE on 36 test flats, because a weight fitted to a single flat only shows its weakness on new flats. In **You**
+mode you place seven lines. In **Algorithm** mode you switch between three encoders:
+
+- **one-hot**: seven columns. It fits the training flats best (RMSE 44 €), but A and G each follow a single flat, and
+  on the test flats the error rises to 80 €.
+- **one-hot with `min_frequency=3`**: every class with fewer than three training flats goes into one shared
+  "infrequent" column. This is scikit-learn's standard remedy for rare categories, and it works when the rare
+  categories are alike. Here it merges the best and the worst class: 105 € on the test flats.
+- **ordinal A–G**: one column, and every step down the scale costs the same (about 66 €). A and G follow the trend of
+  all classes: 61 € on the test flats.
+
+When a category has a real order, an ordinal code helps exactly where one-hot is weakest: at the rare levels.
+
 <TryThis>
 
 - Separate the four lines by eye until the RMSE drops below 60 €. Which district did you move furthest, and in which direction?
 - Get within 1 € of the algorithm's RMSE. Do you need to change the slope as well, or only the levels?
 - In **Algorithm** mode switch between dropping nothing and dropping the first column. Which numbers change and which stay the same? Reveal the true premiums and compare them with the "vs. Market" column.
+- Switch to **Energy class**. Place the lines for B to F by eye first, then decide where A and G belong. Can you beat plain one-hot on the test flats (80 €)? And the ordinal code (61 €)?
+- In **Algorithm** mode with `min_frequency=3`, look at the encoded table. Which column do the A and G flats share, and which shift does it get compared with the true premiums?
 
 </TryThis>
 
@@ -90,6 +111,8 @@ With all K columns the indicators add up to 1, so b and the β_k can be shifted 
 a prediction. With one column dropped, the redundancy is gone. One-hot is the default for categories without an
 order, as long as there are not too many of them: every category costs a column, and a category with only a handful
 of rows gets a weight fitted to those few rows.
+
+---
 
 ## Target encoding
 
@@ -148,11 +171,15 @@ target overall (σ²) and within the street (s_k², the sum of squared deviation
 A street with many flats that agree with each other gets λ close to 1. A street with a single flat has s_k² = 0 and
 gets λ = 1 as well, which is why the cross-fitting matters even with automatic smoothing.
 
+---
+
 ## Which encoder when?
 
 - **Ordinal**: the categories have a real order with roughly even steps, or the model is a tree.
 - **One-hot**: no order and a moderate number of categories. The safe default for linear models, neural networks
   and distance-based models.
+- **Rare categories**: grouping them (`min_frequency`, `max_categories`) keeps one-hot stable, but it only makes
+  sense for categories that are alike. For ordered categories, an ordinal code is usually the better fix.
 - **Target encoding**: many categories, many of them rare. Always cross-fit the training rows (`fit_transform`),
   never `fit` and then `transform` on the same rows.
 

@@ -15,6 +15,8 @@ Encoding** (jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetz
 Die ersten beiden nutzen dieselben 40 Wohnungen in vier Stadtteilen. Die Miete wächst mit der Fläche, und jeder
 Stadtteil hat seinen eigenen Aufschlag.
 
+---
+
 ## Ordinale Kodierung
 
 Ein ordinaler Kodierer gibt jeder Kategorie eine ganze Zahl: 0, 1, 2, 3. Das Modell bekommt eine neue Spalte und
@@ -52,9 +54,11 @@ Mit den Codes 0, 1, …, K−1 lautet das Modell
 <Formula tex={String.raw`\hat{y} = b + w_1\,\text{Fläche} + w_2\,\text{Code}(\text{Stadtteil}),\qquad \text{Code} \in \{0, 1, \dots, K-1\}`} />
 
 benachbarte Kategorien liegen also immer w₂ auseinander. Die ordinale Kodierung ist die richtige Wahl, wenn die
-Kategorien wirklich eine Reihenfolge mit ungefähr gleichen Schritten haben, etwa Energieklasse A–G, Schulnoten
+Kategorien wirklich eine Reihenfolge mit ungefähr gleichen Schritten haben, etwa Energieklasse A–G (das zweite Beispiel im Abschnitt zu One-Hot), Schulnoten
 oder „klein / mittel / groß“. Sie passt auch für **Baummodelle**: Ein Baum teilt bei „Code ≤ 1,5“ und kümmert sich
 nicht um die Abstände, und mit genug Teilungen kann er jede Kategorie abtrennen, egal in welcher Reihenfolge.
+
+---
 
 ## One-Hot-Kodierung
 
@@ -78,11 +82,31 @@ Koeffizient ist ein Unterschied zu Hafen. Behältst du alle vier Spalten, ergebe
 Information wie der Achsenabschnitt (die _Dummy-Variablen-Falle_). Die Anpassung bleibt in beiden Fällen gleich,
 nur die Aufteilung der Verschiebung auf Achsenabschnitt und Spalten ändert sich.
 
+Schalte das Beispiel auf **Energieklasse** für eine Kategorie, die geordnet ist und seltene Ausprägungen hat. Die
+Klassen reichen von A (beste) bis G, und jede Stufe nach unten kostet ungefähr gleich viel Miete. A und G haben nur
+je eine Trainingswohnung. Hier zählt der RMSE auf 36 Testwohnungen, denn ein Gewicht, das an eine einzige Wohnung
+angepasst ist, zeigt seine Schwäche erst bei neuen Wohnungen. Im Modus **Du** legst du sieben Geraden. Im Modus
+**Algorithmus** schaltest du zwischen drei Kodierern um:
+
+- **One-Hot**: sieben Spalten. Es passt die Trainingswohnungen am besten an (RMSE 44 €), aber A und G folgen je einer
+  einzigen Wohnung, und auf den Testwohnungen steigt der Fehler auf 80 €.
+- **One-Hot mit `min_frequency=3`**: Jede Klasse mit weniger als drei Trainingswohnungen kommt in eine gemeinsame
+  Spalte „infrequent“. Das ist scikit-learns Standardmittel gegen seltene Kategorien, und es funktioniert, wenn die
+  seltenen Kategorien einander ähneln. Hier legt es die beste und die schlechteste Klasse zusammen: 105 € auf den
+  Testwohnungen.
+- **ordinal A–G**: eine Spalte, und jede Stufe nach unten kostet gleich viel (etwa 66 €). A und G folgen dem Trend
+  aller Klassen: 61 € auf den Testwohnungen.
+
+Hat eine Kategorie eine echte Reihenfolge, hilft ein ordinaler Code genau dort, wo One-Hot am schwächsten ist: bei den
+seltenen Ausprägungen.
+
 <TryThis>
 
 - Trenne die vier Geraden nach Augenmaß, bis der RMSE unter 60 € fällt. Welchen Stadtteil hast du am weitesten verschoben, und in welche Richtung?
 - Komm bis auf 1 € an den RMSE des Algorithmus heran. Musst du dafür auch die Steigung ändern oder nur die Niveaus?
 - Schalte im Modus **Algorithmus** zwischen „keine“ und „die erste“ Spalte weglassen um. Welche Zahlen ändern sich, welche bleiben gleich? Zeig die wahren Aufschläge und vergleiche sie mit der Spalte „zu Markt“.
+- Schalte auf **Energieklasse**. Lege zuerst die Geraden für B bis F nach Augenmaß und entscheide dann, wo A und G hingehören. Schlägst du einfaches One-Hot auf den Testwohnungen (80 €)? Und den ordinalen Code (61 €)?
+- Sieh dir im Modus **Algorithmus** mit `min_frequency=3` die kodierte Tabelle an. Welche Spalte teilen sich die Wohnungen in A und G, und welche Verschiebung bekommt sie im Vergleich zu den wahren Aufschlägen?
 
 </TryThis>
 
@@ -95,6 +119,8 @@ Mit allen K Spalten ergeben die Indikatoren zusammen 1, also lassen sich b und d
 ohne dass sich eine Vorhersage ändert. Mit einer weggelassenen Spalte verschwindet diese Redundanz. One-Hot ist der
 Standard für Kategorien ohne Reihenfolge, solange es nicht zu viele sind: Jede Kategorie kostet eine Spalte, und eine
 Kategorie mit nur wenigen Zeilen bekommt ein Gewicht, das an genau diese wenigen Zeilen angepasst ist.
+
+---
 
 ## Target Encoding
 
@@ -157,12 +183,17 @@ des Zielwerts insgesamt (σ²) und innerhalb der Straße (s_k², die Summe der q
 Eine Straße mit vielen Wohnungen, die sich einig sind, bekommt λ nahe 1. Eine Straße mit nur einer Wohnung hat
 s_k² = 0 und bekommt ebenfalls λ = 1. Deshalb ist das Cross-Fitting auch mit automatischer Glättung nötig.
 
+---
+
 ## Welcher Kodierer wann?
 
 - **Ordinal**: Die Kategorien haben eine echte Reihenfolge mit ungefähr gleichen Schritten, oder das Modell ist ein
   Baum.
 - **One-Hot**: keine Reihenfolge und eine überschaubare Zahl von Kategorien. Der sichere Standard für lineare
   Modelle, neuronale Netze und abstandsbasierte Modelle.
+- **Seltene Kategorien**: Sie zusammenzulegen (`min_frequency`, `max_categories`) hält One-Hot stabil, ergibt aber
+  nur Sinn für Kategorien, die einander ähneln. Bei geordneten Kategorien ist ein ordinaler Code meist die bessere
+  Lösung.
 - **Target Encoding**: viele Kategorien, viele davon selten. Kodiere die Trainingszeilen immer mit Cross-Fitting
   (`fit_transform`), nie mit `fit` und danach `transform` auf denselben Zeilen.
 

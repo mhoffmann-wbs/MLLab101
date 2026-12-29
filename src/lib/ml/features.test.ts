@@ -20,6 +20,7 @@ import {
 	minMaxScale,
 	codesFromOrder,
 	fitTargetEncoder,
+	groupInfrequent,
 	oneHot,
 	ordinalEncode,
 	permutations,
@@ -111,6 +112,16 @@ describe('encoding', () => {
 		c.newSize.forEach((s: number, r: number) =>
 			expectClose(predictRow(m, [s, ...Znew[r]]), c.pred[r], 1e-8, 1e-8)
 		);
+	});
+
+	it('rare categories are grouped like OneHotEncoder(min_frequency=k)', () => {
+		const I = F.infrequent;
+		for (const c of I.cases) {
+			const g = groupInfrequent(I.x, I.categories, c.minFrequency);
+			expect(g.categories.map((n) => `e_${n}`)).toEqual(c.names);
+			expect(oneHot(I.x.map(g.map), g.categories).Z).toEqual(c.Z);
+		}
+		expect(groupInfrequent(['a', 'a'], ['a'], 2).categories).toEqual(['a']);
 	});
 
 	it('orders and their codes', () => {

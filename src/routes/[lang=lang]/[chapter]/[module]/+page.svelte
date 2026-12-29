@@ -76,6 +76,15 @@
 	.content :global(h2) {
 		margin-top: 2rem;
 	}
+	/* A `---` in a module's markdown: a divider between major sections. */
+	.content :global(hr) {
+		border: none;
+		border-top: 1px solid var(--axis);
+		margin: 3rem 0 0;
+	}
+	.content :global(hr + h2) {
+		margin-top: 1.5rem;
+	}
 	.related {
 		margin-top: 3rem;
 	}
