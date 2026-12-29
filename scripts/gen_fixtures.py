@@ -1301,5 +1301,21 @@ fixtures["spectral"] = {
 }
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
+# --- Distance measures: pairwise distances and leave-one-out KNN regression per metric -------
+from sklearn.metrics import pairwise_distances
+
+drng = np.random.default_rng(36)
+Xd = drng.normal(0, 1, (24, 3))
+Qd = drng.normal(0, 1, (5, 3))
+yd = np.round(2 * Xd[:, 0] - Xd[:, 1] + drng.normal(0, 0.5, 24), 3)
+_dist_specs = [("euclidean", None), ("manhattan", None), ("chebyshev", None), ("minkowski", 3), ("minkowski", 1.5),
+               ("cosine", None)]
+_dist_cases = []
+for m, pp in _dist_specs:
+    kw = {"metric": m} if pp is None else {"metric": m, "p": pp}
+    pred = cross_val_predict(KNeighborsRegressor(n_neighbors=4, **kw), Xd, yd, cv=LeaveOneOut())
+    _dist_cases.append({"metric": m, "p": pp, "D": pairwise_distances(Qd, Xd, **kw).tolist(), "looPred": pred.tolist()})
+fixtures["distances"] = {"X": Xd.tolist(), "queries": Qd.tolist(), "y": yd.tolist(), "k": 4, "cases": _dist_cases}
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

@@ -1,5 +1,5 @@
 import { kFold, type Split } from './evaluation.ts';
-import { neighbors } from './knn.ts';
+import { type DistanceFn, neighbors } from './knn.ts';
 import { column, dot, type Matrix } from './linalg.ts';
 import { fitLinear, mseLinear, type LinearModel } from './linear.ts';
 
@@ -41,9 +41,10 @@ export function knnRegress(
 	y: ArrayLike<number>,
 	query: ArrayLike<number>,
 	k: number,
-	exclude = -1
+	exclude = -1,
+	dist?: DistanceFn
 ): number {
-	const nbs = neighbors(X, query, k, exclude);
+	const nbs = neighbors(X, query, k, exclude, dist);
 	return nbs.reduce((s, nb) => s + y[nb.index], 0) / nbs.length;
 }
 
@@ -51,8 +52,8 @@ export function knnRegress(
  * Leave-one-out predictions of KNN regression: each row predicted from all the others
  * (sklearn `cross_val_predict(KNeighborsRegressor(k), X, y, cv=LeaveOneOut())`), and their RMSE.
  */
-export function knnRegressLoo(X: Matrix, y: ArrayLike<number>, k: number) {
-	const pred = X.map((row, i) => knnRegress(X, y, row, k, i));
+export function knnRegressLoo(X: Matrix, y: ArrayLike<number>, k: number, dist?: DistanceFn) {
+	const pred = X.map((row, i) => knnRegress(X, y, row, k, i, dist));
 	let s = 0;
 	for (let i = 0; i < pred.length; i++) s += (pred[i] - y[i]) ** 2;
 	return { pred, rmse: Math.sqrt(s / pred.length) };

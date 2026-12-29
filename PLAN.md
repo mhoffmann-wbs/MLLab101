@@ -31,10 +31,11 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 ### 1 Data & features (`features`)
 
 1. **Feature scaling.** _You:_ change the unit of one feature (m² ↔ cm²) and watch KNN neighbours and gradient descent change; then standardise.
-2. **Encoding categories ★.** _You:_ choose one-hot vs. ordinal codes for a colour/city feature and see what a linear model makes of them.
-3. **Polynomial & interaction features ★.** _You:_ add x², x·z columns by hand so a straight-line model can fit a curve.
-4. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
-5. **Data leakage ★.** _You:_ include a "future" feature and see the too-good score collapse on new data.
+   2. **Distance measures ★.** _You:_ pick the 5 nearest flats to a query under Euclidean, Manhattan, Chebyshev, Minkowski (p) or cosine distance; the reach shape (circle, diamond, square, superellipse, wedge) runs through your farthest pick, scoreboard = total distance. _Algorithm:_ the shape grows until it holds 5 flats; LOO RMSE of 5-NN per measure.
+3. **Encoding categories ★.** _You:_ choose one-hot vs. ordinal codes for a colour/city feature and see what a linear model makes of them.
+4. **Polynomial & interaction features ★.** _You:_ add x², x·z columns by hand so a straight-line model can fit a curve.
+5. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
+6. **Data leakage ★.** _You:_ include a "future" feature and see the too-good score collapse on new data.
 
 ### 2 Regression (`regression`)
 
@@ -241,6 +242,11 @@ This chapter comes last because its modules reuse models from the other chapters
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_
+- [x] Module _Distance measures_ (added 2026-12-29): `knn.ts` gained `manhattan`, `chebyshev`, `minkowski(p)`,
+      `cosineDistance` and `metricFn` (sklearn `metric=` names); `neighbors`/`knnRegress`/`knnRegressLoo` take an optional
+      distance function; tested against `pairwise_distances` and LOO `KNeighborsRegressor` per metric. Uses
+      `flats(36)`, not the feature-scaling draw (seed 31): on seed 31 cosine happens to have the lowest LOO error, while over
+      200 draws it loses to Euclidean 96 % of the time (mean 137 € vs. 106 €); seed 36 is a typical draw.
 - [x] `related` links within the chapter and to the modules it reuses; a11y audit at zero in both themes
 
 ### Phase 9 – Polish ✅ (2026-12-23)
@@ -597,6 +603,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit), and an outlier example where StandardScaler and MinMaxScaler disagree (RobustScaler).
 - _Encoding categories:_ an ordered category (energy class A–D) where an ordinal code is fine; target encoding for a category with many levels (and its leakage risk).
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
+- _Distance measures:_ word counts of short texts (cosine finds the same topic regardless of length, Euclidean groups by length); distance-weighted votes; Mahalanobis distance for correlated features.
 - _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.
 - _Data leakage:_ preprocessing leakage (scaler or feature selection fitted on all rows before the split), and duplicated rows that end up in both train and test folds.
 

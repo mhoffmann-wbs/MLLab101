@@ -79,6 +79,46 @@ export const terms: GlossaryTerm[] = [
 		see: ['standardisation']
 	},
 	{
+		id: 'distance-measure',
+		term: { en: 'Distance measure (metric)', de: 'Abstandsmaß (Metrik)' },
+		definition: {
+			en: 'The rule that turns two rows into one number for how far apart they are. Nearest neighbours and most clustering methods rank points by it, so it decides which points count as close. Minkowski distances (Manhattan, Euclidean, Chebyshev) and cosine distance are the common choices.',
+			de: 'Die Regel, die aus zwei Zeilen eine Zahl dafür macht, wie weit sie auseinanderliegen. Nächste Nachbarn und die meisten Clusterverfahren ordnen Punkte danach, also entscheidet sie, welche Punkte als nah gelten. Übliche Wahlen sind Minkowski-Abstände (Manhattan, euklidisch, Tschebyschow) und der Kosinus-Abstand.'
+		},
+		modules: ['features/distance-measures', 'classification/knn'],
+		see: ['euclidean-distance', 'manhattan-distance', 'cosine-distance', 'knn']
+	},
+	{
+		id: 'euclidean-distance',
+		term: { en: 'Euclidean distance', de: 'Euklidischer Abstand' },
+		definition: {
+			en: 'The straight-line distance: the square root of the summed squared differences per feature. Points at the same Euclidean distance from a point form a circle. It is the default in most libraries and the one k-means is built on.',
+			de: 'Der Abstand per Luftlinie: die Wurzel aus der Summe der quadrierten Unterschiede je Merkmal. Punkte mit gleichem euklidischem Abstand zu einem Punkt bilden einen Kreis. Er ist in den meisten Bibliotheken der Standard, und k-Means baut auf ihm auf.'
+		},
+		modules: ['features/distance-measures', 'classification/knn', 'unsupervised/k-means'],
+		see: ['distance-measure', 'manhattan-distance', 'standardisation']
+	},
+	{
+		id: 'manhattan-distance',
+		term: { en: 'Manhattan distance', de: 'Manhattan-Abstand' },
+		definition: {
+			en: 'The sum of the absolute differences per feature, like walking city blocks instead of the straight line. Points at the same Manhattan distance form a diamond, the same shape as the L1 budget of the lasso.',
+			de: 'Die Summe der absoluten Unterschiede je Merkmal, wie zu Fuß durch Häuserblocks statt per Luftlinie. Punkte mit gleichem Manhattan-Abstand bilden eine Raute, dieselbe Form wie das L1-Budget des Lasso.'
+		},
+		modules: ['features/distance-measures', 'regression/ridge-lasso'],
+		see: ['distance-measure', 'euclidean-distance', 'lasso']
+	},
+	{
+		id: 'cosine-distance',
+		term: { en: 'Cosine similarity and distance', de: 'Kosinus-Ähnlichkeit und -Abstand' },
+		definition: {
+			en: 'Cosine similarity is the cosine of the angle between two rows seen from the origin; cosine distance is 1 minus it. It ignores the length of the rows, which suits word counts and embeddings, where only the proportions matter.',
+			de: 'Die Kosinus-Ähnlichkeit ist der Kosinus des Winkels zwischen zwei Zeilen, vom Ursprung aus gesehen; der Kosinus-Abstand ist 1 minus diesen Wert. Er ignoriert die Länge der Zeilen, was zu Wortzählungen und Embeddings passt, bei denen nur die Anteile zählen.'
+		},
+		modules: ['features/distance-measures'],
+		see: ['distance-measure', 'euclidean-distance', 'embedding']
+	},
+	{
 		id: 'ordinal-encoding',
 		term: { en: 'Ordinal encoding', de: 'Ordinale Kodierung (Ordinal Encoding)' },
 		definition: {
@@ -432,8 +472,8 @@ export const terms: GlossaryTerm[] = [
 			en: 'Predict a new point from its k closest training points: the majority class, or the average for numbers. A small k gives a ragged boundary, a large k a smooth one.',
 			de: 'Sage einen neuen Punkt anhand seiner k nächsten Trainingspunkte vorher: die Mehrheitsklasse oder bei Zahlen den Mittelwert. Ein kleines k ergibt eine zerklüftete Grenze, ein großes k eine glatte.'
 		},
-		modules: ['classification/knn', 'features/feature-scaling'],
-		see: ['decision-boundary', 'standardisation']
+		modules: ['classification/knn', 'features/feature-scaling', 'features/distance-measures'],
+		see: ['decision-boundary', 'standardisation', 'distance-measure']
 	},
 	{
 		id: 'decision-tree',
