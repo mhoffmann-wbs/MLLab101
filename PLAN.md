@@ -672,6 +672,15 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       Algorithm: the gap for k = 1…6 step by step, then the rule's tests. Results: one cloud k = 1 (silhouette still
       0.40 at k = 3); clear groups k = 1 although the gap is largest at 3 (k = 2 helps no more than on random data);
       groups of groups 2 (largest gap at 4); one far point 3; close 2; moons 1. Glossary term
+- [x] Section _Other algorithms, same scores_ (added 2026-12-29): `ScoresAcross.svelte`, after "Scoring against known
+      groups". Engine `withNoise` (`clusterScores.ts`: noise left out / −1 as one cluster / each alone, tested against
+      sklearn). You: K-Means, Ward, single linkage (k) or DBSCAN (eps, min_samples, noise handling), noise as grey
+      crosses, silhouette vs the true groups, CH, DB and ARI. Algorithm: each method tuned for the best silhouette (k =
+      2…6; eps 0.3…1.5 step 0.05 × min_samples 3…8), DBSCAN three ways (noise left out, as a cluster, left out with ≤
+      10 % noise); click a row to show it. Clear groups: DBSCAN 0.7/5 has 14 noise points, silhouette 0.85 left out vs
+      0.25 as a cluster; tuned with noise left out, DBSCAN always picks eps 0.3 (> 80 % noise, silhouette > 0.9, ARI ≈
+      0). Moons: single linkage and DBSCAN 0.9/3 find the moons (ARI 1, silhouette 0.29) vs K-Means 0.48 (ARI 0.26).
+      The snippet (sklearn `DBSCAN`, `AgglomerativeClustering`) reproduces every row
 - K-Means uses 50 restarts in the app and the snippet. Up to k = 4 every preset matches sklearn exactly; at k = 5 on
   "clear" and "close" the app finds a slightly lower inertia than `KMeans(n_init=50)` (19.13 vs 19.18, 8.42 vs 8.51).
 
@@ -720,8 +729,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _Judging clusters:_ scores across algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; adjusted
-  mutual information next to NMI.
+- _Judging clusters:_ adjusted mutual information next to NMI.
 - _t-SNE:_ UMAP as a comparison.
 
 - _Exponential smoothing:_ damped trend.

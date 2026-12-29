@@ -2,6 +2,7 @@
 	import Simulation from './Simulation.svelte';
 	import ExternalScores from './ExternalScores.svelte';
 	import GapStatistic from './GapStatistic.svelte';
+	import ScoresAcross from './ScoresAcross.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -187,6 +188,44 @@ compares the pairs that both groupings put together with what chance would give:
 NMI divides the mutual information I(Y; C) of the true groups Y and the clusters C by the mean of their entropies:
 
 <Formula tex={String.raw`\text{NMI} = \frac{I(Y; C)}{\tfrac12\left[H(Y) + H(C)\right]}, \qquad h = \frac{I(Y; C)}{H(Y)}, \quad c = \frac{I(Y; C)}{H(C)}`} />
+
+## Other algorithms, same scores
+
+So far every grouping came from K-Means or from you. The internal scores accept any labels, so you can also use them
+to compare algorithms: Ward and single linkage from hierarchical clustering (cut into k clusters), and DBSCAN. DBSCAN
+brings a problem of its own: its **noise points** (label −1) belong to no cluster. There are three ways to score them,
+and each gives a different number:
+
+- **Leave them out:** score only the points DBSCAN kept. The hardest points are gone, so the score rises.
+- **As one cluster:** keep −1 as one more cluster. This is what happens if you pass DBSCAN's labels to
+  `silhouette_score` as they are. Scattered noise points make a very loose "cluster", so the score falls.
+- **Each alone:** every noise point is a cluster of its own, with silhouette 0.
+
+In the **You** mode, pick a method and its settings; noise points are grey crosses. The scoreboard compares the
+silhouette with that of the true groups, and the last row shows the adjusted Rand index against them, which the
+internal scores never see. In **Algorithm** mode, every method is tuned for the best silhouette over a grid of
+settings.
+
+<ScoresAcross />
+
+- **Clear groups:** K-Means, Ward and single linkage all find the three groups (silhouette 0.75, ARI 1). DBSCAN with
+  eps 0.7 and `min_samples` 5 declares 14 of the 36 points noise. Leave them out and the silhouette is 0.85, _better_
+  than the true groups; count them as a cluster and it is 0.25. Same clustering, three very different scores.
+- **Tuned for the silhouette, noise left out,** DBSCAN always takes the smallest eps: two tiny, dense clusters, more
+  than 80 % noise, silhouette above 0.9, ARI close to 0. Leaving the noise out rewards throwing points away. Cap the
+  noise (here at 10 %) or report the noise share next to the score.
+- **Two moons:** single linkage and DBSCAN with eps 0.9 find the two moons exactly (ARI 1). Their silhouette is only
+  0.29, while K-Means' straight cut gets 0.48 with an ARI of 0.26. Tuned for the silhouette, every method moves away
+  from the moons. The internal scores cannot judge methods made for shapes they do not reward.
+
+<TryThis>
+
+- **Clear groups, DBSCAN:** set eps to 0.7 and `min_samples` to 5, then switch between the three ways to score the noise. Which one would you report?
+- **One far point, DBSCAN:** with eps 0.9 and `min_samples` 3, the far point is the only noise point. Which noise handling changes the score most, and why so little?
+- **Two moons:** compare single linkage and Ward with k = 2. Which one finds the moons, and which one has the higher silhouette?
+- In **Algorithm** mode, compare the rows "noise left out" and "≤ 10 % noise" on every example.
+
+</TryThis>
 
 ## The four scores
 

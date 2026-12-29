@@ -63,6 +63,7 @@ import {
 	silhouetteParts,
 	silhouetteSamples,
 	uniformReferences,
+	withNoise,
 	withinSS
 } from './clusterScores.ts';
 import { fitPca, pcaTransform, projectedVariance, reconstructionMse } from './pca.ts';
@@ -524,4 +525,29 @@ describe('gap statistic', () => {
 			closeAll(g.s, c.s, 0, 0.015);
 			expect(g.chosen).toBe(c.chosen);
 		});
+});
+
+describe('scoring with noise points', () => {
+	const X = [[0], [1], [2], [10], [11], [12], [50], [80]];
+	const labels = [0, 0, 0, 1, 1, 1, -1, -1];
+
+	it('drop leaves the noise points out, cluster keeps −1, single gives each its own id', () => {
+		const d = withNoise(X, labels, 'drop');
+		expect(d.noise).toBe(2);
+		expect(d.X).toEqual(X.slice(0, 6));
+		expect(d.labels).toEqual(labels.slice(0, 6));
+		expect(withNoise(X, labels, 'cluster').labels).toEqual(labels);
+		expect(withNoise(X, labels, 'single').labels).toEqual([0, 0, 0, 1, 1, 1, 2, 3]);
+	});
+
+	it('leaving the noise out raises the silhouette, keeping it as a cluster lowers it', () => {
+		const sil = (m: 'drop' | 'cluster' | 'single') => {
+			const w = withNoise(X, labels, m);
+			return silhouette(w.X, w.labels);
+		};
+		// sklearn silhouette_score on the same points and labels
+		expectClose(sil('drop'), 0.8656565656565657, 1e-12);
+		expectClose(sil('cluster'), 0.7487407520016216, 1e-12);
+		expectClose(sil('single'), 0.6492424242424243, 1e-12);
+	});
 });

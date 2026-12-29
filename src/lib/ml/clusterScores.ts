@@ -395,3 +395,29 @@ export function gapStatistic(
 		chosen
 	};
 }
+
+// --- Noise points (label −1, as DBSCAN returns them) ---------------------------------------
+
+/**
+ * How to score a clustering with noise points (label < 0): `drop` leaves them out, `cluster`
+ * keeps −1 as one more cluster (what sklearn's scores do if you pass DBSCAN's labels as they
+ * are), `single` puts every noise point in a cluster of its own.
+ */
+export type NoiseMode = 'drop' | 'cluster' | 'single';
+
+/** The points and labels to score under `mode`, and the number of noise points. */
+export function withNoise(
+	X: Matrix,
+	labels: ArrayLike<number>,
+	mode: NoiseMode
+): { X: Matrix; labels: number[]; noise: number } {
+	const all = Array.from(labels);
+	const noise = all.filter((l) => l < 0).length;
+	if (mode === 'cluster') return { X, labels: all, noise };
+	if (mode === 'drop') {
+		const keep = all.map((_, i) => i).filter((i) => all[i] >= 0);
+		return { X: keep.map((i) => X[i]), labels: keep.map((i) => all[i]), noise };
+	}
+	let next = Math.max(-1, ...all) + 1;
+	return { X, labels: all.map((l) => (l < 0 ? next++ : l)), noise };
+}

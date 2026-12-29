@@ -175,3 +175,97 @@ right.legend()
 plt.tight_layout()
 plt.show()
 `;
+
+export type Method = 'kmeans' | 'ward' | 'single' | 'dbscan';
+
+interface AcrossParams {
+	points: { x: number; y: number }[];
+	truth: number[];
+	method: Method;
+	k: number;
+	eps: number;
+	minSamples: number;
+	noiseMode: 'drop' | 'cluster' | 'single';
+}
+
+const model = (method: Method, k: number, eps: number, minSamples: number) =>
+	method === 'kmeans'
+		? `KMeans(n_clusters=${k}, n_init=50, random_state=0)`
+		: method === 'dbscan'
+			? `DBSCAN(eps=${eps}, min_samples=${minSamples})`
+			: `AgglomerativeClustering(n_clusters=${k}, linkage="${method}")`;
+
+export const pythonAcross = ({
+	points,
+	truth,
+	method,
+	k,
+	eps,
+	minSamples,
+	noiseMode
+}: AcrossParams) => `import numpy as np
+from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
+from sklearn.metrics import (adjusted_rand_score, calinski_harabasz_score, davies_bouldin_score,
+                             silhouette_score)
+
+# The points shown above (km east, km north) and the groups they were drawn from
+X = np.array([${points.map((p) => pair(p.x, p.y)).join(', ')}])
+truth = np.array(${JSON.stringify(truth)})
+
+
+def scored(X, labels, noise="${noiseMode}"):
+    """The points and labels to score: noise points (label -1) left out ("drop"), kept as one
+    cluster ("cluster", what you get by passing DBSCAN's labels as they are) or each alone."""
+    if noise == "drop":
+        keep = labels >= 0
+        return X[keep], labels[keep]
+    if noise == "single":
+        labels = labels.copy()
+        labels[labels < 0] = labels.max() + 1 + np.arange((labels < 0).sum())
+    return X, labels
+
+
+def report(name, labels, noise="${noiseMode}"):
+    Xs, ls = scored(X, labels, noise)
+    if len(set(ls)) < 2:
+        print(f"{name:<34} needs two clusters")
+        return
+    print(f"{name:<34} silhouette {silhouette_score(Xs, ls):5.2f}   CH {calinski_harabasz_score(Xs, ls):6.1f}"
+          f"   DB {davies_bouldin_score(Xs, ls):5.2f}   ARI vs truth {adjusted_rand_score(truth, labels):5.2f}")
+
+
+# The clustering shown
+labels = ${model(method, k, eps, minSamples)}.fit_predict(X)
+print("clusters:", len(set(labels[labels >= 0])), "| noise points:", (labels == -1).sum())${
+	method === 'dbscan'
+		? `
+for noise in ["drop", "cluster", "single"]:
+    report(f"noise: {noise}", labels, noise)`
+		: `
+report("${{ kmeans: 'K-Means', ward: 'Ward', single: 'single linkage', dbscan: 'DBSCAN' }[method]}, k = ${k}", labels)`
+}
+report("true groups", truth)
+
+# Each method tuned for the best silhouette
+print()
+for name, make in [("K-Means", lambda k: KMeans(n_clusters=k, n_init=50, random_state=0)),
+                   ("Ward", lambda k: AgglomerativeClustering(n_clusters=k, linkage="ward")),
+                   ("single linkage", lambda k: AgglomerativeClustering(n_clusters=k, linkage="single"))]:
+    best = max(range(2, 7), key=lambda k: silhouette_score(X, make(k).fit_predict(X)))
+    report(f"{name}, k = {best}", make(best).fit_predict(X), "cluster")
+
+# DBSCAN: with the noise left out, the best silhouette comes with a lot of noise
+grid = [(round(0.3 + 0.05 * i, 2), m) for i in range(25) for m in range(3, 9)]
+for noise, cap in [("drop", 1.0), ("cluster", 1.0), ("drop", 0.1)]:
+    best, best_s = None, -2
+    for e, m in grid:
+        lab = DBSCAN(eps=e, min_samples=m).fit_predict(X)
+        Xs, ls = scored(X, lab, noise)
+        if len(set(ls)) < 2 or (lab == -1).mean() > cap:
+            continue
+        s = silhouette_score(Xs, ls)
+        if s > best_s + 1e-12:
+            best, best_s = (e, m, lab), s
+    e, m, lab = best
+    report(f"DBSCAN {e}/{m}, {noise}, noise {(lab == -1).mean():.0%}", lab, noise)
+`;

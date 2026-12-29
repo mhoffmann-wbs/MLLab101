@@ -2,6 +2,7 @@
 	import Simulation from './Simulation.svelte';
 	import ExternalScores from './ExternalScores.svelte';
 	import GapStatistic from './GapStatistic.svelte';
+	import ScoresAcross from './ScoresAcross.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -195,6 +196,48 @@ vergleicht der ARI die Paare, die beide Gruppierungen zusammenlegen, mit dem, wa
 Die NMI teilt die Transinformation I(Y; C) der wahren Gruppen Y und der Cluster C durch den Mittelwert ihrer Entropien:
 
 <Formula tex={String.raw`\text{NMI} = \frac{I(Y; C)}{\tfrac12\left[H(Y) + H(C)\right]}, \qquad h = \frac{I(Y; C)}{H(Y)}, \quad c = \frac{I(Y; C)}{H(C)}`} />
+
+## Andere Verfahren, dieselben Maße
+
+Bisher kam jede Gruppierung von K-Means oder von dir. Die internen Maße nehmen aber beliebige Labels. Du kannst mit
+ihnen also auch Verfahren vergleichen: Ward und Single Linkage aus dem hierarchischen Clustern (in k Cluster
+geschnitten) und DBSCAN. DBSCAN bringt ein eigenes Problem mit: Seine **Rauschpunkte** (Label −1) gehören zu keinem
+Cluster. Es gibt drei Wege, sie zu bewerten, und jeder ergibt eine andere Zahl:
+
+- **Weglassen:** Bewerte nur die Punkte, die DBSCAN behalten hat. Die schwierigsten Punkte sind weg, also steigt der
+  Wert.
+- **Als ein Cluster:** Behalte −1 als einen weiteren Cluster. Das passiert, wenn du die Labels von DBSCAN unverändert
+  an `silhouette_score` übergibst. Verstreute Rauschpunkte ergeben einen sehr lockeren „Cluster“, also fällt der
+  Wert.
+- **Jeder allein:** Jeder Rauschpunkt ist ein eigener Cluster, mit Silhouette 0.
+
+Im Modus **Du** wählst du ein Verfahren und seine Einstellungen; Rauschpunkte sind graue Kreuze. Die Anzeigetafel
+vergleicht die Silhouette mit der der wahren Gruppen, und die letzte Zeile zeigt den Adjusted Rand Index gegen sie,
+den die internen Maße nie sehen. Im Modus **Algorithmus** wird jedes Verfahren über ein Raster von Einstellungen auf
+die beste Silhouette eingestellt.
+
+<ScoresAcross />
+
+- **Klare Gruppen:** K-Means, Ward und Single Linkage finden alle die drei Gruppen (Silhouette 0,75, ARI 1). DBSCAN
+  mit eps 0,7 und `min_samples` 5 erklärt 14 der 36 Punkte zu Rauschen. Lässt du sie weg, ist die Silhouette 0,85,
+  _besser_ als die der wahren Gruppen; zählst du sie als Cluster, ist sie 0,25. Dieselbe Clusterung, drei sehr
+  verschiedene Werte.
+- **Auf die Silhouette eingestellt, Rauschen weggelassen,** nimmt DBSCAN immer das kleinste eps: zwei winzige, dichte
+  Cluster, mehr als 80 % Rauschen, Silhouette über 0,9, ARI nahe 0. Rauschen wegzulassen belohnt es, Punkte
+  wegzuwerfen. Begrenze das Rauschen (hier auf 10 %) oder nenne den Rauschanteil neben dem Wert.
+- **Zwei Monde:** Single Linkage und DBSCAN mit eps 0,9 finden die beiden Monde genau (ARI 1). Ihre Silhouette ist
+  nur 0,29, während der gerade Schnitt von K-Means 0,48 erreicht, mit einem ARI von 0,26. Auf die Silhouette
+  eingestellt, entfernt sich jedes Verfahren von den Monden. Die internen Maße können Verfahren nicht beurteilen, die
+  für Formen gemacht sind, die sie nicht belohnen.
+
+<TryThis>
+
+- **Klare Gruppen, DBSCAN:** Stell eps auf 0,7 und `min_samples` auf 5 und wechsle zwischen den drei Wegen, das Rauschen zu bewerten. Welchen würdest du berichten?
+- **Ein ferner Punkt, DBSCAN:** Mit eps 0,9 und `min_samples` 3 ist der ferne Punkt der einzige Rauschpunkt. Welcher Umgang mit dem Rauschen ändert den Wert am stärksten, und warum so wenig?
+- **Zwei Monde:** Vergleiche Single Linkage und Ward mit k = 2. Welches findet die Monde, und welches hat die höhere Silhouette?
+- Vergleiche im Modus **Algorithmus** die Zeilen „Rauschen weggelassen“ und „≤ 10 % Rauschen“ in jedem Beispiel.
+
+</TryThis>
 
 ## Die vier Maße
 
