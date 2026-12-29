@@ -267,3 +267,78 @@ export const heightWeight: Point2[] = (() => {
 		};
 	});
 })();
+
+/**
+ * Judging clusters: five point layouts (km east, km north) with the groups they were built
+ * from. Each shows where inertia, silhouette, Calinski–Harabasz and Davies–Bouldin agree or not.
+ */
+export type ScoreLayoutId = 'clear' | 'close' | 'outlier' | 'nested' | 'moons';
+export interface ScoreLayout {
+	points: Point2[];
+	/** The group each point was drawn from: the starting point of your grouping. */
+	groups: number[];
+}
+
+const layout = (pts: { x1: number; x2: number; label: number }[]): ScoreLayout => ({
+	points: pts.map((p) => ({ x: p.x1, y: p.x2 })),
+	groups: pts.map((p) => p.label)
+});
+
+export const scoreLayouts: Record<ScoreLayoutId, ScoreLayout> = {
+	/** Three round, well separated groups: every score picks k = 3. */
+	clear: layout(
+		blobs(5, {
+			centers: [
+				[2.5, 7],
+				[7.5, 7.5],
+				[5, 2.5]
+			],
+			n: 12,
+			sd: 0.7
+		})
+	),
+	/** Two groups that touch: drag one away and only the inertia stays the same. */
+	close: layout(
+		blobs(7, {
+			centers: [
+				[4, 5],
+				[6.2, 5]
+			],
+			n: 15,
+			sd: 0.7
+		})
+	),
+	/** Two groups and one far point that belongs to the eastern one. */
+	outlier: layout([
+		...blobs(9, {
+			centers: [
+				[3, 4],
+				[7, 4]
+			],
+			n: 14,
+			sd: 0.7
+		}),
+		{ x1: 9.5, x2: 9.5, label: 1 }
+	]),
+	/** Two pairs of groups: the silhouette prefers the pairs (k = 2), Calinski–Harabasz the four groups. */
+	nested: layout(
+		blobs(11, {
+			centers: [
+				[2, 2.5],
+				[4.2, 2.5],
+				[6, 7.5],
+				[8.2, 7.5]
+			],
+			n: 10,
+			sd: 0.5
+		})
+	),
+	/** Two interleaving moons: every score prefers K-Means' straight cut to the moons. */
+	moons: layout(
+		moons(13, { n: 25, noise: 0.08 }).map((p) => ({
+			...p,
+			x1: round(1.6 + (p.x1 + 1) * 2.3),
+			x2: round(3.2 + (p.x2 + 0.5) * 2.3)
+		}))
+	)
+};

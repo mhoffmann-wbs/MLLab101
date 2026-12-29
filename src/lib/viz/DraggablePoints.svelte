@@ -23,7 +23,8 @@
 		removable = false,
 		highlight,
 		highlightColor = 'var(--series-2)',
-		describe = (p: Point) => `${p.x}, ${p.y}`
+		describe = (p: Point) => `${p.x}, ${p.y}`,
+		onactivate
 	}: {
 		points: Point[];
 		xScale: InvertibleScale;
@@ -41,6 +42,8 @@
 		highlight?: (p: Point, index: number) => boolean;
 		highlightColor?: string;
 		describe?: (p: Point) => string;
+		/** Called when a point is pressed or gets keyboard focus, e.g. to select it. */
+		onactivate?: (index: number) => void;
 	} = $props();
 
 	let area = $state<SVGRectElement>();
@@ -101,6 +104,7 @@
 	height={innerHeight}
 	fill="transparent"
 	role="presentation"
+	pointer-events={addOnClick ? undefined : 'none'}
 	style:cursor={addOnClick ? 'copy' : undefined}
 	onclick={(e) => {
 		if (addOnClick && dragging === null) points = [...points, pointAt(e.clientX, e.clientY)];
@@ -126,6 +130,7 @@
 			}
 			dragging = i;
 			moved = false;
+			onactivate?.(i);
 			startX = e.clientX;
 			startY = e.clientY;
 		}}
@@ -143,6 +148,7 @@
 			if (removable && !moved) points = points.filter((_, j) => j !== i);
 		}}
 		onkeydown={(e) => onKey(e, i)}
+		onfocus={() => onactivate?.(i)}
 	/>
 {/each}
 

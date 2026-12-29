@@ -81,6 +81,7 @@ export const learningPaths: LearningPath[] = [
 		},
 		steps: [
 			'unsupervised/k-means',
+			'unsupervised/cluster-quality',
 			'unsupervised/gaussian-mixture',
 			'unsupervised/dbscan',
 			'unsupervised/hierarchical',

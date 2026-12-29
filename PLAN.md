@@ -70,6 +70,8 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 5. **PCA.** _You:_ rotate the projection axis by hand and maximise the explained variance; reconstruction with k components.
 6. **Clustering playground.** Pick a shape (blobs, smiley, moons, rings, packed circles, density bars, stretched,
    uniform, your own drawing), add noise, compare six models side by side, then open one and fit it yourself.
+7. **Judging clusters.** _You:_ drag points and whole groups (or regroup a point) and watch inertia, silhouette,
+   Calinski–Harabasz and Davies–Bouldin; _Algorithm:_ K-Means at k = 2…6 and the k each score prefers.
 
 ### 6 Time series (`time-series`)
 
@@ -620,6 +622,24 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
   (assign / move), drag a depot before or during the run to restart from there
 - Dendrogram leaf dots shrink with the number of leaves (≥ 0.8 px), so 300 leaves no longer form a solid band
 
+### Phase 14 – Judging clusters ✅ (2026-12-29)
+
+- [x] Engine: `clusterScores.ts` (`silhouetteParts`/`silhouetteSamples` with a, b and the nearest other cluster,
+      `calinskiHarabasz`, `daviesBouldin`, `withinSS`, `clusterMeans`, `matchLabels` for stable colours);
+      `kmeans.silhouette` now uses it. Tested against sklearn on the K-Means labels and a hand-made grouping
+      (non-contiguous ids, a singleton, a misplaced point)
+- [x] Dataset `scoreLayouts` (`clusters.ts`): clear groups, close together, one far point, groups of groups, two moons
+- [x] Module _Judging clusters_ (order 15, after K-Means): drag points or a group centre (moves the group rigidly),
+      click a point for its a/b/s and its share of the inertia, move it to another group; silhouette diagram;
+      score selector (all four or one): each score draws its own overlay (centre lines, a/b spokes, overall mean
+      with between-lines, σ circles with worst-neighbour lines) and gets a breakdown panel; scoreboards your
+      grouping vs K-Means for every shown score; km/m switch; Algorithm mode with the scores for k = 1…6
+- [x] `DraggablePoints`: `onactivate` callback; its background rect only takes pointer events with `addOnClick`
+      (layers below, e.g. the perceptron's hover targets, now get them)
+- [x] Glossary (Calinski–Harabasz, Davies–Bouldin), learning path, link from K-Means
+- K-Means uses 50 restarts in the app and the snippet. Up to k = 4 every preset matches sklearn exactly; at k = 5 on
+  "clear" and "close" the app finds a slightly lower inertia than `KMeans(n_init=50)` (19.13 vs 19.18, 8.42 vs 8.51).
+
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit). The outlier example with RobustScaler is now the scaler gallery.
@@ -640,6 +660,8 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
+- _Judging clusters:_ an external-score section (adjusted Rand index / NMI against known groups); scores across
+  algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap statistic.
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 
 - _Exponential smoothing:_ damped trend.

@@ -385,6 +385,23 @@ fixtures["kmeans"] = {
     "silhouette": float(silhouette_score(Xk, km.labels_)),
 }
 
+# Cluster scores: the K-Means labels and a hand-made grouping (ids 7/2/5, one point alone, one misplaced)
+from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_samples
+cs_hand = np.array([7] * 15 + [2] * 15 + [5] * 15)
+cs_hand[3] = 2
+cs_hand[44] = 9
+fixtures["clusterScores"] = {
+    "cases": [
+        {
+            "labels": lab.tolist(),
+            "samples": silhouette_samples(Xk, lab).tolist(),
+            "calinskiHarabasz": float(calinski_harabasz_score(Xk, lab)),
+            "daviesBouldin": float(davies_bouldin_score(Xk, lab)),
+        }
+        for lab in [km.labels_, cs_hand]
+    ],
+}
+
 # DBSCAN on two moons with scattered noise; k-distance as in NearestNeighbors (the point itself counts)
 from sklearn.datasets import make_moons as _moons
 Xd, _ = _moons(50, noise=0.06, random_state=3)

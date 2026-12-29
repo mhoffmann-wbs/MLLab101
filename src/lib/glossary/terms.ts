@@ -948,7 +948,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The sum of squared distances from each point to its centroid. K-Means tries to make it small, but it always falls as k grows, so it cannot pick k alone.',
 			de: 'Die Summe der quadrierten Abstände jedes Punkts zu seinem Zentroiden. K-Means will sie klein machen, doch sie sinkt mit wachsendem k immer, sie allein kann also k nicht wählen.'
 		},
-		modules: ['unsupervised/k-means'],
+		modules: ['unsupervised/k-means', 'unsupervised/cluster-quality'],
 		see: ['elbow-method', 'centroid']
 	},
 	{
@@ -958,7 +958,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Plot the inertia against k and look for the bend where adding another cluster stops paying off. It is a hint, and the bend is often not sharp.',
 			de: 'Trage die Inertia über k auf und suche den Knick, ab dem ein weiterer Cluster sich nicht mehr lohnt. Das ist ein Hinweis, und der Knick ist oft nicht scharf.'
 		},
-		modules: ['unsupervised/k-means'],
+		modules: ['unsupervised/k-means', 'unsupervised/cluster-quality'],
 		see: ['inertia', 'silhouette']
 	},
 	{
@@ -968,8 +968,28 @@ export const terms: GlossaryTerm[] = [
 			en: 'For each point, how much closer it is to its own cluster than to the nearest other one, averaged over all points. It runs from −1 to 1; higher means better separated clusters.',
 			de: 'Für jeden Punkt, wie viel näher er seinem eigenen Cluster ist als dem nächsten anderen, gemittelt über alle Punkte. Er reicht von −1 bis 1; höher heißt besser getrennte Cluster.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/hierarchical'],
-		see: ['elbow-method', 'clustering']
+		modules: ['unsupervised/cluster-quality', 'unsupervised/k-means', 'unsupervised/hierarchical'],
+		see: ['elbow-method', 'clustering', 'calinski-harabasz', 'davies-bouldin']
+	},
+	{
+		id: 'calinski-harabasz',
+		term: { en: 'Calinski–Harabasz index', de: 'Calinski-Harabasz-Index' },
+		definition: {
+			en: 'The spread between the cluster centres divided by the spread within the clusters, each per degree of freedom. Higher means tighter, better separated clusters; it does not depend on the unit.',
+			de: 'Die Streuung zwischen den Clustermitten geteilt durch die Streuung innerhalb der Cluster, jeweils pro Freiheitsgrad. Höher heißt engere, besser getrennte Cluster; er hängt nicht von der Einheit ab.'
+		},
+		modules: ['unsupervised/cluster-quality'],
+		see: ['silhouette', 'davies-bouldin', 'inertia']
+	},
+	{
+		id: 'davies-bouldin',
+		term: { en: 'Davies–Bouldin index', de: 'Davies-Bouldin-Index' },
+		definition: {
+			en: 'For each cluster, the worst ratio of the two spreads to the distance between the centres, over all other clusters, averaged. Lower is better, 0 is the minimum.',
+			de: 'Für jeden Cluster das schlechteste Verhältnis der beiden Streuungen zum Abstand der Mitten, über alle anderen Cluster, gemittelt. Niedriger ist besser, 0 ist das Minimum.'
+		},
+		modules: ['unsupervised/cluster-quality'],
+		see: ['silhouette', 'calinski-harabasz']
 	},
 	{
 		id: 'dbscan',

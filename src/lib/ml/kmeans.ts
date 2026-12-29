@@ -1,6 +1,7 @@
 import type { Matrix } from './linalg.ts';
 import { createRng, type Rng } from './rng.ts';
 import type { ModelSpec } from './types.ts';
+import { silhouetteSamples } from './clusterScores.ts';
 
 /**
  * K-Means with Lloyd's algorithm (sklearn `KMeans(algorithm='lloyd')`): assign every point to
@@ -156,26 +157,8 @@ export function elbowCurve(X: Matrix, kMax: number, options?: { seed?: number; n
  * alone in their cluster. Needs at least two clusters.
  */
 export function silhouette(X: Matrix, labels: ArrayLike<number>): number {
-	const ids = [...new Set(Array.from(labels))];
-	if (ids.length < 2) return NaN;
-	let total = 0;
-	X.forEach((x, i) => {
-		const sum = new Map<number, number>();
-		const count = new Map<number, number>();
-		X.forEach((z, j) => {
-			if (i === j) return;
-			const k = labels[j];
-			sum.set(k, (sum.get(k) ?? 0) + Math.sqrt(sqDistance(x, z)));
-			count.set(k, (count.get(k) ?? 0) + 1);
-		});
-		const own = labels[i];
-		if (!count.get(own)) return; // singleton: silhouette 0
-		const a = sum.get(own)! / count.get(own)!;
-		let b = Infinity;
-		for (const k of ids) if (k !== own) b = Math.min(b, sum.get(k)! / count.get(k)!);
-		total += (b - a) / Math.max(a, b);
-	});
-	return total / X.length;
+	const s = silhouetteSamples(X, labels);
+	return s.reduce((t, v) => t + v, 0) / X.length;
 }
 
 /** K-Means as a `ModelSpec`; the data carries k. */

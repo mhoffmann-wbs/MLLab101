@@ -47,6 +47,16 @@ import {
 	lloyd,
 	silhouette
 } from './kmeans.ts';
+import {
+	calinskiHarabasz,
+	calinskiHarabaszParts,
+	daviesBouldin,
+	daviesBouldinParts,
+	matchLabels,
+	silhouetteParts,
+	silhouetteSamples,
+	withinSS
+} from './clusterScores.ts';
 import { fitPca, pcaTransform, projectedVariance, reconstructionMse } from './pca.ts';
 import { expectClose, fx } from './testing.ts';
 
@@ -109,6 +119,62 @@ describe('k-means', () => {
 
 	it('silhouette matches silhouette_score', () => {
 		expectClose(silhouette(X, fx.kmeans.labels), fx.kmeans.silhouette, 1e-12);
+	});
+});
+
+describe('cluster scores', () => {
+	const { X } = fx.kmeans;
+
+	it('match silhouette_samples, calinski_harabasz_score and davies_bouldin_score', () => {
+		for (const c of fx.clusterScores.cases) {
+			closeAll(silhouetteSamples(X, c.labels), c.samples, 1e-10, 1e-12);
+			expectClose(calinskiHarabasz(X, c.labels), c.calinskiHarabasz, 1e-10);
+			expectClose(daviesBouldin(X, c.labels), c.daviesBouldin, 1e-10);
+		}
+	});
+
+	it('silhouette parts: s from a and b, the nearest other cluster, 0 when alone', () => {
+		const labels = fx.clusterScores.cases[1].labels;
+		const parts = silhouetteParts(X, labels);
+		parts.forEach((p, i) => {
+			if (i === 44) return;
+			expectClose(p.s, (p.b - p.a) / Math.max(p.a, p.b), 1e-12);
+			expect(p.nearest).not.toBe(labels[i]);
+		});
+		expect(parts[44].s).toBe(0); // the only point with id 9
+		expect(parts[3].s).toBeLessThan(0); // put into the wrong group
+	});
+
+	it('the parts of CH and DB rebuild the scores', () => {
+		const labels = fx.clusterScores.cases[1].labels;
+		const ch = calinskiHarabaszParts(X, labels);
+		expectClose(
+			ch.within + ch.between,
+			withinSS(
+				X,
+				X.map(() => 0)
+			),
+			1e-12
+		); // W + B = total
+		expectClose((ch.between / (ch.k - 1) / ch.within) * (ch.n - ch.k), ch.score, 1e-12);
+		const db = daviesBouldinParts(X, labels);
+		expect(db.clusters).toHaveLength(4);
+		db.clusters.forEach((c) => expect(c.worst).not.toBe(c.id));
+		expectClose(db.clusters.reduce((t, c) => t + c.ratio, 0) / 4, db.score, 1e-12);
+	});
+
+	it('within-cluster sum of squares equals the inertia of the K-Means fit', () => {
+		const fit = lloyd(X, fx.kmeans.init);
+		expectClose(withinSS(X, fit.labels), fx.kmeans.inertia, 1e-12);
+	});
+
+	it('moving one cluster away leaves the inertia unchanged but raises silhouette and CH', () => {
+		const labels = fx.kmeans.labels;
+		const far = X.map((x, i) => (labels[i] === labels[0] ? [x[0] + 20, x[1] + 20] : x));
+		expectClose(withinSS(far, labels), withinSS(X, labels), 1e-12);
+		expect(silhouette(far, labels)).toBeGreaterThan(silhouette(X, labels));
+		expect(calinskiHarabasz(far, labels)).toBeGreaterThan(calinskiHarabasz(X, labels));
+		expect(daviesBouldin(far, labels)).toBeLessThan(daviesBouldin(X, labels));
 	});
 });
 
@@ -354,5 +420,13 @@ describe('DBSCAN on groups of different density', () => {
 		expect(best).toBeCloseTo(0.8485, 3);
 		const r = dbscan(D, 0.08, 5);
 		expect(r.labels.filter((l) => l < 0).length).toBe(48);
+	});
+});
+
+describe('matchLabels', () => {
+	it('renumbers a clustering to agree with a reference', () => {
+		expect(matchLabels([0, 0, 1, 1, 2, 2], [2, 2, 0, 0, 1, 1])).toEqual([0, 0, 1, 1, 2, 2]);
+		// one more cluster than the reference: the extra one gets the free number
+		expect(matchLabels([0, 0, 1, 1], [1, 1, 0, 2])).toEqual([0, 0, 1, 2]);
 	});
 });
