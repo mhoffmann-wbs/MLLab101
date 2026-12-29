@@ -13,7 +13,14 @@
 	} from '#lib/ml/kmeans.ts';
 	import { createRng } from '#lib/ml/rng.ts';
 	import { covEllipse, fitGmmRestarts, predictComponent } from '#lib/ml/gmm.ts';
-	import { deliveryStops, streetOf, streetStops, STOP_BOUNDS } from '#lib/data/clusters.ts';
+	import {
+		deliveryStops,
+		placeOf,
+		streetOf,
+		streetStops,
+		STOP_BOUNDS,
+		townVillageStops
+	} from '#lib/data/clusters.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -43,6 +50,14 @@
 	const START_STREETS: Point[] = [
 		{ x: 3, y: 8.5 },
 		{ x: 7, y: 8.5 },
+		{ x: 5, y: 1 },
+		{ x: 1.5, y: 1 },
+		{ x: 8.5, y: 1 }
+	];
+	/** Town-and-village example: both depots start north of the town. */
+	const START_PLACES: Point[] = [
+		{ x: 2, y: 8.5 },
+		{ x: 5, y: 8.5 },
 		{ x: 5, y: 1 },
 		{ x: 1.5, y: 1 },
 		{ x: 8.5, y: 1 }
@@ -98,7 +113,13 @@
 			gmmNote:
 				'Two Gaussians with their own shape, fitted by EM from 10 random starts; the highest likelihood wins. Ellipses: 2 standard deviations.',
 			legEllipse: 'Gaussian (2 standard deviations)',
-			ari: 'Agreement with the two streets (adjusted Rand index): {a}. 1 = exactly the streets, 0 = no better than chance.'
+			ari: 'Agreement with the two streets (adjusted Rand index): {a}. 1 = exactly the streets, 0 = no better than chance.',
+			exPlaces: 'Town and village',
+			scenarioPlaces:
+				'60 stops spread over a town and 12 in a small village to the east. Two depots, one per place: where does K-Means draw the line between them?',
+			ariPlaces:
+				'Agreement with town and village (adjusted Rand index): {a}. 1 = exactly the two places, 0 = no better than chance.',
+			stolen: 'Town stops that go to the village depot: {n} of 60.'
 		},
 		de: {
 			k: 'Anzahl Depots (k)',
@@ -148,7 +169,13 @@
 			gmmNote:
 				'Zwei Gaußverteilungen mit eigener Form, per EM von 10 zufälligen Starts aus angepasst; die höchste Likelihood gewinnt. Ellipsen: 2 Standardabweichungen.',
 			legEllipse: 'Gaußverteilung (2 Standardabweichungen)',
-			ari: 'Übereinstimmung mit den zwei Straßen (Adjusted Rand Index): {a}. 1 = genau die Straßen, 0 = nicht besser als Zufall.'
+			ari: 'Übereinstimmung mit den zwei Straßen (Adjusted Rand Index): {a}. 1 = genau die Straßen, 0 = nicht besser als Zufall.',
+			exPlaces: 'Stadt und Dorf',
+			scenarioPlaces:
+				'60 Stopps verteilt über eine Stadt und 12 in einem kleinen Dorf im Osten. Zwei Depots, eines pro Ort: Wo zieht K-Means die Grenze zwischen ihnen?',
+			ariPlaces:
+				'Übereinstimmung mit Stadt und Dorf (Adjusted Rand Index): {a}. 1 = genau die zwei Orte, 0 = nicht besser als Zufall.',
+			stolen: 'Stopps der Stadt, die zum Depot des Dorfs gehen: {n} von 60.'
 		}
 	};
 
@@ -157,10 +184,14 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, key) => String(vars[key]));
 
-	type Example = 'town' | 'streets';
-	const EXAMPLES = {
+	type Example = 'town' | 'streets' | 'places';
+	const EXAMPLES: Record<
+		Example,
+		{ stops: typeof deliveryStops; start: Point[]; k: number; truth?: number[] }
+	> = {
 		town: { stops: deliveryStops, start: START, k: 3 },
-		streets: { stops: streetStops, start: START_STREETS, k: 2 }
+		streets: { stops: streetStops, start: START_STREETS, k: 2, truth: streetOf },
+		places: { stops: townVillageStops, start: START_PLACES, k: 2, truth: placeOf }
 	};
 	let example = $state<Example>('town');
 	const ex = $derived(EXAMPLES[example]);
@@ -198,7 +229,8 @@
 	}
 	const exampleOptions = $derived([
 		{ value: 'town' as const, label: L.exTown },
-		{ value: 'streets' as const, label: L.exStreets }
+		{ value: 'streets' as const, label: L.exStreets },
+		{ value: 'places' as const, label: L.exPlaces }
 	]);
 	let run = $state.raw<Run | null>(null);
 	const stepper = new Stepper({ interval: 700 });
@@ -242,9 +274,16 @@
 	const shownInertia = $derived(
 		unassigned ? inertia(X, shown.centroids) : inertia(X, shown.centroids, shown.labels)
 	);
-	const ari = $derived(
-		example === 'streets' && !unassigned ? adjustedRandIndex(streetOf, shown.labels) : NaN
-	);
+	const truth = $derived(ex.truth);
+	const ari = $derived(truth && !unassigned ? adjustedRandIndex(truth, shown.labels) : NaN);
+	const ariText = $derived(example === 'places' ? L.ariPlaces : L.ari);
+	/** Town-and-village example: town stops that share a depot with most of the village. */
+	function stolenCount(labels: number[]): number {
+		const counts = Array.from({ length: K_MAX }, () => 0);
+		for (const l of labels.slice(60)) counts[l]++;
+		const main = counts.indexOf(Math.max(...counts));
+		return labels.slice(0, 60).filter((l) => l === main).length;
+	}
 	const best = $derived(bestFor(k));
 	const sil = $derived(unassigned ? NaN : silhouette(X, shown.labels));
 
@@ -369,9 +408,8 @@
 		return d + 'Z';
 	}
 	const yoursScore = $derived(inertia(X, yourCentroids));
-	const yoursAri = $derived(
-		example === 'streets' ? adjustedRandIndex(streetOf, assignLabels(X, yourCentroids)) : NaN
-	);
+	const yourLabels = $derived(assignLabels(X, yourCentroids));
+	const yoursAri = $derived(truth ? adjustedRandIndex(truth, yourLabels) : NaN);
 	const maxElbow = $derived(Math.max(...elbow));
 </script>
 
@@ -385,7 +423,13 @@
 				bind:value={() => example, setExample}
 			/>
 		</div>
-		<p class="note scenario">{example === 'streets' ? L.scenarioStreets : L.scenarioTown}</p>
+		<p class="note scenario">
+			{example === 'streets'
+				? L.scenarioStreets
+				: example === 'places'
+					? L.scenarioPlaces
+					: L.scenarioTown}
+		</p>
 	</div>
 	<div class="controls">
 		<div class="field">
@@ -401,7 +445,7 @@
 				<Button onclick={useYours}>{L.fromYours}</Button>
 				<Button onclick={useRandom}>{L.random}</Button>
 				<Button onclick={runRestarts}>{L.restarts}</Button>
-				{#if example === 'streets'}<Button onclick={runGmm}>{L.gmm}</Button>{/if}
+				{#if truth}<Button onclick={runGmm}>{L.gmm}</Button>{/if}
 			</div>
 		</div>
 		{#if lloyd}
@@ -550,10 +594,15 @@
 			<p class="note">
 				{Number.isFinite(sil) ? fill(L.silhouette, { s: fmt(lang, sil, 2) }) : L.silNone}
 			</p>
-			{#if example === 'streets'}
+			{#if truth}
 				{@const a = algoText ? ari : yoursAri}
 				{#if Number.isFinite(a)}
-					<p class="note strong">{fill(L.ari, { a: fmt(lang, a, 2) })}</p>
+					<p class="note strong">{fill(ariText, { a: fmt(lang, a, 2) })}</p>
+				{/if}
+				{#if example === 'places' && (!algoText || !unassigned)}
+					<p class="note">
+						{fill(L.stolen, { n: stolenCount(algoText ? shown.labels : yourLabels) })}
+					</p>
 				{/if}
 			{/if}
 			<Chart
@@ -599,7 +648,7 @@
 		stops,
 		k,
 		depots: (lloyd ? start : depots).map((p) => [p.x, p.y]),
-		streets: example === 'streets' ? streetOf : undefined
+		truth: example === 'town' ? undefined : example
 	})}
 />
 

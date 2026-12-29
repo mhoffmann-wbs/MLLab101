@@ -7,8 +7,10 @@ import {
 	riverSurvey,
 	settlementHouses,
 	settlementOf,
+	placeOf,
 	streetOf,
-	streetStops
+	streetStops,
+	townVillageStops
 } from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
 import { standardize } from './linear.ts';
@@ -309,6 +311,21 @@ describe('Gaussian mixture', () => {
 		const g = fitGmmRestarts(S, 2, { seed: 0, nInit: 10 });
 		expect(g.logLikelihood).toBeCloseTo(-2.796, 3);
 		expect(adjustedRandIndex(streetOf, predictComponent(S, g.mixture))).toBe(1);
+	});
+
+	it('next to a small tight village, K-Means moves the boundary into the big town', () => {
+		// sklearn on the same 72 stops: KMeans(2, n_init=50).inertia_ = 153.53 (ARI 0.56); from the
+		// true group means 153.82 (ARI 0.61); GaussianMixture(2, n_init=10) scores -3.125 with ARI 1
+		const S = townVillageStops.map((p) => [p.x, p.y]);
+		const km = fitKMeans(S, 2, { seed: 0, nInit: 50 });
+		expect(km.inertia).toBeCloseTo(153.53, 2);
+		expect(adjustedRandIndex(placeOf, km.labels)).toBeCloseTo(0.56, 2);
+		const village = km.labels[60];
+		expect(km.labels.slice(0, 60).filter((l) => l === village)).toHaveLength(8);
+		expect(km.labels.slice(60).every((l) => l === village)).toBe(true);
+		const g = fitGmmRestarts(S, 2, { seed: 0, nInit: 10 });
+		expect(g.logLikelihood).toBeCloseTo(-3.125, 3);
+		expect(adjustedRandIndex(placeOf, predictComponent(S, g.mixture))).toBe(1);
 	});
 
 	it('EM matches sklearn for every covariance type, BIC included', () => {

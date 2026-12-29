@@ -363,6 +363,11 @@ move here.
       `gmm.ts` (sklearn's `random_from_data`): 10 starts find the streets (log-likelihood −2.796 vs −3.667 from the
       k-means start, matching sklearn), drawn as 2σ ellipses. Best fit and elbow now use 50 restarts in both examples
       (town elbow at k = 7: 41.9 → 40.5). Glossary term "Adjusted Rand index"
+- [x] _K-Means:_ "Town and village" (`townVillageStops`: a town of 60 stops, sd 1.2 km, and a village of 12, sd
+      0.3 km, 3.7 km apart; `placeOf`). Depots at the two true centres already give 6 town stops to the village (ARI
+      0.65, inertia 163.0); Lloyd moves the village depot west and the best fit (153.53, matches sklearn) serves 8 town
+      stops (ARI 0.56). The Gaussian mixture finds both places exactly (weights 0.83/0.17, −3.125, from either start).
+      ARI and the mixture button now follow a per-example `truth`; a note counts the town stops at the village depot
 - [x] _DBSCAN:_ "Different densities" (`densityFixes`: playground and café terrace, 25 fixes each with sd 50 m and
       320 m apart, a meadow of 40 fixes with sd 350 m, 8 strays). Scoreboard against the best single ε at your
       minimum, plus an agreement-over-ε chart. Best over all ε and minimums: ARI 0.85 (ε 0.06–0.11, the meadow is
@@ -685,7 +690,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _t-SNE:_ what the map hides: blobs of different spread that come out the same size, three groups at unequal
   distances that come out evenly spaced, pure noise that still shows "clusters" at low perplexity; a Swiss roll or
   another curved shape next to PCA; UMAP as a comparison.
-- _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
+- _K-Means:_ unscaled features (see also the k-means version under _Feature scaling_).
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).

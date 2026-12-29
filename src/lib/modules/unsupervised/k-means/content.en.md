@@ -12,7 +12,7 @@ where the stops are, in total, as close to their depots as possible.
 In the **You** mode, drag the depots. Every stop takes the colour of its nearest depot, and the faint lines show the
 distances. **Inertia** is the sum of the squared lengths of those lines. The scoreboard compares yours with the best
 placement found. The second example, **Two long streets**, puts the stops along two streets instead of in round
-neighbourhoods.
+neighbourhoods; the third, **Town and village**, puts a big town next to a small village.
 
 <Simulation />
 
@@ -43,6 +43,23 @@ A **Gaussian mixture** gives every group its own shape, a long thin ellipse if n
 mixture button fits one from 10 random starts and finds the two streets. Started from the K-Means split, which is
 scikit-learn's default, EM stays stuck in that split, so the restarts matter here too.
 
+## Groups of different size
+
+In the example **Town and village**, 60 stops are spread over a town about 5 km across and 12 stops sit close together
+in a village 3.7 km east of the town's centre. Two depots, one per place, seem obvious. Put each depot at the centre of
+its place: the village is served completely, but 6 stops on the town's eastern edge already go to the village depot
+(adjusted Rand index 0.65). Every stop goes to the _nearer_ depot, so the border between two depots always runs exactly
+halfway between them. Here that is about 1.9 km from each centre: deep inside the town, and far from the village.
+
+Run the algorithm from there and it gets worse: the village depot takes these edge stops, its mean moves west, and it
+takes even more. The best fit (153.5 km², down from 163) has the village depot at 6.7 km east instead of 7.4, and it
+serves 8 town stops (adjusted Rand index 0.56). For the inertia this is the right answer: the town's far edge is closer
+to the village depot than to the town's centre. K-Means has no notion of a "big" or a "tight" group; it only knows centres.
+
+A Gaussian mixture also learns how wide each group is and how many points it has (here 83 % town, 17 % village). A stop
+then belongs to the group under which it is most likely, and that border lies close to the tight village. The mixture
+button finds both places exactly, in this case even from scikit-learn's K-Means start.
+
 <TryThis>
 
 - With k = 3, put two depots in the southern neighbourhood and one in the middle between the two northern ones, then run the algorithm. Does it end up with one depot per neighbourhood? Compare its inertia with the best fit.
@@ -53,6 +70,8 @@ scikit-learn's default, EM stays stuck in that split, so the restarts matter her
 - Set k = 5. Which depots end up sharing one real neighbourhood, and is the result any more useful?
 - In **Two long streets**, put one depot in the middle of each street. Compare the inertia and the agreement with the streets with the best fit. Then run the algorithm from there: does it move?
 - Still on the streets, press "Best of 10 random k-means++ starts" and then the Gaussian mixture. Which one finds the streets, and why can the mixture do it?
+- In **Town and village**, put one depot in the middle of the town and one in the middle of the village. How many town stops already go to the village depot? Then run the algorithm from there: which way does the village depot move?
+- Still in town and village, can you place the two depots so that no town stop goes to the village depot? What does that cost in inertia, and what does the Gaussian mixture do instead?
 
 </TryThis>
 

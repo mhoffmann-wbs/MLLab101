@@ -49,6 +49,19 @@ export const streetStops: Point2[] = (() => {
 export const streetOf: number[] = streetStops.map((_, i) => (i < 25 ? 0 : 1));
 
 /**
+ * K-Means, third example: a big, spread-out town (60 stops, sd 1.2 km) next to a small, tight
+ * village (12 stops, sd 0.3 km), 3.6 km apart (km east, km north). K-Means puts the boundary
+ * midway between the two depots, so the village depot takes the town's eastern edge.
+ */
+export const townVillageStops: Point2[] = [
+	...blobs(11, { centers: [[3.8, 5]], n: 60, sd: 1.2 }),
+	...blobs(511, { centers: [[7.4, 5.3]], n: 12, sd: 0.3 })
+].map((p) => ({ x: p.x1, y: p.x2 }));
+
+/** The place of each of `townVillageStops`: 0 = town, 1 = village. */
+export const placeOf: number[] = townVillageStops.map((_, i) => (i < 60 ? 0 : 1));
+
+/**
  * DBSCAN: GPS fixes of walkers on two curved paths in a park (km), plus stray fixes scattered
  * over the park. K-Means cuts the curves apart; density-based clustering follows them.
  */

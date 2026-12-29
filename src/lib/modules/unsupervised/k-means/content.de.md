@@ -12,7 +12,7 @@ Depot gehören. Die beste Aufstellung ist die, bei der die Stopps insgesamt mög
 Zieh im Modus **Du** die Depots. Jeder Stopp bekommt die Farbe seines nächsten Depots, die feinen Linien zeigen die
 Abstände. Die **Inertia** ist die Summe der quadrierten Längen dieser Linien. Die Anzeige vergleicht deinen Wert mit der
 besten gefundenen Aufstellung. Das zweite Beispiel, **Zwei lange Straßen**, legt die Stopps entlang zweier Straßen
-statt in runde Viertel.
+statt in runde Viertel; das dritte, **Stadt und Dorf**, setzt eine große Stadt neben ein kleines Dorf.
 
 <Simulation />
 
@@ -45,6 +45,26 @@ Algorithmus passt der Knopf für die Gaußsche Mischung eine von 10 zufälligen 
 aus gestartet, wie es scikit-learn standardmäßig tut, bleibt EM in diesem Split hängen; auch hier kommt es also auf die
 Neustarts an.
 
+## Gruppen unterschiedlicher Größe
+
+Im Beispiel **Stadt und Dorf** sind 60 Stopps über eine Stadt von etwa 5 km Durchmesser verteilt, und 12 Stopps liegen
+dicht beieinander in einem Dorf 3,7 km östlich der Stadtmitte. Zwei Depots, eines pro Ort, scheinen klar. Setz jedes
+Depot in die Mitte seines Orts: Das Dorf wird vollständig versorgt, aber schon 6 Stopps am Ostrand der Stadt gehen zum
+Depot des Dorfs (Adjusted Rand Index 0,65). Jeder Stopp geht zum _näheren_ Depot, also verläuft die Grenze zwischen zwei
+Depots immer genau in der Mitte zwischen ihnen. Hier sind das etwa 1,9 km von jedem Zentrum: tief in der Stadt und weit
+weg vom Dorf.
+
+Lass den Algorithmus von dort aus laufen, und es wird schlimmer: Das Depot des Dorfs übernimmt diese Randstopps, sein
+Mittelwert rückt nach Westen, und es übernimmt noch mehr. Die beste Lösung (153,5 km² statt 163) hat das Depot des Dorfs
+bei 6,7 km Ost statt 7,4, und es versorgt 8 Stopps der Stadt (Adjusted Rand Index 0,56). Für die Inertia ist das die
+richtige Antwort: Der ferne Rand der Stadt liegt näher am Depot des Dorfs als an der Stadtmitte. K-Means kennt keine
+„große“ oder „dichte“ Gruppe, nur Zentren.
+
+Eine Gaußsche Mischung lernt außerdem, wie breit jede Gruppe ist und wie viele Punkte sie hat (hier 83 % Stadt, 17 %
+Dorf). Ein Stopp gehört dann zu der Gruppe, unter der er am wahrscheinlichsten ist, und diese Grenze liegt nah am
+dichten Dorf. Der Knopf für die Gaußsche Mischung findet beide Orte genau, in diesem Fall sogar vom K-Means-Start von
+scikit-learn aus.
+
 <TryThis>
 
 - Setz bei k = 3 zwei Depots ins südliche Viertel und eins in die Mitte zwischen die beiden nördlichen, und starte den Algorithmus. Landet er bei einem Depot pro Viertel? Vergleiche seine Inertia mit der besten Lösung.
@@ -55,6 +75,8 @@ Neustarts an.
 - Stell k = 5 ein. Welche Depots teilen sich ein echtes Viertel, und ist das Ergebnis dadurch nützlicher?
 - Setz in **Zwei lange Straßen** in die Mitte jeder Straße ein Depot. Vergleiche Inertia und Übereinstimmung mit den Straßen mit der besten Lösung. Starte dann den Algorithmus von dort: Bewegt er sich?
 - Drück bei den Straßen „Beste von 10 zufälligen k-means++-Starts“ und danach die Gaußsche Mischung. Welche findet die Straßen, und warum schafft es die Mischung?
+- Setz in **Stadt und Dorf** ein Depot in die Mitte der Stadt und eins in die Mitte des Dorfs. Wie viele Stopps der Stadt gehen schon zum Depot des Dorfs? Starte dann den Algorithmus von dort: In welche Richtung wandert das Depot des Dorfs?
+- Kannst du bei Stadt und Dorf die zwei Depots so setzen, dass kein Stopp der Stadt zum Depot des Dorfs geht? Was kostet das an Inertia, und was macht die Gaußsche Mischung stattdessen?
 
 </TryThis>
 
