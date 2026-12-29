@@ -1,6 +1,7 @@
 <script>
 	import Simulation from './Simulation.svelte';
 	import ScalerGallery from './ScalerGallery.svelte';
+	import ScalingKMeans from './ScalingKMeans.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -123,6 +124,37 @@ dafür verzerrte Abstände in Kauf. Bäume brauchen keinen von ihnen. Welchen du
 - Wähle den PowerTransformer und wechsle zwischen Yeo–Johnson und Box–Cox. Warum sind λ und die Kurve für diese Spalte
   fast gleich?
 - Schau auf die Punktreihen. Welche Skalierer erhalten die Form der Spalte, welche ändern sie?
+
+</TryThis>
+
+## Skalierung und Clustering
+
+K-Means gruppiert Zeilen nach derselben Art von Luftlinienabstand wie k-NN, also entscheiden auch hier die Einheiten,
+und das Ergebnis ist kein etwas schlechterer Fehler, sondern eine andere Gruppierung. Unten siehst du 60 Wohnungen: 30
+im Zentrum, etwa 1,5 km draußen, und 30 in einem Vorort, etwa 8 km draußen. Ihre Flächen sind an beiden Orten
+gleichmäßig zwischen 35 und 135 m² verteilt. K-Means sucht zwei Cluster und weiß nicht, welche Wohnung wo liegt.
+
+Mit der Entfernung in km (s = 1) streut die Spalte Fläche etwa achtmal so stark wie die Spalte Entfernung. K-Means
+teilt die Wohnungen in kleine und große, die Grenze verläuft senkrecht durch das Diagramm, und Zentrum und Vorort sind
+in beiden Clustern gemischt (Adjusted Rand Index etwa 0). Miss die Entfernung in Metern (s = 1000), und die Grenze
+liegt waagerecht: Zentrum gegen Vorort, Übereinstimmung 1. Schieb den Regler, um zu finden, wo die Cluster kippen.
+
+<ScalingKMeans />
+
+Sie kippen bei s ≈ 7,4. StandardScaler (s ≈ 8,4) und MinMaxScaler (s ≈ 10,6) landen beide auf der richtigen Seite,
+aber knapp. Das ist kein Zufall dieser Daten. Nach dem Standardisieren hat jede Spalte die Streuung 1 und im Abstand
+gleich viel zu sagen. Die gleichmäßig verteilte Fläche in der Mitte zu teilen, entfernt immer noch drei Viertel ihrer
+Streuung, ein Schnitt in der Lücke zwischen Zentrum und Vorort fast die ganze Streuung der Entfernung. K-Means nimmt den
+Schnitt, der die Inertia stärker senkt, und die Lage gewinnt nur knapp. Ein Skalierer macht die Spalten vergleichbar;
+er weiß nicht, in welcher Spalte die Gruppen stecken. Wenn du weißt, dass die Lage wichtiger ist, gewichte sie stärker
+oder lass die Fläche beim Clustern weg.
+
+<TryThis>
+
+- Drück „km (s = 1)“ und „Meter (s = 1000)“. Welches Merkmal entscheidet jeweils über die Cluster, und wie liegt die Grenze?
+- Schieb den Regler langsam von 1 nach oben. Ändern sich die Cluster allmählich oder auf einen Schlag, und warum?
+- Drück „StandardScaler“ und dann „MinMaxScaler“. Wie weit liegt jeder vom Kipppunkt entfernt?
+- Schau dir bei s = 1 die Quadrate der Clusterzentren an: Wo liegen sie auf der Entfernungsachse, und was sagt dir das über die beiden Cluster?
 
 </TryThis>
 

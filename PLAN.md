@@ -248,6 +248,12 @@ This chapter comes last because its modules reuse models from the other chapters
         incomes (`householdIncomes`, three removable extremes) as a transfer curve with input/output histograms, a followed
         value and dot rows of all five. Engine `scalers.ts` (numpy percentiles, `averaged_inverted_cdf` quantiles, AS 241
         normal ppf, Brent MLE for λ), fixtures `scalers`; glossary terms robust scaling, quantile transform, power transform
+  - [x] Section _Scaling and clustering_ (added 2026-12-29, covers the K-Means "unscaled features" backlog item):
+        `ScalingKMeans.svelte` clusters `placedFlats` (30 centre flats ≈ 1.5 km, 30 suburb ≈ 8 km, sizes uniform
+        35–135 m²) with K-Means (k = 2) after multiplying the distance by s. In km K-Means splits by size (ARI −0.01),
+        from s ≈ 7.37 by location (ARI 1); StandardScaler (8.35) and MinMaxScaler (10.6) are only just past the flip,
+        which is structural (halving a uniform column removes 3/4 of its variance). Plot with the border between the
+        centres, agreement-over-s chart; numbers match sklearn (test in `features.test.ts`)
 - [x] Module _Encoding categories_
   - [x] Reworked into three sections (2026-12-29): _Ordinal_ (order only, codes fixed at 0–3; the algorithm steps
         through all 24 orders, tie broken towards a positive code weight), _One-hot_ (draggable level per district +
@@ -667,7 +673,6 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Additional examples (backlog)
 
-- _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit). The outlier example with RobustScaler is now the scaler gallery.
 - _Encoding categories:_ possible further sections: feature hashing (`FeatureHasher`), cyclical sin/cos encoding of
   hour/month (maybe in _Lag features_), native categorical splits in `HistGradientBoostingRegressor`.
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
@@ -690,7 +695,6 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _t-SNE:_ what the map hides: blobs of different spread that come out the same size, three groups at unequal
   distances that come out evenly spaced, pure noise that still shows "clusters" at low perplexity; a Swiss roll or
   another curved shape next to PCA; UMAP as a comparison.
-- _K-Means:_ unscaled features (see also the k-means version under _Feature scaling_).
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).

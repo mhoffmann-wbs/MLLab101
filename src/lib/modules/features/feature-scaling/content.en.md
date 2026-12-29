@@ -1,6 +1,7 @@
 <script>
 	import Simulation from './Simulation.svelte';
 	import ScalerGallery from './ScalerGallery.svelte';
+	import ScalingKMeans from './ScalingKMeans.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -115,6 +116,36 @@ learns its statistics in `fit`, so fit it on the training rows only, ideally ins
 - Choose PowerTransformer and switch between Yeo–Johnson and Box–Cox. Why are λ and the curve almost the same for this
   column?
 - Look at the dot rows. Which scalers keep the shape of the column, and which change it?
+
+</TryThis>
+
+## Scaling and clustering
+
+K-Means groups rows by the same kind of straight-line distance as k-NN, so the units decide here too, and the
+result is not a slightly worse error but a different grouping. Below are 60 flats: 30 in the centre, about 1.5 km out,
+and 30 in a suburb, about 8 km out. Their sizes are spread evenly from 35 to 135 m² in both places. K-Means looks for
+two clusters, and it does not know which flat is where.
+
+With the distance in km (s = 1), the size column spreads about eight times as much as the distance column. K-Means
+cuts the flats into small and large, the border runs vertically through the plot, and centre and suburb are mixed in
+both clusters (adjusted Rand index about 0). Measure the distance in metres (s = 1000) and the border lies horizontal:
+centre against suburb, an agreement of 1. Move the slider to find where the clusters flip.
+
+<ScalingKMeans />
+
+The flip comes at s ≈ 7.4. StandardScaler (s ≈ 8.4) and MinMaxScaler (s ≈ 10.6) both land on the right side, but not
+by much. That is no accident of this data. After standardising, every column has spread 1 and the same say in the
+distance. Cutting the evenly spread size column in half still removes three quarters of its spread, while cutting at
+the gap between centre and suburb removes almost all of the distance's. K-Means takes the cut that lowers the inertia
+more, and location wins only narrowly. A scaler makes the columns comparable; it does not know which column holds the
+groups. If you know that location matters more, weigh it more, or leave the size out of the clustering.
+
+<TryThis>
+
+- Press "km (s = 1)" and "metres (s = 1000)". Which feature decides the clusters each time, and how does the border lie?
+- Move the slider slowly up from 1. Do the clusters change gradually or all at once, and why?
+- Press "StandardScaler" and then "MinMaxScaler". How far is each from the flip?
+- Look at the centre squares at s = 1: where do they sit on the distance axis, and what does that tell you about the two clusters?
 
 </TryThis>
 

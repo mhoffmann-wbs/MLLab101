@@ -35,6 +35,36 @@ export function flats(seed = 31, n = 40): Flat[] {
 export const FLAT_SIZE_DOMAIN: [number, number] = [20, 130];
 export const FLAT_DISTANCE_DOMAIN: [number, number] = [0, 16];
 
+/** A flat for clustering: living area in m², distance to the centre in km, and where it is. */
+export interface PlacedFlat {
+	size: number;
+	distance: number;
+	/** 0 = centre, 1 = suburb. Only used to score a clustering, never by K-Means itself. */
+	area: 0 | 1;
+}
+
+/**
+ * Feature scaling with K-Means: 30 flats in the centre (distance ≈ 1.5 km, sd 0.5) and 30 in a
+ * suburb (≈ 8 km, sd 0.8), each with a size drawn uniformly from 35–135 m². In km the size
+ * column spreads about ten times as much, so K-Means splits small from large flats; in metres
+ * or standardised it finds centre and suburb.
+ */
+export function placedFlats(seed = 1): PlacedFlat[] {
+	const rng = createRng(seed);
+	const out: PlacedFlat[] = [];
+	for (const [area, mu, sd] of [
+		[0, 1.5, 0.5],
+		[1, 8, 0.8]
+	] as const)
+		for (let i = 0; i < 30; i++)
+			out.push({
+				area,
+				size: round(35 + 100 * rng.next()),
+				distance: round(Math.max(0.2, rng.normal(mu, sd)), 1)
+			});
+	return out;
+}
+
 /** The three very high incomes added to `householdIncomes`, in k€. */
 export const EXTREME_INCOMES = [265, 410, 780];
 

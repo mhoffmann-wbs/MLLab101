@@ -8,8 +8,10 @@ import {
 	LISTING_FEATURES,
 	listings,
 	newLoans,
-	pastLoans
+	pastLoans,
+	placedFlats
 } from '#lib/data/features.ts';
+import { adjustedRandIndex, fitKMeans } from './kmeans.ts';
 import {
 	cvMse,
 	type Drop,
@@ -75,6 +77,24 @@ describe('scaling', () => {
 
 	it('finds the largest stable learning rate', () => {
 		expectClose(maxStableLearningRate(F.gd.X), F.gd.maxLearningRate, 1e-8);
+	});
+	it('K-Means on centre and suburb flats flips from size to location with the distance unit', () => {
+		// sklearn KMeans(2, n_init=50): km inertia 11506.0514 (ARI −0.013), m 22272517.2 (ARI 1),
+		// StandardScaler 60.5497 (ARI 1); the flip lies between s = 7.3 and 7.45
+		const P = placedFlats();
+		const area = P.map((p) => p.area);
+		const at = (s: number) =>
+			fitKMeans(
+				P.map((p) => [p.size, s * p.distance]),
+				2,
+				{ seed: 0, nInit: 50 }
+			);
+		expect(at(1).inertia).toBeCloseTo(11506.0514, 3);
+		expect(adjustedRandIndex(area, at(1).labels)).toBeCloseTo(-0.013, 3);
+		expect(at(1000).inertia).toBeCloseTo(22272517.2, 1);
+		expect(adjustedRandIndex(area, at(1000).labels)).toBe(1);
+		expect(adjustedRandIndex(area, at(7.3).labels)).toBeLessThan(0);
+		expect(adjustedRandIndex(area, at(7.45).labels)).toBe(1);
 	});
 });
 

@@ -115,3 +115,53 @@ print("fitted λ of the PowerTransformer:", scalers["PowerTransformer"].lambdas_
 plt.tight_layout()
 plt.show()
 `;
+
+export interface KMeansScalingParams {
+	flats: { size: number; distance: number; area: number }[];
+	/** Your multiplier of the distance column (m² per km). */
+	s: number;
+}
+
+export const kmeansScalingPython = ({ flats, s }: KMeansScalingParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
+# The ${flats.length} flats shown above: size (m²), distance to the centre (km)
+X = np.array([${flats.map((f) => `[${f.size}, ${f.distance}]`).join(', ')}])
+area = np.array(${JSON.stringify(flats.map((f) => f.area))})  # 0 = centre, 1 = suburb (K-Means never sees it)
+
+def agreement(model, Z):
+    labels = model.fit_predict(Z)
+    return round(adjusted_rand_score(area, labels), 2)
+
+kmeans = KMeans(n_clusters=2, n_init=50, random_state=0)
+s = ${s}  # your multiplier of the distance column
+print("distance in km (s = 1):  ", agreement(kmeans, X))
+print("distance in m (s = 1000):", agreement(kmeans, X * [1, 1000]))
+print(f"your s = {s}:", " " * 9, agreement(kmeans, X * [1, s]))
+print("StandardScaler:          ", agreement(make_pipeline(StandardScaler(), kmeans), X))
+print("MinMaxScaler:            ", agreement(make_pipeline(MinMaxScaler(), kmeans), X))
+
+# StandardScaler is the same as one particular s: the ratio of the standard deviations
+print("StandardScaler's s =", round(X[:, 0].std() / X[:, 1].std(), 2))
+
+# Agreement for every s on a log grid
+grid = np.logspace(-1, 3, 81)
+curve = [agreement(kmeans, X * [1, g]) for g in grid]
+
+fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4))
+labels = kmeans.fit_predict(X * [1, s])
+left.scatter(X[:, 0], X[:, 1], c=labels, cmap="coolwarm")
+left.set_xlabel("size (m²)")
+left.set_ylabel("distance to the centre (km)")
+left.set_title(f"K-Means with the distance times {s}")
+right.semilogx(grid, curve)
+right.axvline(s, color="green")
+right.set_xlabel("s (m² per km)")
+right.set_ylabel("adjusted Rand index")
+plt.tight_layout()
+plt.show()
+`;
