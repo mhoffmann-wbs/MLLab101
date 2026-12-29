@@ -42,17 +42,17 @@
 			sizeAxis: 'Size (m², standardised)',
 			distAxis: 'Distance to the centre (km, standardised)',
 			chart:
-				'Scatter plot of 40 flats by standardised size and distance to the centre, one unit equally long on both axes; dot size shows the rent. One flat is the query. A dashed shape marks every point as far from it as the 5th neighbour under the chosen distance measure.',
+				'Scatter plot of 40 flats by standardised size and distance to the centre, one unit equally long on both axes. One flat, drawn larger, is the query. A dashed shape marks every point as far from it as the 5th neighbour under the chosen distance measure.',
 			flat: 'Flat: {size} m², {dist} km, rent {rent} €.',
 			flatPick: 'Click to pick or drop it.',
 			flatQuery: 'Click to make it the query.',
-			legFlats: 'flats (size = rent)',
+			legFlats: 'flats',
 			legQuery: 'query flat',
 			legPicks: 'your picks',
 			legNb: '5 nearest',
 			legMean: 'average flat',
 			hintYou:
-				'Click the five flats you think are nearest to the black query flat under this measure. The dashed line runs through your farthest pick: every flat inside it is at least as close.',
+				'Click the five flats you think are nearest to the large query flat under this measure. The dashed line runs through your farthest pick: every flat inside it is at least as close.',
 			hintModel:
 				'Click any flat to make it the query. Press play to grow the shape until it holds five flats.',
 			hintCos:
@@ -92,17 +92,17 @@
 			sizeAxis: 'Fläche (m², standardisiert)',
 			distAxis: 'Entfernung zum Zentrum (km, standardisiert)',
 			chart:
-				'Streudiagramm von 40 Wohnungen nach standardisierter Fläche und Entfernung zum Zentrum, eine Einheit auf beiden Achsen gleich lang; die Punktgröße zeigt die Miete. Eine Wohnung ist die Anfrage. Eine gestrichelte Form markiert alle Punkte, die unter dem gewählten Abstandsmaß so weit entfernt sind wie der 5. Nachbar.',
+				'Streudiagramm von 40 Wohnungen nach standardisierter Fläche und Entfernung zum Zentrum, eine Einheit auf beiden Achsen gleich lang. Eine größer gezeichnete Wohnung ist die Anfrage. Eine gestrichelte Form markiert alle Punkte, die unter dem gewählten Abstandsmaß so weit entfernt sind wie der 5. Nachbar.',
 			flat: 'Wohnung: {size} m², {dist} km, Miete {rent} €.',
 			flatPick: 'Klick wählt sie aus oder ab.',
 			flatQuery: 'Klick macht sie zur Anfrage.',
-			legFlats: 'Wohnungen (Größe = Miete)',
+			legFlats: 'Wohnungen',
 			legQuery: 'Anfrage-Wohnung',
 			legPicks: 'deine Auswahl',
 			legNb: '5 nächste',
 			legMean: 'Durchschnittswohnung',
 			hintYou:
-				'Klick die fünf Wohnungen an, die unter diesem Maß deiner Meinung nach am nächsten an der schwarzen Anfrage-Wohnung liegen. Die gestrichelte Linie läuft durch deine entfernteste Wahl: Jede Wohnung darin ist mindestens so nah.',
+				'Klick die fünf Wohnungen an, die unter diesem Maß deiner Meinung nach am nächsten an der großen Anfrage-Wohnung liegen. Die gestrichelte Linie läuft durch deine entfernteste Wahl: Jede Wohnung darin ist mindestens so nah.',
 			hintModel:
 				'Klick auf eine Wohnung, um sie zur Anfrage zu machen. Mit „Abspielen“ wächst die Form, bis sie fünf Wohnungen enthält.',
 			hintCos:
@@ -139,8 +139,6 @@
 	const y = data.map((f) => f.rent);
 	const std = standardize(X);
 	const Z = std.Z;
-	const rentLo = Math.min(...y);
-	const rentHi = Math.max(...y);
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let metric = $state<Metric>('euclidean');
@@ -268,7 +266,8 @@
 			: { label: L.legNb, color: 'var(--series-2)', kind: 'ring' as const },
 		...(metric === 'cosine' ? [{ label: L.legMean, color: 'var(--ink-2)' }] : [])
 	]);
-	const radiusOf = (r: number) => 3.5 + (4 * (r - rentLo)) / (rentHi - rentLo);
+	const DOT = 4.5;
+	const QUERY_DOT = 7.5;
 	const kw = $derived(metric === 'minkowski' ? { metric, p: Number(p.toFixed(1)) } : { metric });
 </script>
 
@@ -400,7 +399,7 @@
 									class:you={mode === 'manual'}
 									cx={x(Z[i][0])}
 									cy={yS(Z[i][1])}
-									r={radiusOf(f.rent) + 4}
+									r={DOT + 4}
 								/>
 							{/if}
 							<circle
@@ -408,7 +407,7 @@
 								class:q={i === query}
 								cx={x(Z[i][0])}
 								cy={yS(Z[i][1])}
-								r={i === query ? Math.max(7, radiusOf(f.rent)) : radiusOf(f.rent)}
+								r={i === query ? QUERY_DOT : DOT}
 							/>
 						</g>
 					{/each}

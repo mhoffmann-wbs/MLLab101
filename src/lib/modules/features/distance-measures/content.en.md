@@ -20,7 +20,7 @@ measure how far apart two flats are:
 - **Cosine**: only the direction from the origin counts, not the length. The origin here is the average flat. All
   points within the same angle form a **wedge**.
 
-In the **You** mode a query flat is marked in black. Choose a measure and click the five flats you think are nearest
+In the **You** mode one flat is the query, drawn larger than the others. Choose a measure and click the five flats you think are nearest
 to it. The dashed line runs through your farthest pick, in the shape of the measure: every flat inside it is at least
 as close as that pick, so it should hold exactly your five. The scoreboard adds up the distances to your five picks
 and compares the total with the smallest possible total, the five true nearest. "Another query flat" moves to the

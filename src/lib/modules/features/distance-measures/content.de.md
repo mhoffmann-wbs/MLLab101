@@ -21,7 +21,7 @@ lang ist. Fünf Arten zu messen, wie weit zwei Wohnungen auseinanderliegen:
 - **Kosinus**: Nur die Richtung vom Ursprung aus zählt, nicht die Länge. Der Ursprung ist hier die Durchschnittswohnung.
   Alle Punkte innerhalb desselben Winkels bilden einen **Keil**.
 
-Im Modus **Du** ist eine Anfrage-Wohnung schwarz markiert. Wähle ein Maß und klick die fünf Wohnungen an, die deiner
+Im Modus **Du** ist eine Wohnung die Anfrage, größer gezeichnet als die anderen. Wähle ein Maß und klick die fünf Wohnungen an, die deiner
 Meinung nach am nächsten liegen. Die gestrichelte Linie läuft durch deine entfernteste Wahl, in der Form des Maßes:
 Jede Wohnung darin ist mindestens so nah wie diese Wahl, also sollte sie genau deine fünf enthalten. Die Anzeige addiert
 die Abstände zu deinen fünf und vergleicht die Summe mit der kleinstmöglichen, der der fünf wirklich nächsten. „Andere

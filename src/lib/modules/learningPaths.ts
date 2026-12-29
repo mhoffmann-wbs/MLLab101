@@ -30,11 +30,12 @@ export const learningPaths: LearningPath[] = [
 		id: 'before-the-model',
 		title: { en: 'Prepare the data', de: 'Daten vorbereiten' },
 		summary: {
-			en: 'Most of the work happens before the fit: scale, encode, build and choose the columns, and keep the future out.',
-			de: 'Die meiste Arbeit passiert vor dem Fit: Spalten skalieren, kodieren, bauen und auswählen, und die Zukunft draußen lassen.'
+			en: 'Most of the work happens before the fit: scale the columns, decide what counts as close, encode, build and choose the columns, and keep the future out.',
+			de: 'Die meiste Arbeit passiert vor dem Fit: Spalten skalieren, festlegen, was als nah gilt, Spalten kodieren, bauen und auswählen, und die Zukunft draußen lassen.'
 		},
 		steps: [
 			'features/feature-scaling',
+			'features/distance-measures',
 			'features/encoding',
 			'features/polynomial-features',
 			'features/feature-selection',
