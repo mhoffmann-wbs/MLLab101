@@ -168,8 +168,24 @@
 		return [lo - pad, hi + pad];
 	});
 
-	const inBins = $derived(binValues(data, 40, xDomain));
-	const outBins = $derived(binValues(Z, 30, yDomain));
+	/** Inner edges of `n` equal-width bins over a domain (a plain count lets d3 snap to "nice" edges, so the bar count would jump). */
+	function equalEdges([a, b]: [number, number], n: number): number[] {
+		return Array.from({ length: n - 1 }, (_, i) => a + ((b - a) * (i + 1)) / n);
+	}
+	const BINS = 40;
+	const inEdges = $derived(equalEdges(xDomain, BINS));
+	const inBins = $derived(binValues(data, inEdges, xDomain));
+	// Linear scalers get the input bins mapped through the scaler, so the output histogram is the
+	// input histogram relabelled; the others get the same number of equal-width bins over the output axis.
+	const isLinear = $derived(kind === 'standard' || kind === 'minmax' || kind === 'robust');
+	const outBins = $derived(
+		isLinear
+			? binValues(Z, inEdges.map(model.transform), [
+					model.transform(xDomain[0]),
+					model.transform(xDomain[1])
+				])
+			: binValues(Z, equalEdges(yDomain, BINS), yDomain)
+	);
 
 	const stats = $derived.by(() => {
 		const m = Z.reduce((a, b) => a + b, 0) / Z.length;
