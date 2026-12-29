@@ -80,14 +80,14 @@ export const learningPaths: LearningPath[] = [
 			de: 'Gruppiere Punkte nach Abstand, Dichte und Wahrscheinlichkeit, bau einen Stammbaum der Cluster und verdichte Features.'
 		},
 		steps: [
-			'unsupervised/k-means',
-			'unsupervised/cluster-quality',
-			'unsupervised/gaussian-mixture',
-			'unsupervised/dbscan',
-			'unsupervised/hierarchical',
-			'unsupervised/clustering-playground',
-			'unsupervised/pca',
-			'unsupervised/t-sne'
+			'clustering/k-means',
+			'clustering/cluster-quality',
+			'clustering/gaussian-mixture',
+			'clustering/dbscan',
+			'clustering/hierarchical',
+			'clustering/clustering-playground',
+			'dimensionality-reduction/pca',
+			'dimensionality-reduction/t-sne'
 		]
 	},
 	{

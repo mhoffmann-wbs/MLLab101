@@ -8,9 +8,9 @@ export default {
 		de: 'Wähle eine Form (Wolken, ein Smiley, Ringe, Monde oder deine eigene Zeichnung), füge Rauschen hinzu und lass sechs Clustering-Modelle nebeneinander laufen. Dann öffne eines und probier es selbst aus.'
 	},
 	related: [
-		'unsupervised/k-means',
-		'unsupervised/dbscan',
-		'unsupervised/hierarchical',
-		'unsupervised/gaussian-mixture'
+		'clustering/k-means',
+		'clustering/dbscan',
+		'clustering/hierarchical',
+		'clustering/gaussian-mixture'
 	]
 } satisfies ModuleMetaInput;

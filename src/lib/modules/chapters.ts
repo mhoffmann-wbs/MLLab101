@@ -67,18 +67,28 @@ export const chapters: Chapter[] = [
 		}
 	},
 	{
-		id: 'unsupervised',
+		id: 'clustering',
 		number: 5,
 		part: 'unsupervised',
-		title: { en: 'Clusters & projections', de: 'Cluster & Projektionen' },
+		title: { en: 'Clustering', de: 'Clustering' },
 		summary: {
-			en: 'Find structure without labels: place cluster centres, cut a dendrogram, rotate the principal axis.',
-			de: 'Struktur ohne Labels finden: Clusterzentren setzen, ein Dendrogramm schneiden, die Hauptachse drehen.'
+			en: 'Find groups without labels: place cluster centres, grow dense regions, cut a dendrogram, fit Gaussian blobs and judge the result.',
+			de: 'Gruppen ohne Labels finden: Clusterzentren setzen, dichte Regionen wachsen lassen, ein Dendrogramm schneiden, Gauß-Glocken anpassen und das Ergebnis bewerten.'
+		}
+	},
+	{
+		id: 'dimensionality-reduction',
+		number: 6,
+		part: 'unsupervised',
+		title: { en: 'Dimensionality reduction', de: 'Dimensionsreduktion' },
+		summary: {
+			en: 'Squeeze many columns into a few: rotate the principal axis, compress digits, and lay out a map where look-alikes sit together.',
+			de: 'Viele Spalten auf wenige verdichten: die Hauptachse drehen, Ziffern komprimieren und eine Karte legen, auf der Ähnliches nebeneinander liegt.'
 		}
 	},
 	{
 		id: 'time-series',
-		number: 6,
+		number: 7,
 		part: 'forecasting',
 		title: { en: 'Time series', de: 'Zeitreihen' },
 		summary: {
@@ -88,7 +98,7 @@ export const chapters: Chapter[] = [
 	},
 	{
 		id: 'neural-networks',
-		number: 7,
+		number: 8,
 		part: 'neural',
 		title: { en: 'First networks', de: 'Erste Netze' },
 		summary: {
@@ -98,7 +108,7 @@ export const chapters: Chapter[] = [
 	},
 	{
 		id: 'deep-learning',
-		number: 8,
+		number: 9,
 		part: 'neural',
 		title: { en: 'Deep learning', de: 'Deep Learning' },
 		summary: {
@@ -108,7 +118,7 @@ export const chapters: Chapter[] = [
 	},
 	{
 		id: 'explainability',
-		number: 9,
+		number: 10,
 		part: 'trust',
 		title: { en: 'Explainability & fairness', de: 'Erklärbarkeit & Fairness' },
 		summary: {

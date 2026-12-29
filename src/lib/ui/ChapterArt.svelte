@@ -51,7 +51,7 @@
 		})
 	);
 
-	// unsupervised – three clusters with their centres
+	// clustering – three clusters with their centres
 	const clusters = [
 		{ cx: 62, cy: 40, c: 'c1' },
 		{ cx: 170, cy: 36, c: 'c2' },
@@ -65,6 +65,28 @@
 		[0, -16],
 		[-16, 10]
 	];
+
+	// dimensionality reduction – a tilted cloud, its principal axis, each point dropped onto the axis
+	const pc = { x: 120, y: 60, ux: 0.928, uy: -0.371 };
+	const cloud = [
+		[-78, 6],
+		[-62, -10],
+		[-48, 12],
+		[-34, -6],
+		[-20, 14],
+		[-8, -12],
+		[6, 8],
+		[20, -14],
+		[34, 10],
+		[48, -8],
+		[62, 12],
+		[76, -6]
+	].map(([t, o]) => ({
+		x: pc.x + t * pc.ux - o * pc.uy,
+		y: pc.y + t * pc.uy + o * pc.ux,
+		px: pc.x + t * pc.ux,
+		py: pc.y + t * pc.uy
+	}));
 
 	// time series – trend + season, then a dashed forecast
 	const series = (x: number) => 82 - 0.18 * (x - 24) - 14 * Math.sin((x - 24) / 9);
@@ -165,7 +187,7 @@
 		<line class="guide" x1="32" x2="208" y1={BASE} y2="16" />
 		<path class="soft c1 fade" style="--d: 0.7s" d={`${roc}L208,${BASE}L32,${BASE}Z`} />
 		<path class="line c1 thick draw" d={roc} pathLength="1" />
-	{:else if chapter === 'unsupervised'}
+	{:else if chapter === 'clustering'}
 		{#each clusters as cl, k (k)}
 			{#each offsets as [dx, dy], i (i)}
 				<circle
@@ -182,6 +204,32 @@
 				d="M{cl.cx - 6},{cl.cy - 6}L{cl.cx + 6},{cl.cy + 6}M{cl.cx - 6},{cl.cy + 6}L{cl.cx +
 					6},{cl.cy - 6}"
 			/>
+		{/each}
+	{:else if chapter === 'dimensionality-reduction'}
+		{#each cloud as p, i (i)}
+			<line
+				class="guide fade"
+				style="--i: {i}; --d: 0.7s; stroke-dasharray: 2 2"
+				x1={p.x}
+				y1={p.y}
+				x2={p.px}
+				y2={p.py}
+			/>
+		{/each}
+		<line
+			class="line c2 thick draw"
+			style="--d: 0.3s"
+			x1={pc.x - 96 * pc.ux}
+			y1={pc.y - 96 * pc.uy}
+			x2={pc.x + 96 * pc.ux}
+			y2={pc.y + 96 * pc.uy}
+			pathLength="1"
+		/>
+		{#each cloud as p, i (i)}
+			<circle class="dot pop" style="--i: {i}" cx={p.x} cy={p.y} r="4.5" />
+		{/each}
+		{#each cloud as p, i (i)}
+			<circle class="dot pop c2" style="--i: {i + 12}" cx={p.px} cy={p.py} r="2.5" />
 		{/each}
 	{:else if chapter === 'time-series'}
 		<line class="axis" x1="24" x2="216" y1={BASE + 8} y2={BASE + 8} />

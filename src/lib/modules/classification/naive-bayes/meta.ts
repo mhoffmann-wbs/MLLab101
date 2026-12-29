@@ -9,7 +9,7 @@ export default {
 	},
 	related: [
 		'classification/logistic-regression',
-		'unsupervised/gaussian-mixture',
+		'clustering/gaussian-mixture',
 		'evaluation/threshold'
 	]
 } satisfies ModuleMetaInput;

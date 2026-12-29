@@ -65,7 +65,11 @@ export const terms: GlossaryTerm[] = [
 			en: 'Rescaling a feature to mean 0 and standard deviation 1, so that features in different units count comparably. Compute the mean and spread on the training data only.',
 			de: 'Das Umskalieren eines Features auf Mittelwert 0 und Standardabweichung 1, damit Features in verschiedenen Einheiten vergleichbar zählen. Mittelwert und Streuung werden nur aus den Trainingsdaten berechnet.'
 		},
-		modules: ['features/feature-scaling', 'unsupervised/pca', 'neural-networks/perceptron'],
+		modules: [
+			'features/feature-scaling',
+			'dimensionality-reduction/pca',
+			'neural-networks/perceptron'
+		],
 		see: ['min-max-scaling', 'knn', 'gradient-descent']
 	},
 	{
@@ -128,7 +132,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The straight-line distance: the square root of the summed squared differences per feature. Points at the same Euclidean distance from a point form a circle. It is the default in most libraries and the one k-means is built on.',
 			de: 'Der Abstand per Luftlinie: die Wurzel aus der Summe der quadrierten Unterschiede je Merkmal. Punkte mit gleichem euklidischem Abstand zu einem Punkt bilden einen Kreis. Er ist in den meisten Bibliotheken der Standard, und k-Means baut auf ihm auf.'
 		},
-		modules: ['features/distance-measures', 'classification/knn', 'unsupervised/k-means'],
+		modules: ['features/distance-measures', 'classification/knn', 'clustering/k-means'],
 		see: ['distance-measure', 'manhattan-distance', 'standardisation']
 	},
 	{
@@ -938,7 +942,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Finding structure in data that has no target column, such as groups or the directions of greatest spread. There is no right answer to check against.',
 			de: 'Das Finden von Struktur in Daten ohne Zielspalte, etwa Gruppen oder die Richtungen größter Streuung. Es gibt keine richtige Antwort, gegen die man prüfen könnte.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/pca'],
+		modules: ['clustering/k-means', 'dimensionality-reduction/pca'],
 		see: ['clustering', 'pca']
 	},
 	{
@@ -948,7 +952,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Grouping rows so that those in the same group are similar and those in different groups are not. The groups are not given in advance.',
 			de: 'Das Gruppieren von Zeilen, sodass Zeilen in derselben Gruppe ähnlich sind und solche in verschiedenen Gruppen nicht. Die Gruppen sind nicht vorgegeben.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/dbscan', 'unsupervised/hierarchical'],
+		modules: ['clustering/k-means', 'clustering/dbscan', 'clustering/hierarchical'],
 		see: ['k-means', 'dbscan', 'hierarchical-clustering']
 	},
 	{
@@ -958,7 +962,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A clustering method that alternates between assigning each point to its nearest centroid and moving each centroid to the mean of its points, until nothing changes.',
 			de: 'Ein Clustering-Verfahren, das abwechselnd jeden Punkt dem nächsten Zentroiden zuordnet und jeden Zentroiden auf den Mittelwert seiner Punkte setzt, bis sich nichts mehr ändert.'
 		},
-		modules: ['unsupervised/k-means'],
+		modules: ['clustering/k-means'],
 		see: ['centroid', 'inertia', 'elbow-method']
 	},
 	{
@@ -968,7 +972,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The centre of a cluster, the mean of all its points. K-Means describes each cluster by its centroid.',
 			de: 'Der Mittelpunkt eines Clusters, also der Mittelwert all seiner Punkte. K-Means beschreibt jeden Cluster durch seinen Zentroiden.'
 		},
-		modules: ['unsupervised/k-means'],
+		modules: ['clustering/k-means'],
 		see: ['k-means', 'inertia']
 	},
 	{
@@ -978,7 +982,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The sum of squared distances from each point to its centroid. K-Means tries to make it small, but it always falls as k grows, so it cannot pick k alone.',
 			de: 'Die Summe der quadrierten Abstände jedes Punkts zu seinem Zentroiden. K-Means will sie klein machen, doch sie sinkt mit wachsendem k immer, sie allein kann also k nicht wählen.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/cluster-quality'],
+		modules: ['clustering/k-means', 'clustering/cluster-quality'],
 		see: ['elbow-method', 'centroid']
 	},
 	{
@@ -988,7 +992,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Plot the inertia against k and look for the bend where adding another cluster stops paying off. It is a hint, and the bend is often not sharp.',
 			de: 'Trage die Inertia über k auf und suche den Knick, ab dem ein weiterer Cluster sich nicht mehr lohnt. Das ist ein Hinweis, und der Knick ist oft nicht scharf.'
 		},
-		modules: ['unsupervised/k-means', 'unsupervised/cluster-quality'],
+		modules: ['clustering/k-means', 'clustering/cluster-quality'],
 		see: ['inertia', 'silhouette', 'gap-statistic']
 	},
 	{
@@ -998,7 +1002,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'For each point, how much closer it is to its own cluster than to the nearest other one, averaged over all points. It runs from −1 to 1; higher means better separated clusters.',
 			de: 'Für jeden Punkt, wie viel näher er seinem eigenen Cluster ist als dem nächsten anderen, gemittelt über alle Punkte. Er reicht von −1 bis 1; höher heißt besser getrennte Cluster.'
 		},
-		modules: ['unsupervised/cluster-quality', 'unsupervised/k-means', 'unsupervised/hierarchical'],
+		modules: ['clustering/cluster-quality', 'clustering/k-means', 'clustering/hierarchical'],
 		see: ['elbow-method', 'clustering', 'calinski-harabasz', 'davies-bouldin']
 	},
 	{
@@ -1008,7 +1012,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Compares the log inertia of K-Means on the data with its mean on uniform random reference data in the same box. It picks the smallest k whose gap is not clearly beaten by k + 1, and it can answer k = 1.',
 			de: 'Vergleicht die logarithmierte Inertia von K-Means auf den Daten mit ihrem Mittel auf gleichverteilten zufälligen Referenzdaten im selben Kasten. Sie wählt das kleinste k, dessen Lücke von k + 1 nicht deutlich übertroffen wird, und kann auch k = 1 antworten.'
 		},
-		modules: ['unsupervised/cluster-quality'],
+		modules: ['clustering/cluster-quality'],
 		see: ['elbow-method', 'inertia', 'silhouette']
 	},
 	{
@@ -1018,7 +1022,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The spread between the cluster centres divided by the spread within the clusters, each per degree of freedom. Higher means tighter, better separated clusters; it does not depend on the unit.',
 			de: 'Die Streuung zwischen den Clustermitten geteilt durch die Streuung innerhalb der Cluster, jeweils pro Freiheitsgrad. Höher heißt engere, besser getrennte Cluster; er hängt nicht von der Einheit ab.'
 		},
-		modules: ['unsupervised/cluster-quality'],
+		modules: ['clustering/cluster-quality'],
 		see: ['silhouette', 'davies-bouldin', 'inertia']
 	},
 	{
@@ -1028,7 +1032,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'For each cluster, the worst ratio of the two spreads to the distance between the centres, over all other clusters, averaged. Lower is better, 0 is the minimum.',
 			de: 'Für jeden Cluster das schlechteste Verhältnis der beiden Streuungen zum Abstand der Mitten, über alle anderen Cluster, gemittelt. Niedriger ist besser, 0 ist das Minimum.'
 		},
-		modules: ['unsupervised/cluster-quality'],
+		modules: ['clustering/cluster-quality'],
 		see: ['silhouette', 'calinski-harabasz']
 	},
 	{
@@ -1038,7 +1042,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A clustering method that grows clusters through dense regions: points within a radius of each other join up. It finds curved clusters and labels sparse points as noise.',
 			de: 'Ein Clustering-Verfahren, das Cluster durch dichte Bereiche wachsen lässt: Punkte innerhalb eines Radius zueinander schließen sich an. Es findet gekrümmte Cluster und markiert dünn besiedelte Punkte als Rauschen.'
 		},
-		modules: ['unsupervised/dbscan'],
+		modules: ['clustering/dbscan'],
 		see: ['core-point', 'k-means', 'hdbscan']
 	},
 	{
@@ -1048,7 +1052,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A hierarchical version of DBSCAN: it builds the clusters for every radius at once, as a tree, and keeps those that stay stable over the widest range of radii. So dense and sparse groups can both be found, and no ε has to be chosen.',
 			de: 'Eine hierarchische Variante von DBSCAN: Sie baut die Cluster für alle Radien zugleich als Baum auf und behält die, die über den größten Bereich von Radien stabil bleiben. So werden dichte und dünne Gruppen gefunden, und kein ε muss gewählt werden.'
 		},
-		modules: ['unsupervised/dbscan'],
+		modules: ['clustering/dbscan'],
 		see: ['dbscan', 'hierarchical-clustering']
 	},
 	{
@@ -1058,7 +1062,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'In DBSCAN, a point with at least the minimum number of neighbours within the radius. Core points spread a cluster; points reached from a core point but not dense themselves sit on its border.',
 			de: 'In DBSCAN ein Punkt, der innerhalb des Radius mindestens die Mindestanzahl an Nachbarn hat. Kernpunkte breiten einen Cluster aus; Punkte, die von einem Kernpunkt erreicht werden, selbst aber nicht dicht sind, liegen am Rand.'
 		},
-		modules: ['unsupervised/dbscan'],
+		modules: ['clustering/dbscan'],
 		see: ['dbscan']
 	},
 	{
@@ -1068,7 +1072,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Start with every point as its own cluster and repeatedly merge the two closest ones. The whole merging history is kept, so you can choose the number of groups afterwards.',
 			de: 'Beginne mit jedem Punkt als eigenem Cluster und verschmilz immer die beiden nächsten. Die gesamte Verschmelzungsgeschichte bleibt erhalten, sodass du die Anzahl der Gruppen erst danach wählen kannst.'
 		},
-		modules: ['unsupervised/hierarchical'],
+		modules: ['clustering/hierarchical'],
 		see: ['linkage', 'dendrogram']
 	},
 	{
@@ -1078,7 +1082,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The rule for the distance between two clusters, such as the closest pair (single), the farthest pair (complete), the average (average) or the variance increase (Ward).',
 			de: 'Die Regel für den Abstand zwischen zwei Clustern, zum Beispiel das nächste Paar (Single), das entfernteste Paar (Complete), der Durchschnitt (Average) oder der Varianzzuwachs (Ward).'
 		},
-		modules: ['unsupervised/hierarchical'],
+		modules: ['clustering/hierarchical'],
 		see: ['hierarchical-clustering', 'dendrogram']
 	},
 	{
@@ -1088,7 +1092,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A tree diagram of the merges in hierarchical clustering. The height of each join is the distance at which it happened; cutting at one height gives the clusters.',
 			de: 'Ein Baumdiagramm der Verschmelzungen beim hierarchischen Clustering. Die Höhe jeder Verbindung ist der Abstand, bei dem sie stattfand; ein Schnitt auf einer Höhe liefert die Cluster.'
 		},
-		modules: ['unsupervised/hierarchical'],
+		modules: ['clustering/hierarchical'],
 		see: ['hierarchical-clustering', 'linkage']
 	},
 	{
@@ -1098,7 +1102,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A model that describes the data as a blend of several bell-shaped clusters, each with its own centre, spread and tilt. Every point gets a probability of belonging to each cluster.',
 			de: 'Ein Modell, das die Daten als Mischung mehrerer glockenförmiger Cluster beschreibt, jeder mit eigenem Zentrum, eigener Streuung und Neigung. Jeder Punkt erhält eine Wahrscheinlichkeit für jeden Cluster.'
 		},
-		modules: ['unsupervised/gaussian-mixture', 'unsupervised/k-means'],
+		modules: ['clustering/gaussian-mixture', 'clustering/k-means'],
 		see: ['em-algorithm', 'k-means', 'aic-bic']
 	},
 	{
@@ -1108,7 +1112,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'How well a clustering agrees with a known grouping of the same points, counted over all pairs and corrected for chance. 1 is the same grouping, whatever the cluster numbers; about 0 is no better than random.',
 			de: 'Wie gut ein Clustering mit einer bekannten Gruppierung derselben Punkte übereinstimmt, gezählt über alle Paare und um den Zufall bereinigt. 1 ist dieselbe Gruppierung, egal wie die Cluster nummeriert sind; etwa 0 ist nicht besser als Zufall.'
 		},
-		modules: ['unsupervised/cluster-quality', 'unsupervised/k-means', 'unsupervised/dbscan'],
+		modules: ['clustering/cluster-quality', 'clustering/k-means', 'clustering/dbscan'],
 		see: ['normalized-mutual-information', 'k-means', 'gaussian-mixture']
 	},
 	{
@@ -1121,7 +1125,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'How much a point’s cluster tells you about its known group, scaled from 0 (nothing) to 1 (the same grouping). It averages homogeneity (each cluster holds one group) and completeness (each group sits in one cluster). It is not corrected for chance and grows with the number of clusters.',
 			de: 'Wie viel der Cluster eines Punkts über seine bekannte Gruppe verrät, skaliert von 0 (nichts) bis 1 (dieselbe Gruppierung). Sie mittelt Homogenität (jeder Cluster enthält eine Gruppe) und Vollständigkeit (jede Gruppe liegt in einem Cluster). Sie ist nicht um den Zufall bereinigt und wächst mit der Zahl der Cluster.'
 		},
-		modules: ['unsupervised/cluster-quality'],
+		modules: ['clustering/cluster-quality'],
 		see: ['adjusted-rand-index', 'adjusted-mutual-information']
 	},
 	{
@@ -1134,7 +1138,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The normalised mutual information corrected for chance: it subtracts the mutual information that random groupings with the same cluster sizes would reach. 1 is the same grouping, about 0 is chance, whatever the number of clusters.',
 			de: 'Die normalisierte Transinformation, um den Zufall bereinigt: Sie zieht die Transinformation ab, die zufällige Gruppierungen mit denselben Clustergrößen erreichen würden. 1 ist dieselbe Gruppierung, etwa 0 ist Zufall, egal wie viele Cluster es gibt.'
 		},
-		modules: ['unsupervised/cluster-quality'],
+		modules: ['clustering/cluster-quality'],
 		see: ['normalized-mutual-information', 'adjusted-rand-index']
 	},
 	{
@@ -1144,7 +1148,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A clustering method that puts a window of fixed radius (the bandwidth) on every point and moves each window to the mean of the points inside it until it stops. The windows end on the density peaks, and each peak is a cluster, so the number of clusters is not chosen in advance.',
 			de: 'Ein Clustering-Verfahren, das auf jeden Punkt ein Fenster mit festem Radius (der Bandbreite) setzt und jedes Fenster auf den Mittelwert der Punkte darin verschiebt, bis es stehen bleibt. Die Fenster landen auf den Dichtegipfeln, und jeder Gipfel ist ein Cluster. Die Anzahl der Cluster wird also nicht vorher gewählt.'
 		},
-		modules: ['unsupervised/clustering-playground'],
+		modules: ['clustering/clustering-playground'],
 		see: ['bandwidth', 'dbscan', 'k-means']
 	},
 	{
@@ -1154,7 +1158,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The radius of the window in mean shift (more generally, the width of a smoothing kernel). Small values find many small peaks, large values merge them into a few.',
 			de: 'Der Radius des Fensters bei Mean Shift (allgemein die Breite eines Glättungskerns). Kleine Werte finden viele kleine Gipfel, große verschmelzen sie zu wenigen.'
 		},
-		modules: ['unsupervised/clustering-playground'],
+		modules: ['clustering/clustering-playground'],
 		see: ['mean-shift']
 	},
 	{
@@ -1164,7 +1168,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Clustering through a similarity graph: connect each point with its nearest neighbours, place the points using the eigenvectors of the graph Laplacian, and run K-Means there. Points that are connected through the graph end up close together, so rings and curved shapes can be separated.',
 			de: 'Clustering über einen Ähnlichkeitsgraphen: Verbinde jeden Punkt mit seinen nächsten Nachbarn, platziere die Punkte mithilfe der Eigenvektoren der Laplace-Matrix des Graphen und lass dort K-Means laufen. Punkte, die über den Graphen verbunden sind, landen dicht beieinander, so lassen sich Ringe und gekrümmte Formen trennen.'
 		},
-		modules: ['unsupervised/clustering-playground'],
+		modules: ['clustering/clustering-playground'],
 		see: ['clustering', 'k-means']
 	},
 	{
@@ -1174,7 +1178,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Expectation–maximisation alternates two steps: estimate how much each point belongs to each cluster, then refit the clusters with those weights. It repeats until the fit stops improving.',
 			de: 'Expectation-Maximization wechselt zwei Schritte: schätzen, wie stark jeder Punkt zu jedem Cluster gehört, dann die Cluster mit diesen Gewichten neu anpassen. Das wiederholt sich, bis sich die Anpassung nicht mehr verbessert.'
 		},
-		modules: ['unsupervised/gaussian-mixture'],
+		modules: ['clustering/gaussian-mixture'],
 		see: ['gaussian-mixture', 'k-means']
 	},
 	{
@@ -1184,7 +1188,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The shape a Gaussian mixture allows its clusters: spherical (circles), diagonal (ellipses along the axes), tied (one tilted ellipse shared by all) or full (each its own tilted ellipse). Freer shapes fit better but cost more parameters.',
 			de: 'Die Form, die ein Gaußsches Mischmodell seinen Clustern erlaubt: sphärisch (Kreise), diagonal (Ellipsen entlang der Achsen), gebunden (eine geneigte Ellipse für alle) oder voll (jeder seine eigene geneigte Ellipse). Freiere Formen passen besser, kosten aber mehr Parameter.'
 		},
-		modules: ['unsupervised/gaussian-mixture'],
+		modules: ['clustering/gaussian-mixture'],
 		see: ['gaussian-mixture', 'aic-bic']
 	},
 	{
@@ -1194,7 +1198,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Rotate the data to new axes, ordered by how much variance each captures. Keeping only the first few axes compresses the data with as little loss as possible.',
 			de: 'Die Daten werden auf neue Achsen gedreht, geordnet danach, wie viel Varianz jede erfasst. Wer nur die ersten Achsen behält, komprimiert die Daten mit möglichst geringem Verlust.'
 		},
-		modules: ['unsupervised/pca', 'deep-learning/autoencoder'],
+		modules: ['dimensionality-reduction/pca', 'deep-learning/autoencoder'],
 		see: ['principal-component', 'explained-variance']
 	},
 	{
@@ -1204,7 +1208,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'One of the new axes found by PCA. The first points in the direction of greatest variance, each next one is perpendicular to the earlier ones.',
 			de: 'Eine der neuen Achsen, die PCA findet. Die erste zeigt in die Richtung der größten Varianz, jede weitere steht senkrecht auf den früheren.'
 		},
-		modules: ['unsupervised/pca'],
+		modules: ['dimensionality-reduction/pca'],
 		see: ['pca', 'explained-variance']
 	},
 	{
@@ -1214,7 +1218,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The share of the data’s total variance that a principal component, or a set of them, captures. It tells you how many components you need to keep.',
 			de: 'Der Anteil der Gesamtvarianz der Daten, den eine Hauptkomponente oder mehrere zusammen erfassen. Er sagt dir, wie viele Komponenten du behalten musst.'
 		},
-		modules: ['unsupervised/pca'],
+		modules: ['dimensionality-reduction/pca'],
 		see: ['pca', 'principal-component']
 	},
 	{
@@ -1224,7 +1228,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'A method that draws high-dimensional data as a 2-D map on which neighbours stay neighbours. It keeps who is close to whom, not the sizes of groups or the distances between them.',
 			de: 'Ein Verfahren, das hochdimensionale Daten als 2-D-Karte zeichnet, auf der Nachbarn Nachbarn bleiben. Es erhält, wer wem nahe ist, nicht die Größe von Gruppen oder die Abstände zwischen ihnen.'
 		},
-		modules: ['unsupervised/t-sne'],
+		modules: ['dimensionality-reduction/t-sne'],
 		see: ['perplexity', 'kl-divergence', 'pca', 'umap']
 	},
 	{
@@ -1234,7 +1238,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Uniform manifold approximation and projection: a 2-D map like t-SNE, built from a graph of each point’s nearest neighbours and laid out by pulling neighbours together and pushing random points apart. n_neighbors sets how local the graph is, min_dist how tightly points may pack.',
 			de: 'Uniform Manifold Approximation and Projection: eine 2-D-Karte wie bei t-SNE, gebaut aus einem Graphen der nächsten Nachbarn jedes Punkts und ausgelegt, indem Nachbarn zusammengezogen und zufällige Punkte abgestoßen werden. n_neighbors bestimmt, wie lokal der Graph ist, min_dist, wie eng Punkte sich drängen dürfen.'
 		},
-		modules: ['unsupervised/t-sne'],
+		modules: ['dimensionality-reduction/t-sne'],
 		see: ['t-sne', 'perplexity']
 	},
 	{
@@ -1244,7 +1248,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'The setting of t-SNE that says about how many neighbours count for each point. Small values keep only the closest few, large values let the map keep more of the coarse layout.',
 			de: 'Die Einstellung von t-SNE, die ungefähr sagt, wie viele Nachbarn für jeden Punkt zählen. Kleine Werte behalten nur die nächsten paar, große lassen die Karte mehr von der groben Anordnung erhalten.'
 		},
-		modules: ['unsupervised/t-sne'],
+		modules: ['dimensionality-reduction/t-sne'],
 		see: ['t-sne']
 	},
 	{
@@ -1254,7 +1258,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Kullback–Leibler divergence: how much one probability distribution differs from another, 0 if they are equal. t-SNE minimises it between the neighbourhoods in the data and on the map.',
 			de: 'Kullback-Leibler-Divergenz: wie stark sich eine Wahrscheinlichkeitsverteilung von einer anderen unterscheidet, 0, wenn sie gleich sind. t-SNE macht sie zwischen den Nachbarschaften in den Daten und auf der Karte möglichst klein.'
 		},
-		modules: ['unsupervised/t-sne'],
+		modules: ['dimensionality-reduction/t-sne'],
 		see: ['t-sne', 'log-loss']
 	},
 
@@ -1409,7 +1413,7 @@ export const terms: GlossaryTerm[] = [
 			en: 'Scores that reward a good fit but charge a penalty for every extra parameter; lower is better. BIC penalises complexity harder than AIC. They compare models of different size, such as ARIMA orders or the number of mixture components.',
 			de: 'Kennzahlen, die eine gute Anpassung belohnen, aber jeden zusätzlichen Parameter bestrafen; kleiner ist besser. BIC bestraft Komplexität stärker als AIC. Sie vergleichen Modelle unterschiedlicher Größe, etwa ARIMA-Ordnungen oder die Zahl der Mischkomponenten.'
 		},
-		modules: ['time-series/arima', 'unsupervised/gaussian-mixture'],
+		modules: ['time-series/arima', 'clustering/gaussian-mixture'],
 		see: ['arima', 'gaussian-mixture', 'overfitting']
 	},
 	{

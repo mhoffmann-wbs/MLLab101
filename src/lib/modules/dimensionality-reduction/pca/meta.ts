@@ -9,8 +9,8 @@ export default {
 	},
 	related: [
 		'regression/multiple-regression',
-		'unsupervised/k-means',
-		'unsupervised/t-sne',
+		'clustering/k-means',
+		'dimensionality-reduction/t-sne',
 		'features/feature-selection',
 		'deep-learning/embeddings'
 	]

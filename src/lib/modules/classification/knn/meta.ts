@@ -11,6 +11,6 @@ export default {
 		'features/feature-scaling',
 		'features/distance-measures',
 		'evaluation/cross-validation',
-		'unsupervised/k-means'
+		'clustering/k-means'
 	]
 } satisfies ModuleMetaInput;

@@ -8,9 +8,9 @@ export default {
 		de: 'Setze Depots zwischen Lieferstopps und lass dann Lloyds Algorithmus von deiner Aufstellung aus zuordnen und verschieben. So siehst du, warum Neustarts wichtig sind.'
 	},
 	related: [
-		'unsupervised/cluster-quality',
-		'unsupervised/dbscan',
-		'unsupervised/gaussian-mixture',
+		'clustering/cluster-quality',
+		'clustering/dbscan',
+		'clustering/gaussian-mixture',
 		'features/feature-scaling'
 	]
 } satisfies ModuleMetaInput;

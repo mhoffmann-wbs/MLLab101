@@ -11,6 +11,6 @@ export default {
 		'features/feature-scaling',
 		'classification/knn',
 		'regression/ridge-lasso',
-		'unsupervised/k-means'
+		'clustering/k-means'
 	]
 } satisfies ModuleMetaInput;

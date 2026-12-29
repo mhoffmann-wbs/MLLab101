@@ -8,7 +8,7 @@ export default {
 		de: 'Ordne handgeschriebene Ziffern auf einer Karte so an, dass ähnliche nebeneinander landen, sieh dann zu, wie t-SNE das mit Federn macht, und finde heraus, was seine Karten aller 600 Ziffern verraten und was nicht.'
 	},
 	related: [
-		'unsupervised/pca',
+		'dimensionality-reduction/pca',
 		'deep-learning/autoencoder',
 		'deep-learning/embeddings',
 		'features/distance-measures'

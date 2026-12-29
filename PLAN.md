@@ -18,7 +18,7 @@ also shows scikit-learn code that mirrors the current state and can run in the b
 | Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: MNIST subset shrunk to 14×14, bundled                                                                |
 | Data         | Neutral, seeded synthetic datasets in `src/lib/data/` (no NFL theme), rounded so Python snippets can embed them exactly                                                                             |
 | Python       | scikit-learn snippets with the exact data shown. Run with Pyodide (lazy worker) and in a normal install                                                                                             |
-| DL code      | Deep-learning modules (chapter 8): the runnable snippet uses NumPy (Pyodide). Next to it, PyTorch and Keras (TensorFlow) versions of the same model to copy and run locally; not run in the browser |
+| DL code      | Deep-learning modules (chapter 9): the runnable snippet uses NumPy (Pyodide). Next to it, PyTorch and Keras (TensorFlow) versions of the same model to copy and run locally; not run in the browser |
 | Deploy       | GitHub Actions → GitHub Pages (base path `/MLLab101`)                                                                                                                                               |
 
 Source of ideas: the Streamlit app `~/neural-net-playground`. Its catalog and `todos.md` list 24 pages and a Phase 6
@@ -29,9 +29,10 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 ★ = not in the playground. _You mode_ says what you do by hand.
 
 The chapters are grouped into parts (`parts` in `chapters.ts`), shown as headings on the start page and in the
-navigation: _Foundations_ (1), _Supervised learning_ (2–4), _Unsupervised learning_ (5), _Forecasting_ (6), _Neural
-networks_ (7–8), _Trust_ (9). Chapters 5 and 7 got titles that don't repeat their part's name. Deep learning comes
-right after the first networks, and explainability closes the course (2026-12-29).
+navigation: _Foundations_ (1), _Supervised learning_ (2–4), _Unsupervised learning_ (5–6), _Forecasting_ (7), _Neural
+networks_ (8–9), _Trust_ (10). Chapter 8 is titled "First networks" so it doesn't repeat its part's name. Deep learning
+comes right after the first networks, and explainability closes the course. The former chapter `unsupervised` was
+split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new URLs (2026-12-29).
 
 ### 1 Data & features (`features`)
 
@@ -66,22 +67,34 @@ right after the first networks, and explainability closes the course (2026-12-29
 3. **Bias–variance ★.** _You:_ choose model complexity and resample the training data; learning curves.
 4. **Hyperparameter search ★.** _You:_ pick grid cells yourself to find the best (C, γ) before the grid search fills the heatmap.
 
-### 5 Clusters & projections (`unsupervised`)
+### 5 Clustering (`clustering`)
 
 1. **K-Means.** _You:_ place the centroids and assign points; then step Assign/Update; inertia scoreboard; elbow.
-2. **DBSCAN.** _You:_ resize the ε circle and set min-samples; core/border/noise colouring; k-distance plot.
-3. **Hierarchical clustering.** _You:_ merge the two closest clusters by clicking; then drag the dendrogram cut.
-4. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
-5. **PCA.** _You:_ rotate the projection axis by hand and maximise the explained variance; reconstruction with k components.
+2. **Judging clusters.** _You:_ drag points and whole groups (or regroup a point) and watch inertia, silhouette,
+   Calinski–Harabasz and Davies–Bouldin; _Algorithm:_ K-Means at k = 2…6 and the k each score prefers.
+3. **DBSCAN.** _You:_ resize the ε circle and set min-samples; core/border/noise colouring; k-distance plot.
+4. **Hierarchical clustering.** _You:_ merge the two closest clusters by clicking; then drag the dendrogram cut.
+5. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
 6. **Clustering playground.** Pick a shape (blobs, smiley, moons, rings, packed circles, density bars, stretched,
    uniform, your own drawing), add noise, compare six models side by side, then open one and fit it yourself.
-7. **Judging clusters.** _You:_ drag points and whole groups (or regroup a point) and watch inertia, silhouette,
-   Calinski–Harabasz and Davies–Bouldin; _Algorithm:_ K-Means at k = 2…6 and the k each score prefers.
-8. **t-SNE.** _You:_ arrange 24 handwritten digits so that each digit's closest digits on the map match its closest
+
+### 6 Dimensionality reduction (`dimensionality-reduction`)
+
+1. **PCA.** _You:_ rotate the projection axis by hand and maximise the explained variance; reconstruction with k components.
+2. **t-SNE.** _You:_ arrange 24 handwritten digits so that each digit's closest digits on the map match its closest
    digits in pixels (neighbour lists, force arrows, map size); _Algorithm:_ exact t-SNE from your map or a random
    start, early exaggeration visible in the KL curve; then all 600 digits, PCA vs t-SNE, perplexity 5/30/100.
 
-### 6 Time series (`time-series`)
+Backlog (new modules, so that the chapter grows past two):
+
+- **UMAP ★.** Its own module instead of a section in t-SNE (the engine `umap.ts` exists): _You:_ set n_neighbors and
+  min_dist and predict the map; the fuzzy neighbour graph; UMAP on the "What the map hides" shapes and the Swiss roll.
+- **Kernel PCA / MDS ★.** _You:_ place points so that the map distances match the table (classical MDS = PCA on
+  distances); kernel PCA unrolls rings that linear PCA can't separate.
+- **NMF ★.** Parts-based compression of the digits: non-negative components look like strokes, PCA's do not; topic
+  view on word counts.
+
+### 7 Time series (`time-series`)
 
 1. **Decomposition ★.** _You:_ fit trend and seasonal parts by eye; the residual must look like noise.
 2. **Baselines.** _You:_ choose naive / seasonal naive / mean / drift and compare errors on the test window.
@@ -97,7 +110,7 @@ right after the first networks, and explainability closes the course (2026-12-29
 6. **Lag features & ML ★.** _You:_ tick lag/rolling/calendar features and see a tree model forecast recursively; leakage trap.
 7. **Time series cross-validation.** Expanding vs. sliding window, fold by fold.
 
-### 7 First networks (`neural-networks`)
+### 8 First networks (`neural-networks`)
 
 1. **The perceptron.** _You:_ drag w₁, w₂, b; decision line and loss; then gradient descent from your weights.
 2. **Activations & XOR ★.** _You:_ hand-tune a 2-2-1 network until it solves XOR; try different activations.
@@ -106,9 +119,9 @@ right after the first networks, and explainability closes the course (2026-12-29
 5. **Convolution by hand.** _You:_ edit a 3×3 kernel (edge, blur, sharpen presets) on a digit; ReLU and pooling.
 6. **Optimisers ★.** SGD vs. momentum vs. Adam on the same loss surface.
 
-### 8 Deep learning (`deep-learning`) ★
+### 9 Deep learning (`deep-learning`) ★
 
-Picks up where chapter 7 stops: how deeper networks are trained and what they learn. Same TS engine (`nn.ts`), grown
+Picks up where chapter 8 stops: how deeper networks are trained and what they learn. Same TS engine (`nn.ts`), grown
 by the layers it needs. Transfer learning and sequence models (LSTM, attention) stay out: they need pretrained weights
 or are too heavy in pure TS, and belong in LLM_Explorer.
 
@@ -126,7 +139,7 @@ or are too heavy in pure TS, and belong in LLM_Explorer.
 6. **Autoencoder ★.** A digits autoencoder with a 2-D bottleneck; _You:_ drag a point through the latent space and
    watch the decoded digit change; reconstruction error per digit class.
 
-### 9 Explainability & fairness (`explainability`) ★
+### 10 Explainability & fairness (`explainability`) ★
 
 Why did the model decide this, and is it fair? All modules explain a model fitted elsewhere in the app (mostly the
 random forest) on one shared loan dataset, so the answers can be compared across modules.
@@ -762,8 +775,6 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _t-SNE:_ UMAP on the "What the map hides" shapes and the Swiss roll (group sizes, distances, noise; min_dist).
-
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
 - _Prophet by hand:_ prediction intervals from trend uncertainty.
@@ -783,7 +794,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Later ideas (from the playground's wishlist)
 
-Anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 8;
+Anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
 transfer learning and LSTM go to LLM_Explorer (pretrained weights, too heavy in pure TS).
 
 ## Porting notes (playground → TS)

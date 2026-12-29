@@ -1,7 +1,7 @@
 import { createRng } from '#lib/ml/rng.ts';
 import { blobs, moons } from './synthetic.ts';
 
-/** Datasets for the unsupervised chapter. No labels are shown to you; they only exist to build the data. */
+/** Datasets for the clustering and dimensionality-reduction chapters. No labels are shown to you; they only exist to build the data. */
 
 const round = (v: number, digits = 2) => Number(v.toFixed(digits));
 
