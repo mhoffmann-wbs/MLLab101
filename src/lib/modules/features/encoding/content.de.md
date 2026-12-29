@@ -3,6 +3,7 @@
 	import OneHot from './OneHot.svelte';
 	import TargetEncoding from './TargetEncoding.svelte';
 	import Hashing from './Hashing.svelte';
+	import NativeSplits from './NativeSplits.svelte';
 	import Cyclical from './Cyclical.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -10,10 +11,11 @@
 
 Ein lineares Modell multipliziert Zahlen mit Gewichten, aber „Stadtteil“ ist ein Name: Hafen, Am Hang, Markt,
 Bahnhof. Bevor das Modell damit arbeiten kann, musst du den Namen in Zahlen übersetzen. Das ist das **Kodieren**,
-und wie du es machst, bestimmt, was das Modell lernen kann. Diese Seite zeigt drei Kodierer, jeden mit eigener
-Simulation: **ordinal** (eine Zahl pro Kategorie), **One-Hot** (eine 0/1-Spalte pro Kategorie) und **Target
-Encoding** (jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetzt). Ein vierter Abschnitt behandelt
-**zyklische** Merkmale wie die Stunde des Tages.
+und wie du es machst, bestimmt, was das Modell lernen kann. Diese Seite zeigt vier Kodierer, jeden mit eigener
+Simulation: **ordinal** (eine Zahl pro Kategorie), **One-Hot** (eine 0/1-Spalte pro Kategorie), **Target
+Encoding** (jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetzt) und **Feature Hashing** (eine
+Hashfunktion wählt die Spalte). Danach kommen Bäume, die gar keine Kodierung brauchen, **native kategoriale
+Aufteilungen**, und **zyklische** Merkmale wie die Stunde des Tages.
 
 Die ersten beiden nutzen dieselben 40 Wohnungen in vier Stadtteilen. Die Miete wächst mit der Fläche, und jeder
 Stadtteil hat seinen eigenen Aufschlag.
@@ -264,6 +266,63 @@ In scikit-learn ist das `FeatureHasher(n_features=..., input_type="dict")` für 
 
 ---
 
+## Bäume ohne Kodierung: native kategoriale Aufteilungen
+
+Bis hierher ging es um lineare Modelle, die Zahlen brauchen. Ein **Entscheidungsbaum** stellt nur Fragen wie
+„Fläche ≤ 68,5?“, könnte also im Prinzip direkt nach einer Kategorie fragen: „Ist der Stadtteil Hanglage, Burgberg
+oder Abtei?“. Mit den Kodierungen von oben geht das nicht:
+
+- mit **ordinalen Codes** kann eine Frage nur die Codes zerschneiden, „Code ≤ 4“, und trennt also immer die ersten
+  Stadtteile des Alphabets vom Rest;
+- mit **One-Hot** kann eine Frage nur einen Stadtteil gegen alle anderen stellen.
+
+`HistGradientBoostingRegressor`, das schnelle Gradient Boosting von scikit-learn, kann ein kategoriales Merkmal
+dagegen **nativ** aufteilen: Eine beliebige Gruppe von Kategorien geht nach links, der Rest nach rechts. Zwölf
+Stadtteile lassen sich auf 2047 Arten in zwei Gruppen teilen, zu viele, um sie an jedem Knoten auszuprobieren. Der
+Trick: Sortiere die Stadtteile nach ihrem mittleren Residuum und probiere nur die Schnitte dieser sortierten Liste.
+Bei quadratischem Fehler ist die beste Gruppierung immer darunter (Fisher, 1958), und es sind 11 Versuche statt 2047.
+
+Die Wohnungen sind neu: zwölf Stadtteile, und teure und günstige wechseln sich im Alphabet ab. Im Modus **Du** baust
+du die erste Frage nach dem Stadtteil selbst: Schick Stadtteile nach links oder rechts und sieh, welchen Anteil des
+quadratischen Fehlers sie beseitigt. Im Modus **Algorithmus** werden die Stadtteile sortiert und die 11 Schnitte
+einer nach dem anderen ausprobiert, von beiden Enden der sortierten Liste, wie in scikit-learn.
+
+<NativeSplits />
+
+- **Die erste Frage:** Die native Aufteilung beseitigt 34,3 % des quadratischen Fehlers. Sie stellt die sechs teuren
+  Stadtteile auf eine Seite, und keine andere der 2047 Gruppierungen ist besser. Der beste Schnitt der alphabetischen
+  Codes beseitigt nur 5,9 %, der beste einzelne Stadtteil mit mindestens 20 Wohnungen 8,0 %.
+- **100 Bäume mit 31 Blättern:** Native Aufteilungen erreichen ein Test-R² von 0,937. One-Hot kommt nahe heran
+  (0,915), ordinale Codes bleiben bei 0,864. Die Bäume auf ordinalen Codes und One-Hot brauchen viel mehr Fragen
+  nach dem Stadtteil, um dieselben Gruppen herauszuschneiden (491 und 248 statt 232).
+- **Baumstümpfe (2 Blätter):** Jeder Baum stellt eine einzige Frage. Mit nativen Aufteilungen stellt schon der dritte
+  Baum die beste Frage von oben, und das Test-R² erreicht nach 100 Bäumen 0,939. One-Hot kommt auf 0,774,
+  ordinale Codes auf 0,626.
+- **Nach 10 Bäumen** ist der Abstand groß: 0,776 für native Aufteilungen, etwa 0,46–0,49 für die anderen bei
+  31 Blättern.
+
+<TryThis>
+
+- Schaffst du im Modus **Du** mehr als 34,3 %? Fang mit der alphabetischen Hälfte an (Abtei bis Feldblick) und
+  verschieb einen Stadtteil nach dem anderen.
+- Schick nur die Hanglage nach links. Wie viel beseitigt das, und warum würde scikit-learn diese Frage ablehnen?
+- Stell 2 Blätter pro Baum ein. Welche Kodierung gewinnt am meisten durch viele Bäume, und welche holt nie auf?
+
+</TryThis>
+
+Native Aufteilungen sortieren die Kategorien c nach ihrer Summe der Gradienten G_c und Hessewerte H_c (bei
+quadratischem Fehler: minus die Summe der Residuen und die Anzahl). scikit-learn addiert 10 zur Anzahl, damit kleine
+Kategorien Richtung 0 rücken, und Kategorien mit weniger als 10 Zeilen nehmen an der Sortierung nicht teil und gehen
+immer nach rechts:
+
+<Formula tex={String.raw`\text{Sortierschlüssel}(c) = \frac{G_c}{H_c + 10}, \qquad \text{Gewinn} = \frac{G_L^2}{H_L} + \frac{G_R^2}{H_R} - \frac{G^2}{H}`} />
+
+In scikit-learn übergibst du `categorical_features=[False, True]` (oder eine boolesche Maske, oder `"from_dtype"` für
+pandas-Spalten vom Typ `category`). Die Spalte enthält ganzzahlige Codes 0, 1, 2, … und höchstens 255 Kategorien.
+LightGBM, XGBoost und CatBoost haben ähnliche Optionen.
+
+---
+
 ## Zyklische Merkmale
 
 Manche Zahlen laufen im Kreis: die Stunde des Tages, der Wochentag, der Monat. Nach Stunde 23 kommt Stunde 0, nach
@@ -337,6 +396,9 @@ entfernt.
 - **Feature Hashing**: riesige oder offene Mengen von Kategorien (Wörter, IDs, URLs) oder wenn du kein Vokabular
   speichern kannst. Wähle `n_features` deutlich größer als die Zahl der erwarteten Kategorien und nimm ein
   regularisiertes Modell.
+- **Native kategoriale Aufteilungen**: Gradient-Boosting-Bäume (`HistGradientBoostingRegressor`/`Classifier`,
+  LightGBM) mit einer Kategorie ohne Reihenfolge. Übergib ganzzahlige Codes und `categorical_features`; eine
+  Kodierung ist nicht nötig.
 
 **Fazit:** Eine Kodierung ist eine Annahme. Ein ordinaler Code nimmt eine Reihenfolge und gleiche Schritte an,
 One-Hot nimmt nichts an, kostet aber eine Spalte pro Kategorie, und Target Encoding leiht sich etwas vom Zielwert.

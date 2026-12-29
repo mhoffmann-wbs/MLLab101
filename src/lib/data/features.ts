@@ -318,6 +318,87 @@ export function energyFlats(seed = 18): { train: EnergyFlat[]; test: EnergyFlat[
 	return { train: make(ENERGY_COUNTS.train), test: make(ENERGY_COUNTS.test) };
 }
 
+/** Twelve districts for the gradient-boosting section, in alphabetical order (= ordinal codes 0–11). */
+export const CITY_DISTRICTS = [
+	'Abbey',
+	'Bridge',
+	'Castle',
+	'Docks',
+	'Elm Park',
+	'Fairview',
+	'Garden',
+	'Harbour',
+	'Hillside',
+	'Market',
+	'Old Town',
+	'Station'
+] as const;
+export type CityDistrict = (typeof CITY_DISTRICTS)[number];
+
+/** Rent premium of each district, in €. Expensive and cheap districts alternate along the alphabet. */
+export const CITY_PREMIUM: Record<CityDistrict, number> = {
+	Abbey: 260,
+	Bridge: -140,
+	Castle: 380,
+	Docks: -60,
+	'Elm Park': 120,
+	Fairview: -200,
+	Garden: 300,
+	Harbour: 0,
+	Hillside: 440,
+	Market: -100,
+	'Old Town': 200,
+	Station: -240
+};
+
+/** Training flats per district (the test set has half as many, rounded up). */
+export const CITY_TRAIN_COUNTS: Record<CityDistrict, number> = {
+	Abbey: 18,
+	Bridge: 26,
+	Castle: 14,
+	Docks: 30,
+	'Elm Park': 20,
+	Fairview: 24,
+	Garden: 16,
+	Harbour: 28,
+	Hillside: 12,
+	Market: 30,
+	'Old Town': 18,
+	Station: 24
+};
+
+export interface CityFlat {
+	size: number;
+	/** Index into CITY_DISTRICTS. */
+	district: number;
+	rent: number;
+}
+
+/**
+ * Flats in twelve districts. Rent = 350 + 10 · size + premium + noise (sd 60). 260 training and
+ * 130 test flats, each set shuffled.
+ */
+export function cityFlats(seed = 27): { train: CityFlat[]; test: CityFlat[] } {
+	const rng = createRng(seed);
+	const make = (test: boolean) => {
+		const rows: CityFlat[] = [];
+		CITY_DISTRICTS.forEach((d, k) => {
+			const n = test ? Math.ceil(CITY_TRAIN_COUNTS[d] / 2) : CITY_TRAIN_COUNTS[d];
+			for (let i = 0; i < n; i++) {
+				const size = Math.round(30 + rng.next() * 80);
+				const rent = Math.round(350 + 10 * size + CITY_PREMIUM[d] + rng.normal(0, 60));
+				rows.push({ size, district: k, rent });
+			}
+		});
+		for (let i = rows.length - 1; i > 0; i--) {
+			const j = Math.floor(rng.next() * (i + 1));
+			[rows[i], rows[j]] = [rows[j], rows[i]];
+		}
+		return rows;
+	};
+	return { train: make(false), test: make(true) };
+}
+
 // --- Polynomial and interaction features --------------------------------------------------
 
 /** Bike rentals in one hour at a station, by temperature (°C) and whether it is a weekend day. */

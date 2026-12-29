@@ -1542,5 +1542,35 @@ fixtures["umap"] = {
     "runs": _umap_runs,
 }
 
+# --- Histogram gradient boosting with native categorical splits ------------------------------
+from sklearn.ensemble import HistGradientBoostingRegressor as _HGB
+
+_hr = np.random.default_rng(57)
+_hcounts = [30, 25, 22, 18, 15, 12, 9, 6, 3]  # the last three have too little support (< 10)
+_hcat = np.concatenate([np.full(c, k) for k, c in enumerate(_hcounts)])
+_hprem = np.array([120, -80, 200, 0, -150, 60, 90, -40, 150], float)
+_hsize = np.round(30 + 80 * _hr.random(_hcat.size))
+_hy = np.round(300 + 8 * _hsize + _hprem[_hcat] + _hr.normal(0, 50, _hcat.size))
+_hX = np.column_stack([_hsize, _hcat]).astype(float)
+_hXt = np.column_stack([np.round(30 + 80 * _hr.random(40)), _hr.integers(0, 9, 40)]).astype(float)
+_hgb_cases = []
+for _cat in (False, True):
+    for _opts in ({"max_leaf_nodes": 2}, {"max_leaf_nodes": 4}, {}, {"max_leaf_nodes": 8, "min_samples_leaf": 5, "l2_regularization": 1.0}):
+        _m = _HGB(max_iter=50, categorical_features=[False, _cat], **_opts).fit(_hX, _hy)
+        _st = list(_m.staged_predict(_hXt))
+        # sklearn moves categorical columns to the front internally: map node features back
+        _order = np.r_[np.flatnonzero(_m.is_categorical_), np.flatnonzero(~_m.is_categorical_)] if _cat else np.arange(2)
+        _pred0 = _m._predictors[0][0]
+        _tree0 = [({"feature": int(_order[nd["feature_idx"]]), "n": int(nd["count"]), "gain": float(nd["gain"]),
+                    "leftCats": [k for k in range(9) if _pred0.raw_left_cat_bitsets[nd["bitset_idx"]][0] >> k & 1]}
+                   if nd["is_categorical"] else
+                   {"feature": int(_order[nd["feature_idx"]]), "n": int(nd["count"]), "gain": float(nd["gain"]),
+                    "threshold": float(nd["num_threshold"])}) for nd in _pred0.nodes if not nd["is_leaf"]]
+        _hgb_cases.append({"categorical": _cat, "maxLeafNodes": _opts.get("max_leaf_nodes", 31),
+                           "minSamplesLeaf": _opts.get("min_samples_leaf", 20), "l2": _opts.get("l2_regularization", 0.0),
+                           "baseline": float(_m._baseline_prediction.ravel()[0]), "tree0": _tree0,
+                           "staged": {str(t): _st[t - 1].tolist() for t in (1, 2, 5, 20, 50)}})
+fixtures["hgb"] = {"X": _hX.tolist(), "y": _hy.tolist(), "Xt": _hXt.tolist(), "cases": _hgb_cases}
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

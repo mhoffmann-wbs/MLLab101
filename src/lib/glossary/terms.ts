@@ -192,6 +192,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['one-hot-encoding', 'target-encoding']
 	},
 	{
+		id: 'native-categorical-split',
+		term: { en: 'Native categorical split', de: 'Native kategoriale Aufteilung' },
+		definition: {
+			en: 'A tree split that sends any group of categories left and the rest right, without encoding the category first. Gradient boosting finds it fast by sorting the categories by their mean gradient and trying only the cuts of that sorted list.',
+			de: 'Eine Aufteilung im Baum, die eine beliebige Gruppe von Kategorien nach links und den Rest nach rechts schickt, ohne die Kategorie vorher zu kodieren. Gradient Boosting findet sie schnell, indem es die Kategorien nach ihrem mittleren Gradienten sortiert und nur die Schnitte dieser sortierten Liste ausprobiert.'
+		},
+		modules: ['features/encoding'],
+		see: ['boosting', 'one-hot-encoding', 'ordinal-encoding']
+	},
+	{
 		id: 'cyclical-encoding',
 		term: { en: 'Cyclical encoding', de: 'Zyklische Kodierung (Cyclical Encoding)' },
 		definition: {

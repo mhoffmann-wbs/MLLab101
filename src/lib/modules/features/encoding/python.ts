@@ -406,3 +406,70 @@ for alt in (True, False):
     print("alternate_sign", alt, " ".join(f"{k}: {Ridge(alpha=${alpha}).fit(np.column_stack([size[tr], a]), rent[tr]).score(np.column_stack([size[te], b]), rent[te]):.3f}"
                                          for k in (4, 8, 16, 32, 64, 128, 256, 1024) for a, b in [hashed(k, alt)]))
 `;
+
+export interface NativeParams {
+	districts: readonly string[];
+	train: { size: number; district: number; rent: number }[];
+	test: { size: number; district: number; rent: number }[];
+	/** Your first question: the districts that go left. */
+	left: string[];
+	maxLeafNodes: number;
+}
+
+/** Ordinal codes, one-hot and native categorical splits in HistGradientBoostingRegressor. */
+export const pythonNative = ({ districts, train, test, left, maxLeafNodes }: NativeParams) => {
+	const col = (rows: NativeParams['train'], k: 'size' | 'district' | 'rent') =>
+		rows.map((r) => r[k]).join(', ');
+	return `import numpy as np
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.metrics import r2_score
+
+districts = [${quoted(districts)}]
+# The flats above: living area (m²), district code (alphabetical, 0 = ${districts[0]}), rent (€)
+size_tr = np.array([${col(train, 'size')}])
+code_tr = np.array([${col(train, 'district')}])
+rent_tr = np.array([${col(train, 'rent')}])
+size_te = np.array([${col(test, 'size')}])
+code_te = np.array([${col(test, 'district')}])
+rent_te = np.array([${col(test, 'rent')}])
+
+# 1. The first question about the district: share of the squared error it removes
+resid = rent_tr - rent_tr.mean()
+sst = (resid ** 2).sum()
+
+
+def removed(go_left):
+    l = np.isin(code_tr, go_left)
+    return (resid[l].sum() ** 2 / l.sum() + resid[~l].sum() ** 2 / (~l).sum()) / sst
+
+
+def allowed(go_left):
+    """scikit-learn asks a question only with min_samples_leaf = 20 flats on each side."""
+    l = np.isin(code_tr, go_left)
+    return min(l.sum(), (~l).sum()) >= 20
+
+
+yours = [districts.index(d) for d in [${quoted(left)}]]
+if 0 < len(yours) < len(districts):
+    print(f"your question:          {removed(yours):.1%}", "" if allowed(yours) else "(fewer than 20 flats on one side)")
+print(f"best cut of the codes:  {max(removed(list(range(c))) for c in range(1, 12) if allowed(list(range(c)))):.1%}")
+print(f"best one-vs-rest:       {max(removed([c]) for c in range(12) if allowed([c])):.1%}")
+# Native: sort districts by their (smoothed) mean residual, then try the cuts of that sorted list
+stats = [(resid[code_tr == c].sum() / ((code_tr == c).sum() + 10), c) for c in range(12)]
+order = [c for _, c in sorted(stats, reverse=True)]
+best = max((order[:k] for k in range(1, 12)), key=removed)
+print(f"native split:           {removed(best):.1%}  left:", ", ".join(districts[c] for c in best))
+
+# 2. The whole model: 100 trees with at most ${maxLeafNodes} leaves each
+one_hot = lambda codes: (codes[:, None] == np.arange(12)).astype(float)
+encodings = {
+    "ordinal codes": (np.column_stack([size_tr, code_tr]), np.column_stack([size_te, code_te]), None),
+    "one-hot": (np.column_stack([size_tr, one_hot(code_tr)]), np.column_stack([size_te, one_hot(code_te)]), None),
+    "native categorical": (np.column_stack([size_tr, code_tr]), np.column_stack([size_te, code_te]), [False, True]),
+}
+for name, (X_tr, X_te, cat) in encodings.items():
+    model = HistGradientBoostingRegressor(max_leaf_nodes=${maxLeafNodes}, categorical_features=cat).fit(X_tr, rent_tr)
+    staged = [r2_score(rent_te, p) for p in model.staged_predict(X_te)]
+    print(f"{name:20s} test R² after 10 / 25 / 100 trees: {staged[9]:.3f} / {staged[24]:.3f} / {staged[99]:.3f}")
+`;
+};

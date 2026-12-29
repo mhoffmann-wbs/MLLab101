@@ -3,6 +3,7 @@
 	import OneHot from './OneHot.svelte';
 	import TargetEncoding from './TargetEncoding.svelte';
 	import Hashing from './Hashing.svelte';
+	import NativeSplits from './NativeSplits.svelte';
 	import Cyclical from './Cyclical.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -10,9 +11,10 @@
 
 A linear model multiplies numbers by weights, but "district" is a name: Harbour, Hillside, Market, Station. Before
 the model can use it, you have to turn the name into numbers. This is **encoding**, and the way you do it decides
-what the model can learn. This page covers three encoders, each with its own simulation: **ordinal** (one number per
-category), **one-hot** (one 0/1 column per category) and **target encoding** (each category replaced by the mean
-target of its rows). A fourth section is about **cyclical** features such as the hour of the day.
+what the model can learn. This page covers four encoders, each with its own simulation: **ordinal** (one number per
+category), **one-hot** (one 0/1 column per category), **target encoding** (each category replaced by the mean
+target of its rows) and **feature hashing** (columns chosen by a hash function). Then come trees that need no
+encoding at all, **native categorical splits**, and **cyclical** features such as the hour of the day.
 
 The first two use the same 40 flats in four districts. Rent grows with size, and each district adds its own premium.
 
@@ -246,6 +248,60 @@ In scikit-learn this is `FeatureHasher(n_features=..., input_type="dict")` for d
 
 ---
 
+## Trees without encoding: native categorical splits
+
+Everything so far was about linear models, which need numbers. A **decision tree** only asks questions such as
+"size ≤ 68.5?", so it could in principle ask about a category directly: "is the district Hillside, Castle or Abbey?".
+With the encodings above it cannot:
+
+- with **ordinal codes** a question can only cut the code line, "code ≤ 4", so it always separates the first districts
+  of the alphabet from the rest;
+- with **one-hot** a question can only take one district against all the others.
+
+`HistGradientBoostingRegressor`, scikit-learn's fast gradient boosting, can instead split a categorical feature
+**natively**: any group of categories goes left, the rest goes right. Twelve districts can be split into two groups
+in 2047 ways, too many to try at every node. The trick: sort the districts by their mean residual and only try the
+cuts of that sorted list. For squared error this always contains the best grouping (Fisher, 1958), and it takes 11
+tries instead of 2047.
+
+The flats are new: twelve districts, and expensive and cheap ones alternate along the alphabet. In the **You** mode,
+build the first question about the district yourself: send districts left or right and watch the share of the squared
+error it removes. In **Algorithm** mode, the districts are sorted and the 11 cuts are tried one by one, from both ends
+of the sorted list, as in scikit-learn.
+
+<NativeSplits />
+
+- **The first question:** the native split removes 34.3 % of the squared error. It puts the six expensive districts
+  on one side, and no other grouping of the 2047 does better. The best cut of the alphabetical codes removes only
+  5.9 %, the best single district with at least 20 flats 8.0 %.
+- **100 trees with 31 leaves:** native splits reach a test R² of 0.937. One-hot gets close (0.915), ordinal codes stay
+  at 0.864. The trees on ordinal codes and one-hot need many more questions on the district to carve out the same
+  groups (491 and 248, against 232).
+- **Stumps (2 leaves):** each tree asks a single question. With native splits, the third tree already asks the
+  best question from above, and test R² reaches 0.939 after 100 trees. One-hot gets 0.774, ordinal codes 0.626.
+- **After 10 trees** the gap is large: 0.776 for native splits, about 0.46–0.49 for the others with 31 leaves.
+
+<TryThis>
+
+- In the **You** mode, can you beat 34.3 %? Start from the alphabetical half (Abbey to Fairview) and move one district
+  at a time.
+- Send only Hillside left. How much does that remove, and why would scikit-learn refuse this question?
+- Switch to 2 leaves per tree. Which encoding gains most from many trees, and which one never catches up?
+
+</TryThis>
+
+Native splits sort the categories c by their sum of gradients G_c and hessians H_c (for squared error: minus the sum of
+residuals and the count). scikit-learn adds 10 to the count, so small categories are pulled towards 0, and categories
+with fewer than 10 rows are left out of the sort and always go right:
+
+<Formula tex={String.raw`\text{sort key}(c) = \frac{G_c}{H_c + 10}, \qquad \text{gain} = \frac{G_L^2}{H_L} + \frac{G_R^2}{H_R} - \frac{G^2}{H}`} />
+
+In scikit-learn you pass `categorical_features=[False, True]` (or a boolean mask, or `"from_dtype"` for pandas
+`category` columns). The column holds integer codes 0, 1, 2, … and at most 255 categories. LightGBM, XGBoost and
+CatBoost have similar options.
+
+---
+
 ## Cyclical features
 
 Some numbers go round in a circle: the hour of the day, the weekday, the month. After hour 23 comes hour 0, after
@@ -312,6 +368,8 @@ the raw hour directly, but they still treat 23:00 and 0:00 as far apart.
   never `fit` and then `transform` on the same rows.
 - **Feature hashing**: huge or open-ended sets of categories (words, IDs, URLs), or when you cannot keep a
   vocabulary. Choose `n_features` well above the number of categories you expect, and use a regularised model.
+- **Native categorical splits**: gradient-boosted trees (`HistGradientBoostingRegressor`/`Classifier`, LightGBM)
+  with a category without order. Pass integer codes and `categorical_features`; no encoding needed.
 
 **Takeaway:** an encoding is an assumption. An ordinal code assumes an order and equal steps, one-hot assumes nothing
 but costs a column per category, and target encoding borrows from the target, which is powerful as long as a row

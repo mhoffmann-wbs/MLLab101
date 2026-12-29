@@ -284,6 +284,16 @@ cv=KFold(5))`, scored by test R²). Engine `fitTargetEncoder` / `targetEncode` /
         OLS 0.563). You: n_features 4…1024, alternate_sign; columns with their streets (test-only streets dashed, − for
         sign). Algorithm: best of the sweep. Test R² with sign: 4: 0.628, 16: 0.628, 128/256: 0.670, 1024: 0.649
         (= one-hot); without sign 0.58–0.63. "Which encoder when?" and glossary term
+  - [x] Section _Trees without encoding: native categorical splits_ (2026-12-29): `NativeSplits.svelte`, after feature
+        hashing, on new data `cityFlats` (12 districts, premiums alternate along the alphabet, 260 train / 130 test).
+        New engine `hgb.ts` (`fitHgb`, `scanCategories`, `hgbStaged`, `splitCounts`): `HistGradientBoostingRegressor`
+        with squared error, one bin per distinct value, float32 gradients, leaf-wise growth, categorical splits sorted
+        by G / (H + 10), MIN_CAT_SUPPORT 10, scan from both ends to the middle; fixture `hgb` (first tree and staged
+        predictions, incl. rare categories and l2) and the city R² values match sklearn to 4 decimals. You: send
+        districts left/right, share of squared error removed (min_samples_leaf 20 noted). Algorithm: sort + 11 cuts;
+        best 34.3 % = best of all 2047 groupings (ordinal codes 5.9 %, one-vs-rest 8.0 %). Part 2: 100 trees, 2/4/31
+        leaves, test R² curves (31 leaves: native 0.937, one-hot 0.915, ordinal 0.864; stumps 0.939 / 0.774 / 0.626).
+        DE uses German district names in the same alphabetical order. Glossary term native-categorical-split
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_
@@ -732,7 +742,6 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Additional examples (backlog)
 
-- _Encoding categories:_ possible further section: native categorical splits in `HistGradientBoostingRegressor`.
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
 - _Distance measures:_ word counts of short texts (cosine finds the same topic regardless of length, Euclidean groups by length); distance-weighted votes; Mahalanobis distance for correlated features.
 - _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.
