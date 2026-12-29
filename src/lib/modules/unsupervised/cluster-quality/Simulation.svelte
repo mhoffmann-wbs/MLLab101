@@ -484,7 +484,9 @@
 	const tickFmt = $derived((v: number) => (v * f).toLocaleString(lang));
 
 	let boxWidth = $state(0);
-	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.85, 300), 460)));
+	/** Margins of the map; its plotting area is a square of side `side`, so a km is as long on both axes. */
+	const MAP_MARGIN = { top: 16, right: 16, bottom: 44, left: 52 };
+	const side = $derived(Math.max(0, Math.min(boxWidth - MAP_MARGIN.left - MAP_MARGIN.right, 420)));
 </script>
 
 <div class="panel sim">
@@ -522,139 +524,145 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={L.chart} height={chartHeight}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const x = scaleLinear().domain(XB).range([0, innerWidth])}
-					{@const y = scaleLinear().domain(YB).range([innerHeight, 0])}
-					<AxisY scale={y} {innerWidth} label="{unit} {L.yAxis}" grid format={tickFmt} />
-					<AxisX scale={x} {innerHeight} label="{unit} {L.xAxis}" ticks={5} format={tickFmt} />
-					{#if score === 'db'}
-						{#each dbParts.clusters as c (c.id)}
-							{@const m = centres.get(c.id)!}
-							<ellipse
-								class="spread"
-								cx={x(m[0])}
-								cy={y(m[1])}
-								rx={Math.abs(x(c.spread / f) - x(0))}
-								ry={Math.abs(y(c.spread / f) - y(0))}
-								style="--c: {color(c.id)}"
-							/>
-							{#if c.worst >= 0}
-								{@const o = centres.get(c.worst)!}
-								<line class="worst" x1={x(m[0])} y1={y(m[1])} x2={x(o[0])} y2={y(o[1])} />
-							{/if}
-						{/each}
-					{/if}
-					{#if score === 'ch'}
-						{@const mu = chParts.mean.map((v) => v / f)}
-						{#each [...centres] as [g, c] (g)}
-							<line
-								class="between"
-								x1={x(c[0])}
-								y1={y(c[1])}
-								x2={x(mu[0])}
-								y2={y(mu[1])}
-								stroke-width={1 + Math.sqrt(shown.filter((l) => l === g).length)}
-								style="--c: {color(g)}"
-							/>
-						{/each}
-						<rect class="overall" x={x(mu[0]) - 6} y={y(mu[1]) - 6} width="12" height="12" />
-					{/if}
-					{#each showLinks ? points : [] as p, i (i)}
-						{@const c = centres.get(shown[i])!}
-						<line
-							class="link"
-							class:sel={i === sel && score === 'inertia'}
-							x1={x(p.x)}
-							y1={y(p.y)}
-							x2={x(c[0])}
-							y2={y(c[1])}
-							style="--c: {color(shown[i])}"
-						/>
-					{/each}
-					{#if showSpokes && sel !== null}
-						{@const s = points[sel]}
-						{#each points as p, i (i)}
-							{#if i !== sel && (shown[i] === shown[sel] || shown[i] === parts[sel].nearest)}
-								<line
-									class="spoke"
-									class:other={shown[i] !== shown[sel]}
-									x1={x(s.x)}
-									y1={y(s.y)}
-									x2={x(p.x)}
-									y2={y(p.y)}
-									style="--c: {color(shown[i])}"
+			<div class="square" style:width="{side + MAP_MARGIN.left + MAP_MARGIN.right}px">
+				<Chart
+					label={L.chart}
+					height={side + MAP_MARGIN.top + MAP_MARGIN.bottom}
+					margin={MAP_MARGIN}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const x = scaleLinear().domain(XB).range([0, innerWidth])}
+						{@const y = scaleLinear().domain(YB).range([innerHeight, 0])}
+						<AxisY scale={y} {innerWidth} label="{unit} {L.yAxis}" grid format={tickFmt} />
+						<AxisX scale={x} {innerHeight} label="{unit} {L.xAxis}" ticks={5} format={tickFmt} />
+						{#if score === 'db'}
+							{#each dbParts.clusters as c (c.id)}
+								{@const m = centres.get(c.id)!}
+								<ellipse
+									class="spread"
+									cx={x(m[0])}
+									cy={y(m[1])}
+									rx={Math.abs(x(c.spread / f) - x(0))}
+									ry={Math.abs(y(c.spread / f) - y(0))}
+									style="--c: {color(c.id)}"
 								/>
-							{/if}
-						{/each}
-					{/if}
-					{#each points as p, i (i)}
-						<circle class="pt" cx={x(p.x)} cy={y(p.y)} r="5.5" style="--c: {color(shown[i])}" />
-					{/each}
-					{#if sel !== null}
-						<circle class="selring" cx={x(points[sel].x)} cy={y(points[sel].y)} r="10" />
-					{/if}
-					{#if mode === 'manual'}
-						{#each handles as h, j (handleIds[j])}
-							<circle
-								class="centre"
-								cx={x(h.x)}
-								cy={y(h.y)}
-								r="11"
-								style="--c: {color(handleIds[j])}"
+								{#if c.worst >= 0}
+									{@const o = centres.get(c.worst)!}
+									<line class="worst" x1={x(m[0])} y1={y(m[1])} x2={x(o[0])} y2={y(o[1])} />
+								{/if}
+							{/each}
+						{/if}
+						{#if score === 'ch'}
+							{@const mu = chParts.mean.map((v) => v / f)}
+							{#each [...centres] as [g, c] (g)}
+								<line
+									class="between"
+									x1={x(c[0])}
+									y1={y(c[1])}
+									x2={x(mu[0])}
+									y2={y(mu[1])}
+									stroke-width={1 + Math.sqrt(shown.filter((l) => l === g).length)}
+									style="--c: {color(g)}"
+								/>
+							{/each}
+							<rect class="overall" x={x(mu[0]) - 6} y={y(mu[1]) - 6} width="12" height="12" />
+						{/if}
+						{#each showLinks ? points : [] as p, i (i)}
+							{@const c = centres.get(shown[i])!}
+							<line
+								class="link"
+								class:sel={i === sel && score === 'inertia'}
+								x1={x(p.x)}
+								y1={y(p.y)}
+								x2={x(c[0])}
+								y2={y(c[1])}
+								style="--c: {color(shown[i])}"
 							/>
 						{/each}
-					{:else}
-						{#each [...centres] as [g, c] (g)}
-							<path
-								class="cross"
-								d="M{x(c[0]) - 6},{y(c[1])}h12M{x(c[0])},{y(c[1]) - 6}v12"
-								style="--c: {color(g)}"
-							/>
+						{#if showSpokes && sel !== null}
+							{@const s = points[sel]}
+							{#each points as p, i (i)}
+								{#if i !== sel && (shown[i] === shown[sel] || shown[i] === parts[sel].nearest)}
+									<line
+										class="spoke"
+										class:other={shown[i] !== shown[sel]}
+										x1={x(s.x)}
+										y1={y(s.y)}
+										x2={x(p.x)}
+										y2={y(p.y)}
+										style="--c: {color(shown[i])}"
+									/>
+								{/if}
+							{/each}
+						{/if}
+						{#each points as p, i (i)}
+							<circle class="pt" cx={x(p.x)} cy={y(p.y)} r="5.5" style="--c: {color(shown[i])}" />
 						{/each}
-					{/if}
-					<g class="hits">
-						<DraggablePoints
-							bind:points={() => points, setPoints}
-							xScale={x}
-							yScale={y}
-							{innerWidth}
-							{innerHeight}
-							stepX={0.05}
-							stepY={0.05}
-							radius={7}
-							color="transparent"
-							onactivate={(i) => (selected = i)}
-							describe={(p) => {
-								const i = points.indexOf(p);
-								return fill(L.point, {
-									n: i + 1,
-									g: shown[i] + 1,
-									x: fmt(lang, p.x * f, dd),
-									y: fmt(lang, p.y * f, dd)
-								});
-							}}
-						/>
-					</g>
-					{#if mode === 'manual'}
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
-							xScale={x}
-							yScale={y}
-							{innerWidth}
-							{innerHeight}
-							radius={6}
-							color="var(--ink)"
-							describe={(p) =>
-								fill(L.centre, {
-									g: handleIds[handles.indexOf(p)] + 1,
-									x: fmt(lang, p.x * f, dd),
-									y: fmt(lang, p.y * f, dd)
-								})}
-						/>
-					{/if}
-				{/snippet}
-			</Chart>
+						{#if sel !== null}
+							<circle class="selring" cx={x(points[sel].x)} cy={y(points[sel].y)} r="10" />
+						{/if}
+						{#if mode === 'manual'}
+							{#each handles as h, j (handleIds[j])}
+								<circle
+									class="centre"
+									cx={x(h.x)}
+									cy={y(h.y)}
+									r="11"
+									style="--c: {color(handleIds[j])}"
+								/>
+							{/each}
+						{:else}
+							{#each [...centres] as [g, c] (g)}
+								<path
+									class="cross"
+									d="M{x(c[0]) - 6},{y(c[1])}h12M{x(c[0])},{y(c[1]) - 6}v12"
+									style="--c: {color(g)}"
+								/>
+							{/each}
+						{/if}
+						<g class="hits">
+							<DraggablePoints
+								bind:points={() => points, setPoints}
+								xScale={x}
+								yScale={y}
+								{innerWidth}
+								{innerHeight}
+								stepX={0.05}
+								stepY={0.05}
+								radius={7}
+								color="transparent"
+								onactivate={(i) => (selected = i)}
+								describe={(p) => {
+									const i = points.indexOf(p);
+									return fill(L.point, {
+										n: i + 1,
+										g: shown[i] + 1,
+										x: fmt(lang, p.x * f, dd),
+										y: fmt(lang, p.y * f, dd)
+									});
+								}}
+							/>
+						</g>
+						{#if mode === 'manual'}
+							<DraggablePoints
+								bind:points={() => handles, setHandles}
+								xScale={x}
+								yScale={y}
+								{innerWidth}
+								{innerHeight}
+								radius={6}
+								color="var(--ink)"
+								describe={(p) =>
+									fill(L.centre, {
+										g: handleIds[handles.indexOf(p)] + 1,
+										x: fmt(lang, p.x * f, dd),
+										y: fmt(lang, p.y * f, dd)
+									})}
+							/>
+						{/if}
+					{/snippet}
+				</Chart>
+			</div>
 			<p class="hint">
 				{mode === 'manual' ? L.hintYou : L.hintAlgo}
 				{has('sil') ? L.hintSil : score === 'inertia' ? L.hintW : ''}
@@ -798,6 +806,7 @@
 
 <style>
 	.sim {
+		container-type: inline-size;
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
@@ -839,6 +848,9 @@
 	}
 	.plot {
 		min-width: 0;
+	}
+	.square {
+		max-width: 100%;
 	}
 	.hint {
 		margin: 0.25rem 0 0.5rem;
@@ -985,7 +997,8 @@
 		color: var(--ink-2);
 		margin: 0;
 	}
-	@media (max-width: 720px) {
+	/* Stack when the panel (not the window) is too narrow for a usable square map beside the scores */
+	@container (max-width: 680px) {
 		.main,
 		.lower {
 			grid-template-columns: minmax(0, 1fr);
