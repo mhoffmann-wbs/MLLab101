@@ -98,8 +98,8 @@ sind keine Merkmale: scikit-learns TSNE hat kein `transform` für neue Daten, we
 ## Was die Karte verschweigt
 
 Die Ziffern haben 196 Dimensionen, darum kannst du die Karte nicht mit dem Original vergleichen. Unten hat die Eingabe
-nur zwei, und du siehst beide nebeneinander. Jedes Beispiel prüft eine der Warnungen oben, und eine Zahl vergleicht die
-Eingabe mit der Karte. Die Farben zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
+nur zwei, und du siehst beide nebeneinander. Die ersten drei Beispiele prüfen je eine der Warnungen oben, und eine Zahl vergleicht die Eingabe mit
+der Karte. Das vierte zeigt, was t-SNE besser kann als PCA. Die Farben zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
 
 <MapHides />
 
@@ -112,6 +112,12 @@ Eingabe mit der Karte. Die Farben zeigen die Gruppen, aus denen die Punkte gezog
 - **Reines Rauschen.** Eine runde Wolke hat keine Gruppen, und K-Means erreicht auf ihr eine beste Silhouette von etwa
   0,35. Auf der Karte erreicht es bei Perplexität 5 etwa 0,6: Zufällige Klumpen sind zu Inseln geworden, die wie
   Cluster aussehen. Bei 100 ist die Karte wieder eine einzige, leicht klumpige Wolke.
+- **Biskuitrolle.** Eine flache Fläche, in 3-D aufgerollt. Diese Eingabe lässt sich nicht direkt zeichnen, darum zeigt
+  das linke Diagramm ihre PCA, die beste flache Ansicht, die eine lineare Projektion liefern kann. Sie schaut entlang
+  der Achse der Rolle: Die Spirale ist sichtbar, aber die Höhe fehlt, also landen Punkte vom unteren und oberen Rand der
+  Fläche aufeinander: Von den 10 nächsten Nachbarn jedes Punkts auf der ausgerollten Fläche sind nur 49 % auch auf der
+  PCA-Karte seine nächsten. Die t-SNE-Karte bei Perplexität 30 behält etwa 85 %. Sie folgt der Fläche, auch wenn sie sie
+  in Streifen reißen kann; was sie bewahrt, sind die Nachbarschaften, nicht die Gesamtform.
 
 Der Python-Code lässt scikit-learn auf denselben Punkten laufen. Seine Zahlen liegen nah an denen der App, sind aber
 nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, und winzige Rundungsunterschiede wachsen
@@ -123,6 +129,7 @@ nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, u
 - Wechsle auf Perplexität 100. Wie viel vom Größenunterschied kommt zurück?
 - Lass in **Abstände** Perplexität 5, 30 und 100 laufen. Bei welcher könntest du an der Karte ablesen, welche Gruppe die ferne ist?
 - Lass in **Reines Rauschen** Perplexität 5 laufen. Wie viele „Cluster“ siehst du? Dann 100. Was würdest du aus jeder Karte schließen?
+- Folge in **Biskuitrolle** den Farben von Blau nach Orange in beiden Diagrammen. Wo legt PCA die beiden Enden der Rolle hin, und wo t-SNE?
 
 </TryThis>
 

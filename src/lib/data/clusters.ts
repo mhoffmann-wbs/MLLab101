@@ -405,3 +405,25 @@ export const knownGroups: ScoreLayout = layout(
 		sd: 0.75
 	})
 );
+
+/**
+ * t-SNE, fourth example: a Swiss roll, a flat sheet rolled up in 3-D (like sklearn's
+ * `make_swiss_roll`, without noise). 300 points; `X` = [x, height, z]; `sheet` = where each point
+ * lies on the unrolled sheet (arc length along the spiral, height), used to judge the maps.
+ */
+export const swissRoll: { X: [number, number, number][]; sheet: [number, number][]; t: number[] } =
+	(() => {
+		const rng = createRng(8);
+		const arc = (t: number) => 0.5 * (t * Math.sqrt(1 + t * t) + Math.asinh(t));
+		const X: [number, number, number][] = [];
+		const sheet: [number, number][] = [];
+		const ts: number[] = [];
+		for (let i = 0; i < 300; i++) {
+			const t = round(1.5 * Math.PI * (1 + 2 * rng.next()), 3);
+			const h = round(15 * rng.next());
+			X.push([round(t * Math.cos(t)), h, round(t * Math.sin(t))]);
+			sheet.push([arc(t), h]);
+			ts.push(t);
+		}
+		return { X, sheet, t: ts };
+	})();

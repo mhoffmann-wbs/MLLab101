@@ -96,12 +96,14 @@ plt.show()
 `;
 
 interface HidesParams {
-	shape: 'sizes' | 'distances' | 'noise';
+	shape: 'sizes' | 'distances' | 'noise' | 'roll';
 	perplexity: number;
-	data: { X: [number, number][]; group: number[] };
+	data: { X: number[][]; group: number[] };
+	/** Swiss roll: the position along the roll of every point. */
+	t?: number[];
 }
 
-const HIDES_MEASURE = {
+const HIDES_MEASURE: Record<'sizes' | 'distances' | 'noise', string> = {
 	sizes: `def measure(P):
     """Spread of the wide group divided by the spread of the tight group."""
     spread = [np.linalg.norm(P[group == g] - P[group == g].mean(0), axis=1).mean() for g in (0, 1)]
@@ -116,7 +118,54 @@ const HIDES_MEASURE = {
                for k in range(2, 9))`
 };
 
-export const pythonHides = ({ shape, perplexity, data }: HidesParams) => `import numpy as np
+const pythonRoll = (X: number[][], t: number[], perplexity: number) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+from sklearn.manifold import TSNE
+from sklearn.neighbors import NearestNeighbors
+
+# The Swiss roll shown above: [x, height, z], and t, the position along the roll
+X = np.array(${JSON.stringify(X)})
+t = np.array(${JSON.stringify(t)})
+
+# Where each point lies on the unrolled sheet: arc length along the spiral, and the height
+arc = 0.5 * (t * np.sqrt(1 + t**2) + np.arcsinh(t))
+sheet = np.column_stack([arc, X[:, 1]])
+
+def neighbours_kept(A, B, k=10):
+    """Share of each point's k nearest neighbours in A that are also among its k nearest in B."""
+    a = NearestNeighbors(n_neighbors=k + 1).fit(A).kneighbors(A)[1][:, 1:]
+    b = NearestNeighbors(n_neighbors=k + 1).fit(B).kneighbors(B)[1][:, 1:]
+    return np.mean([len(set(a[i]) & set(b[i])) / k for i in range(len(A))])
+
+maps = {
+    "PCA": PCA(n_components=2).fit_transform(X),
+    # exact gradients, start from PCA; runs are chaotic, so the numbers are close to the app's.
+    # Try perplexity 5 and 100 too.
+    "t-SNE ${perplexity}": TSNE(perplexity=${perplexity}, method="exact", init="pca",
+                       random_state=0).fit_transform(X),
+}
+for name, M in maps.items():
+    print(f"{name:12s} keeps {neighbours_kept(sheet, M):.0%} of the sheet neighbours")
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
+for ax, name in zip(axes, ["PCA", "t-SNE ${perplexity}"]):
+    ax.scatter(maps[name][:, 0], maps[name][:, 1], c=t, cmap="coolwarm", s=12)
+    ax.set_aspect("equal")
+    ax.set_title(name)
+plt.show()
+`;
+
+export const pythonHides = ({ shape, perplexity, data, t }: HidesParams) =>
+	shape === 'roll'
+		? pythonRoll(data.X, t ?? [], perplexity)
+		: pythonOthers(shape, perplexity, data);
+
+const pythonOthers = (
+	shape: 'sizes' | 'distances' | 'noise',
+	perplexity: number,
+	data: HidesParams['data']
+) => `import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE${
 	shape === 'noise'

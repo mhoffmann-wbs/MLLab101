@@ -89,8 +89,8 @@ there is no `transform` for new data in scikit-learn's TSNE, because a new point
 ## What the map hides
 
 The digits have 196 dimensions, so you cannot check the map against the original. Below the input has only two, and
-you can see both side by side. Each example tests one of the warnings above, and one number compares the input with the
-map. The colours show the groups the points were drawn from; t-SNE never sees them.
+you can see both side by side. The first three examples each test one of the warnings above, and one number compares the input with
+the map. The fourth shows what t-SNE does better than PCA. The colours show the groups the points were drawn from; t-SNE never sees them.
 
 <MapHides />
 
@@ -103,6 +103,12 @@ map. The colours show the groups the points were drawn from; t-SNE never sees th
 - **Pure noise.** One round cloud has no groups, and K-Means on it reaches a best silhouette of about 0.35. On the map
   at perplexity 5 it reaches about 0.6: chance clumps have become islands that look like clusters. At 100 the map is
   back to a single, slightly clumpy cloud.
+- **Swiss roll.** A flat sheet rolled up in 3-D. This input cannot be drawn directly, so the left plot shows its PCA,
+  the best flat view a linear projection can give. It looks along the axis of the roll: the spiral is visible, but the
+  height is gone, so points from the bottom and the top of the sheet land on top of each other: of each point's 10
+  nearest neighbours on the unrolled sheet, only 49 % are also its nearest on the PCA map. The t-SNE map at perplexity
+  30 keeps about 85 %. It follows the sheet, though it may tear it into strips; what it keeps are the neighbourhoods,
+  not the overall shape.
 
 The Python snippet runs scikit-learn on the same points. Its numbers are close to the app's but not identical: with the
 default step size every t-SNE run is chaotic, and tiny rounding differences grow over 1000 iterations.
@@ -113,6 +119,7 @@ default step size every t-SNE run is chaotic, and tiny rounding differences grow
 - Switch to perplexity 100. How much of the size difference comes back?
 - In **Distances**, run perplexity 5, 30 and 100. At which one could you tell from the map which group is the far one?
 - In **Pure noise**, run perplexity 5. How many "clusters" do you see? Then run 100. What would you conclude from each map?
+- In **Swiss roll**, follow the colours from blue to orange on both plots. Where does PCA put the two ends of the roll, and where does t-SNE?
 
 </TryThis>
 

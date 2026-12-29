@@ -468,3 +468,28 @@ export function mapNeighbourProbabilities(Y: Float64Array, i: number): number[] 
 	const s = w.reduce((a, b) => a + b, 0);
 	return w.map((v) => v / s);
 }
+
+/**
+ * Share of each point's k nearest neighbours in A that are also among its k nearest in B (both
+ * 2-D, Euclidean). 1 when B keeps every neighbourhood of A.
+ */
+export function neighboursKept(
+	A: readonly (readonly number[])[],
+	B: readonly (readonly number[])[],
+	k: number
+): number {
+	const nearest = (P: readonly (readonly number[])[], i: number) =>
+		P.map((q, j) => ({
+			j,
+			d: j === i ? Infinity : (q[0] - P[i][0]) ** 2 + (q[1] - P[i][1]) ** 2
+		}))
+			.sort((a, b) => a.d - b.d)
+			.slice(0, k)
+			.map((o) => o.j);
+	let kept = 0;
+	for (let i = 0; i < A.length; i++) {
+		const inB = new Set(nearest(B, i));
+		kept += nearest(A, i).filter((j) => inB.has(j)).length;
+	}
+	return kept / (A.length * k);
+}

@@ -686,6 +686,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       input, ≈ 1.0 on the map at 30, 1.6 at 100), distances (gap ratio 4.0, ≈ 1.0 / 1.3 / 3.5), pure noise (best K-Means
       silhouette 0.35, ≈ 0.6 on the map at 5). sklearn lands close but not identical (chaotic runs); test checks the
       effects with margins. The "groups that appear are real" bullet now warns about islands at low perplexity
+  - [x] Fourth example _Swiss roll_ (2026-12-29): `swissRoll` (300 points, sheet coordinates = arc length × height);
+        the left plot shows its PCA (looks along the axis, height lost). Score `neighboursKept` (`tsne.ts`): share of
+        the 10 nearest sheet neighbours kept, PCA 49 %, t-SNE ≈ 85 % at 30 (76 % at 5, 72 % at 100); sklearn gives the
+        same 49 % / 85 %. Colours fade series-1 → series-2 along the roll
 - [x] Glossary (t-SNE, perplexity, KL divergence), learning path "Find structure without labels"
 
 ## Additional examples (backlog)
@@ -709,7 +713,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 - _Judging clusters:_ scores across algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap
   statistic; adjusted mutual information next to NMI.
-- _t-SNE:_ a Swiss roll or another curved shape next to PCA; UMAP as a comparison.
+- _t-SNE:_ UMAP as a comparison.
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tsneShapes } from '#lib/data/clusters.ts';
+import { swissRoll, tsneShapes } from '#lib/data/clusters.ts';
 import { fitPca, pcaTransform } from './pca.ts';
 import { expectClose, fx } from './testing.ts';
 import {
@@ -13,6 +13,7 @@ import {
 	mapProbabilities,
 	tsne,
 	tsnePath,
+	neighboursKept,
 	TsneRunner,
 	unflatMap
 } from './tsne.ts';
@@ -207,5 +208,12 @@ describe('what the map hides', () => {
 		expect(gap(X)).toBeCloseTo(3.98, 2);
 		expect(gap(run(X, 30))).toBeLessThan(1.6);
 		expect(gap(run(X, 100))).toBeGreaterThan(3);
+	});
+
+	it('keeps the neighbours on a Swiss roll that PCA folds together', () => {
+		// sklearn: PCA keeps 49 % of the 10 nearest sheet neighbours, TSNE(perplexity=30) 85 %
+		const X = swissRoll.X as number[][];
+		expect(neighboursKept(swissRoll.sheet, pcaTransform(fitPca(X), X, 2), 10)).toBeCloseTo(0.49, 2);
+		expect(neighboursKept(swissRoll.sheet, run(X, 30), 10)).toBeGreaterThan(0.8);
 	});
 });
