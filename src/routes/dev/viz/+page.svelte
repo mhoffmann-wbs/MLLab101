@@ -81,6 +81,7 @@
 	import NetworkDiagram, { type NetworkSelection } from '#lib/viz/NetworkDiagram.svelte';
 	import { forward, type Layer } from '#lib/ml/nn.ts';
 	import Dendrogram from '#lib/viz/Dendrogram.svelte';
+	import LabelMap from '#lib/viz/LabelMap.svelte';
 	import { linkage } from '#lib/ml/hierarchical.ts';
 	import { villages } from '#lib/data/clusters.ts';
 	import { growTree } from '#lib/ml/tree.ts';
@@ -385,6 +386,24 @@
 				/>
 			{/snippet}
 		</Chart>
+	</section>
+
+	<section class="panel">
+		<h2>LabelMap (labelled class discs, ringed points)</h2>
+		<LabelMap
+			codes={Array.from({ length: 40 }, (_, i) => [
+				(i % 10) + Math.sin(i) * 0.6,
+				Math.floor(i / 10) + Math.cos(i * 1.7) * 0.4
+			])}
+			labels={Array.from({ length: 40 }, (_, i) => i % 10)}
+			xDomain={[-1, 10]}
+			yDomain={[-1, 4]}
+			label="LabelMap demo"
+			xLabel="dimension 1"
+			yLabel="dimension 2"
+			height={240}
+			ringed={[3, 17]}
+		/>
 	</section>
 
 	<section class="panel">

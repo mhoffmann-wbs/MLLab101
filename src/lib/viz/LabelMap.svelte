@@ -1,5 +1,5 @@
 <!--
-	The 2-D map of the test digits: every digit is a small disc, tinted by its class and labelled with
+	A 2-D map of labelled points (e.g. digits in a latent space or on a t-SNE map): every point is a small disc, tinted by its class 0–9 and labelled with
 	the class number (so colour is never the only cue). `overlay` draws on top (marker, paths).
 -->
 <script lang="ts">

@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import { expectClose, fx } from './testing.ts';
+import {
+	affinities,
+	bestMapScale,
+	nearestNeighbourAgreement,
+	flatMap,
+	forces,
+	klDivergence,
+	klGradient,
+	mapProbabilities,
+	tsne,
+	tsnePath,
+	TsneRunner
+} from './tsne.ts';
+
+describe('t-SNE against sklearn (exact method)', () => {
+	for (const c of fx.tsne) {
+		const aff = affinities(c.X, c.perplexity);
+		const n = c.X.length;
+
+		it(`${c.name}: joint probabilities P`, () => {
+			let sum = 0;
+			for (let i = 0; i < n; i++)
+				for (let j = 0; j < n; j++) {
+					if (i === j) continue;
+					expectClose(aff.P[i * n + j], c.P[i][j], 1e-9, 1e-15);
+					sum += aff.P[i * n + j];
+				}
+			expectClose(sum, 1, 1e-9);
+		});
+
+		it(`${c.name}: every row's Gaussian has the chosen perplexity`, () => {
+			for (let i = 0; i < n; i++) {
+				let h = 0;
+				for (let j = 0; j < n; j++) {
+					const p = aff.conditional[i * n + j];
+					if (p > 0) h -= p * Math.log(p);
+				}
+				expectClose(Math.exp(h), c.perplexity, 1e-4);
+			}
+		});
+
+		it(`${c.name}: KL divergence and gradient of a given map`, () => {
+			const { kl, grad } = klGradient(aff, flatMap(c.Y));
+			expectClose(kl, c.kl, 1e-9);
+			c.grad.forEach(([gx, gy], i) => {
+				expectClose(grad[2 * i], gx, 1e-8, 1e-12);
+				expectClose(grad[2 * i + 1], gy, 1e-8, 1e-12);
+			});
+		});
+
+		it(`${c.name}: the first 10 iterations step for step`, () => {
+			const run = new TsneRunner(aff, flatMap(c.init));
+			for (let k = 0; k < 10; k++) run.step();
+			c.first10.forEach(([x, y], i) => {
+				expectClose(run.Y[2 * i], x, 1e-8, 1e-12);
+				expectClose(run.Y[2 * i + 1], y, 1e-8, 1e-12);
+			});
+		});
+
+		for (const r of c.runs)
+			if (r.learningRate === 'auto')
+				// sklearn's own run is chaotic here (a 1e-10 nudge of the start moves the map by tens of
+				// units), so only the quality of the final map can be compared
+				it(`${c.name}: a full run with sklearn's defaults reaches a similar KL`, () => {
+					const last = tsnePath(aff, flatMap(c.init), { every: 1000 }).at(-1)!;
+					expect(last.iter).toBe(r.nIter + 1);
+					expectClose(last.kl, r.kl, 0.25);
+				});
+			else
+				it(`${c.name}: a full run with learning rate ${r.learningRate} matches sklearn`, () => {
+					const last = tsnePath(aff, flatMap(c.init), {
+						learningRate: Number(r.learningRate),
+						every: 1000
+					}).at(-1)!;
+					expect(last.iter).toBe(r.nIter + 1);
+					r.embedding.forEach(([x, y], i) => {
+						expectClose(last.Y[2 * i], x, 1e-4, 1e-4);
+						expectClose(last.Y[2 * i + 1], y, 1e-4, 1e-4);
+					});
+					expectClose(last.kl, r.kl, 1e-4);
+				});
+	}
+});
+
+describe('t-SNE pieces', () => {
+	const c = fx.tsne[0];
+	const aff = affinities(c.X, c.perplexity);
+	const Y = flatMap(c.Y);
+
+	it('Q sums to 1 and only depends on distances', () => {
+		const { Q } = mapProbabilities(Y);
+		expectClose(
+			Q.reduce((s, v) => s + v, 0),
+			1,
+			1e-12
+		);
+		const turned = Y.map((v, k) => (k % 2 === 0 ? -Y[k + 1] + 5 : Y[k - 1] - 3));
+		expectClose(klDivergence(aff, turned), klDivergence(aff, Y), 1e-10);
+	});
+
+	it('the forces are the negative gradient, split into pull and push', () => {
+		const { attract, repel } = forces(aff, Y);
+		const { grad } = klGradient(aff, Y);
+		for (let k = 0; k < grad.length; k++) expectClose(attract[k] + repel[k], -grad[k], 1e-9, 1e-12);
+	});
+
+	it('the gradient matches finite differences', () => {
+		const { grad } = klGradient(aff, Y);
+		const h = 1e-6;
+		for (const k of [0, 5, 13]) {
+			const up = Float64Array.from(Y);
+			const down = Float64Array.from(Y);
+			up[k] += h;
+			down[k] -= h;
+			expectClose(grad[k], (klDivergence(aff, up) - klDivergence(aff, down)) / (2 * h), 1e-5, 1e-8);
+		}
+	});
+
+	it('the runner switches phase after 250 iterations and lowers the KL', () => {
+		const run = new TsneRunner(aff, flatMap(c.init));
+		expect(run.learningRate).toBe(50);
+		const start = run.state().kl;
+		for (let i = 0; i < 250; i++) run.step();
+		expect(run.exaggerated).toBe(false);
+		expect(run.iter).toBe(250);
+		while (run.step());
+		expect(run.state().kl).toBeLessThan(start);
+	});
+
+	it('the ModelSpec scores maps with the same KL', () => {
+		const fitted = tsne.fit(aff);
+		expect(tsne.loss(fitted, aff)).toBeLessThan(tsne.loss(Y, aff));
+		expect(tsne.path!(aff, Y, { maxIter: 10 })).toHaveLength(11);
+	});
+
+	it('rejects a perplexity as large as the number of points', () => {
+		expect(() => affinities(c.X, c.X.length)).toThrow();
+	});
+
+	it('the best scale of a map is where stretching it no longer helps', () => {
+		const shrunk = tsne.fit(aff).map((v) => v * 0.3);
+		const c0 = bestMapScale(aff, shrunk);
+		expect(c0).toBeGreaterThan(2);
+		const at = (f: number) =>
+			klDivergence(
+				aff,
+				shrunk.map((v) => v * c0 * f)
+			);
+		expect(at(1)).toBeLessThan(at(1.01));
+		expect(at(1)).toBeLessThan(at(0.99));
+	});
+
+	it('nearest-neighbour agreement counts points whose nearest neighbour shares the label', () => {
+		const pts = [
+			[0, 0],
+			[1, 0],
+			[10, 0],
+			[11, 0],
+			[5.4, 0]
+		];
+		// 0↔1 (a, a) agree, 10↔11 (b, a) disagree, 5.4's nearest is 1 (label a) but it is b
+		expect(nearestNeighbourAgreement(pts, [0, 0, 1, 0, 1])).toBeCloseTo(2 / 5);
+	});
+});

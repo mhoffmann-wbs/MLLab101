@@ -1415,5 +1415,41 @@ fixtures["scalers"] = {
             "v": __import__("scipy").stats.norm.ppf([1e-7, 0.001, 0.02425, 0.1, 0.3, 0.5, 0.7, 0.975, 0.999, 1 - 1e-7]).tolist()},
 }
 
+# --- t-SNE (exact) ------------------------------------------------------------
+from sklearn.manifold import TSNE
+from sklearn.manifold._t_sne import _gradient_descent, _joint_probabilities, _kl_divergence
+from scipy.spatial.distance import squareform as _sqf
+
+_digits = json.loads((Path(__file__).resolve().parent.parent / "src/lib/data/digits.json").read_text())
+_dX = np.array(_digits["images"], float)
+_dy = np.array(_digits["labels"])
+trng = np.random.default_rng(31)
+_tsne_cases = []
+for name, Xt, perp in [
+    ("blobs", np.round(np.concatenate([trng.normal(c, 1.0, (8, 5)) for c in (0, 4, 8)]), 2), 5.0),
+    ("digits", _dX[np.concatenate([np.where(_dy == c)[0][:6] for c in (0, 1, 7)])], 4.0),
+]:
+    n = len(Xt)
+    D = pairwise_distances(Xt, squared=True)
+    Pc = _joint_probabilities(D, perp, 0)
+    Y = np.round(trng.normal(0, 3, (n, 2)), 2)
+    kl, grad = _kl_divergence(Y.ravel(), Pc, 1, n, 2)
+    init = np.round(1e-4 * trng.standard_normal((n, 2)), 8)
+    # sklearn's own runs are chaotic: a 1e-10 change of the start moves the final map by tens of
+    # units. So: the first 10 iterations exactly, a full run where the dynamics are stable
+    # (learning rate 2 on the digits), and for the default settings only the final KL.
+    first10 = _gradient_descent(_kl_divergence, init.ravel(), 0, 10, 50, 250, 0.5, 50.0, 0.01, 1e-7, 0,
+                                kwargs={}, args=[Pc * 12, 1, n, 2])[0]
+    runs = []
+    for lr in (["auto", 2.0] if name == "digits" else ["auto"]):
+        t = TSNE(perplexity=perp, method="exact", init=init, learning_rate=lr, max_iter=1000)
+        E = t.fit_transform(Xt)
+        runs.append({"learningRate": lr, "embedding": E.tolist(), "kl": float(t.kl_divergence_), "nIter": int(t.n_iter_)})
+    _tsne_cases.append({
+        "name": name, "X": Xt.tolist(), "perplexity": perp, "P": _sqf(Pc).tolist(),
+        "Y": Y.tolist(), "kl": float(kl), "grad": grad.reshape(n, 2).tolist(), "init": init.tolist(), "first10": first10.reshape(n, 2).tolist(), "runs": runs,
+    })
+fixtures["tsne"] = _tsne_cases
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

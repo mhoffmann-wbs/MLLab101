@@ -72,6 +72,9 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
    uniform, your own drawing), add noise, compare six models side by side, then open one and fit it yourself.
 7. **Judging clusters.** _You:_ drag points and whole groups (or regroup a point) and watch inertia, silhouette,
    Calinski–Harabasz and Davies–Bouldin; _Algorithm:_ K-Means at k = 2…6 and the k each score prefers.
+8. **t-SNE.** _You:_ arrange 24 handwritten digits so that each digit's closest digits on the map match its closest
+   digits in pixels (neighbour lists, force arrows, map size); _Algorithm:_ exact t-SNE from your map or a random
+   start, early exaggeration visible in the KL curve; then all 600 digits, PCA vs t-SNE, perplexity 5/30/100.
 
 ### 6 Time series (`time-series`)
 
@@ -640,6 +643,23 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - K-Means uses 50 restarts in the app and the snippet. Up to k = 4 every preset matches sklearn exactly; at k = 5 on
   "clear" and "close" the app finds a slightly lower inertia than `KMeans(n_init=50)` (19.13 vs 19.18, 8.42 vs 8.51).
 
+### Phase 15 – t-SNE ✅ (2026-12-29)
+
+- [x] Engine: `tsne.ts` (perplexity search on float32 distances, joint P, Student-t Q, KL and gradient, pull/push
+      forces, sklearn's optimiser with gains, momentum and early exaggeration as a step-by-step `TsneRunner`, best map
+      scale, nearest-neighbour agreement). Tested against sklearn `TSNE(method="exact")`: P, KL and gradient to 1e-9,
+      the first 10 iterations to 1e-8, a full run with learning rate 2 to 1e-4. With the default learning rate even
+      sklearn's own runs are chaotic (a 1e-10 nudge of the start moves the final map by tens of units), so there only
+      the final KL is compared
+- [x] Module _t-SNE_ (order 55, after PCA): 24 hand-picked digits (8 typical zeros, ones and sevens, plus seven #309
+      whose pixel neighbours are all ones), drag them, click one for its 5 closest digits in pixels vs on the map, force
+      arrows, map-size slider with "best size"; Algorithm mode from your map or a random start (path every 5
+      iterations), KL curve with the end of exaggeration; scoreboard against the best of 5 runs. Section "All 600
+      digits": PCA vs t-SNE (exact, ~1 s for 1000 iterations, animated), perplexity 5/30/100, random restarts,
+      nearest-neighbour agreement (pixels 85.8 %, PCA 32.8 %, t-SNE ≈ 85 %)
+- [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
+- [x] Glossary (t-SNE, perplexity, KL divergence), learning path "Find structure without labels"
+
 ## Additional examples (backlog)
 
 - _Feature scaling:_ a k-means version (clusters flip between size and distance with the unit). The outlier example with RobustScaler is now the scaler gallery.
@@ -662,6 +682,9 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 - _Judging clusters:_ an external-score section (adjusted Rand index / NMI against known groups); scores across
   algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap statistic.
+- _t-SNE:_ what the map hides: blobs of different spread that come out the same size, three groups at unequal
+  distances that come out evenly spaced, pure noise that still shows "clusters" at low perplexity; a Swiss roll or
+  another curved shape next to PCA; UMAP as a comparison.
 - _K-Means:_ unequal-size clusters (a big spread-out group next to a small tight one, the boundary sits midway); unscaled features.
 
 - _Exponential smoothing:_ damped trend.
@@ -683,7 +706,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Later ideas (from the playground's wishlist)
 
-t-SNE/UMAP intuition, anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
+UMAP, anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
 transfer learning and LSTM go to LLM_Explorer (pretrained weights, too heavy in pure TS).
 
 ## Porting notes (playground → TS)

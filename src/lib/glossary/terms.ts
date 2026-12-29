@@ -1151,6 +1151,36 @@ export const terms: GlossaryTerm[] = [
 		modules: ['unsupervised/pca'],
 		see: ['pca', 'principal-component']
 	},
+	{
+		id: 't-sne',
+		term: { en: 't-SNE', de: 't-SNE' },
+		definition: {
+			en: 'A method that draws high-dimensional data as a 2-D map on which neighbours stay neighbours. It keeps who is close to whom, not the sizes of groups or the distances between them.',
+			de: 'Ein Verfahren, das hochdimensionale Daten als 2-D-Karte zeichnet, auf der Nachbarn Nachbarn bleiben. Es erhält, wer wem nahe ist, nicht die Größe von Gruppen oder die Abstände zwischen ihnen.'
+		},
+		modules: ['unsupervised/t-sne'],
+		see: ['perplexity', 'kl-divergence', 'pca']
+	},
+	{
+		id: 'perplexity',
+		term: { en: 'Perplexity', de: 'Perplexität (Perplexity)' },
+		definition: {
+			en: 'The setting of t-SNE that says about how many neighbours count for each point. Small values keep only the closest few, large values let the map keep more of the coarse layout.',
+			de: 'Die Einstellung von t-SNE, die ungefähr sagt, wie viele Nachbarn für jeden Punkt zählen. Kleine Werte behalten nur die nächsten paar, große lassen die Karte mehr von der groben Anordnung erhalten.'
+		},
+		modules: ['unsupervised/t-sne'],
+		see: ['t-sne']
+	},
+	{
+		id: 'kl-divergence',
+		term: { en: 'KL divergence', de: 'KL-Divergenz' },
+		definition: {
+			en: 'Kullback–Leibler divergence: how much one probability distribution differs from another, 0 if they are equal. t-SNE minimises it between the neighbourhoods in the data and on the map.',
+			de: 'Kullback-Leibler-Divergenz: wie stark sich eine Wahrscheinlichkeitsverteilung von einer anderen unterscheidet, 0, wenn sie gleich sind. t-SNE macht sie zwischen den Nachbarschaften in den Daten und auf der Karte möglichst klein.'
+		},
+		modules: ['unsupervised/t-sne'],
+		see: ['t-sne', 'log-loss']
+	},
 
 	// Time series
 	{

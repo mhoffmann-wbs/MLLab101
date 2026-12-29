@@ -17,7 +17,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import DigitImage from './DigitImage.svelte';
-	import LatentMap from './LatentMap.svelte';
+	import LabelMap from '#lib/viz/LabelMap.svelte';
 	import { python } from './python.ts';
 	import {
 		BEST_STEPS,
@@ -373,7 +373,7 @@
 			</div>
 			<div class="yougrid">
 				<div class="plot">
-					<LatentMap
+					<LabelMap
 						codes={testCodes}
 						labels={data.testLabels}
 						xDomain={youDomain.x}
@@ -416,7 +416,7 @@
 								describe={(p) => fill(L.markerLabel, { a: f2(p.x), b: f2(p.y) })}
 							/>
 						{/snippet}
-					</LatentMap>
+					</LabelMap>
 					<Legend items={youLegend} />
 				</div>
 				<div class="imgs">
@@ -486,7 +486,7 @@
 			</p>
 			<div class="charts">
 				<div class="plot">
-					<LatentMap
+					<LabelMap
 						codes={algoCodes}
 						labels={data.testLabels}
 						xDomain={algoDomain.x}

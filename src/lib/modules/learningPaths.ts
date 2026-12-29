@@ -86,7 +86,8 @@ export const learningPaths: LearningPath[] = [
 			'unsupervised/dbscan',
 			'unsupervised/hierarchical',
 			'unsupervised/clustering-playground',
-			'unsupervised/pca'
+			'unsupervised/pca',
+			'unsupervised/t-sne'
 		]
 	},
 	{

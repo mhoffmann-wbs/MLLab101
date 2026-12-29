@@ -10,6 +10,7 @@ export default {
 	related: [
 		'regression/multiple-regression',
 		'unsupervised/k-means',
+		'unsupervised/t-sne',
 		'features/feature-selection',
 		'deep-learning/embeddings'
 	]
