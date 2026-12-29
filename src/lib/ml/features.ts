@@ -449,3 +449,74 @@ export function forwardSelection(X: Matrix, y: ArrayLike<number>, k = 5): Select
 	}
 	return steps;
 }
+
+// --- Feature hashing ---------------------------------------------------------------------------
+
+/**
+ * MurmurHash3 (x86, 32 bit) of a string's UTF-8 bytes, as a signed 32-bit integer, like
+ * `sklearn.utils.murmurhash3_32(key, seed)`.
+ */
+export function murmurhash3_32(key: string, seed = 0): number {
+	const bytes = new TextEncoder().encode(key);
+	const c1 = 0xcc9e2d51;
+	const c2 = 0x1b873593;
+	const rotl = (x: number, r: number) => (x << r) | (x >>> (32 - r));
+	let h = seed | 0;
+	const blocks = bytes.length >> 2;
+	for (let i = 0; i < blocks; i++) {
+		let k =
+			bytes[4 * i] | (bytes[4 * i + 1] << 8) | (bytes[4 * i + 2] << 16) | (bytes[4 * i + 3] << 24);
+		k = Math.imul(rotl(Math.imul(k, c1), 15), c2);
+		h ^= k;
+		h = (Math.imul(rotl(h, 13), 5) + 0xe6546b64) | 0;
+	}
+	const tail = 4 * blocks;
+	let k = 0;
+	switch (bytes.length & 3) {
+		case 3:
+			k ^= bytes[tail + 2] << 16;
+		// falls through
+		case 2:
+			k ^= bytes[tail + 1] << 8;
+		// falls through
+		case 1:
+			k ^= bytes[tail];
+			h ^= Math.imul(rotl(Math.imul(k, c1), 15), c2);
+	}
+	h ^= bytes.length;
+	h ^= h >>> 16;
+	h = Math.imul(h, 0x85ebca6b);
+	h ^= h >>> 13;
+	h = Math.imul(h, 0xc2b2ae35);
+	h ^= h >>> 16;
+	return h | 0;
+}
+
+/** Column and sign of one feature name (sklearn `FeatureHasher`): |h| mod n, sign of h if alternating. */
+export function hashBucket(
+	name: string,
+	nFeatures: number,
+	alternateSign = true
+): { index: number; sign: 1 | -1 } {
+	const h = murmurhash3_32(name, 0);
+	return { index: Math.abs(h) % nFeatures, sign: alternateSign && h < 0 ? -1 : 1 };
+}
+
+/**
+ * sklearn `FeatureHasher(n_features, input_type="dict")` for rows of string-valued dicts: every
+ * `key=value` adds its sign (±1) to its column; collisions add up.
+ */
+export function featureHash(
+	rows: readonly Record<string, string>[],
+	nFeatures: number,
+	alternateSign = true
+): number[][] {
+	return rows.map((r) => {
+		const out = new Array<number>(nFeatures).fill(0);
+		for (const [key, value] of Object.entries(r)) {
+			const { index, sign } = hashBucket(`${key}=${value}`, nFeatures, alternateSign);
+			out[index] += sign;
+		}
+		return out;
+	});
+}

@@ -278,6 +278,12 @@ cv=KFold(5))`, scored by test R²). Engine `fitTargetEncoder` / `targetEncode` /
         hour (test RMSE 2.98, jumps 6.7 °C at midnight), one-hot (2.01, missing hours get the intercept 14.4 °C) and
         sin & cos (0.72, peak 14:59, ±5.1 °C); two days in a row show the midnight jump. Engine `cyclicalEncode`;
         numbers match sklearn (test in `features.test.ts`); glossary term cyclical encoding
+  - [x] Section _Feature hashing_ (2026-12-29): `Hashing.svelte`, after target encoding, on the same street flats.
+        Engine `murmurhash3_32` (UTF-8, signed, seeds), `hashBucket`, `featureHash` (`FeatureHasher(input_type="dict")`);
+        fixture `hashing` (hashes and transforms bit-exact). All models `Ridge(alpha=3)` (one-hot then 0.651 instead of
+        OLS 0.563). You: n_features 4…1024, alternate_sign; columns with their streets (test-only streets dashed, − for
+        sign). Algorithm: best of the sweep. Test R² with sign: 4: 0.628, 16: 0.628, 128/256: 0.670, 1024: 0.649
+        (= one-hot); without sign 0.58–0.63. "Which encoder when?" and glossary term
 - [x] Module _Polynomial & interaction features_
 - [x] Module _Feature selection_
 - [x] Module _Data leakage_
@@ -726,8 +732,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Additional examples (backlog)
 
-- _Encoding categories:_ possible further sections: feature hashing (`FeatureHasher`), native categorical splits in
-  `HistGradientBoostingRegressor`.
+- _Encoding categories:_ possible further section: native categorical splits in `HistGradientBoostingRegressor`.
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
 - _Distance measures:_ word counts of short texts (cosine finds the same topic regardless of length, Euclidean groups by length); distance-weighted votes; Mahalanobis distance for correlated features.
 - _Feature selection:_ backward elimination and the lasso path as alternatives; selecting on all rows before CV (with 200 noise columns) as a leakage trap.

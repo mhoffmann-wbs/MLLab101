@@ -338,3 +338,71 @@ plt.ylabel("°C")
 plt.legend()
 plt.show()
 `;
+
+interface HashingParams {
+	sizes: number[];
+	streets: string[];
+	rents: number[];
+	trainSize: number;
+	nFeatures: number;
+	alternateSign: boolean;
+	alpha: number;
+}
+
+export const pythonHashing = ({
+	sizes,
+	streets,
+	rents,
+	trainSize,
+	nFeatures,
+	alternateSign,
+	alpha
+}: HashingParams) => `import numpy as np
+from sklearn.feature_extraction import FeatureHasher
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.utils import murmurhash3_32
+
+# The flats above: living area (m²), street, rent (€). The first ${trainSize} are the training set.
+size = np.array([${sizes.join(', ')}])
+street = np.array([${quoted(streets)}])
+rent = np.array([${rents.join(', ')}])
+tr, te = slice(0, ${trainSize}), slice(${trainSize}, None)
+
+
+def report(name, Z_train, Z_test):
+    X_train = np.column_stack([size[tr], Z_train])
+    X_test = np.column_stack([size[te], Z_test])
+    model = Ridge(alpha=${alpha}).fit(X_train, rent[tr])
+    print(f"{name:42s} R² train {model.score(X_train, rent[tr]):.3f}, test {model.score(X_test, rent[te]):.3f}")
+
+
+def hashed(n_features, alternate_sign):
+    """One column per bucket: no list of streets to store, new streets get a column too."""
+    h = FeatureHasher(n_features=n_features, input_type="dict", alternate_sign=alternate_sign)
+    rows = [{"street": s} for s in street]
+    return h.transform(rows[tr]).toarray(), h.transform(rows[te]).toarray()
+
+
+report("size only", np.empty((${trainSize}, 0)), np.empty((len(rent) - ${trainSize}, 0)))
+oh = OneHotEncoder(handle_unknown="ignore", sparse_output=False).fit(street[tr].reshape(-1, 1))
+report(f"one-hot ({len(oh.categories_[0])} columns)", oh.transform(street[tr].reshape(-1, 1)),
+       oh.transform(street[te].reshape(-1, 1)))
+report("hashing, n_features=${nFeatures}, alternate_sign=${alternateSign ? 'True' : 'False'}", *hashed(${nFeatures}, ${alternateSign ? 'True' : 'False'}))
+
+# Which streets share a column? The column is |murmurhash3_32("street=…")| mod n_features
+n = ${nFeatures}
+buckets = {}
+for s in sorted(set(street[tr])):
+    h = murmurhash3_32(f"street={s}", seed=0)
+    buckets.setdefault(abs(h) % n, []).append(("-" if h < 0 else "") + s)
+shared = {c: v for c, v in sorted(buckets.items()) if len(v) > 1}
+print(f"{len(buckets)} of {n} columns used,", sum(map(len, shared.values())), "training streets share a column")
+for c, v in list(shared.items())[:8]:
+    print(f"  column {c}:", " ".join(v))
+
+# Every number of columns, with and without the sign
+for alt in (True, False):
+    print("alternate_sign", alt, " ".join(f"{k}: {Ridge(alpha=${alpha}).fit(np.column_stack([size[tr], a]), rent[tr]).score(np.column_stack([size[te], b]), rent[te]):.3f}"
+                                         for k in (4, 8, 16, 32, 64, 128, 256, 1024) for a, b in [hashed(k, alt)]))
+`;

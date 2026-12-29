@@ -179,7 +179,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Jede Kategorie wird durch den mittleren Zielwert ihrer Zeilen ersetzt, bei seltenen Kategorien zum Gesamtmittel hin geglättet. Das ergibt auch bei Hunderten Kategorien eine einzige Spalte, aber die Trainingszeilen müssen out-of-fold kodiert werden, sonst sieht jede Zeile ihren eigenen Zielwert.'
 		},
 		modules: ['features/encoding'],
-		see: ['one-hot-encoding', 'data-leakage', 'cross-validation']
+		see: ['one-hot-encoding', 'data-leakage', 'cross-validation', 'feature-hashing']
+	},
+	{
+		id: 'feature-hashing',
+		term: { en: 'Feature hashing', de: 'Feature Hashing' },
+		definition: {
+			en: 'Encoding categories by a hash function: the column of a category is its hash modulo a fixed number of columns, optionally with a ±1 sign. It needs no vocabulary and handles new categories, at the price of collisions when categories share a column.',
+			de: 'Kategorien über eine Hashfunktion kodieren: Die Spalte einer Kategorie ist ihr Hash modulo einer festen Spaltenzahl, wahlweise mit Vorzeichen ±1. Es braucht kein Vokabular und kommt mit neuen Kategorien zurecht, um den Preis von Kollisionen, wenn sich Kategorien eine Spalte teilen.'
+		},
+		modules: ['features/encoding'],
+		see: ['one-hot-encoding', 'target-encoding']
 	},
 	{
 		id: 'cyclical-encoding',

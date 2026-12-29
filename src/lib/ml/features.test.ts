@@ -33,7 +33,9 @@ import {
 	type Smooth,
 	targetEncode,
 	targetEncodeCrossFit,
-	polynomialFeatures
+	polynomialFeatures,
+	featureHash,
+	murmurhash3_32
 } from './features.ts';
 import { fitLinear, mseLinear, predictRow } from './linear.ts';
 import { expectClose, fx } from './testing.ts';
@@ -307,5 +309,18 @@ describe('chapter datasets', () => {
 	it('reminders exist only for late loans and are unknown at checkout', () => {
 		for (const l of pastLoans()) expect(l.reminders > 0).toBe(l.late === 1);
 		for (const l of newLoans().map(atCheckout)) expect(l.reminders).toBe(0);
+	});
+});
+
+describe('feature hashing', () => {
+	const H = fx.hashing;
+	it('murmurhash3_32 matches sklearn (signed, UTF-8 bytes, any seed)', () => {
+		for (const { key, seed, h } of H.murmur) expect(murmurhash3_32(key, seed)).toBe(h);
+	});
+	it('featureHash matches FeatureHasher(input_type="dict") with and without alternate_sign', () => {
+		for (const c of H.cases)
+			expect(featureHash(H.rows as Record<string, string>[], c.nFeatures, c.alternateSign)).toEqual(
+				c.X
+			);
 	});
 });

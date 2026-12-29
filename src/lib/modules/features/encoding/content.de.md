@@ -2,6 +2,7 @@
 	import Simulation from './Simulation.svelte';
 	import OneHot from './OneHot.svelte';
 	import TargetEncoding from './TargetEncoding.svelte';
+	import Hashing from './Hashing.svelte';
 	import Cyclical from './Cyclical.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -211,6 +212,58 @@ s_k² = 0 und bekommt ebenfalls λ = 1. Deshalb ist das Cross-Fitting auch mit a
 
 ---
 
+## Feature Hashing
+
+Target Encoding braucht das Ziel, und One-hot braucht eine Liste aller Kategorien, das **Vokabular**. Bei Millionen
+Kategorien (Wörter, Nutzer-IDs, URLs) oder bei Kategorien, die laufend neu dazukommen, wird schon diese Liste zum
+Problem. **Feature Hashing** (der Hashing-Trick) kommt ohne sie aus. Eine Hashfunktion macht aus dem Text
+`street=S042` eine große Zahl, und diese Zahl modulo `n_features` ist die Spalte. Gespeichert wird nichts, jede neue
+Straße bekommt sofort eine Spalte, und die Zahl der Spalten steht von vornherein fest.
+
+Der Preis sind **Kollisionen**: Mit weniger Spalten als Kategorien teilen sich mehrere Straßen eine Spalte und damit
+einen Koeffizienten. Mit `alternate_sign` gibt der Hash jeder Kategorie zusätzlich ein Vorzeichen, +1 oder −1. So
+heben sich kollidierende Straßen im Mittel auf, statt sich aufzutürmen.
+
+Die Wohnungen sind dieselben wie oben. Mit bis zu 1024 Spalten und nur 120 Trainingswohnungen wird die einfache
+Methode der kleinsten Quadrate instabil. Jedes Modell in diesem Abschnitt ist deshalb `Ridge(alpha=3)`, eine leicht
+regularisierte lineare Regression und der übliche Partner gehashter Merkmale. Damit schneidet auch One-hot besser ab
+als oben: Test-R² 0,651 statt 0,563.
+
+Im Modus **Du** wählst du `n_features` und `alternate_sign`. Die Liste zeigt, welche Straßen sich eine Spalte teilen;
+ein Minus markiert Straßen, die −1 eintragen. Im Modus **Algorithmus** wird jede Einstellung ausprobiert und die beste
+gezeigt.
+
+<Hashing />
+
+- **4 Spalten:** 61 Straßen in 4 Spalten, etwa 15 pro Koeffizient. Das Modell kann nur vier Mischungen von Straßen
+  unterscheiden: Test-R² 0,628, besser als die Größe allein (0,588), schlechter als One-hot.
+- **16 Spalten:** 15 Spalten belegt, noch immer teilt jede Straße ihre Spalte: 0,628.
+- **128 und 256 Spalten:** Die meisten Straßen haben eine eigene Spalte, und das Test-R² steigt auf 0,670, so gut wie
+  One-hot (0,651), ganz ohne Vokabular. Ein paar Straßen aus dem Testdatensatz, die im Training nie vorkamen, landen
+  auf einer Spalte, die von anderen Straßen gelernt wurde; bei One-hot bekämen sie Nullen.
+- **1024 Spalten:** Fast keine Kollisionen mehr (zwei Straßen teilen sich eine Spalte), und das Ergebnis ist dasselbe
+  wie bei One-hot, 0,649.
+- **`alternate_sign` aus** ist hier bei fast jeder Größe schlechter (0,58–0,63). Am wichtigsten ist das Vorzeichen,
+  wenn eine Zeile viele gehashte Merkmale hat, etwa die Wörter eines Texts: Kollidierende Wörter heben sich dann im
+  Mittel auf, statt sich aufzutürmen.
+
+<TryThis>
+
+- Fang bei 4 Spalten an und verdopple sie Schritt für Schritt. Ab welchem `n_features` hält Hashing mit One-hot mit?
+- Such bei 32 Spalten eine Spalte nur mit Straßen aus dem Testdatensatz. Was sagt das Modell für Wohnungen in diesen Straßen voraus?
+- Schalte bei 64 Spalten `alternate_sign` aus. Wechselt eine Straße die Spalte, oder ändern sich nur die Vorzeichen? Was passiert mit dem Test-R²?
+
+</TryThis>
+
+Die Spalte und das Vorzeichen der Kategorie x, mit h einem 32-Bit-Hash (MurmurHash3 in scikit-learn):
+
+<Formula tex={String.raw`\text{Spalte}(x) = |h(x)| \bmod n_\text{features}, \qquad \text{Vorzeichen}(x) = \begin{cases} -1 & h(x) < 0 \\ +1 & \text{sonst} \end{cases}`} />
+
+In scikit-learn ist das `FeatureHasher(n_features=..., input_type="dict")` für Dicts wie `{"street": "S042"}` oder
+`input_type="string"` für Listen von Tokens. Für Text macht `HashingVectorizer` dasselbe mit Wörtern.
+
+---
+
 ## Zyklische Merkmale
 
 Manche Zahlen laufen im Kreis: die Stunde des Tages, der Wochentag, der Monat. Nach Stunde 23 kommt Stunde 0, nach
@@ -281,6 +334,9 @@ entfernt.
   abstandsbasierten Modellen.
 - **Target Encoding**: viele Kategorien, viele davon selten. Kodiere die Trainingszeilen immer mit Cross-Fitting
   (`fit_transform`), nie mit `fit` und danach `transform` auf denselben Zeilen.
+- **Feature Hashing**: riesige oder offene Mengen von Kategorien (Wörter, IDs, URLs) oder wenn du kein Vokabular
+  speichern kannst. Wähle `n_features` deutlich größer als die Zahl der erwarteten Kategorien und nimm ein
+  regularisiertes Modell.
 
 **Fazit:** Eine Kodierung ist eine Annahme. Ein ordinaler Code nimmt eine Reihenfolge und gleiche Schritte an,
 One-Hot nimmt nichts an, kostet aber eine Spalte pro Kategorie, und Target Encoding leiht sich etwas vom Zielwert.

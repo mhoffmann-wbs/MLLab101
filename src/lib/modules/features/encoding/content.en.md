@@ -2,6 +2,7 @@
 	import Simulation from './Simulation.svelte';
 	import OneHot from './OneHot.svelte';
 	import TargetEncoding from './TargetEncoding.svelte';
+	import Hashing from './Hashing.svelte';
 	import Cyclical from './Cyclical.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
@@ -196,6 +197,55 @@ gets λ = 1 as well, which is why the cross-fitting matters even with automatic 
 
 ---
 
+## Feature hashing
+
+Target encoding needs the target, and one-hot needs a list of all categories, the **vocabulary**. With millions of
+categories (words, user IDs, URLs) or with categories that keep appearing, that list itself becomes the problem.
+**Feature hashing** (the hashing trick) does without it. A hash function turns the text `street=S042` into a large
+number, and that number modulo `n_features` is the column. Nothing is stored, every new street gets a column
+straight away, and the number of columns is fixed in advance.
+
+The price is **collisions**: with fewer columns than categories, several streets share a column and therefore one
+coefficient. With `alternate_sign`, the hash also gives each category a sign, +1 or −1, so streets that collide
+cancel out on average instead of piling up.
+
+The flats are the same as above. With up to 1024 columns and only 120 training flats, plain least squares becomes
+unstable, so every model in this section is `Ridge(alpha=3)`, a lightly regularised linear regression, the usual
+partner of hashed features. With it, one-hot also does better than above: test R² 0.651 instead of 0.563.
+
+In the **You** mode, choose `n_features` and `alternate_sign`. The list shows which streets share a column; a minus
+sign marks streets that add −1. In **Algorithm** mode, every setting is tried and the best one is shown.
+
+<Hashing />
+
+- **4 columns:** 61 streets in 4 columns, about 15 per coefficient. The model can only tell four mixtures of streets
+  apart: test R² 0.628, better than size alone (0.588), worse than one-hot.
+- **16 columns:** 15 columns used, still every street shares its column: 0.628.
+- **128 and 256 columns:** most streets have a column of their own, and test R² rises to 0.670, as good as one-hot
+  (0.651), with no vocabulary at all. A few streets of the test set that never appeared in training land on a column
+  learned from other streets; with one-hot they would get zeros.
+- **1024 columns:** almost no collisions left (two streets share a column), and the result is the same as one-hot,
+  0.649.
+- **`alternate_sign` off** is worse here at almost every size (0.58–0.63). The sign matters most when a row has many
+  hashed features, such as the words of a text: words that collide then cancel out on average instead of piling up.
+
+<TryThis>
+
+- Start at 4 columns and double them step by step. From which `n_features` on does hashing match one-hot?
+- At 32 columns, find a column with streets of the test set only. What does the model predict for flats on those streets?
+- Switch `alternate_sign` off at 64 columns. Does any street move to another column, or do only the signs change? What happens to the test R²?
+
+</TryThis>
+
+The column and the sign of category x, with h a 32-bit hash (MurmurHash3 in scikit-learn):
+
+<Formula tex={String.raw`\text{column}(x) = |h(x)| \bmod n_\text{features}, \qquad \text{sign}(x) = \begin{cases} -1 & h(x) < 0 \\ +1 & \text{otherwise} \end{cases}`} />
+
+In scikit-learn this is `FeatureHasher(n_features=..., input_type="dict")` for dicts such as `{"street": "S042"}`, or
+`input_type="string"` for lists of tokens. For text, `HashingVectorizer` does the same with words.
+
+---
+
 ## Cyclical features
 
 Some numbers go round in a circle: the hour of the day, the weekday, the month. After hour 23 comes hour 0, after
@@ -260,6 +310,8 @@ the raw hour directly, but they still treat 23:00 and 0:00 as far apart.
 - **Cyclical (sin & cos)**: values that go round, such as hour, weekday or month, in linear and distance-based models.
 - **Target encoding**: many categories, many of them rare. Always cross-fit the training rows (`fit_transform`),
   never `fit` and then `transform` on the same rows.
+- **Feature hashing**: huge or open-ended sets of categories (words, IDs, URLs), or when you cannot keep a
+  vocabulary. Choose `n_features` well above the number of categories you expect, and use a regularised model.
 
 **Takeaway:** an encoding is an assumption. An ordinal code assumes an order and equal steps, one-hot assumes nothing
 but costs a column per category, and target encoding borrows from the target, which is powerful as long as a row

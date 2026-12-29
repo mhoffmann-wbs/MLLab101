@@ -1491,6 +1491,21 @@ for name, Xt, perp in [
     })
 fixtures["tsne"] = _tsne_cases
 
+# --- Feature hashing (FeatureHasher, murmurhash3_32) -----------------------------------------
+from sklearn.feature_extraction import FeatureHasher
+from sklearn.utils import murmurhash3_32 as _mm3
+
+_hash_keys = ["", "a", "ab", "abc", "abcd", "street=S001", "street=S042", "street=S100", "district=Größe Straße",
+              "hello world, this is longer"]
+_hash_rows = [{"street": f"S{k:03d}"} for k in (1, 2, 3, 17, 42, 99)] + [{"street": "S005", "district": "Harbour"}]
+fixtures["hashing"] = {
+    "murmur": [{"key": k, "seed": sd, "h": int(_mm3(k, seed=sd))} for k in _hash_keys for sd in (0, 42)],
+    "rows": _hash_rows,
+    "cases": [{"nFeatures": nf, "alternateSign": alt,
+               "X": FeatureHasher(n_features=nf, input_type="dict", alternate_sign=alt).transform(_hash_rows).toarray().tolist()}
+              for nf in (4, 16, 1024) for alt in (True, False)],
+}
+
 # --- UMAP (umap-learn, classic layout) ----------------------------------------------------
 # The graph and a, b are deterministic and compared exactly; the SGD uses numba's own random
 # numbers, so for full runs only the nearest-neighbour agreement of the maps is compared.
