@@ -31,7 +31,7 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 ### 1 Data & features (`features`)
 
 1. **Feature scaling.** _You:_ change the unit of one feature (m² ↔ cm²) and watch KNN neighbours and gradient descent change; then standardise.
-   2. **Distance measures ★.** _You:_ pick the 5 nearest flats to a query under Euclidean, Manhattan, Chebyshev, Minkowski (p) or cosine distance; the reach shape (circle, diamond, square, superellipse, wedge) runs through your farthest pick, scoreboard = total distance. _Algorithm:_ the shape grows until it holds 5 flats; LOO RMSE of 5-NN per measure.
+2. **Distance measures ★.** _You:_ pick the 5 nearest flats to a query under Euclidean, Manhattan, Chebyshev, Minkowski (p) or cosine distance; the reach shape (circle, diamond, square, superellipse, wedge) runs through your farthest pick, scoreboard = total distance. _Algorithm:_ the shape grows until it holds 5 flats; LOO RMSE of 5-NN per measure.
 3. **Encoding categories ★.** _You:_ choose one-hot vs. ordinal codes for a colour/city feature and see what a linear model makes of them.
 4. **Polynomial & interaction features ★.** _You:_ add x², x·z columns by hand so a straight-line model can fit a curve.
 5. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
