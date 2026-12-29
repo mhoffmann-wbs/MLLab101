@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { tsneShapes } from '#lib/data/clusters.ts';
+import { fitPca, pcaTransform } from './pca.ts';
 import { expectClose, fx } from './testing.ts';
 import {
 	affinities,
@@ -11,7 +13,8 @@ import {
 	mapProbabilities,
 	tsne,
 	tsnePath,
-	TsneRunner
+	TsneRunner,
+	unflatMap
 } from './tsne.ts';
 
 describe('t-SNE against sklearn (exact method)', () => {
@@ -162,5 +165,47 @@ describe('t-SNE pieces', () => {
 		];
 		// 0↔1 (a, a) agree, 10↔11 (b, a) disagree, 5.4's nearest is 1 (label a) but it is b
 		expect(nearestNeighbourAgreement(pts, [0, 0, 1, 0, 1])).toBeCloseTo(2 / 5);
+	});
+});
+
+describe('what the map hides', () => {
+	// sklearn TSNE(method="exact", init="pca") on the same points gives close values: sizes 0.93 at
+	// perplexity 30 (input 7.97); distances 1.31 at 30 and 3.51 at 100 (input 3.98)
+	const run = (X: number[][], perplexity: number) => {
+		const pm = pcaTransform(fitPca(X), X, 2);
+		const m = pm.reduce((s, r) => s + r[0], 0) / pm.length;
+		const sd = Math.sqrt(pm.reduce((s, r) => s + (r[0] - m) ** 2, 0) / pm.length);
+		const r = new TsneRunner(
+			affinities(X, perplexity),
+			flatMap(pm.map(([a, b]) => [(a / sd) * 1e-4, (b / sd) * 1e-4]))
+		);
+		while (r.step());
+		return unflatMap(r.Y);
+	};
+	const centre = (P: number[][], idx: number[]) =>
+		[0, 1].map((d) => idx.reduce((s, i) => s + P[i][d], 0) / idx.length);
+	const members = (group: number[], g: number) => group.flatMap((v, i) => (v === g ? [i] : []));
+
+	it('makes a tight and a ten times wider group about the same size', () => {
+		const { X, group } = tsneShapes.sizes;
+		const spread = (P: number[][], g: number) => {
+			const idx = members(group, g);
+			const c = centre(P, idx);
+			return idx.reduce((s, i) => s + Math.hypot(P[i][0] - c[0], P[i][1] - c[1]), 0) / idx.length;
+		};
+		expect(spread(X, 1) / spread(X, 0)).toBeCloseTo(7.97, 2);
+		const Y = run(X, 30);
+		expect(spread(Y, 1) / spread(Y, 0)).toBeLessThan(1.3);
+	});
+
+	it('spaces three groups almost evenly unless the perplexity is large', () => {
+		const { X, group } = tsneShapes.distances;
+		const gap = (P: number[][]) => {
+			const [a, b, c] = [0, 1, 2].map((g) => centre(P, members(group, g)));
+			return Math.hypot(b[0] - c[0], b[1] - c[1]) / Math.hypot(a[0] - b[0], a[1] - b[1]);
+		};
+		expect(gap(X)).toBeCloseTo(3.98, 2);
+		expect(gap(run(X, 30))).toBeLessThan(1.6);
+		expect(gap(run(X, 100))).toBeGreaterThan(3);
 	});
 });

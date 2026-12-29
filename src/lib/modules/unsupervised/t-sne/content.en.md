@@ -2,6 +2,7 @@
 	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import AllDigits from './AllDigits.svelte';
+	import MapHides from './MapHides.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -73,8 +74,8 @@ map it is about as high as in the pixels.
 
 What you can and cannot read from a t-SNE map:
 
-- **You can read the neighbourhoods.** Digits next to each other on the map are similar in pixels. Groups that appear are
-  real: the map did not know the labels, and the colours were added afterwards.
+- **You can read the neighbourhoods.** Digits next to each other on the map are similar in pixels. The groups of digits are real: the map did not know the labels, and the colours were added afterwards. Small
+  islands at a low perplexity need not be (see below).
 - **You cannot read the sizes of the groups.** Every digit gets about the same number of neighbours (the perplexity), so a
   tight group and a spread-out group end up with similar sizes on the map.
 - **You cannot read the distances between groups.** Once two groups are apart, t-SNE barely cares how far. Rerun from a
@@ -84,6 +85,36 @@ What you can and cannot read from a t-SNE map:
 
 So use t-SNE to look at data and to find questions, not to measure things. The positions on the map are not features:
 there is no `transform` for new data in scikit-learn's TSNE, because a new point would need a new map.
+
+## What the map hides
+
+The digits have 196 dimensions, so you cannot check the map against the original. Below the input has only two, and
+you can see both side by side. Each example tests one of the warnings above, and one number compares the input with the
+map. The colours show the groups the points were drawn from; t-SNE never sees them.
+
+<MapHides />
+
+- **Group sizes.** The wide group is about 8 times as spread out as the tight one. On the map, at perplexity 30, both
+  come out about the same size (ratio about 1.0); even at 100 the ratio is only about 1.6. Every point looks for about
+  as many neighbours as the perplexity says, and finds them at whatever distance they are.
+- **Distances.** The far gap is 4 times the near gap. At perplexity 5 the map spaces the three groups evenly (ratio
+  about 1.0), at 30 it is about 1.3. Only at 100, close to the 120 points, does each point see far enough to bring most
+  of the gap back (about 3.5).
+- **Pure noise.** One round cloud has no groups, and K-Means on it reaches a best silhouette of about 0.35. On the map
+  at perplexity 5 it reaches about 0.6: chance clumps have become islands that look like clusters. At 100 the map is
+  back to a single, slightly clumpy cloud.
+
+The Python snippet runs scikit-learn on the same points. Its numbers are close to the app's but not identical: with the
+default step size every t-SNE run is chaotic, and tiny rounding differences grow over 1000 iterations.
+
+<TryThis>
+
+- In **Group sizes**, compare the two plots at perplexity 30. If you only had the map, what would you guess about the two groups?
+- Switch to perplexity 100. How much of the size difference comes back?
+- In **Distances**, run perplexity 5, 30 and 100. At which one could you tell from the map which group is the far one?
+- In **Pure noise**, run perplexity 5. How many "clusters" do you see? Then run 100. What would you conclude from each map?
+
+</TryThis>
 
 ## The key formulas
 

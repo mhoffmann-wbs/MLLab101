@@ -94,3 +94,60 @@ for ax, (name, Z) in zip(axes, maps.items()):
     ax.set_title(name)
 plt.show()
 `;
+
+interface HidesParams {
+	shape: 'sizes' | 'distances' | 'noise';
+	perplexity: number;
+	data: { X: [number, number][]; group: number[] };
+}
+
+const HIDES_MEASURE = {
+	sizes: `def measure(P):
+    """Spread of the wide group divided by the spread of the tight group."""
+    spread = [np.linalg.norm(P[group == g] - P[group == g].mean(0), axis=1).mean() for g in (0, 1)]
+    return spread[1] / spread[0]`,
+	distances: `def measure(P):
+    """Gap between the centres of groups 1 and 2, divided by the gap between groups 0 and 1."""
+    c = [P[group == g].mean(0) for g in (0, 1, 2)]
+    return np.linalg.norm(c[1] - c[2]) / np.linalg.norm(c[0] - c[1])`,
+	noise: `def measure(P):
+    """Best silhouette of K-Means over k = 2…8: higher means clumpier."""
+    return max(silhouette_score(P, KMeans(k, n_init=10, random_state=0).fit_predict(P))
+               for k in range(2, 9))`
+};
+
+export const pythonHides = ({ shape, perplexity, data }: HidesParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.manifold import TSNE${
+	shape === 'noise'
+		? `
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score`
+		: ''
+}
+
+# The ${data.X.length} input points shown above and the group of each
+X = np.array(${JSON.stringify(data.X)})
+group = np.array(${JSON.stringify(data.group)})
+
+${HIDES_MEASURE[shape]}
+
+print("input:", round(measure(X), 2))
+maps = {}
+for perplexity in (5, 30, 100):
+    # Like the app: exact gradients, start from PCA. Every run is chaotic, so the numbers come out
+    # close to the app's, not identical.
+    maps[perplexity] = TSNE(perplexity=perplexity, method="exact", init="pca",
+                            random_state=0).fit_transform(X)
+    print(f"t-SNE map, perplexity {perplexity:3d}:", round(measure(maps[perplexity]), 2))
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
+axes[0].scatter(X[:, 0], X[:, 1], c=group, cmap="tab10", vmax=9, s=15)
+axes[0].set_aspect("equal")
+axes[0].set_title("input")
+M = maps[${perplexity}]
+axes[1].scatter(M[:, 0], M[:, 1], c=group, cmap="tab10", vmax=9, s=15)
+axes[1].set_aspect("equal")
+axes[1].set_title("t-SNE, perplexity ${perplexity}")
+plt.show()
+`;

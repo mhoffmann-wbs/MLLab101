@@ -355,3 +355,37 @@ export const scoreLayouts: Record<ScoreLayoutId, ScoreLayout> = {
 		}))
 	)
 };
+
+/**
+ * t-SNE, "what the map hides": three 2-D inputs of 120 points each (arbitrary units), with the
+ * group of every point. `sizes`: a tight group (sd 1) and a spread-out one (sd 10).
+ * `distances`: two groups 8 apart and a third 40 from the first. `noise`: one Gaussian cloud.
+ */
+export interface ShapeSet {
+	X: [number, number][];
+	group: number[];
+}
+function shapeBlobs(seed: number, specs: [number, number, number, number][]): ShapeSet {
+	const rng = createRng(seed);
+	const X: [number, number][] = [];
+	const group: number[] = [];
+	specs.forEach(([cx, cy, sd, n], g) => {
+		for (let i = 0; i < n; i++) {
+			X.push([round(rng.normal(cx, sd)), round(rng.normal(cy, sd))]);
+			group.push(g);
+		}
+	});
+	return { X, group };
+}
+export const tsneShapes: Record<'sizes' | 'distances' | 'noise', ShapeSet> = {
+	sizes: shapeBlobs(3, [
+		[0, 0, 1, 60],
+		[40, 0, 10, 60]
+	]),
+	distances: shapeBlobs(4, [
+		[0, 0, 1, 40],
+		[8, 0, 1, 40],
+		[40, 0, 1, 40]
+	]),
+	noise: shapeBlobs(6, [[0, 0, 1, 120]])
+};

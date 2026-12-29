@@ -2,6 +2,7 @@
 	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import AllDigits from './AllDigits.svelte';
+	import MapHides from './MapHides.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -81,8 +82,8 @@ Richtungen können zehn Ziffern nicht trennen. Auf der t-SNE-Karte ist es ungef�
 Was du aus einer t-SNE-Karte ablesen kannst und was nicht:
 
 - **Die Nachbarschaften kannst du ablesen.** Ziffern, die auf der Karte nebeneinander liegen, sind sich in den Pixeln
-  ähnlich. Gruppen, die erscheinen, sind echt: Die Karte kannte die Beschriftungen nicht, die Farben kamen erst danach
-  dazu.
+  ähnlich. Die Gruppen der Ziffern sind echt: Die Karte kannte die Beschriftungen nicht, die Farben kamen erst danach dazu.
+  Kleine Inseln bei kleiner Perplexität müssen es nicht sein (siehe unten).
 - **Die Größe der Gruppen kannst du nicht ablesen.** Jede Ziffer bekommt ungefähr gleich viele Nachbarn (die
   Perplexität), also werden eine enge und eine weit verstreute Gruppe auf der Karte ähnlich groß.
 - **Die Abstände zwischen den Gruppen kannst du nicht ablesen.** Sobald zwei Gruppen getrennt sind, ist es t-SNE fast
@@ -93,6 +94,37 @@ Was du aus einer t-SNE-Karte ablesen kannst und was nicht:
 
 Nutze t-SNE also, um dir Daten anzusehen und Fragen zu finden, nicht, um etwas zu messen. Die Positionen auf der Karte
 sind keine Merkmale: scikit-learns TSNE hat kein `transform` für neue Daten, weil ein neuer Punkt eine neue Karte bräuchte.
+
+## Was die Karte verschweigt
+
+Die Ziffern haben 196 Dimensionen, darum kannst du die Karte nicht mit dem Original vergleichen. Unten hat die Eingabe
+nur zwei, und du siehst beide nebeneinander. Jedes Beispiel prüft eine der Warnungen oben, und eine Zahl vergleicht die
+Eingabe mit der Karte. Die Farben zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
+
+<MapHides />
+
+- **Gruppengrößen.** Die weite Gruppe ist etwa 8-mal so stark gestreut wie die dichte. Auf der Karte kommen bei
+  Perplexität 30 beide etwa gleich groß heraus (Verhältnis etwa 1,0); selbst bei 100 ist das Verhältnis nur etwa 1,6.
+  Jeder Punkt sucht ungefähr so viele Nachbarn, wie die Perplexität sagt, und findet sie in jedem Abstand.
+- **Abstände.** Der große Abstand ist 4-mal so groß wie der kleine. Bei Perplexität 5 verteilt die Karte die drei
+  Gruppen gleichmäßig (Verhältnis etwa 1,0), bei 30 sind es etwa 1,3. Erst bei 100, nahe an den 120 Punkten, sieht jeder
+  Punkt weit genug, um den Abstand größtenteils zurückzuholen (etwa 3,5).
+- **Reines Rauschen.** Eine runde Wolke hat keine Gruppen, und K-Means erreicht auf ihr eine beste Silhouette von etwa
+  0,35. Auf der Karte erreicht es bei Perplexität 5 etwa 0,6: Zufällige Klumpen sind zu Inseln geworden, die wie
+  Cluster aussehen. Bei 100 ist die Karte wieder eine einzige, leicht klumpige Wolke.
+
+Der Python-Code lässt scikit-learn auf denselben Punkten laufen. Seine Zahlen liegen nah an denen der App, sind aber
+nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, und winzige Rundungsunterschiede wachsen
+über 1000 Iterationen.
+
+<TryThis>
+
+- Vergleiche in **Gruppengrößen** die beiden Diagramme bei Perplexität 30. Was würdest du über die beiden Gruppen vermuten, wenn du nur die Karte hättest?
+- Wechsle auf Perplexität 100. Wie viel vom Größenunterschied kommt zurück?
+- Lass in **Abstände** Perplexität 5, 30 und 100 laufen. Bei welcher könntest du an der Karte ablesen, welche Gruppe die ferne ist?
+- Lass in **Reines Rauschen** Perplexität 5 laufen. Wie viele „Cluster“ siehst du? Dann 100. Was würdest du aus jeder Karte schließen?
+
+</TryThis>
 
 ## Die wichtigsten Formeln
 

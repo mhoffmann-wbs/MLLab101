@@ -675,6 +675,11 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       digits": PCA vs t-SNE (exact, ~1 s for 1000 iterations, animated), perplexity 5/30/100, random restarts,
       nearest-neighbour agreement (pixels 85.8 %, PCA 32.8 %, t-SNE ≈ 85 %)
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
+- [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
+      points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the
+      input, ≈ 1.0 on the map at 30, 1.6 at 100), distances (gap ratio 4.0, ≈ 1.0 / 1.3 / 3.5), pure noise (best K-Means
+      silhouette 0.35, ≈ 0.6 on the map at 5). sklearn lands close but not identical (chaotic runs); test checks the
+      effects with margins. The "groups that appear are real" bullet now warns about islands at low perplexity
 - [x] Glossary (t-SNE, perplexity, KL divergence), learning path "Find structure without labels"
 
 ## Additional examples (backlog)
@@ -698,9 +703,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 - _Judging clusters:_ an external-score section (adjusted Rand index / NMI against known groups); scores across
   algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap statistic.
-- _t-SNE:_ what the map hides: blobs of different spread that come out the same size, three groups at unequal
-  distances that come out evenly spaced, pure noise that still shows "clusters" at low perplexity; a Swiss roll or
-  another curved shape next to PCA; UMAP as a comparison.
+- _t-SNE:_ a Swiss roll or another curved shape next to PCA; UMAP as a comparison.
 
 - _Exponential smoothing:_ damped trend.
 - _ARIMA:_ a seasonal series (SARIMA, seasonal differencing at lag 12).
