@@ -1102,7 +1102,20 @@ export const terms: GlossaryTerm[] = [
 			de: 'Wie viel der Cluster eines Punkts über seine bekannte Gruppe verrät, skaliert von 0 (nichts) bis 1 (dieselbe Gruppierung). Sie mittelt Homogenität (jeder Cluster enthält eine Gruppe) und Vollständigkeit (jede Gruppe liegt in einem Cluster). Sie ist nicht um den Zufall bereinigt und wächst mit der Zahl der Cluster.'
 		},
 		modules: ['unsupervised/cluster-quality'],
-		see: ['adjusted-rand-index']
+		see: ['adjusted-rand-index', 'adjusted-mutual-information']
+	},
+	{
+		id: 'adjusted-mutual-information',
+		term: {
+			en: 'Adjusted mutual information (AMI)',
+			de: 'Adjustierte Transinformation (AMI)'
+		},
+		definition: {
+			en: 'The normalised mutual information corrected for chance: it subtracts the mutual information that random groupings with the same cluster sizes would reach. 1 is the same grouping, about 0 is chance, whatever the number of clusters.',
+			de: 'Die normalisierte Transinformation, um den Zufall bereinigt: Sie zieht die Transinformation ab, die zufällige Gruppierungen mit denselben Clustergrößen erreichen würden. 1 ist dieselbe Gruppierung, etwa 0 ist Zufall, egal wie viele Cluster es gibt.'
+		},
+		modules: ['unsupervised/cluster-quality'],
+		see: ['normalized-mutual-information', 'adjusted-rand-index']
 	},
 	{
 		id: 'mean-shift',

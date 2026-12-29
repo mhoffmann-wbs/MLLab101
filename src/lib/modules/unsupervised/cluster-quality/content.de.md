@@ -158,6 +158,9 @@ Punkte sagen.
 - Die **normalisierte Transinformation** (NMI) fragt, wie viel der Cluster eines Punkts über seine wahre Gruppe verrät,
   von 0 (nichts) bis 1 (alles). Sie ist der Mittelwert zweier Hälften: **Homogenität** (jeder Cluster enthält nur eine
   wahre Gruppe) und **Vollständigkeit** (jede wahre Gruppe liegt in einem einzigen Cluster).
+- Die **adjustierte Transinformation** (AMI) macht für die NMI, was der ARI für den Rand-Index macht: Sie zieht die
+  Transinformation ab, die zufällige Labels mit denselben Clustergrößen mit den wahren Gruppen teilen würden. Zufall
+  ergibt also etwa 0.
 
 Unten stammen 36 Punkte aus drei Gruppen A, B und C; A und B berühren sich. Die Form eines Punkts ist seine wahre Gruppe,
 die Farbe sein Cluster. Klick im Modus **Du** Punkte an, um sie in einen anderen Cluster zu schieben, oder starte mit
@@ -167,7 +170,7 @@ Gruppen auf die Cluster verteilen.
 <ExternalScores />
 
 - **Wahre Gruppen:** Jedes Maß ist 1.
-- **K-Means, k = 3:** Drei Punkte von B landen bei A. ARI 0,77, NMI 0,82. Eine gute Gruppierung, aber nicht die wahre,
+- **K-Means, k = 3:** Drei Punkte von B landen bei A. ARI 0,77, NMI 0,82, AMI 0,81. Eine gute Gruppierung, aber nicht die wahre,
   und das kann dir nur ein externes Maß sagen.
 - **A und B verschmelzen:** Die Vollständigkeit bleibt 1 (keine Gruppe wird zerschnitten), die Homogenität fällt auf
   0,58 (ein Cluster enthält zwei Gruppen). ARI 0,56, NMI 0,73.
@@ -175,14 +178,14 @@ Gruppen auf die Cluster verteilen.
   Gruppe zu teilen kostet weniger, als zwei zu verschmelzen, weil weniger Paare betroffen sind.
 - **Zufällige Labels** mit drei Clustern erreichen einen Rand-Index von etwa 0,56 und eine NMI von etwa 0,06, obwohl sie
   nichts über die Gruppen wissen. Das Diagramm zeigt, dass beide mit der Zahl zufälliger Cluster wachsen (bei 12: 0,65
-  und 0,21). Nur der ARI bleibt bei 0. Nimm das bereinigte Maß, oder `adjusted_mutual_info_score` statt NMI, wenn du
-  Gruppierungen mit unterschiedlich vielen Clustern vergleichst.
+  und 0,21). Nur ARI und AMI (gestrichelt) bleiben bei 0. Nimm die bereinigten Maße, wenn du Gruppierungen mit
+  unterschiedlich vielen Clustern vergleichst.
 
 <TryThis>
 
 - Drück **A und B verschmelzen** und dann **C teilen**. Welches von Homogenität und Vollständigkeit fällt jeweils, und warum?
 - Klick ausgehend von den wahren Gruppen einen Punkt von A so lange an, bis er eine eigene Farbe hat (ein Cluster mit einem Punkt). Welches Maß merkt das kaum, welches schon?
-- Drück ein paarmal **Zufällige Labels**. Wie weit bleiben Rand-Index und NMI von 0 entfernt, und der ARI?
+- Drück ein paarmal **Zufällige Labels**. Wie weit bleiben Rand-Index und NMI von 0 entfernt, und ARI und AMI?
 - Geh im Modus **Algorithmus** von k = 3 auf k = 5. Wie ändern sich Homogenität und Vollständigkeit?
 - Versuch, den ARI von K-Means (0,77) von Hand zu schlagen, ohne einfach die wahren Gruppen zu kopieren: Korrigiere nur die Punkte, wo sich A und B berühren.
 
@@ -196,6 +199,11 @@ vergleicht der ARI die Paare, die beide Gruppierungen zusammenlegen, mit dem, wa
 Die NMI teilt die Transinformation I(Y; C) der wahren Gruppen Y und der Cluster C durch den Mittelwert ihrer Entropien:
 
 <Formula tex={String.raw`\text{NMI} = \frac{I(Y; C)}{\tfrac12\left[H(Y) + H(C)\right]}, \qquad h = \frac{I(Y; C)}{H(Y)}, \quad c = \frac{I(Y; C)}{H(C)}`} />
+
+Die AMI zieht E[I] ab, die Transinformation, die zufällige Gruppierungen mit denselben Gruppen- und Clustergrößen im
+Mittel haben:
+
+<Formula tex={String.raw`\text{AMI} = \frac{I(Y; C) - E[I]}{\tfrac12\left[H(Y) + H(C)\right] - E[I]}`} />
 
 ## Andere Verfahren, dieselben Maße
 

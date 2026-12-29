@@ -681,6 +681,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       0.25 as a cluster; tuned with noise left out, DBSCAN always picks eps 0.3 (> 80 % noise, silhouette > 0.9, ARI ≈
       0). Moons: single linkage and DBSCAN 0.9/3 find the moons (ARI 1, silhouette 0.29) vs K-Means 0.48 (ARI 0.26).
       The snippet (sklearn `DBSCAN`, `AgglomerativeClustering`) reproduces every row
+- [x] AMI next to NMI (added 2026-12-29): engine `expectedMutualInfo`, `adjustedMutualInfo` (hypergeometric expected
+      MI, arithmetic mean, sklearn's special cases; tested against `adjusted_mutual_info_score`). In "Scoring against
+      known groups": AMI row, dashed AMI line in the chance chart (≈ 0 for k = 2…12 while NMI climbs 0.04 → 0.21),
+      formula, snippet, glossary term. K-Means k = 3: AMI 0.81 (NMI 0.82)
 - K-Means uses 50 restarts in the app and the snippet. Up to k = 4 every preset matches sklearn exactly; at k = 5 on
   "clear" and "close" the app finds a slightly lower inertia than `KMeans(n_init=50)` (19.13 vs 19.18, 8.42 vs 8.51).
 
@@ -729,7 +733,6 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _Judging clusters:_ adjusted mutual information next to NMI.
 - _t-SNE:_ UMAP as a comparison.
 
 - _Exponential smoothing:_ damped trend.

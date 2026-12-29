@@ -10,6 +10,7 @@
 	import { knownGroups } from '#lib/data/clusters.ts';
 	import { adjustedRandIndex, fitKMeans } from '#lib/ml/kmeans.ts';
 	import {
+		adjustedMutualInfo,
 		contingency,
 		homogeneityCompleteness,
 		matchLabels,
@@ -56,19 +57,21 @@
 			ri: 'Rand index',
 			ari: 'Adjusted Rand index',
 			nmi: 'Normalised mutual information',
+			ami: 'Adjusted mutual information',
 			hom: 'Homogeneity (each cluster one group)',
 			com: 'Completeness (each group one cluster)',
 			metric: 'Adjusted Rand index',
 			kmeans3: 'K-Means, k = 3',
 			chanceTitle: 'What random labels score on average',
 			chance:
-				'Line chart of the mean Rand index, normalised mutual information and adjusted Rand index of random labels with k = 2 to 12 clusters on the same 36 points.',
+				'Line chart of the mean Rand index, normalised mutual information, adjusted Rand index and adjusted mutual information of random labels with k = 2 to 12 clusters on the same 36 points.',
 			kAxis: 'number of random clusters',
 			legRi: 'Rand index',
 			legNmi: 'NMI',
 			legAri: 'adjusted Rand index',
+			legAmi: 'AMI',
 			chanceNote:
-				'Random labels with {k} clusters: Rand index {ri}, NMI {nmi}, adjusted Rand index {ari} on average (200 draws).'
+				'Random labels with {k} clusters: Rand index {ri}, NMI {nmi}, adjusted Rand index {ari}, AMI {ami} on average (200 draws).'
 		},
 		de: {
 			hint: 'Klick einen Punkt, um ihn in den nächsten Cluster zu schieben (bis zu 5). Die Form zeigt seine wahre Gruppe, die Farbe seinen Cluster.',
@@ -88,19 +91,21 @@
 			ri: 'Rand-Index',
 			ari: 'Adjusted Rand Index',
 			nmi: 'Normalisierte Transinformation (NMI)',
+			ami: 'Adjustierte Transinformation (AMI)',
 			hom: 'Homogenität (jeder Cluster eine Gruppe)',
 			com: 'Vollständigkeit (jede Gruppe ein Cluster)',
 			metric: 'Adjusted Rand Index',
 			kmeans3: 'K-Means, k = 3',
 			chanceTitle: 'Was zufällige Labels im Mittel erreichen',
 			chance:
-				'Liniendiagramm von mittlerem Rand-Index, normalisierter Transinformation und Adjusted Rand Index zufälliger Labels mit k = 2 bis 12 Clustern auf denselben 36 Punkten.',
+				'Liniendiagramm von mittlerem Rand-Index, normalisierter Transinformation, Adjusted Rand Index und adjustierter Transinformation zufälliger Labels mit k = 2 bis 12 Clustern auf denselben 36 Punkten.',
 			kAxis: 'Anzahl zufälliger Cluster',
 			legRi: 'Rand-Index',
 			legNmi: 'NMI',
 			legAri: 'Adjusted Rand Index',
+			legAmi: 'AMI',
 			chanceNote:
-				'Zufällige Labels mit {k} Clustern: Rand-Index {ri}, NMI {nmi}, Adjusted Rand Index {ari} im Mittel (200 Ziehungen).'
+				'Zufällige Labels mit {k} Clustern: Rand-Index {ri}, NMI {nmi}, Adjusted Rand Index {ari}, AMI {ami} im Mittel (200 Ziehungen).'
 		}
 	};
 	const lang = $derived(currentLang());
@@ -129,6 +134,7 @@
 			{ name: L.ri, v: randIndex(truth, labels) },
 			{ name: L.ari, v: adjustedRandIndex(truth, labels) },
 			{ name: L.nmi, v: normalizedMutualInfo(truth, labels) },
+			{ name: L.ami, v: adjustedMutualInfo(truth, labels) },
 			{ name: L.hom, v: hc.homogeneity },
 			{ name: L.com, v: hc.completeness }
 		];
@@ -162,14 +168,16 @@
 			let ri = 0;
 			let ari = 0;
 			let nmi = 0;
+			let ami = 0;
 			const R = 200;
 			for (let r = 0; r < R; r++) {
 				const l = truth.map(() => Math.floor(rng.next() * kk));
 				ri += randIndex(truth, l);
 				ari += adjustedRandIndex(truth, l);
 				nmi += normalizedMutualInfo(truth, l);
+				ami += adjustedMutualInfo(truth, l);
 			}
-			return { k: kk, ri: ri / R, ari: ari / R, nmi: nmi / R };
+			return { k: kk, ri: ri / R, ari: ari / R, nmi: nmi / R, ami: ami / R };
 		});
 	})();
 	const chance3 = chance[1];
@@ -339,13 +347,21 @@
 					yScale={sy}
 					color="var(--series-5)"
 				/>
+				<Line
+					points={chance.map((c) => ({ x: c.k, y: c.ami }))}
+					xScale={sx}
+					yScale={sy}
+					color="var(--series-6)"
+					dashed
+				/>
 			{/snippet}
 		</Chart>
 		<Legend
 			items={[
 				{ label: L.legRi, color: 'var(--series-1)' },
 				{ label: L.legNmi, color: 'var(--series-4)' },
-				{ label: L.legAri, color: 'var(--series-5)' }
+				{ label: L.legAri, color: 'var(--series-5)' },
+				{ label: L.legAmi, color: 'var(--series-6)', dashed: true }
 			]}
 		/>
 		<p class="note">
@@ -353,7 +369,8 @@
 				k: 3,
 				ri: f2(chance3.ri),
 				nmi: f2(chance3.nmi),
-				ari: f2(chance3.ari)
+				ari: f2(chance3.ari),
+				ami: f2(chance3.ami)
 			})}
 		</p>
 	</div>

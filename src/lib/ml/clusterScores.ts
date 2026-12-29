@@ -293,6 +293,55 @@ export function normalizedMutualInfo(truth: ArrayLike<number>, labels: ArrayLike
 }
 
 /**
+ * Expected mutual information of two random groupings with the same cluster sizes as `truth` and
+ * `labels` (hypergeometric model, Vinh, Epps & Bailey 2010), natural log.
+ */
+export function expectedMutualInfo(truth: ArrayLike<number>, labels: ArrayLike<number>): number {
+	const n = truth.length;
+	const { table } = contingency(truth, labels);
+	const a = table.map((r) => r.reduce((x, y) => x + y, 0));
+	const b = table[0].map((_, c) => table.reduce((t, r) => t + r[c], 0));
+	const logFact = [0];
+	for (let i = 1; i <= n; i++) logFact.push(logFact[i - 1] + Math.log(i));
+	let emi = 0;
+	for (const ai of a)
+		for (const bj of b)
+			for (let nij = Math.max(1, ai + bj - n); nij <= Math.min(ai, bj); nij++) {
+				const logP =
+					logFact[ai] +
+					logFact[bj] +
+					logFact[n - ai] +
+					logFact[n - bj] -
+					logFact[n] -
+					logFact[nij] -
+					logFact[ai - nij] -
+					logFact[bj - nij] -
+					logFact[n - ai - bj + nij];
+				emi += (nij / n) * Math.log((n * nij) / (ai * bj)) * Math.exp(logP);
+			}
+	return emi;
+}
+
+/**
+ * Adjusted mutual information with the arithmetic mean of both entropies
+ * (`adjusted_mutual_info_score`): (I − E[I]) / (mean H − E[I]). About 0 for random labels, whatever
+ * the number of clusters; 1 for the same grouping.
+ */
+export function adjustedMutualInfo(truth: ArrayLike<number>, labels: ArrayLike<number>): number {
+	const n = truth.length;
+	const rows = new Set(Array.from(truth)).size;
+	const cols = new Set(Array.from(labels)).size;
+	// sklearn's special cases: one cluster each, or every point alone in both
+	if ((rows === 1 && cols === 1) || (rows === n && cols === n) || n === 0) return 1;
+	const { hTruth, hLabels, mi } = informationParts(truth, labels);
+	const emi = expectedMutualInfo(truth, labels);
+	let denom = (hTruth + hLabels) / 2 - emi;
+	const tiny = Number.EPSILON;
+	denom = denom < 0 ? Math.min(denom, -tiny) : Math.max(denom, tiny);
+	return (mi - emi) / denom;
+}
+
+/**
  * Homogeneity (each cluster holds one true group only) and completeness (each true group sits in
  * one cluster), as in `homogeneity_completeness_v_measure`.
  */

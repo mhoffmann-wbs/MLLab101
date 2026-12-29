@@ -150,6 +150,9 @@ therefore look at what both groupings say about the same points.
 - **Normalised mutual information** (NMI) asks how much knowing a point's cluster tells you about its true group, from
   0 (nothing) to 1 (everything). It is the mean of two halves: **homogeneity** (each cluster holds only one true group)
   and **completeness** (each true group sits in a single cluster).
+- **Adjusted mutual information** (AMI) does for the NMI what the ARI does for the Rand index: it subtracts the mutual
+  information that random labels with the same cluster sizes would share with the true groups, so chance scores
+  about 0.
 
 Below, 36 points come from three groups A, B and C; A and B touch. The shape of a point is its true group, the colour
 its cluster. In the **You** mode, click points to move them to another cluster, or start from a preset. In
@@ -159,7 +162,7 @@ clusters.
 <ExternalScores />
 
 - **True groups:** every score is 1.
-- **K-Means, k = 3:** three points of B end up with A. ARI 0.77, NMI 0.82. It is a good grouping, but not the true one,
+- **K-Means, k = 3:** three points of B end up with A. ARI 0.77, NMI 0.82, AMI 0.81. It is a good grouping, but not the true one,
   and only an external score can tell you that.
 - **Merge A and B:** completeness stays 1 (no group is cut), homogeneity falls to 0.58 (one cluster holds two groups).
   ARI 0.56, NMI 0.73.
@@ -167,14 +170,14 @@ clusters.
   costs less than merging two, because fewer pairs are affected.
 - **Random labels** with three clusters reach a Rand index of about 0.56 and an NMI of about 0.06, though they know
   nothing about the groups. The chart shows that both grow with the number of random clusters (with 12: 0.65 and
-  0.21). Only the ARI stays at 0. Use the adjusted score, or `adjusted_mutual_info_score` instead of NMI, when you
-  compare groupings with different numbers of clusters.
+  0.21). Only the ARI and the AMI (dashed) stay at 0. Use the adjusted scores when you compare groupings with
+  different numbers of clusters.
 
 <TryThis>
 
 - Press **Merge A and B** and then **Split C**. Which of homogeneity and completeness falls each time, and why?
 - From the true groups, click one point of A until it has a colour of its own (a cluster with one point). Which score barely notices, which one does?
-- Press **Random labels** a few times. How far do the Rand index and NMI stay from 0, and the ARI?
+- Press **Random labels** a few times. How far do the Rand index and NMI stay from 0, and the ARI and AMI?
 - In **Algorithm** mode, go from k = 3 to k = 5. How do homogeneity and completeness change?
 - Try to beat K-Means' ARI of 0.77 by hand without just copying the true groups: fix only the points where A and B touch.
 
@@ -188,6 +191,10 @@ compares the pairs that both groupings put together with what chance would give:
 NMI divides the mutual information I(Y; C) of the true groups Y and the clusters C by the mean of their entropies:
 
 <Formula tex={String.raw`\text{NMI} = \frac{I(Y; C)}{\tfrac12\left[H(Y) + H(C)\right]}, \qquad h = \frac{I(Y; C)}{H(Y)}, \quad c = \frac{I(Y; C)}{H(C)}`} />
+
+The AMI subtracts E[I], the mutual information expected for random groupings with the same group and cluster sizes:
+
+<Formula tex={String.raw`\text{AMI} = \frac{I(Y; C) - E[I]}{\tfrac12\left[H(Y) + H(C)\right] - E[I]}`} />
 
 ## Other algorithms, same scores
 

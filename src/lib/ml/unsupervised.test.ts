@@ -50,6 +50,7 @@ import {
 	silhouette
 } from './kmeans.ts';
 import {
+	adjustedMutualInfo,
 	calinskiHarabasz,
 	calinskiHarabaszParts,
 	contingency,
@@ -495,8 +496,16 @@ describe('external cluster scores', () => {
 		],
 		['one cluster', [0, 0, 1, 1, 2, 2], [7, 7, 7, 7, 7, 7], [0.2, 0, 0, 0, 1], [[2], [2], [2]]]
 	];
+	// sklearn adjusted_mutual_info_score on the same labelings
+	const ami: Record<string, number> = {
+		split: 0.865727420471331,
+		merge: 0.6948327978871072,
+		mixed: 0.2111366436231138,
+		'one cluster': 0
+	};
 	for (const [name, a, b, [ri, ari, nmi, h, c], table] of cases)
 		it(`matches sklearn: ${name}`, () => {
+			expectClose(adjustedMutualInfo(a, b), ami[name], 1e-9, 1e-12);
 			expectClose(randIndex(a, b), ri, 1e-9);
 			expectClose(adjustedRandIndex(a, b), ari, 1e-9);
 			expectClose(normalizedMutualInfo(a, b), nmi, 1e-9);
@@ -505,6 +514,11 @@ describe('external cluster scores', () => {
 			expectClose(hc.completeness, c, 1e-9);
 			expect(contingency(a, b).table).toEqual(table);
 		});
+
+	it('AMI: 1 for the same grouping under other names, and for one cluster on both sides', () => {
+		expect(adjustedMutualInfo([1, 1, 2, 2], [5, 5, 7, 7])).toBeCloseTo(1, 12);
+		expect(adjustedMutualInfo([0, 0, 0], [1, 1, 1])).toBe(1);
+	});
 });
 
 describe('gap statistic', () => {
