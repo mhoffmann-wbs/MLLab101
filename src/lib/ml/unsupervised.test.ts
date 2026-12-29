@@ -55,12 +55,14 @@ import {
 	contingency,
 	daviesBouldin,
 	daviesBouldinParts,
+	gapStatistic,
 	homogeneityCompleteness,
 	matchLabels,
 	normalizedMutualInfo,
 	randIndex,
 	silhouetteParts,
 	silhouetteSamples,
+	uniformReferences,
 	withinSS
 } from './clusterScores.ts';
 import { fitPca, pcaTransform, projectedVariance, reconstructionMse } from './pca.ts';
@@ -501,5 +503,25 @@ describe('external cluster scores', () => {
 			expectClose(hc.homogeneity, h, 1e-9);
 			expectClose(hc.completeness, c, 1e-9);
 			expect(contingency(a, b).table).toEqual(table);
+		});
+});
+
+describe('gap statistic', () => {
+	// Reference sets drawn in Python with the same mulberry32 generator; log W from sklearn KMeans
+	// (n_init 50 on the data, 10 on each reference set)
+	for (const [i, c] of fx.gapStatistic.entries())
+		it(`matches the reference sets and sklearn's inertias (case ${i + 1})`, () => {
+			const refs = uniformReferences(c.X, c.B, c.seed);
+			refs.forEach((R, b) => closeAll(R.flat(), c.refs[b].flat(), 1e-12, 1e-12));
+			const g = gapStatistic(c.X, { kMax: c.kMax, B: c.B, seed: c.seed });
+			// exact up to k = 3; above, both sides' restarts reach slightly different optima
+			closeAll(g.logW.slice(0, 3), c.logW.slice(0, 3), 1e-9, 1e-9);
+			closeAll(g.logW.slice(3), c.logW.slice(3), 0, 0.01);
+			// On uniform reference data 10 restarts land in slightly different local optima than
+			// sklearn's (log W off by up to 0.03 per fit); the gaps then differ by less than 0.015
+			g.refLogW.forEach((r, b) => closeAll(r, c.refLogW[b], 0, 0.03));
+			closeAll(g.gap, c.gap, 0, 0.015);
+			closeAll(g.s, c.s, 0, 0.015);
+			expect(g.chosen).toBe(c.chosen);
 		});
 });

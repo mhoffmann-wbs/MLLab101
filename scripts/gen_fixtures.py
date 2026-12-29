@@ -402,6 +402,46 @@ fixtures["clusterScores"] = {
     ],
 }
 
+# Gap statistic: reference sets uniform in the bounding box, drawn with the app's mulberry32 so
+# that both sides cluster exactly the same reference data
+def mulberry32(seed):
+    a = seed & 0xFFFFFFFF
+
+    def imul(x, y):
+        return (x * y) & 0xFFFFFFFF
+
+    def nxt():
+        nonlocal a
+        a = (a + 0x6D2B79F5) & 0xFFFFFFFF
+        t = a
+        t = imul(t ^ (t >> 15), t | 1)
+        t ^= (t + imul(t ^ (t >> 7), t | 61)) & 0xFFFFFFFF
+        return ((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296
+
+    return nxt
+
+
+def gap_refs(X, B, seed):
+    nxt = mulberry32(seed)
+    lo, hi = X.min(axis=0), X.max(axis=0)
+    return [np.array([[lo[j] + nxt() * (hi[j] - lo[j]) for j in range(X.shape[1])] for _ in X]) for _ in range(B)]
+
+
+def gap_case(X, B=10, seed=0, k_max=5):
+    refs = gap_refs(X, B, seed)
+    ks = range(1, k_max + 1)
+    log_w = np.array([np.log(KMeans(k, n_init=50, random_state=0).fit(X).inertia_) for k in ks])
+    ref_log_w = np.array([[np.log(KMeans(k, n_init=10, random_state=0).fit(R).inertia_) for k in ks] for R in refs])
+    gap = ref_log_w.mean(axis=0) - log_w
+    s = ref_log_w.std(axis=0) * np.sqrt(1 + 1 / B)
+    chosen = next((k for k in range(1, k_max) if gap[k - 1] >= gap[k] - s[k]), k_max)
+    return {"X": X.tolist(), "B": B, "seed": seed, "kMax": k_max, "refs": [R.tolist() for R in refs],
+            "logW": log_w.tolist(), "refLogW": ref_log_w.tolist(), "gap": gap.tolist(), "s": s.tolist(),
+            "chosen": int(chosen)}
+
+
+fixtures["gapStatistic"] = [gap_case(Xk), gap_case(np.round(np.random.default_rng(31).normal(5, 1.2, (40, 2)), 2), seed=3)]
+
 # DBSCAN on two moons with scattered noise; k-distance as in NearestNeighbors (the point itself counts)
 from sklearn.datasets import make_moons as _moons
 Xd, _ = _moons(50, noise=0.06, random_state=3)

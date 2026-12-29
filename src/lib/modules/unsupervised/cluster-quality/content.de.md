@@ -1,6 +1,7 @@
 <script>
 	import Simulation from './Simulation.svelte';
 	import ExternalScores from './ExternalScores.svelte';
+	import GapStatistic from './GapStatistic.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -84,6 +85,62 @@ Inertia kann nur Gruppierungen derselben Daten in derselben Einheit vergleichen,
 - Wechsle in irgendeinem Beispiel zu Algorithmus und stell k eins über die „wahre“ Anzahl. Welches Maß bestraft den zusätzlichen Cluster am deutlichsten?
 
 </TryThis>
+
+## Wie viele Cluster? Die Gap-Statistik
+
+Silhouette, Calinski-Harabasz und Davies-Bouldin brauchen mindestens zwei Cluster. Sie können also nie antworten:
+„Hier gibt es keine Gruppen.“ Die Inertia gibt es auch für k = 1, aber sie fällt mit wachsendem k immer, auch bei
+Daten ganz ohne Gruppen. Die **Gap-Statistik** macht daraus einen Vergleich: Wie viel schneller fällt die Inertia bei
+_deinen_ Daten als bei zufälligen Daten an derselben Stelle?
+
+- Zieh **Referenzdatensätze**: so viele Punkte wie die Daten, gleichverteilt in dem Kasten, der die Daten umfasst.
+  Sie haben von vornherein keine Gruppen.
+- Lass K-Means für k = 1 … 6 auf den Daten und auf jedem Referenzdatensatz laufen und nimm den Logarithmus der
+  Inertia, log W.
+- Die **Lücke** (gap) bei k ist das mittlere log W der Referenzdatensätze minus log W der Daten. Eine große Lücke
+  heißt: Deine Cluster sind viel enger, als zufällige Daten es erlauben würden.
+- Wähle das **kleinste** k, dessen Lücke vom nächsten k nicht deutlich übertroffen wird: Gap(k) ≥ Gap(k + 1) −
+  s(k + 1), wobei s die Streuung von log W über die Referenzdatensätze ist.
+
+Links siehst du die Daten, rechts einen der 20 Referenzdatensätze, beide mit demselben k geclustert. Im Modus **Du**
+ziehst du Punkte und wählst k; im gestrichelten Kasten werden die Referenzpunkte gezogen. Im Modus **Algorithmus**
+wird die Regel Schritt für Schritt geprüft, von k = 1 aufwärts, bis sie stoppt.
+
+<GapStatistic />
+
+- **Eine Wolke:** Es gibt keine Gruppen, und die Lücke fällt schon ab k = 1 (0,25, 0,16, 0,14, …). Die Regel stoppt
+  sofort: k = 1. Die Silhouette kennt kein k = 1; ihr bester Wert ist 0,40 bei k = 3, eine Zahl, die nach schwachen
+  Gruppen aussieht, die es nicht gibt.
+- **Klare Gruppen:** Die Lücke springt von −0,02 bei k = 2 auf 1,26 bei k = 3, und k = 3 ist klar die größte.
+  Trotzdem wählt die Regel k = 1: Bei drei Gruppen im Dreieck hilft eine Teilung in zwei nicht mehr als bei
+  zufälligen Punkten, also gilt Gap(1) ≥ Gap(2) − s(2), und die Regel stoppt, bevor sie k = 3 überhaupt sieht. Das
+  kleinste k zu nehmen macht die Gap-Statistik vorsichtig, manchmal zu vorsichtig.
+- **Gruppen aus Gruppen:** Die Regel wählt die zwei Paare (k = 2), die größte Lücke liegt bei k = 4. Wie die anderen
+  Maße sieht sie beide Ebenen; die Regel bevorzugt nur die gröbere.
+- **Ein ferner Punkt:** k = 3. Der ferne Punkt bekommt einen eigenen Cluster, wie bei allen anderen Maßen.
+- **Zwei Monde:** Alle Lücken bleiben klein (unter 0,3), und die Regel sagt k = 1. Gleichverteilte Referenzdaten in
+  einem Kasten sind ein schlechtes Modell für zwei gebogene Bänder: Für die Gap-Statistik sind sie nicht deutlich
+  enger als zufällige Punkte.
+
+<TryThis>
+
+- **Eine Wolke:** Zieh ein Dutzend Punkte zu einer engen Gruppe in einer Ecke zusammen. Ab wann verlässt die Regel k = 1?
+- **Klare Gruppen:** Sieh dir das Diagramm von log W an. Wo ist der Abstand zwischen der durchgezogenen und der gestrichelten Linie am größten, und warum ist der Schritt von k = 1 zu 2 so klein?
+- **Dicht beieinander:** Zieh die beiden Gruppen ineinander, bis die Regel k = 1 wählt.
+- **Beliebiges Beispiel:** Klick dich durch die Referenzdatensätze. Wie stark schwankt log W zwischen ihnen, und wie zeigt sich diese Streuung als Fehlerbalken?
+
+</TryThis>
+
+Mit W_k der Inertia der besten K-Means-Lösung mit k Clustern, W*_kb der von Referenzdatensatz b und B
+Referenzdatensätzen:
+
+<Formula tex={String.raw`\text{Gap}(k) = \frac{1}{B}\sum_{b=1}^{B} \log W^*_{kb} - \log W_k, \qquad s_k = \text{sd}_b\!\left(\log W^*_{kb}\right)\sqrt{1 + 1/B}`} />
+
+<Formula tex={String.raw`\hat k = \min\{\,k : \text{Gap}(k) \ge \text{Gap}(k+1) - s_{k+1}\,\}`} />
+
+scikit-learn hat keine Funktion für die Gap-Statistik, aber mit `KMeans` sind es nur wenige Zeilen (siehe den
+Python-Code). Der Referenzkasten lässt sich auch an den Hauptkomponenten der Daten ausrichten; das hilft bei schräg
+liegenden, länglichen Clustern.
 
 ## Bewerten mit bekannten Gruppen
 
@@ -170,5 +227,6 @@ ein **externes** Maß (siehe den Abschnitt oben). In scikit-learn heißen die in
 **Fazit:** Die Inertia misst nur, wie eng die Gruppen sind, wächst mit quadrierten Abständen und der Einheit und sinkt
 immer, wenn k wächst. Silhouette, Calinski-Harabasz und Davies-Bouldin messen auch die Trennung und hängen nicht von
 der Einheit ab, sie können also ein k vorschlagen. Sie können sich aber uneinig sein, wenn die Daten Struktur auf
-mehreren Ebenen haben, und alle bevorzugen runde, kompakte Gruppen. Nutze sie als Hinweise und schau dir immer die
-Gruppen selbst an.
+mehreren Ebenen haben, und alle bevorzugen runde, kompakte Gruppen. Die Gap-Statistik vergleicht die Inertia mit
+zufälligen Daten und kann als einzige „keine Gruppen“ (k = 1) antworten, aber ihre Regel stoppt womöglich vor der
+größten Lücke. Nutze sie als Hinweise und schau dir immer die Gruppen selbst an.

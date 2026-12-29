@@ -1,6 +1,7 @@
 <script>
 	import Simulation from './Simulation.svelte';
 	import ExternalScores from './ExternalScores.svelte';
+	import GapStatistic from './GapStatistic.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -80,6 +81,59 @@ compare groupings of the same data in the same units, never two datasets.
 - In any preset, switch to Algorithm and set k one above the "true" number. Which score punishes the extra cluster most clearly?
 
 </TryThis>
+
+## How many clusters? The gap statistic
+
+The silhouette, Calinski–Harabasz and Davies–Bouldin need at least two clusters, so they can never answer "there
+are no groups here". Inertia exists for k = 1, but it always falls as k grows, also on data without any groups. The
+**gap statistic** turns this into a comparison: how much faster does the inertia fall on _your_ data than on random
+data in the same place?
+
+- Draw **reference sets**: as many points as the data, uniform in the box that holds the data. They have no groups
+  by construction.
+- Run K-Means for k = 1 … 6 on the data and on every reference set, and take the logarithm of the inertia, log W.
+- The **gap** at k is the mean log W of the reference sets minus log W of the data. A large gap means your clusters
+  are much tighter than random data would allow.
+- Pick the **smallest** k whose gap is not clearly beaten by the next one: Gap(k) ≥ Gap(k + 1) − s(k + 1), where s
+  is the spread of log W across the reference sets.
+
+On the left you see the data, on the right one of the 20 reference sets, both clustered with the same k. In the
+**You** mode, drag points and choose k; the dashed box is where the reference points are drawn. In **Algorithm**
+mode, the rule is checked step by step, from k = 1 up, until it stops.
+
+<GapStatistic />
+
+- **One cloud:** there are no groups, and the gap falls from k = 1 on (0.25, 0.16, 0.14, …). The rule stops at once:
+  k = 1. The silhouette knows no k = 1; its best value is 0.40 at k = 3, a number that looks like weak groups that
+  are not there.
+- **Clear groups:** the gap jumps from −0.02 at k = 2 to 1.26 at k = 3, and k = 3 is clearly the largest. Yet the
+  rule picks k = 1: with three groups in a triangle, splitting them in two helps no more than it helps random points,
+  so Gap(1) ≥ Gap(2) − s(2), and the rule stops before it ever sees k = 3. Taking the smallest k makes the gap
+  statistic cautious, and sometimes too cautious.
+- **Groups of groups:** the rule picks the two pairs (k = 2), the largest gap is at k = 4. Like the other scores, it
+  sees both scales; the rule just prefers the coarser one.
+- **One far point:** k = 3. The far point gets a cluster of its own, as with every other score.
+- **Two moons:** all gaps stay small (below 0.3) and the rule says k = 1. Uniform reference data in a box is a poor
+  model for two curved bands: for the gap statistic they are not clearly tighter than random points.
+
+<TryThis>
+
+- **One cloud:** drag a dozen points into a tight group in one corner. From when on does the rule leave k = 1?
+- **Clear groups:** look at the log W chart. Where is the gap between the solid and the dashed line largest, and why is the step from k = 1 to 2 so small?
+- **Close together:** drag the two groups into each other until the rule picks k = 1.
+- **Any example:** click through the reference sets. How much does log W vary between them, and how does this spread show up as error bars?
+
+</TryThis>
+
+With W_k the inertia of the best K-Means fit with k clusters, W*_kb that of reference set b, and B reference sets:
+
+<Formula tex={String.raw`\text{Gap}(k) = \frac{1}{B}\sum_{b=1}^{B} \log W^*_{kb} - \log W_k, \qquad s_k = \text{sd}_b\!\left(\log W^*_{kb}\right)\sqrt{1 + 1/B}`} />
+
+<Formula tex={String.raw`\hat k = \min\{\,k : \text{Gap}(k) \ge \text{Gap}(k+1) - s_{k+1}\,\}`} />
+
+scikit-learn has no function for the gap statistic, but it takes a few lines with `KMeans` (see the Python code).
+The reference box can also be aligned with the principal components of the data, which helps with tilted, elongated
+clusters.
 
 ## Scoring against known groups
 
@@ -163,4 +217,6 @@ score instead (see the section above). In scikit-learn, the internal scores are 
 **Takeaway:** inertia measures only how tight the groups are, grows with squared distances and units, and always
 falls as k grows. The silhouette, Calinski–Harabasz and Davies–Bouldin also measure separation and do not depend on
 the unit, so they can suggest a k, but they can disagree when the data has structure at several scales, and all of
-them prefer round, compact groups. Use them as hints, and always look at the groups themselves.
+them prefer round, compact groups. The gap statistic compares the inertia with random data and is the only one that
+can answer "no groups" (k = 1), but its rule may stop before the largest gap. Use them as hints, and always look at
+the groups themselves.

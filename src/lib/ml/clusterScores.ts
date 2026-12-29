@@ -1,4 +1,6 @@
 import type { Matrix } from './linalg.ts';
+import { fitKMeans } from './kmeans.ts';
+import { createRng } from './rng.ts';
 
 /**
  * Internal cluster validity scores: they judge a grouping from the points alone, without true
@@ -299,5 +301,97 @@ export function homogeneityCompleteness(truth: ArrayLike<number>, labels: ArrayL
 	return {
 		homogeneity: hTruth === 0 ? 1 : mi / hTruth,
 		completeness: hLabels === 0 ? 1 : mi / hLabels
+	};
+}
+
+// --- Gap statistic: how many clusters, compared with random reference data ----------------
+
+/**
+ * `B` reference datasets of the same size as `X`, uniform in the bounding box of `X` (one
+ * interval per feature), drawn point by point and feature by feature from `createRng(seed)`.
+ */
+export function uniformReferences(X: Matrix, B: number, seed = 0): Matrix[] {
+	const p = X[0]?.length ?? 0;
+	const lo = Array.from({ length: p }, (_, j) => Math.min(...X.map((x) => x[j])));
+	const hi = Array.from({ length: p }, (_, j) => Math.max(...X.map((x) => x[j])));
+	const rng = createRng(seed);
+	return Array.from({ length: B }, () =>
+		X.map(() => lo.map((l, j) => l + rng.next() * (hi[j] - l)))
+	);
+}
+
+export interface GapStatistic {
+	/** k = 1 … kMax. */
+	k: number[];
+	/** log W_k of the data (W = inertia of the best K-Means fit). */
+	logW: number[];
+	/** The labels of that fit, per k. */
+	labels: number[][];
+	/** log W_k of every reference set: `refLogW[b][k − 1]`. */
+	refLogW: number[][];
+	/** Mean of log W_k over the reference sets. */
+	refMean: number[];
+	/** s_k = sd of the reference log W_k (divided by B) × √(1 + 1/B). */
+	s: number[];
+	/** Gap(k) = mean reference log W_k − log W_k. */
+	gap: number[];
+	/** For k = 1 … kMax − 1: is Gap(k) ≥ Gap(k + 1) − s_{k+1}? */
+	tests: { k: number; threshold: number; pass: boolean }[];
+	/** The smallest k that passes; kMax when none does. */
+	chosen: number;
+}
+
+/**
+ * Gap statistic (Tibshirani, Walther & Hastie 2001): how much tighter the clusters of the data
+ * are than those of uniform reference data, on a log scale. Picks the smallest k with
+ * Gap(k) ≥ Gap(k + 1) − s_{k+1}. Unlike the silhouette it can answer k = 1.
+ */
+export function gapStatistic(
+	X: Matrix,
+	{
+		kMax = 6,
+		refs,
+		B = 20,
+		seed = 0,
+		nInit = 50,
+		refNInit = 10
+	}: {
+		kMax?: number;
+		refs?: Matrix[];
+		B?: number;
+		seed?: number;
+		nInit?: number;
+		refNInit?: number;
+	} = {}
+): GapStatistic {
+	const sets = refs ?? uniformReferences(X, B, seed);
+	const ks = Array.from({ length: kMax }, (_, i) => i + 1);
+	const fits = ks.map((k) => fitKMeans(X, k, { seed: 0, nInit }));
+	const logW = fits.map((f) => Math.log(f.inertia));
+	const refLogW = sets.map((R) =>
+		ks.map((k) => Math.log(fitKMeans(R, k, { seed: 0, nInit: refNInit }).inertia))
+	);
+	const nb = sets.length;
+	const refMean = ks.map((_, i) => refLogW.reduce((t, r) => t + r[i], 0) / nb);
+	const s = ks.map((_, i) => {
+		const v = refLogW.reduce((t, r) => t + (r[i] - refMean[i]) ** 2, 0) / nb;
+		return Math.sqrt(v) * Math.sqrt(1 + 1 / nb);
+	});
+	const gap = ks.map((_, i) => refMean[i] - logW[i]);
+	const tests = ks.slice(0, -1).map((k, i) => {
+		const threshold = gap[i + 1] - s[i + 1];
+		return { k, threshold, pass: gap[i] >= threshold };
+	});
+	const chosen = tests.find((t) => t.pass)?.k ?? kMax;
+	return {
+		k: ks,
+		logW,
+		labels: fits.map((f) => f.labels),
+		refLogW,
+		refMean,
+		s,
+		gap,
+		tests,
+		chosen
 	};
 }

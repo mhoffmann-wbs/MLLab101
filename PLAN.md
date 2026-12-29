@@ -663,6 +663,15 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       homogeneity, completeness; chance chart for random labels with k = 2…12 (Rand 0.50 → 0.65, NMI 0.04 → 0.21, ARI
       0). K-Means k = 3: ARI 0.77, NMI 0.82; merge: H 0.58, C 1; split: H 1, C 0.83. Engine `contingency`, `randIndex`,
       `normalizedMutualInfo`, `homogeneityCompleteness` (tested against sklearn); glossary term NMI
+- [x] Section _How many clusters? The gap statistic_ (added 2026-12-29): `GapStatistic.svelte`, between "Where they
+      agree" and "Scoring against known groups". Engine `gapStatistic`, `uniformReferences` (`clusterScores.ts`): 20
+      reference sets uniform in the bounding box (mulberry32, reproduced in the snippet), K-Means with 50 restarts on
+      the data and 10 on each reference set, s_k with √(1 + 1/B), Tibshirani's smallest-k rule. Tested against sklearn
+      on the same reference sets (exact up to k = 3; above, local optima differ by ≤ 0.03 in log W). Six examples
+      (new `oneCloud` + the five layouts). You: drag points, pick k, both maps (data, one reference set) at that k;
+      Algorithm: the gap for k = 1…6 step by step, then the rule's tests. Results: one cloud k = 1 (silhouette still
+      0.40 at k = 3); clear groups k = 1 although the gap is largest at 3 (k = 2 helps no more than on random data);
+      groups of groups 2 (largest gap at 4); one far point 3; close 2; moons 1. Glossary term
 - K-Means uses 50 restarts in the app and the snippet. Up to k = 4 every preset matches sklearn exactly; at k = 5 on
   "clear" and "close" the app finds a slightly lower inertia than `KMeans(n_init=50)` (19.13 vs 19.18, 8.42 vs 8.51).
 
@@ -711,8 +720,8 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 
-- _Judging clusters:_ scores across algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; the gap
-  statistic; adjusted mutual information next to NMI.
+- _Judging clusters:_ scores across algorithms (DBSCAN noise, hierarchical cuts) instead of only K-Means; adjusted
+  mutual information next to NMI.
 - _t-SNE:_ UMAP as a comparison.
 
 - _Exponential smoothing:_ damped trend.

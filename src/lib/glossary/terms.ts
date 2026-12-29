@@ -969,7 +969,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Trage die Inertia über k auf und suche den Knick, ab dem ein weiterer Cluster sich nicht mehr lohnt. Das ist ein Hinweis, und der Knick ist oft nicht scharf.'
 		},
 		modules: ['unsupervised/k-means', 'unsupervised/cluster-quality'],
-		see: ['inertia', 'silhouette']
+		see: ['inertia', 'silhouette', 'gap-statistic']
 	},
 	{
 		id: 'silhouette',
@@ -980,6 +980,16 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['unsupervised/cluster-quality', 'unsupervised/k-means', 'unsupervised/hierarchical'],
 		see: ['elbow-method', 'clustering', 'calinski-harabasz', 'davies-bouldin']
+	},
+	{
+		id: 'gap-statistic',
+		term: { en: 'Gap statistic', de: 'Gap-Statistik' },
+		definition: {
+			en: 'Compares the log inertia of K-Means on the data with its mean on uniform random reference data in the same box. It picks the smallest k whose gap is not clearly beaten by k + 1, and it can answer k = 1.',
+			de: 'Vergleicht die logarithmierte Inertia von K-Means auf den Daten mit ihrem Mittel auf gleichverteilten zufälligen Referenzdaten im selben Kasten. Sie wählt das kleinste k, dessen Lücke von k + 1 nicht deutlich übertroffen wird, und kann auch k = 1 antworten.'
+		},
+		modules: ['unsupervised/cluster-quality'],
+		see: ['elbow-method', 'inertia', 'silhouette']
 	},
 	{
 		id: 'calinski-harabasz',

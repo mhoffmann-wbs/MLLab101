@@ -356,6 +356,15 @@ export const scoreLayouts: Record<ScoreLayoutId, ScoreLayout> = {
 	)
 };
 
+/** Judging clusters, gap statistic: one round cloud of 36 points without any groups. */
+export const oneCloud: ScoreLayout = layout(
+	blobs(2, {
+		centers: [[5, 5]],
+		n: 36,
+		sd: 1.3
+	})
+);
+
 /**
  * t-SNE, "what the map hides": three 2-D inputs of 120 points each (arbitrary units), with the
  * group of every point. `sizes`: a tight group (sd 1) and a spread-out one (sd 10).
