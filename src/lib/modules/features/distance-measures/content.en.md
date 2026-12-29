@@ -9,7 +9,8 @@ removal van may only care about the single largest difference. Nearest neighbour
 clustering all rank points by some distance, and the choice of that distance decides which points count as close.
 
 Here are the 40 flats again, by size and by distance to the centre, both **standardised** first (as in
-[Feature scaling](../feature-scaling/)) and drawn to scale, so that one unit is equally long on both axes. Five ways to
+[Feature scaling](../feature-scaling/)) and drawn to scale, so that one unit is equally long on both axes. The axes count standard deviations from the average flat: 0 is
+average, 1 is one standard deviation above it. Five ways to
 measure how far apart two flats are:
 
 - **Euclidean**: the straight line. All points at the same distance form a **circle**.

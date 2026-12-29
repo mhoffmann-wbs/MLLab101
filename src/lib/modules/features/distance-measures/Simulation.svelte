@@ -39,8 +39,8 @@
 			p: 'Minkowski p',
 			nextQuery: 'Another query flat',
 			clear: 'Clear picks',
-			sizeAxis: 'Size (m², standardised)',
-			distAxis: 'Distance to the centre (km, standardised)',
+			sizeAxis: 'Size (standardised)',
+			distAxis: 'Distance to the centre (standardised)',
 			chart:
 				'Scatter plot of 40 flats by standardised size and distance to the centre, one unit equally long on both axes. One flat, drawn larger, is the query. A dashed shape marks every point as far from it as the 5th neighbour under the chosen distance measure.',
 			flat: 'Flat: {size} m², {dist} km, rent {rent} €.',
@@ -89,8 +89,8 @@
 			p: 'Minkowski-p',
 			nextQuery: 'Andere Anfrage-Wohnung',
 			clear: 'Auswahl löschen',
-			sizeAxis: 'Fläche (m², standardisiert)',
-			distAxis: 'Entfernung zum Zentrum (km, standardisiert)',
+			sizeAxis: 'Fläche (standardisiert)',
+			distAxis: 'Entfernung zum Zentrum (standardisiert)',
 			chart:
 				'Streudiagramm von 40 Wohnungen nach standardisierter Fläche und Entfernung zum Zentrum, eine Einheit auf beiden Achsen gleich lang. Eine größer gezeichnete Wohnung ist die Anfrage. Eine gestrichelte Form markiert alle Punkte, die unter dem gewählten Abstandsmaß so weit entfernt sind wie der 5. Nachbar.',
 			flat: 'Wohnung: {size} m², {dist} km, Miete {rent} €.',
@@ -244,10 +244,10 @@
 			y: [-h / k / 2, h / k / 2] as [number, number]
 		};
 	}
-	const toZ = (v: number, j: number) => (v - std.mean[j]) / std.sd[j];
-	const fromZ = (z: number, j: number) => z * std.sd[j] + std.mean[j];
-	const ticksFor = (j: number, d: [number, number], values: number[]) =>
-		values.map((v) => toZ(v, j)).filter((z) => z >= d[0] && z <= d[1]);
+	/** Whole standardised units inside a domain. */
+	const unitTicks = (d: [number, number]) =>
+		[-3, -2, -1, 0, 1, 2, 3].filter((z) => z >= d[0] && z <= d[1]);
+	const fmtZ = (z: number) => (z < 0 ? '−' : '') + Math.abs(z);
 
 	let boxWidth = $state(0);
 	const chartHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.85, 300), 460)));
@@ -330,16 +330,16 @@
 						scale={yS}
 						{innerWidth}
 						label={L.distAxis}
-						tickValues={ticksFor(1, dom.y, [0, 3, 6, 9, 12, 15])}
-						format={(z) => fmt(lang, fromZ(z, 1), 0)}
+						tickValues={unitTicks(dom.y)}
+						format={fmtZ}
 						grid
 					/>
 					<AxisX
 						scale={x}
 						{innerHeight}
 						label={L.sizeAxis}
-						tickValues={ticksFor(0, dom.x, [20, 40, 60, 80, 100, 120, 140])}
-						format={(z) => fmt(lang, fromZ(z, 0), 0)}
+						tickValues={unitTicks(dom.x)}
+						format={fmtZ}
 					/>
 					<g clip-path="url(#{uid}-clip)">
 						{#if radius > 0}

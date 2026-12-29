@@ -11,7 +11,8 @@ entscheidet, welche Punkte als nah gelten.
 
 Hier sind wieder die 40 Wohnungen, nach Fläche und Entfernung zum Zentrum, beide zuerst **standardisiert** (wie bei der
 [Feature-Skalierung](../feature-scaling/)) und maßstabsgetreu gezeichnet, sodass eine Einheit auf beiden Achsen gleich
-lang ist. Fünf Arten zu messen, wie weit zwei Wohnungen auseinanderliegen:
+lang ist. Die Achsen zählen Standardabweichungen von der Durchschnittswohnung aus: 0 ist der Durchschnitt, 1 eine
+Standardabweichung darüber. Fünf Arten zu messen, wie weit zwei Wohnungen auseinanderliegen:
 
 - **Euklidisch**: die gerade Linie. Alle Punkte mit demselben Abstand bilden einen **Kreis**.
 - **Manhattan**: die Summe der Unterschiede je Merkmal, wie zu Fuß durch Häuserblocks. Sein „Kreis“ ist eine **Raute**.
