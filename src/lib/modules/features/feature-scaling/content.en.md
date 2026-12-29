@@ -14,9 +14,10 @@ distance only about 15, although both move the rent by about the same amount (ro
 in the distance between two flats, a difference of one m² counts as much as one km, and size decides almost alone.
 Measure the distance in metres instead, and it is the other way round.
 
-In the **You** mode you decide how much a kilometre counts: **1 km counts as s m²**. The slider runs from 0.1 to 1000
-on a log scale. s = 1 is the raw data with the distance in km, s = 1000 is the distance in metres. The vertical axis
-shows s × distance, the number the distance between flats actually uses. The dashed line reaches as far as the fifth
+In the **You** mode you first pick the unit of the distance column, **kilometres** or **metres**. That changes the
+numbers in the data: 8.0 km becomes 8,000 m. Then you can **multiply the distance by s** on top. The slider is on a log
+scale and starts at s = 1, the raw column. One unit of distance then counts as s m². The vertical axis shows
+s × distance, the number the distance between flats actually uses. The dashed line reaches as far as the fifth
 neighbour. With the axes stretched to fit, it is an ellipse: tall and narrow when size dominates and wide and flat when
 distance does. Switch the axes to scale and it becomes a circle, the way the model sees it. Click any flat to make it
 the query and see which neighbours it picks. The scoreboard shows the leave-one-out error of your choice (each
@@ -39,10 +40,11 @@ done in a few dozen steps.
 
 <TryThis>
 
-- In **You** mode, press "Distance in km" and then "Distance in metres". Which feature decides the neighbours in each case, and how does the ellipse change?
-- Find an s by eye that beats "distance in km". Then compare your error with the StandardScaler's.
-- Click a flat at the edge of the plot. Do the neighbours change when s goes from 1 to 7? Which one is closer to a flat that is similar in both respects?
+- In **You** mode, switch the distance from kilometres to metres. Which feature decides the neighbours in each case, and how does the picture change with the axes to scale?
+- Find an s by eye that beats the raw distance in km (s = 1). Then compare your error with the StandardScaler's.
+- Click a flat at the edge of the plot. Do the neighbours change when s goes from 1 to 7 (in km)? Which one is closer to a flat that is similar in both respects?
 - In **Algorithm** mode, set your s to the StandardScaler value and to the MinMaxScaler value. Why are the errors almost equal?
+- Press "StandardScaler", then switch the unit. Its s changes by a factor of 1000. Why do the neighbours stay the same?
 - Run both descents and watch the table. Which weight of the raw run is still far from OLS after 100 steps, and why can't you just raise the learning rate?
 
 </TryThis>

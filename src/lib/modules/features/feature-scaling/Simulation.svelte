@@ -32,24 +32,25 @@
 
 	const text = {
 		en: {
-			s: '1 km counts as s m²',
-			presetKm: 'Distance in km',
-			presetM: 'Distance in metres',
+			s: 'Multiply the distance by s',
+			unit: 'Distance measured in',
+			unitKm: 'kilometres',
+			unitM: 'metres',
 			presetStd: 'StandardScaler',
 			sizeAxis: 'Size (m²)',
-			distAxis: 's × distance to the centre (km counted as m²)',
+			distAxis: 's × distance to the centre ({unit})',
 			view: 'Axes',
 			viewFill: 'Stretched to fit',
 			viewEqual: 'To scale (1:1)',
 			chart:
 				'Scatter plot of 40 flats by size and by s times the distance to the centre, the two numbers the nearest-neighbour distance uses; dot size shows the rent. One flat is the query, its five nearest neighbours are linked and enclosed by the region that reaches the 5th neighbour.',
-			flat: 'Flat: {size} m², {dist} km, rent {rent} €. Click to make it the query.',
+			flat: 'Flat: {size} m², {dist} {unit}, rent {rent} €. Click to make it the query.',
 			legFlats: 'flats (size = rent)',
 			legQuery: 'query flat',
 			legNb: '5 nearest',
-			hint: 'Click any flat to make it the query. The dashed line marks every point as far away as the 5th neighbour. Stretched to fit, both axes fill the box, so this line is an ellipse: tall and narrow when km count little (size decides), wide and flat when they count a lot (distance decides). To scale, one unit is equally long on both axes: the line is a circle, and the flats squeeze into a thin band along the feature that counts less.',
+			hint: 'Click any flat to make it the query. The dashed line marks every point as far away as the 5th neighbour. Stretched to fit, both axes fill the box, so this line is an ellipse: tall and narrow when the distance counts little (size decides), wide and flat when it counts a lot (distance decides). To scale, one unit is equally long on both axes: the line is a circle, and the flats squeeze into a thin band along the feature that counts less.',
 			queryTitle: 'Query flat',
-			queryInfo: '{size} m², {dist} km from the centre',
+			queryInfo: '{size} m², {dist} {unit} from the centre',
 			predicted: 'Predicted rent (mean of the 5)',
 			actual: 'Actual rent',
 			off: 'off by {d} €',
@@ -57,19 +58,19 @@
 			metric: 'Leave-one-out RMSE of 5-NN (€)',
 			stdLabel: 'StandardScaler',
 			dominates:
-				'At s = {s}, a difference of 1 km weighs as much as {s} m², so {who} decides almost alone.',
+				'At s = {s}, a difference of 1 {unit} weighs as much as {s} m², so {who} decides almost alone.',
 			whoSize: 'size',
 			whoDist: 'distance',
 			balanced: 'Both features have a say in the distance.',
 			curveTitle: 'Error for every s',
 			curve:
-				'Line chart of the leave-one-out RMSE of 5-nearest-neighbour regression for s from 0.1 to 1000 on a log axis, with markers for your s, StandardScaler and MinMaxScaler.',
-			sAxis: 's (m² per km, log scale)',
+				'Line chart of the leave-one-out RMSE of 5-nearest-neighbour regression for every s on a log axis, with markers for your s, StandardScaler and MinMaxScaler.',
+			sAxis: 's (m² per {unit}, log scale)',
 			markYours: 'yours',
 			markStd: 'StandardScaler',
 			markMm: 'MinMaxScaler',
 			curveNote:
-				'StandardScaler divides each column by its standard deviation. That is the same as s = sd(size) / sd(distance) = {std}. MinMaxScaler divides by the range: s = {mm}.',
+				'StandardScaler divides each column by its standard deviation. That is the same as s = sd(size) / sd(distance) = {std}. MinMaxScaler divides by the range: s = {mm}. Switch the unit: their s changes, the scaled columns and the neighbours do not.',
 			bestS: 'Lowest error on this grid: {rmse} € at s ≈ {s}.',
 			gdTitle: 'Gradient descent on raw and on standardised features',
 			gdIntro:
@@ -96,24 +97,25 @@
 				'The size column has numbers up to 130, so it limits the learning rate. At that rate the distance weight and the intercept hardly move; the standardised run reaches the OLS solution.'
 		},
 		de: {
-			s: '1 km zählt wie s m²',
-			presetKm: 'Entfernung in km',
-			presetM: 'Entfernung in Metern',
+			s: 'Entfernung mal s',
+			unit: 'Entfernung gemessen in',
+			unitKm: 'Kilometern',
+			unitM: 'Metern',
 			presetStd: 'StandardScaler',
 			sizeAxis: 'Fläche (m²)',
-			distAxis: 's × Entfernung zum Zentrum (km als m²)',
+			distAxis: 's × Entfernung zum Zentrum ({unit})',
 			view: 'Achsen',
 			viewFill: 'Auf Fläche gestreckt',
 			viewEqual: 'Maßstabsgetreu (1:1)',
 			chart:
 				'Streudiagramm von 40 Wohnungen nach Fläche und nach s mal der Entfernung zum Zentrum, den beiden Zahlen, mit denen der Nächste-Nachbarn-Abstand rechnet; die Punktgröße zeigt die Miete. Eine Wohnung ist die Anfrage, ihre fünf nächsten Nachbarn sind verbunden und von der Linie umschlossen, die bis zum 5. Nachbarn reicht.',
-			flat: 'Wohnung: {size} m², {dist} km, Miete {rent} €. Klick macht sie zur Anfrage.',
+			flat: 'Wohnung: {size} m², {dist} {unit}, Miete {rent} €. Klick macht sie zur Anfrage.',
 			legFlats: 'Wohnungen (Größe = Miete)',
 			legQuery: 'Anfrage-Wohnung',
 			legNb: '5 nächste',
-			hint: 'Klick auf eine Wohnung, um sie zur Anfrage zu machen. Die gestrichelte Linie markiert alle Punkte, die so weit weg sind wie der 5. Nachbar. Auf die Fläche gestreckt füllen beide Achsen den Kasten, die Linie ist also eine Ellipse: hoch und schmal, wenn km wenig zählen (die Fläche entscheidet), breit und flach, wenn sie viel zählen (die Entfernung entscheidet). Maßstabsgetreu ist eine Einheit auf beiden Achsen gleich lang: Die Linie ist ein Kreis, und die Wohnungen drängen sich in einem schmalen Streifen entlang des Merkmals, das weniger zählt.',
+			hint: 'Klick auf eine Wohnung, um sie zur Anfrage zu machen. Die gestrichelte Linie markiert alle Punkte, die so weit weg sind wie der 5. Nachbar. Auf die Fläche gestreckt füllen beide Achsen den Kasten, die Linie ist also eine Ellipse: hoch und schmal, wenn die Entfernung wenig zählt (die Fläche entscheidet), breit und flach, wenn sie viel zählt (die Entfernung entscheidet). Maßstabsgetreu ist eine Einheit auf beiden Achsen gleich lang: Die Linie ist ein Kreis, und die Wohnungen drängen sich in einem schmalen Streifen entlang des Merkmals, das weniger zählt.',
 			queryTitle: 'Anfrage-Wohnung',
-			queryInfo: '{size} m², {dist} km vom Zentrum',
+			queryInfo: '{size} m², {dist} {unit} vom Zentrum',
 			predicted: 'Vorhergesagte Miete (Mittel der 5)',
 			actual: 'Tatsächliche Miete',
 			off: 'daneben um {d} €',
@@ -121,19 +123,19 @@
 			metric: 'Leave-one-out-RMSE von 5-NN (€)',
 			stdLabel: 'StandardScaler',
 			dominates:
-				'Bei s = {s} wiegt ein Unterschied von 1 km so viel wie {s} m², also entscheidet fast allein {who}.',
+				'Bei s = {s} wiegt ein Unterschied von 1 {unit} so viel wie {s} m², also entscheidet fast allein {who}.',
 			whoSize: 'die Fläche',
 			whoDist: 'die Entfernung',
 			balanced: 'Beide Merkmale haben im Abstand ein Wort mitzureden.',
 			curveTitle: 'Fehler für jedes s',
 			curve:
-				'Liniendiagramm der Leave-one-out-RMSE der 5-Nächste-Nachbarn-Regression für s von 0,1 bis 1000 auf einer logarithmischen Achse, mit Markierungen für dein s, den StandardScaler und den MinMaxScaler.',
-			sAxis: 's (m² pro km, log. Skala)',
+				'Liniendiagramm der Leave-one-out-RMSE der 5-Nächste-Nachbarn-Regression für jedes s auf einer logarithmischen Achse, mit Markierungen für dein s, den StandardScaler und den MinMaxScaler.',
+			sAxis: 's (m² pro {unit}, log. Skala)',
 			markYours: 'deins',
 			markStd: 'StandardScaler',
 			markMm: 'MinMaxScaler',
 			curveNote:
-				'Der StandardScaler teilt jede Spalte durch ihre Standardabweichung. Das ist dasselbe wie s = sd(Fläche) / sd(Entfernung) = {std}. Der MinMaxScaler teilt durch die Spannweite: s = {mm}.',
+				'Der StandardScaler teilt jede Spalte durch ihre Standardabweichung. Das ist dasselbe wie s = sd(Fläche) / sd(Entfernung) = {std}. Der MinMaxScaler teilt durch die Spannweite: s = {mm}. Wechsle die Einheit: Ihr s ändert sich, die skalierten Spalten und die Nachbarn nicht.',
 			bestS: 'Kleinster Fehler auf diesem Raster: {rmse} € bei s ≈ {s}.',
 			gdTitle: 'Gradientenabstieg mit rohen und standardisierten Merkmalen',
 			gdIntro:
@@ -222,11 +224,19 @@
 	let query = $state(startQuery);
 	let ran = $state(false);
 	let view = $state<'fill' | 'equal'>('fill');
+	let unit = $state<'km' | 'm'>('km');
 	const stepper = new Stepper({ interval: 60 });
 	$effect(() => () => stepper.pause());
 
+	/** Metres per unit of the distance column as shown: 1 for km, 1000 for m. */
+	const u = $derived(unit === 'km' ? 1 : 1000);
+	const logMin = $derived(LOG_MIN - Math.log10(u));
+	const logMax = $derived(LOG_MAX - Math.log10(u));
+	/** Your multiplier of the distance column in its current unit. */
 	const s = $derived(10 ** logS);
-	const scaled = $derived(scaleColumns(X, [1, s]));
+	/** The multiplier relative to km, which all the maths uses. */
+	const sKm = $derived(s * u);
+	const scaled = $derived(scaleColumns(X, [1, sKm]));
 	const yourRmse = $derived(knnRegressLoo(scaled, y, K).rmse);
 	const nbs = $derived(neighbors(scaled, scaled[query], K, query));
 	const nbSet = $derived(new Set(nbs.map((b) => b.index)));
@@ -235,7 +245,12 @@
 	const step = $derived(ran ? stepper.index : 0);
 
 	function setS(v: number) {
-		logS = Math.min(LOG_MAX, Math.max(LOG_MIN, Math.log10(v)));
+		logS = Math.min(logMax, Math.max(logMin, Math.log10(v)));
+	}
+	/** A new unit changes the numbers in the distance column; s starts again at 1 (the raw column). */
+	function setUnit(v: 'km' | 'm') {
+		unit = v;
+		logS = 0;
 	}
 	function run() {
 		ran = true;
@@ -248,10 +263,20 @@
 		logS = 0;
 		query = startQuery;
 		view = 'fill';
+		unit = 'km';
 	}
 
 	const fmtS = (v: number) =>
-		v >= 100 ? fmt(lang, v, 0) : v >= 10 ? fmt(lang, v, 1) : fmt(lang, v, 2);
+		v >= 100
+			? fmt(lang, v, 0)
+			: v >= 10
+				? fmt(lang, v, 1)
+				: v >= 1
+					? fmt(lang, v, 2)
+					: fmt(lang, v, 1 - Math.floor(Math.log10(v)));
+	/** A distance in km, shown in the current unit. */
+	const fmtDist = (km: number) => fmt(lang, km * u, unit === 'km' ? 1 : 0);
+	const unitSym = $derived(unit === 'km' ? 'km' : 'm');
 	const fmtEur = (v: number) => fmt(lang, v, 0);
 	const fmtNum = (v: number) => v.toLocaleString(lang);
 	const SUP: Record<string, string> = {
@@ -275,7 +300,7 @@
 
 	// Which feature decides? Size spans ~100 m², distance·s spans ~14.5·s: the larger span dominates.
 	const sizeSpan = 100;
-	const distSpan = $derived(14.5 * s);
+	const distSpan = $derived(14.5 * sKm);
 	const decides = $derived(
 		distSpan > 3 * sizeSpan ? 'distance' : distSpan < sizeSpan / 3 ? 'size' : 'both'
 	);
@@ -299,7 +324,7 @@
 	 */
 	function domains(w: number, h: number): { x: [number, number]; y: [number, number] } {
 		const xd = FLAT_SIZE_DOMAIN;
-		const yd: [number, number] = [FLAT_DISTANCE_DOMAIN[0] * s, FLAT_DISTANCE_DOMAIN[1] * s];
+		const yd: [number, number] = [FLAT_DISTANCE_DOMAIN[0] * sKm, FLAT_DISTANCE_DOMAIN[1] * sKm];
 		if (view === 'fill' || w <= 0 || h <= 0) return { x: xd, y: yd };
 		const k = Math.min(w / (xd[1] - xd[0]), h / (yd[1] - yd[0]));
 		const around = (d: [number, number], span: number): [number, number] => {
@@ -308,6 +333,10 @@
 		};
 		return { x: around(xd, w / k), y: around(yd, h / k) };
 	}
+	const unitOptions = $derived([
+		{ value: 'km' as const, label: L.unitKm },
+		{ value: 'm' as const, label: L.unitM }
+	]);
 	const legendItems = $derived([
 		{ label: L.legFlats, color: 'var(--series-1)', kind: 'dot' as const },
 		{ label: L.legQuery, color: 'var(--ink)', kind: 'dot' as const },
@@ -329,18 +358,20 @@
 	</div>
 
 	<div class="controls">
+		<div class="field">
+			<span class="label">{L.unit}</span>
+			<SegmentedControl label={L.unit} options={unitOptions} bind:value={() => unit, setUnit} />
+		</div>
 		<Slider
 			label={L.s}
 			bind:value={logS}
-			min={LOG_MIN}
-			max={LOG_MAX}
+			min={logMin}
+			max={logMax}
 			step={0.01}
 			format={(v) => fmtS(10 ** v)}
 		/>
 		<div class="buttons">
-			<Button onclick={() => setS(1)}>{L.presetKm}</Button>
-			<Button onclick={() => setS(1000)}>{L.presetM}</Button>
-			{#if mode === 'model'}<Button onclick={() => setS(sStd)}>{L.presetStd}</Button>{/if}
+			{#if mode === 'model'}<Button onclick={() => setS(sStd / u)}>{L.presetStd}</Button>{/if}
 			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
 		</div>
 	</div>
@@ -363,7 +394,14 @@
 					<clipPath id="{uid}-clip">
 						<rect width={innerWidth} height={innerHeight} />
 					</clipPath>
-					<AxisY scale={yS} {innerWidth} label={L.distAxis} labelOffset={58} grid format={fmtNum} />
+					<AxisY
+						scale={yS}
+						{innerWidth}
+						label={fill(L.distAxis, { unit: unitSym })}
+						labelOffset={58}
+						grid
+						format={fmtNum}
+					/>
 					<AxisX scale={x} {innerHeight} label={L.sizeAxis} ticks={6} format={fmtNum} />
 					<g clip-path="url(#{uid}-clip)">
 						<ellipse
@@ -390,7 +428,8 @@
 							tabindex="0"
 							aria-label={fill(L.flat, {
 								size: f.size,
-								dist: fmt(lang, f.distance, 1),
+								dist: fmtDist(f.distance),
+								unit: unitSym,
 								rent: f.rent
 							})}
 							aria-pressed={i === query}
@@ -423,7 +462,7 @@
 			<div class="stat">
 				<p class="label">{L.queryTitle}</p>
 				<p class="eq">
-					{fill(L.queryInfo, { size: X[query][0], dist: fmt(lang, X[query][1], 1) })}
+					{fill(L.queryInfo, { size: X[query][0], dist: fmtDist(X[query][1]), unit: unitSym })}
 				</p>
 				<p class="note tabular">
 					{L.predicted}: <strong>{fmtEur(predicted)} €</strong><br />
@@ -436,6 +475,7 @@
 				<p class="note">
 					{#if decides === 'both'}{L.balanced}{:else}{fill(L.dominates, {
 							s: fmtS(s),
+							unit: unitSym,
 							who: decides === 'size' ? L.whoSize : L.whoDist
 						})}{/if}
 				</p>
@@ -453,7 +493,9 @@
 					<p class="label">{L.curveTitle}</p>
 					<Chart label={L.curve} height={200} margin={{ top: 16, right: 12, bottom: 40, left: 44 }}>
 						{#snippet children({ innerWidth, innerHeight })}
-							{@const sx = scaleLog().domain([0.1, 1000]).range([0, innerWidth])}
+							{@const sx = scaleLog()
+								.domain([10 ** LOG_MIN / u, 10 ** LOG_MAX / u])
+								.range([0, innerWidth])}
 							{@const lo = Math.floor(Math.min(...curve.map((p) => p.y)) / 20) * 20 - 20}
 							{@const hi = Math.ceil(Math.max(...curve.map((p) => p.y)) / 20) * 20 + 10}
 							{@const sy = scaleLinear().domain([lo, hi]).range([innerHeight, 0])}
@@ -461,29 +503,34 @@
 							<AxisX
 								scale={sx}
 								{innerHeight}
-								tickValues={[0.1, 1, 10, 100, 1000]}
-								label={L.sAxis}
-								format={fmtNum}
+								tickValues={[0.1, 1, 10, 100, 1000].map((v) => v / u)}
+								label={fill(L.sAxis, { unit: unitSym })}
+								format={(v) => v.toLocaleString(lang, { maximumSignificantDigits: 3 })}
 							/>
-							<Line points={curve} xScale={sx} yScale={sy} color="var(--series-1)" />
-							<line class="mk mm" x1={sx(sMm)} x2={sx(sMm)} y1="0" y2={innerHeight} />
-							<line class="mk std" x1={sx(sStd)} x2={sx(sStd)} y1="0" y2={innerHeight} />
+							<Line
+								points={curve.map((p) => ({ x: p.x / u, y: p.y }))}
+								xScale={sx}
+								yScale={sy}
+								color="var(--series-1)"
+							/>
+							<line class="mk mm" x1={sx(sMm / u)} x2={sx(sMm / u)} y1="0" y2={innerHeight} />
+							<line class="mk std" x1={sx(sStd / u)} x2={sx(sStd / u)} y1="0" y2={innerHeight} />
 							<line class="mk you" x1={sx(s)} x2={sx(s)} y1="0" y2={innerHeight} />
-							<circle class="dot mm" cx={sx(sMm)} cy={sy(mmRmse)} r="4.5" />
-							<circle class="dot std" cx={sx(sStd)} cy={sy(stdRmse)} r="4.5" />
+							<circle class="dot mm" cx={sx(sMm / u)} cy={sy(mmRmse)} r="4.5" />
+							<circle class="dot std" cx={sx(sStd / u)} cy={sy(stdRmse)} r="4.5" />
 							<circle class="dot you" cx={sx(s)} cy={sy(yourRmse)} r="5" />
 						{/snippet}
 					</Chart>
 					<Legend
 						items={[
 							{ label: `${L.markYours} (${fmtS(s)})`, color: 'var(--series-3)', kind: 'dot' },
-							{ label: `${L.markStd} (${fmtS(sStd)})`, color: 'var(--series-2)', kind: 'dot' },
-							{ label: `${L.markMm} (${fmtS(sMm)})`, color: 'var(--ink-2)', kind: 'dot' }
+							{ label: `${L.markStd} (${fmtS(sStd / u)})`, color: 'var(--series-2)', kind: 'dot' },
+							{ label: `${L.markMm} (${fmtS(sMm / u)})`, color: 'var(--ink-2)', kind: 'dot' }
 						]}
 					/>
-					<p class="note">{fill(L.curveNote, { std: fmtS(sStd), mm: fmtS(sMm) })}</p>
+					<p class="note">{fill(L.curveNote, { std: fmtS(sStd / u), mm: fmtS(sMm / u) })}</p>
 					<p class="note">
-						{fill(L.bestS, { rmse: fmtEur(bestPoint.y), s: fmtS(bestPoint.x) })}
+						{fill(L.bestS, { rmse: fmtEur(bestPoint.y), s: fmtS(bestPoint.x / u) })}
 					</p>
 				</div>
 			{/if}
@@ -598,7 +645,8 @@
 <PythonPanel
 	code={python({
 		size: data.map((f) => f.size),
-		distance: data.map((f) => f.distance),
+		distance: data.map((f) => (unit === 'km' ? f.distance : Math.round(f.distance * 1000))),
+		unit,
 		rent: y,
 		s: Number(s.toPrecision(3)),
 		query

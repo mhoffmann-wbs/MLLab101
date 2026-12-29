@@ -15,10 +15,11 @@ Miete ungefähr gleich stark bewegen (grob 900 € über ihren Bereich). Im Abst
 also weit mehr als ein Unterschied in Kilometern, und die Fläche entscheidet fast allein. Misst du die Entfernung
 stattdessen in Metern, ist es umgekehrt.
 
-Im Modus **Du** legst du fest, wie viel ein Kilometer zählt: **1 km zählt wie s m²**. Der Regler läuft von 0,1 bis 1000
-auf einer logarithmischen Skala. s = 1 sind die Rohdaten mit der Entfernung in km, s = 1000 ist die Entfernung in
-Metern. Die senkrechte Achse zeigt s × Entfernung, die Zahl, mit der der Abstand zwischen Wohnungen tatsächlich rechnet.
-Die gestrichelte Linie reicht bis zum fünften Nachbarn. Mit auf die Fläche gestreckten Achsen ist sie eine Ellipse: hoch
+Im Modus **Du** wählst du zuerst die Einheit der Entfernungsspalte, **Kilometer** oder **Meter**. Das ändert die Zahlen
+in den Daten: Aus 8,0 km werden 8000 m. Danach kannst du die Entfernung zusätzlich **mit s malnehmen**. Der Regler hat
+eine logarithmische Skala und startet bei s = 1, der rohen Spalte. Eine Einheit Entfernung zählt dann wie s m². Die
+senkrechte Achse zeigt s × Entfernung, die Zahl, mit der der Abstand zwischen Wohnungen tatsächlich rechnet. Die
+gestrichelte Linie reicht bis zum fünften Nachbarn. Mit auf die Fläche gestreckten Achsen ist sie eine Ellipse: hoch
 und schmal, wenn die Fläche dominiert, und breit und flach, wenn die Entfernung dominiert. Schalte die Achsen auf
 maßstabsgetreu, und sie wird zum Kreis, so wie das Modell sie sieht. Klick auf eine Wohnung, um sie zur Anfrage zu machen und zu sehen, welche Nachbarn sie
 wählt. Die Anzeige vergleicht den Leave-one-out-Fehler deiner Wahl (jede Wohnung wird aus den 39 anderen vorhergesagt)
@@ -41,10 +42,11 @@ Lernrate tausendfach größer, und der Abstieg ist nach wenigen Dutzend Schritte
 
 <TryThis>
 
-- Drück im Modus **Du** auf „Entfernung in km“ und dann auf „Entfernung in Metern“. Welches Merkmal entscheidet jeweils über die Nachbarn, und wie ändert sich die Ellipse?
-- Such per Augenmaß ein s, das besser ist als „Entfernung in km“. Vergleiche dann deinen Fehler mit dem des StandardScalers.
-- Klick auf eine Wohnung am Rand des Diagramms. Ändern sich ihre Nachbarn, wenn s von 1 auf 7 geht? Welche liegt einer Wohnung näher, die in beiden Hinsichten ähnlich ist?
+- Stell im Modus **Du** die Entfernung von Kilometern auf Meter um. Welches Merkmal entscheidet jeweils über die Nachbarn, und wie ändert sich das Bild mit maßstabsgetreuen Achsen?
+- Such per Augenmaß ein s, das besser ist als die rohe Entfernung in km (s = 1). Vergleiche dann deinen Fehler mit dem des StandardScalers.
+- Klick auf eine Wohnung am Rand des Diagramms. Ändern sich ihre Nachbarn, wenn s (in km) von 1 auf 7 geht? Welche liegt einer Wohnung näher, die in beiden Hinsichten ähnlich ist?
 - Stell im Modus **Algorithmus** dein s auf den Wert des StandardScalers und auf den des MinMaxScalers. Warum sind die Fehler fast gleich?
+- Drück auf „StandardScaler“ und wechsle dann die Einheit. Sein s ändert sich um den Faktor 1000. Warum bleiben die Nachbarn gleich?
 - Starte beide Abstiege und beobachte die Tabelle. Welches Gewicht des rohen Laufs ist nach 100 Schritten noch weit von OLS entfernt, und warum kannst du die Lernrate nicht einfach erhöhen?
 
 </TryThis>
