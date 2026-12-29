@@ -40,11 +40,12 @@
 			inAxis: 'Yearly household income x (k€)',
 			outAxis: 'scaled value x′',
 			chart:
-				'Transfer curve of the chosen scaler: income on the horizontal axis, scaled value on the vertical axis. A histogram of the incomes sits below the curve and a histogram of the scaled values to its right. Dashed lines follow one income through the curve.',
+				'Transfer curve of the chosen scaler: income on the horizontal axis, scaled value on the vertical axis. A histogram of the incomes sits below the curve and a histogram of the scaled values to its right. Dashed lines follow one income through the curve. For the two transformers a line over the scaled histogram shows the target shape: flat for uniform, a bell curve for normal.',
 			legCurve: 'x → x′',
 			legIn: 'incomes',
 			legOut: 'scaled values',
 			legProbe: 'followed income',
+			legTarget: 'target shape',
 			fitted: 'Fitted on the {n} incomes',
 			out: 'Scaled column',
 			min: 'min',
@@ -81,11 +82,12 @@
 			inAxis: 'Jährliches Haushaltseinkommen x (Tsd. €)',
 			outAxis: 'skalierter Wert x′',
 			chart:
-				'Übertragungskurve des gewählten Skalierers: Einkommen auf der waagrechten Achse, skalierter Wert auf der senkrechten. Unter der Kurve ein Histogramm der Einkommen, rechts daneben eines der skalierten Werte. Gestrichelte Linien verfolgen ein Einkommen durch die Kurve.',
+				'Übertragungskurve des gewählten Skalierers: Einkommen auf der waagrechten Achse, skalierter Wert auf der senkrechten. Unter der Kurve ein Histogramm der Einkommen, rechts daneben eines der skalierten Werte. Gestrichelte Linien verfolgen ein Einkommen durch die Kurve. Bei den beiden Transformern zeigt eine Linie über dem Histogramm der skalierten Werte die Zielverteilung: flach für gleichverteilt, eine Glockenkurve für normalverteilt.',
 			legCurve: 'x → x′',
 			legIn: 'Einkommen',
 			legOut: 'skalierte Werte',
 			legProbe: 'verfolgtes Einkommen',
+			legTarget: 'Zielverteilung',
 			fitted: 'Angepasst an die {n} Einkommen',
 			out: 'Skalierte Spalte',
 			min: 'Min.',
@@ -124,6 +126,7 @@
 	let qOutput = $state<QuantileOutput>('uniform');
 	let pMethod = $state<PowerMethod>('yeo-johnson');
 	let logProbe = $state(2);
+	const PROBE_MIN = 10;
 
 	const data = $derived(extremes === 'with' ? [...regular, ...EXTREME_INCOMES] : regular);
 	const isExtreme = (i: number) => i >= regular.length;
@@ -156,8 +159,12 @@
 		const all = [...new Set([...xs, ...data])].sort((p, q) => p - q);
 		return all.map((x) => ({ x, y: model.transform(x) }));
 	});
+	const isLinear = $derived(kind === 'standard' || kind === 'minmax' || kind === 'robust');
+	// Linear scalers show the curve over the whole income axis. For the transformers the axis covers
+	// the scaled data (the power curve dives far below it for incomes under the minimum), so their
+	// histogram gets the full height; the curve is clipped to the plot.
 	const yDomain = $derived.by<[number, number]>(() => {
-		const ys = curve.map((p) => p.y);
+		const ys = isLinear ? curve.map((p) => p.y) : Z;
 		let lo = Math.min(...ys);
 		let hi = Math.max(...ys);
 		if (kind === 'minmax' || (kind === 'quantile' && qOutput === 'uniform')) {
@@ -177,15 +184,41 @@
 	const inBins = $derived(binValues(data, inEdges, xDomain));
 	// Linear scalers get the input bins mapped through the scaler, so the output histogram is the
 	// input histogram relabelled; the others get the same number of equal-width bins over the output axis.
-	const isLinear = $derived(kind === 'standard' || kind === 'minmax' || kind === 'robust');
-	const outBins = $derived(
-		isLinear
-			? binValues(Z, inEdges.map(model.transform), [
-					model.transform(xDomain[0]),
-					model.transform(xDomain[1])
-				])
-			: binValues(Z, equalEdges(yDomain, BINS), yDomain)
+	// The transformers aim at a target shape, so their bins are sized for 60 points and the target is
+	// drawn on top: 10 bins of 0.1 on [0, 1] for uniform, bins of 0.5 aligned at 0 for normal.
+	const target = $derived<'uniform' | 'normal' | null>(
+		isLinear ? null : kind === 'quantile' && qOutput === 'uniform' ? 'uniform' : 'normal'
 	);
+	const outWidth = $derived(target === 'uniform' ? 0.1 : 0.5);
+	const outBins = $derived.by(() => {
+		if (isLinear) {
+			return binValues(Z, inEdges.map(model.transform), [
+				model.transform(xDomain[0]),
+				model.transform(xDomain[1])
+			]);
+		}
+		const w = outWidth;
+		const lo = target === 'uniform' ? 0 : Math.floor(Math.min(...Z) / w - 1e-9) * w;
+		const hi = target === 'uniform' ? 1 : Math.ceil(Math.max(...Z) / w + 1e-9) * w;
+		const n = Math.round((hi - lo) / w);
+		return binValues(Z, equalEdges([lo, hi], n), [lo, hi]);
+	});
+	/** Expected count per bin under the target shape, as points (value, count) along the output axis. */
+	const targetCurve = $derived.by(() => {
+		if (!target) return [];
+		const n = Z.length;
+		if (target === 'uniform') {
+			return [
+				{ v: 0, c: n * outWidth },
+				{ v: 1, c: n * outWidth }
+			];
+		}
+		const [a, b] = yDomain;
+		return Array.from({ length: 121 }, (_, i) => {
+			const v = a + ((b - a) * i) / 120;
+			return { v, c: (n * outWidth * Math.exp(-0.5 * v * v)) / Math.sqrt(2 * Math.PI) };
+		});
+	});
 
 	const stats = $derived.by(() => {
 		const m = Z.reduce((a, b) => a + b, 0) / Z.length;
@@ -268,8 +301,11 @@
 		{ label: L.legIn, color: 'var(--series-1)', kind: 'swatch' as const },
 		{ label: L.legCurve, color: 'var(--series-2)' },
 		{ label: L.legOut, color: 'var(--series-2)', kind: 'swatch' as const, opacity: 0.55 },
-		{ label: L.legProbe, color: 'var(--ink)', dashed: true }
+		{ label: L.legProbe, color: 'var(--ink)', dashed: true },
+		...(target ? [{ label: L.legTarget, color: 'var(--ink-2)' }] : [])
 	]);
+	const uid = $props.id();
+	const clipId = `scaler-plot-${uid}`;
 
 	// Layout of the transfer chart: curve top-left, input histogram below, output histogram right
 	const STRIP = 64;
@@ -303,7 +339,7 @@
 		<Slider
 			label={L.probe}
 			bind:value={logProbe}
-			min={Math.log10(10)}
+			min={Math.log10(PROBE_MIN)}
 			max={Math.log10(xMax - 20)}
 			step={0.005}
 			format={() => `${fmt(lang, probe, 0)} ${lang === 'de' ? 'Tsd. €' : 'k€'}`}
@@ -320,12 +356,18 @@
 					{@const x = scaleLinear().domain(xDomain).range([0, mainW])}
 					{@const y = scaleLinear().domain(yDomain).range([mainH, 0])}
 					{@const inMax = Math.max(...inBins.map((b) => b.count))}
-					{@const outMax = Math.max(...outBins.map((b) => b.count))}
+					{@const outMax = Math.max(...outBins.map((b) => b.count), ...targetCurve.map((p) => p.c))}
 					{@const hIn = scaleLinear().domain([0, inMax]).range([STRIP, 0])}
-					{@const wOut = scaleLinear().domain([0, outMax]).range([0, STRIP])}
+					{@const wOut = scaleLinear()
+						.domain([0, target ? outMax * 1.15 : outMax])
+						.range([0, STRIP])}
 					{@const pz = model.transform(probe)}
 					<AxisY scale={y} innerWidth={mainW} ticks={6} grid label={L.outAxis} format={fTick} />
-					<Line points={curve} xScale={x} yScale={y} color="var(--series-2)" width={2.5} />
+					<clipPath id={clipId}><rect x="0" y="-4" width={mainW + 4} height={mainH + 8} /></clipPath
+					>
+					<g clip-path="url(#{clipId})">
+						<Line points={curve} xScale={x} yScale={y} color="var(--series-2)" width={2.5} />
+					</g>
 					{#each data as v, i (i)}
 						<circle
 							class="pt"
@@ -336,14 +378,25 @@
 						/>
 					{/each}
 					<!-- the followed income -->
-					<line class="probe" x1={x(probe)} x2={x(probe)} y1={mainH + GAP + STRIP} y2={y(pz)} />
-					<line class="probe" x1={0} x2={innerWidth} y1={y(pz)} y2={y(pz)} />
-					<circle class="probe-dot" cx={x(probe)} cy={y(pz)} r="5" />
+					<!-- below the plotted range (power curve under the smallest income): stop at the edge, arrow down -->
+					{@const below = pz < yDomain[0]}
+					<line
+						class="probe"
+						x1={x(probe)}
+						x2={x(probe)}
+						y1={mainH + GAP + STRIP}
+						y2={below ? mainH : y(pz)}
+					/>
+					{#if !below}
+						<line class="probe" x1={0} x2={innerWidth} y1={y(pz)} y2={y(pz)} />
+						<circle class="probe-dot" cx={x(probe)} cy={y(pz)} r="5" />
+					{/if}
 					<text
 						class="probe-label"
 						x={Math.min(x(probe) + 6, mainW - 4)}
-						y={Math.max(y(pz) - 8, 12)}
-						text-anchor={x(probe) + 6 > mainW - 60 ? 'end' : 'start'}>{f2(pz)}</text
+						y={below ? mainH - 6 : Math.max(y(pz) - 8, 12)}
+						text-anchor={x(probe) + 6 > mainW - 60 ? 'end' : 'start'}
+						>{f2(pz)}{below ? ' ↓' : ''}</text
 					>
 					<!-- input histogram under the curve -->
 					<g transform="translate(0,{mainH + GAP})">
@@ -374,6 +427,12 @@
 								/>
 							{/if}
 						{/each}
+						{#if targetCurve.length}
+							<path
+								class="target"
+								d={'M' + targetCurve.map((p) => `${wOut(p.c)},${y(p.v)}`).join('L')}
+							/>
+						{/if}
 					</g>
 				{/snippet}
 			</Chart>
@@ -538,6 +597,11 @@
 	.base,
 	.rowbase {
 		stroke: var(--border);
+	}
+	.target {
+		fill: none;
+		stroke: var(--ink-2);
+		stroke-width: 1.5;
 	}
 	.probe {
 		stroke: var(--ink);
