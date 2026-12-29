@@ -3,7 +3,7 @@
 	import Tile from '#lib/ui/Tile.svelte';
 	import ChapterArt from '#lib/ui/ChapterArt.svelte';
 	import { t } from '#lib/i18n/index.ts';
-	import { chapters } from '#lib/modules/chapters.ts';
+	import { partsWithChapters } from '#lib/modules/chapters.ts';
 	import { modulesOf } from '#lib/modules/registry.ts';
 	import { learningPaths, pathModules } from '#lib/modules/learningPaths.ts';
 	import { chapterHref, glossaryHref, moduleHref } from '#lib/paths.ts';
@@ -25,26 +25,31 @@
 	<p class="glossary-link"><a href={glossaryHref(lang)}>{t(lang, 'home.glossary')} →</a></p>
 </section>
 
-<ol class="tile-grid">
-	{#each chapters as c (c.id)}
-		{@const n = modulesOf(c.id).length}
-		<li>
-			<Tile href={chapterHref(lang, c.id)}>
-				{#snippet art()}<ChapterArt chapter={c.id} />{/snippet}
-				<span class="num">{c.number}</span>
-				<h2>{c.title[lang]}</h2>
-				<p>{c.summary[lang]}</p>
-				{#snippet meta()}
-					{n === 0
-						? t(lang, 'chapter.comingSoon')
-						: n === 1
-							? t(lang, 'chapter.countOne')
-							: t(lang, 'chapter.count', { n })}
-				{/snippet}
-			</Tile>
-		</li>
-	{/each}
-</ol>
+{#each partsWithChapters as part (part.id)}
+	<section class="part" aria-labelledby="part-{part.id}">
+		<h2 id="part-{part.id}" class="part-title">{part.title[lang]}</h2>
+		<ol class="tile-grid">
+			{#each part.chapters as c (c.id)}
+				{@const n = modulesOf(c.id).length}
+				<li>
+					<Tile href={chapterHref(lang, c.id)}>
+						{#snippet art()}<ChapterArt chapter={c.id} />{/snippet}
+						<span class="num">{c.number}</span>
+						<h3>{c.title[lang]}</h3>
+						<p>{c.summary[lang]}</p>
+						{#snippet meta()}
+							{n === 0
+								? t(lang, 'chapter.comingSoon')
+								: n === 1
+									? t(lang, 'chapter.countOne')
+									: t(lang, 'chapter.count', { n })}
+						{/snippet}
+					</Tile>
+				</li>
+			{/each}
+		</ol>
+	</section>
+{/each}
 
 <section class="paths" aria-labelledby="paths-title">
 	<h2 id="paths-title" class="paths-title">{t(lang, 'home.paths')}</h2>
@@ -108,6 +113,17 @@
 		flex-direction: column;
 		padding: 1.1rem 1.25rem;
 	}
+	.part + .part {
+		margin-top: 2.25rem;
+	}
+	.part-title {
+		font-size: 0.85rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-2);
+		margin: 0 0 0.85rem;
+	}
 	.path h3 {
 		font-size: 1.1rem;
 		margin: 0 0 0.35rem;
@@ -154,7 +170,7 @@
 		font-weight: 700;
 		color: var(--accent);
 	}
-	h2 {
+	.tile-grid h3 {
 		font-size: 1.2rem;
 		margin: 0.25rem 0 0.5rem;
 	}

@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
 	import { langs, langNames, t } from '#lib/i18n/index.ts';
-	import { chapters } from '#lib/modules/chapters.ts';
+	import { partsWithChapters } from '#lib/modules/chapters.ts';
 	import { modulesOf } from '#lib/modules/registry.ts';
 	import { chapterHref, glossaryHref, homeHref, moduleHref, switchLangHref } from '#lib/paths.ts';
 	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
@@ -61,52 +61,55 @@
 <div class="shell">
 	<aside id="sidebar" class:open={menuOpen}>
 		<nav aria-label={t(lang, 'nav.chapters')}>
-			<ol class="chapters">
-				{#each chapters as c (c.id)}
-					{@const mods = modulesOf(c.id)}
-					{@const open = isOpen(c.id)}
-					<li>
-						<div class="chapter-row">
-							<a
-								class="chapter-link"
-								href={chapterHref(lang, c.id)}
-								aria-current={isCurrent(chapterHref(lang, c.id)) ? 'page' : undefined}
-							>
-								<span class="num">{c.number}</span><span class="title">{c.title[lang]}</span>
-							</a>
-							{#if mods.length}
-								<button
-									class="toggle"
-									aria-expanded={open}
-									aria-controls="mods-{c.id}"
-									onclick={() => (expanded[c.id] = !open)}
+			{#each partsWithChapters as part (part.id)}
+				<p class="part" id="nav-part-{part.id}">{part.title[lang]}</p>
+				<ol class="chapters" aria-labelledby="nav-part-{part.id}">
+					{#each part.chapters as c (c.id)}
+						{@const mods = modulesOf(c.id)}
+						{@const open = isOpen(c.id)}
+						<li>
+							<div class="chapter-row">
+								<a
+									class="chapter-link"
+									href={chapterHref(lang, c.id)}
+									aria-current={isCurrent(chapterHref(lang, c.id)) ? 'page' : undefined}
 								>
-									<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-										<path d="M6 3.5 10.5 8 6 12.5" />
-									</svg>
-									<span class="visually-hidden"
-										>{t(lang, 'nav.showModules', { chapter: c.title[lang] })}</span
+									<span class="num">{c.number}</span><span class="title">{c.title[lang]}</span>
+								</a>
+								{#if mods.length}
+									<button
+										class="toggle"
+										aria-expanded={open}
+										aria-controls="mods-{c.id}"
+										onclick={() => (expanded[c.id] = !open)}
 									>
-								</button>
-							{/if}
-						</div>
-						{#if mods.length}
-							<div class="mods-wrap" class:open inert={!open}>
-								<ol class="mods" id="mods-{c.id}">
-									{#each mods as m (m.slug)}
-										{@const href = moduleHref(lang, m.chapter, m.slug)}
-										<li>
-											<a {href} aria-current={isCurrent(href) ? 'page' : undefined}
-												>{m.title[lang]}</a
-											>
-										</li>
-									{/each}
-								</ol>
+										<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+											<path d="M6 3.5 10.5 8 6 12.5" />
+										</svg>
+										<span class="visually-hidden"
+											>{t(lang, 'nav.showModules', { chapter: c.title[lang] })}</span
+										>
+									</button>
+								{/if}
 							</div>
-						{/if}
-					</li>
-				{/each}
-			</ol>
+							{#if mods.length}
+								<div class="mods-wrap" class:open inert={!open}>
+									<ol class="mods" id="mods-{c.id}">
+										{#each mods as m (m.slug)}
+											{@const href = moduleHref(lang, m.chapter, m.slug)}
+											<li>
+												<a {href} aria-current={isCurrent(href) ? 'page' : undefined}
+													>{m.title[lang]}</a
+												>
+											</li>
+										{/each}
+									</ol>
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ol>
+			{/each}
 		</nav>
 		<nav class="extra" aria-label={t(lang, 'nav.glossary')}>
 			<a
@@ -202,6 +205,18 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
+	}
+	.part {
+		margin: 0 0 0.25rem;
+		padding: 0 0.5rem;
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-2);
+	}
+	.chapters + .part {
+		margin-top: 1rem;
 	}
 	.chapters > li {
 		margin-bottom: 0.25rem;

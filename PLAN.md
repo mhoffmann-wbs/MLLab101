@@ -18,7 +18,7 @@ also shows scikit-learn code that mirrors the current state and can run in the b
 | Neural nets  | Own tiny TS MLP/autograd (no TF.js), so every weight can be edited by hand and tested. Images: MNIST subset shrunk to 14×14, bundled                                                                |
 | Data         | Neutral, seeded synthetic datasets in `src/lib/data/` (no NFL theme), rounded so Python snippets can embed them exactly                                                                             |
 | Python       | scikit-learn snippets with the exact data shown. Run with Pyodide (lazy worker) and in a normal install                                                                                             |
-| DL code      | Deep-learning modules (chapter 9): the runnable snippet uses NumPy (Pyodide). Next to it, PyTorch and Keras (TensorFlow) versions of the same model to copy and run locally; not run in the browser |
+| DL code      | Deep-learning modules (chapter 8): the runnable snippet uses NumPy (Pyodide). Next to it, PyTorch and Keras (TensorFlow) versions of the same model to copy and run locally; not run in the browser |
 | Deploy       | GitHub Actions → GitHub Pages (base path `/MLLab101`)                                                                                                                                               |
 
 Source of ideas: the Streamlit app `~/neural-net-playground`. Its catalog and `todos.md` list 24 pages and a Phase 6
@@ -27,6 +27,11 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 ## Chapters and modules
 
 ★ = not in the playground. _You mode_ says what you do by hand.
+
+The chapters are grouped into parts (`parts` in `chapters.ts`), shown as headings on the start page and in the
+navigation: _Foundations_ (1), _Supervised learning_ (2–4), _Unsupervised learning_ (5), _Forecasting_ (6), _Neural
+networks_ (7–8), _Trust_ (9). Chapters 5 and 7 got titles that don't repeat their part's name. Deep learning comes
+right after the first networks, and explainability closes the course (2026-12-29).
 
 ### 1 Data & features (`features`)
 
@@ -61,7 +66,7 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 3. **Bias–variance ★.** _You:_ choose model complexity and resample the training data; learning curves.
 4. **Hyperparameter search ★.** _You:_ pick grid cells yourself to find the best (C, γ) before the grid search fills the heatmap.
 
-### 5 Unsupervised learning (`unsupervised`)
+### 5 Clusters & projections (`unsupervised`)
 
 1. **K-Means.** _You:_ place the centroids and assign points; then step Assign/Update; inertia scoreboard; elbow.
 2. **DBSCAN.** _You:_ resize the ε circle and set min-samples; core/border/noise colouring; k-distance plot.
@@ -92,7 +97,7 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 6. **Lag features & ML ★.** _You:_ tick lag/rolling/calendar features and see a tree model forecast recursively; leakage trap.
 7. **Time series cross-validation.** Expanding vs. sliding window, fold by fold.
 
-### 7 Neural networks (`neural-networks`)
+### 7 First networks (`neural-networks`)
 
 1. **The perceptron.** _You:_ drag w₁, w₂, b; decision line and loss; then gradient descent from your weights.
 2. **Activations & XOR ★.** _You:_ hand-tune a 2-2-1 network until it solves XOR; try different activations.
@@ -101,7 +106,27 @@ wishlist. Port the _ideas and algorithms_, not the code structure.
 5. **Convolution by hand.** _You:_ edit a 3×3 kernel (edge, blur, sharpen presets) on a digit; ReLU and pooling.
 6. **Optimisers ★.** SGD vs. momentum vs. Adam on the same loss surface.
 
-### 8 Explainability & fairness (`explainability`) ★
+### 8 Deep learning (`deep-learning`) ★
+
+Picks up where chapter 7 stops: how deeper networks are trained and what they learn. Same TS engine (`nn.ts`), grown
+by the layers it needs. Transfer learning and sequence models (LSTM, attention) stay out: they need pretrained weights
+or are too heavy in pure TS, and belong in LLM_Explorer.
+
+1. **Training curves ★.** _You:_ pick learning rate, batch size and number of epochs and predict the shape of the
+   train/validation loss curves before training; then find where early stopping should cut. _Algorithm:_ the curves
+   for a grid of settings side by side.
+2. **Weight decay & dropout ★.** _You:_ set the penalty and the dropout rate on an overfitting net and close the gap
+   between train and validation loss; watch which units are switched off in each step.
+3. **Batch normalisation ★.** _You:_ normalise one layer's activations for a minibatch by hand (mean, spread, γ, β);
+   then train a deeper net with and without it and compare the curves.
+4. **A deeper CNN on digits ★.** Two conv layers with pooling, trained live; _You:_ inspect the feature maps of both
+   layers for a digit you draw, and see which kernels the net learned.
+5. **Embeddings ★.** _You:_ place a handful of categories on a 2-D map so that similar ones sit close; then a net with
+   an embedding layer learns its own map from the data; nearest neighbours and distances compared.
+6. **Autoencoder ★.** A digits autoencoder with a 2-D bottleneck; _You:_ drag a point through the latent space and
+   watch the decoded digit change; reconstruction error per digit class.
+
+### 9 Explainability & fairness (`explainability`) ★
 
 Why did the model decide this, and is it fair? All modules explain a model fitted elsewhere in the app (mostly the
 random forest) on one shared loan dataset, so the answers can be compared across modules.
@@ -122,26 +147,6 @@ random forest) on one shared loan dataset, so the answers can be compared across
    approval rates (demographic parity), true positive rates (equal opportunity) and precision (predictive parity).
    With different base rates they cannot all hold at once. Dropping the group column does not help when a proxy
    feature (e.g. district) carries it.
-
-### 9 Deep learning (`deep-learning`) ★
-
-Picks up where chapter 7 stops: how deeper networks are trained and what they learn. Same TS engine (`nn.ts`), grown
-by the layers it needs. Transfer learning and sequence models (LSTM, attention) stay out: they need pretrained weights
-or are too heavy in pure TS, and belong in LLM_Explorer.
-
-1. **Training curves ★.** _You:_ pick learning rate, batch size and number of epochs and predict the shape of the
-   train/validation loss curves before training; then find where early stopping should cut. _Algorithm:_ the curves
-   for a grid of settings side by side.
-2. **Weight decay & dropout ★.** _You:_ set the penalty and the dropout rate on an overfitting net and close the gap
-   between train and validation loss; watch which units are switched off in each step.
-3. **Batch normalisation ★.** _You:_ normalise one layer's activations for a minibatch by hand (mean, spread, γ, β);
-   then train a deeper net with and without it and compare the curves.
-4. **A deeper CNN on digits ★.** Two conv layers with pooling, trained live; _You:_ inspect the feature maps of both
-   layers for a digit you draw, and see which kernels the net learned.
-5. **Embeddings ★.** _You:_ place a handful of categories on a 2-D map so that similar ones sit close; then a net with
-   an embedding layer learns its own map from the data; nearest neighbours and distances compared.
-6. **Autoencoder ★.** A digits autoencoder with a 2-D bottleneck; _You:_ drag a point through the latent space and
-   watch the decoded digit change; reconstruction error per digit class.
 
 ## Phases
 
@@ -778,7 +783,7 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 
 ## Later ideas (from the playground's wishlist)
 
-Anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 9;
+Anomaly detection, prediction intervals, VAE. Autoencoder and embeddings moved to chapter 8;
 transfer learning and LSTM go to LLM_Explorer (pretrained weights, too heavy in pure TS).
 
 ## Porting notes (playground → TS)
