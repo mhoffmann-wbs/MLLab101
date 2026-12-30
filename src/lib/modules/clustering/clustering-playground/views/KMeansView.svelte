@@ -17,15 +17,29 @@
 	import ClusterPlot from '../ClusterPlot.svelte';
 	import ScoreNote from '../ScoreNote.svelte';
 	import ViewLayout from '../ViewLayout.svelte';
-	import { clusterColor, K_MAX, runModel, scoreLabels, type Settings } from '../playground.ts';
+	import {
+		clusterColor,
+		K_MAX,
+		runModel,
+		scoreLabels,
+		type FitMode,
+		type Settings
+	} from '../playground.ts';
 	import { fill, viewText } from '../viewText.ts';
 
 	let {
+		mode = $bindable('manual'),
 		X,
 		truth,
 		settings,
 		lang
-	}: { X: number[][]; truth: number[] | null; settings: Settings; lang: Lang } = $props();
+	}: {
+		mode?: FitMode;
+		X: number[][];
+		truth: number[] | null;
+		settings: Settings;
+		lang: Lang;
+	} = $props();
 
 	const text = {
 		en: {
@@ -85,7 +99,6 @@
 	const L = $derived(text[lang]);
 	const V = $derived(viewText[lang]);
 
-	let mode = $state<'manual' | 'model'>('manual');
 	/** Your centres (You mode). */
 	let centres = $state<Point[]>([]);
 	/** Start centres of the Lloyd run (Algorithm mode) and where they came from. */

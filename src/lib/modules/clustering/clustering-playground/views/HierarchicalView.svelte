@@ -18,15 +18,28 @@
 	import ClusterPlot from '../ClusterPlot.svelte';
 	import ScoreNote from '../ScoreNote.svelte';
 	import ViewLayout from '../ViewLayout.svelte';
-	import { clusterColor, runModel, scoreLabels, type Settings } from '../playground.ts';
+	import {
+		clusterColor,
+		runModel,
+		scoreLabels,
+		type FitMode,
+		type Settings
+	} from '../playground.ts';
 	import { fill, viewText } from '../viewText.ts';
 
 	let {
+		mode = $bindable('manual'),
 		X,
 		truth,
 		settings,
 		lang
-	}: { X: number[][]; truth: number[] | null; settings: Settings; lang: Lang } = $props();
+	}: {
+		mode?: FitMode;
+		X: number[][];
+		truth: number[] | null;
+		settings: Settings;
+		lang: Lang;
+	} = $props();
 
 	const text = {
 		en: {
@@ -73,7 +86,6 @@
 	const V = $derived(viewText[lang]);
 
 	const n = $derived(X.length);
-	let mode = $state<'manual' | 'model'>('manual');
 	const algo = $derived(runModel('hierarchical', X, settings));
 	const merges = $derived(algo.merges);
 	const kEnd = $derived(Math.max(1, Math.min(settings.k, n)));

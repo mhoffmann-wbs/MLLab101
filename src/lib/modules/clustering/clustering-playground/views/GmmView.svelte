@@ -29,16 +29,27 @@
 		K_MAX,
 		runModel,
 		scoreLabels,
+		type FitMode,
 		type Settings
 	} from '../playground.ts';
 	import { fill, viewText } from '../viewText.ts';
 
 	let {
+		mode = $bindable('manual'),
+		radius = $bindable(0.8),
 		X,
 		truth,
 		settings,
 		lang
-	}: { X: number[][]; truth: number[] | null; settings: Settings; lang: Lang } = $props();
+	}: {
+		mode?: FitMode;
+		/** Start radius of your components (You mode). */
+		radius?: number;
+		X: number[][];
+		truth: number[] | null;
+		settings: Settings;
+		lang: Lang;
+	} = $props();
 
 	const text = {
 		en: {
@@ -79,9 +90,7 @@
 	const L = $derived(text[lang]);
 	const V = $derived(viewText[lang]);
 
-	let mode = $state<'manual' | 'model'>('manual');
 	let centres = $state<Point[]>([]);
-	let radius = $state(0.8);
 	let run = $state.raw<{ kind: 'em'; path: Mixture[]; start: string } | { kind: 'fit' }>({
 		kind: 'fit'
 	});

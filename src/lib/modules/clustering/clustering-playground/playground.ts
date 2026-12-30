@@ -199,6 +199,8 @@ export function scoreLabels(X: Matrix, truth: number[] | null, labels: number[])
 export const clusterColor = (c: number) =>
 	c < 0 ? 'var(--ink-2)' : `var(--series-${(c % 8) + 1})`;
 
+export type FitMode = 'manual' | 'model';
+
 /** Everything the URL hash remembers. */
 export interface PlaygroundState {
 	shape: ShapeId;
@@ -206,6 +208,8 @@ export interface PlaygroundState {
 	blobSpread: number;
 	noise: number;
 	view: View;
+	/** You or Algorithm, shared by all model views. */
+	mode: FitMode;
 	settings: Settings;
 }
 
@@ -216,6 +220,7 @@ export function defaultState(): PlaygroundState {
 		blobSpread: 2,
 		noise: 0,
 		view: 'compare',
+		mode: 'manual',
 		settings: { ...PRESETS.blobs }
 	};
 }
@@ -224,6 +229,7 @@ export function encodeState(s: PlaygroundState): string {
 	const p = new URLSearchParams({
 		shape: s.shape,
 		view: s.view,
+		mode: s.mode,
 		noise: String(s.noise),
 		k: String(s.settings.k),
 		eps: String(s.settings.eps),
@@ -260,6 +266,7 @@ export function decodeState(hash: string): PlaygroundState {
 	return {
 		shape,
 		view,
+		mode: p.get('mode') === 'model' ? 'model' : 'manual',
 		blobCount,
 		blobSpread: Math.round(num(p.get('spread'), 1, 5, d.blobSpread)),
 		noise: Math.round(num(p.get('noise'), 0, NOISE_MAX, 0)),

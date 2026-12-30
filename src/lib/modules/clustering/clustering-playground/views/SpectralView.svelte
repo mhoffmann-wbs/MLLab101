@@ -27,16 +27,24 @@
 		scoreLabels,
 		spectralFor,
 		spectralRows,
+		type FitMode,
 		type Settings
 	} from '../playground.ts';
 	import { fill, viewText } from '../viewText.ts';
 
 	let {
+		mode = $bindable('manual'),
 		X,
 		truth,
 		settings,
 		lang
-	}: { X: number[][]; truth: number[] | null; settings: Settings; lang: Lang } = $props();
+	}: {
+		mode?: FitMode;
+		X: number[][];
+		truth: number[] | null;
+		settings: Settings;
+		lang: Lang;
+	} = $props();
 
 	const text = {
 		en: {
@@ -95,7 +103,6 @@
 	const L = $derived(text[lang]);
 	const V = $derived(viewText[lang]);
 
-	let mode = $state<'manual' | 'model'>('manual');
 	let centres = $state<Point[]>([]);
 	let run = $state.raw<{ path: KMeansStep[]; key: string; X: number[][] } | null>(null);
 	const stepper = new Stepper({ interval: 500 });

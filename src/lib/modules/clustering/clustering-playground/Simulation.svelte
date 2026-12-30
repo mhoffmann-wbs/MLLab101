@@ -26,6 +26,7 @@
 		MODEL_IDS,
 		MODEL_NAMES,
 		PRESETS,
+		type FitMode,
 		type ModelId,
 		type Settings,
 		type View
@@ -121,6 +122,10 @@
 	let blobSpread = $state(init.blobSpread);
 	let noise = $state(init.noise);
 	let view = $state<View>(init.view);
+	/** You / Algorithm, kept across data changes and models. */
+	let mode = $state<FitMode>(init.mode);
+	/** GMM start radius of your components, kept across data changes. */
+	let gmmRadius = $state(0.8);
 	let settings = $state<Settings>(init.settings);
 	let custom = $state<number[][]>([]);
 	let hydrated = false;
@@ -192,6 +197,7 @@
 			blobSpread = s.blobSpread;
 			noise = s.noise;
 			view = s.view;
+			mode = s.mode;
 			settings = s.settings;
 		};
 		apply();
@@ -204,7 +210,7 @@
 	});
 	let currentHash = '';
 	$effect(() => {
-		const h = encodeState({ shape, blobCount, blobSpread, noise, view, settings });
+		const h = encodeState({ shape, blobCount, blobSpread, noise, view, mode, settings });
 		if (!hydrated) return;
 		currentHash = h;
 		if (location.hash.slice(1) !== h)
@@ -341,17 +347,24 @@
 			<div><Button onclick={() => (view = 'compare')}>{L.back}</Button></div>
 			{#key data.X}
 				{#if view === 'kmeans'}
-					<KMeansView X={data.X} truth={data.truth} {settings} {lang} />
+					<KMeansView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{:else if view === 'dbscan'}
-					<DbscanView X={data.X} truth={data.truth} {settings} {lang} />
+					<DbscanView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{:else if view === 'hierarchical'}
-					<HierarchicalView X={data.X} truth={data.truth} {settings} {lang} />
+					<HierarchicalView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{:else if view === 'gmm'}
-					<GmmView X={data.X} truth={data.truth} {settings} {lang} />
+					<GmmView
+						bind:mode
+						bind:radius={gmmRadius}
+						X={data.X}
+						truth={data.truth}
+						{settings}
+						{lang}
+					/>
 				{:else if view === 'meanshift'}
-					<MeanShiftView X={data.X} truth={data.truth} {settings} {lang} />
+					<MeanShiftView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{:else if view === 'spectral'}
-					<SpectralView X={data.X} truth={data.truth} {settings} {lang} />
+					<SpectralView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{/if}
 			{/key}
 		{/if}

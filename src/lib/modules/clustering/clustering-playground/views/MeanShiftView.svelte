@@ -17,15 +17,28 @@
 	import ScoreNote from '../ScoreNote.svelte';
 	import ViewLayout from '../ViewLayout.svelte';
 	import { dataRadius } from '../geometry.ts';
-	import { clusterColor, runModel, scoreLabels, type Settings } from '../playground.ts';
+	import {
+		clusterColor,
+		runModel,
+		scoreLabels,
+		type FitMode,
+		type Settings
+	} from '../playground.ts';
 	import { fill, viewText } from '../viewText.ts';
 
 	let {
+		mode = $bindable('manual'),
 		X,
 		truth,
 		settings,
 		lang
-	}: { X: number[][]; truth: number[] | null; settings: Settings; lang: Lang } = $props();
+	}: {
+		mode?: FitMode;
+		X: number[][];
+		truth: number[] | null;
+		settings: Settings;
+		lang: Lang;
+	} = $props();
 
 	const text = {
 		en: {
@@ -70,7 +83,6 @@
 	const MAX_WINDOWS = 12;
 	const FRAME_MS = 250;
 
-	let mode = $state<'manual' | 'model'>('manual');
 	const bw = $derived(settings.bandwidth);
 
 	// You: windows with the clock tick at which they were dropped

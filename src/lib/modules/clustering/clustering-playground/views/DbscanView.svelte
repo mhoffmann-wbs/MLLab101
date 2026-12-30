@@ -20,16 +20,29 @@
 	import ClusterPlot from '../ClusterPlot.svelte';
 	import ScoreNote from '../ScoreNote.svelte';
 	import ViewLayout from '../ViewLayout.svelte';
-	import { clusterColor, runModel, scoreLabels, type Settings } from '../playground.ts';
+	import {
+		clusterColor,
+		runModel,
+		scoreLabels,
+		type FitMode,
+		type Settings
+	} from '../playground.ts';
 	import { dataRadius } from '../geometry.ts';
 	import { fill, viewText } from '../viewText.ts';
 
 	let {
+		mode = $bindable('manual'),
 		X,
 		truth,
 		settings,
 		lang
-	}: { X: number[][]; truth: number[] | null; settings: Settings; lang: Lang } = $props();
+	}: {
+		mode?: FitMode;
+		X: number[][];
+		truth: number[] | null;
+		settings: Settings;
+		lang: Lang;
+	} = $props();
 
 	type Kind = 'core' | 'border' | 'none';
 
@@ -98,7 +111,6 @@
 	const L = $derived(text[lang]);
 	const V = $derived(viewText[lang]);
 
-	let mode = $state<'manual' | 'model'>('manual');
 	const stepper = new Stepper({ interval: 120 });
 	$effect(() => () => stepper.pause());
 
