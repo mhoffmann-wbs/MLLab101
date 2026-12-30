@@ -61,6 +61,11 @@ Ring: Bei Perplexität 2 sieht jede Farbe kaum mehr als ihre beiden Nachbarn, un
 der Karte. Erhöh die Gruppierung ein wenig, und der Ring reißt in Bögen, dann in Gruppen. Eine höhere Perplexität hält
 die Schleife länger zusammen: Bei 15 liegen die Gruppen noch auf einem Kreis.
 
+Der Farbkreis über der Karte zeigt jede Farbe bei ihrem Farbton (dem Winkel) und ihrer Helligkeit (dem Abstand von der
+Mitte). Du kannst die Farbfelder darauf auch ziehen: um den Kreis herum, um den Farbton zu ändern, nach innen oder außen
+für die Helligkeit. So baust du eigene Farbsätze, zum Beispiel zwei Gruppen, einen Halbkreis oder einen Ring mit einer
+Lücke.
+
 Farben sind ein leichter Einstieg, weil du Nähe mit bloßem Auge beurteilen kannst. Stell das Beispiel auf **Ziffern** für
 den eigentlichen Einsatz von t-SNE: 24 handgeschriebene Ziffern aus 14×14 Pixeln (je acht Nullen, Einsen und Siebenen).
 Jede ist ein Punkt mit 196 Dimensionen, eine pro Pixel. Zwei Bilder, die sich ähneln, haben ähnliche Pixel, aber den
@@ -76,6 +81,8 @@ Raum siehst du nicht mehr, nur noch die Karte. Aufgabe, Bewertung und Algorithmu
 - Stell die **Gruppierung** auf 0 und die Perplexität auf 2. Schaffst du den Ring von Hand? Lass dann t-SNE von einem
   zufälligen Start aus laufen.
 - Erhöh die Gruppierung in Schritten von 0,1, einmal bei Perplexität 2 und einmal bei 15. Wann bricht der Ring auf?
+- Stell die **Gruppierung** auf 0 und zieh drei benachbarte Farben auf dem Kreis auf die andere Seite, sodass der Ring
+  eine Lücke hat. Was zeichnet t-SNE jetzt?
 - Drück im Modus **Algorithmus** ein paarmal **Zufälliger Start**. Sehen die Karten gleich aus? Unterscheiden sich ihre
   Bewertungen?
 - Stell die Perplexität auf 2 und drück mehrmals **Zufälliger Start**. Manche Läufe enden mit einer höheren KL. Wie sieht

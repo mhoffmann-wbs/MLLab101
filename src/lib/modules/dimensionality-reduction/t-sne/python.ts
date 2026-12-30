@@ -5,7 +5,8 @@ export interface HandParams {
 	example: Example;
 	/** Colours example: the 24 RGB rows shown, and the grouping that made them. */
 	colours: number[][];
-	grouping: number;
+	/** null: your own colours from the wheel. */
+	grouping: number | null;
 	perplexity: number;
 	/** Your map, 24 rows of (x, y), rounded to 2 decimals. */
 	map: number[][];
@@ -37,7 +38,7 @@ from sklearn.metrics import pairwise_distances
 # private helpers of scikit-learn, used here to score any map (yours) with t-SNE's own loss
 from sklearn.manifold._t_sne import _joint_probabilities, _kl_divergence
 
-# the app's 24 colours at grouping ${Math.round(grouping * 10) / 10}${grouping === 1 ? ' (four groups and a purple)' : grouping === 0 ? ' (evenly around the colour circle)' : ''}:
+# ${grouping === null ? 'your own 24 colours from the colour wheel' : `the app's 24 colours at grouping ${Math.round(grouping * 10) / 10}${grouping === 1 ? ' (four groups and a purple)' : grouping === 0 ? ' (evenly around the colour circle)' : ''}`}:
 # red, green, blue (0-255), one row per swatch
 X = np.array([
 ${colours.map((c) => `    [${c.join(', ')}],`).join('\n')}

@@ -55,6 +55,10 @@ little more than its two neighbours, and a chain without ends closes on the map.
 ring tears into arcs, then into groups. A higher perplexity holds the loop together longer: at 15 the groups still sit
 around a circle.
 
+The colour wheel above the map shows each colour at its hue (the angle) and lightness (the distance from the centre).
+You can also drag the swatches on it: around the wheel to change the hue, in or out to change the lightness. That way
+you can build your own sets, for example two groups, a half circle or a ring with a gap.
+
 Colours are an easy start because you can judge closeness by eye. Switch the example to **Digits** for the real use of
 t-SNE: 24 handwritten digits of 14×14 pixels (eight zeros, ones and sevens). Each is a point with 196 dimensions, one per
 pixel. Two images that look alike have similar pixels, but you can no longer see the space, only the map. The task, the
@@ -70,6 +74,8 @@ score and the algorithm stay the same.
 - Set **Grouping** to 0 and the perplexity to 2. Can you lay out the ring by hand? Then let t-SNE run from a random
   start.
 - Raise the grouping in steps of 0.1, once at perplexity 2 and once at 15. When does the ring break up?
+- Set **Grouping** to 0 and drag three neighbouring colours on the wheel to the far side, so the ring has a gap. What
+  does t-SNE draw now?
 - In **Algorithm** mode, press **Random start** a few times. Do the maps look the same? Do their scores differ?
 - Set the perplexity to 2 and press **Random start** several times. Some runs end with a higher KL. What does their map
   look like?

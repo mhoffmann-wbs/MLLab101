@@ -775,6 +775,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] Colours: `ColourWheel.svelte` above the map (added 2026-12-30): every swatch at its hue angle (red at the top),
       distance from the centre = lightness, a hue rim, the selected swatch outlined; swatches glide when the grouping
       changes (not with reduced motion)
+- [x] Colours: drag swatches on the colour wheel (added 2026-12-30): angle → hue, distance → lightness (0.2–0.75),
+      saturation kept. The first drag makes the set your own (caption says so; the Grouping slider or Reset brings back
+      the generated colours; the snippet lists your colours). Your own colours are not cached; the best of 5 runs is
+      recomputed on every move (a few ms for 24 points). A gap in the ring at grouping 0 gives an open chain
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
 - [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
       points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the

@@ -77,7 +77,12 @@
 			wheel:
 				'Colour wheel of the 24 swatches: the angle is the hue, darker swatches sit nearer the centre.',
 			wheelCaption:
-				'The 24 colours on the colour wheel. The angle is the hue (red at the top), the distance from the centre the lightness: darker inside, lighter outside. The rim shows every hue. Move the Grouping slider to see the colours spread around the wheel or gather into groups.',
+				'The 24 colours on the colour wheel. The angle is the hue (red at the top), the distance from the centre the lightness: darker inside, lighter outside. The rim shows every hue. Move the Grouping slider to see the colours spread around the wheel or gather into groups, or drag a swatch on the wheel to change its colour.',
+			ownColours:
+				'These are your own colours now: the Grouping slider or Reset brings back the generated ones.',
+			swatchName: 'Swatch {n} of 24, {f}, RGB {r}, {g}, {b}',
+			wheelSwatch:
+				'{name}. Drag around the wheel to change the hue, in or out to change the lightness.',
 			swatch: 'Swatch {n} of 24, {f}, RGB {r}, {g}, {b}, at {x}, {y}',
 			selectedSwatch: 'Selected: swatch {n}, {f}, RGB {r}, {g}, {b}',
 			chartColours: 'Map of 24 colour swatches, each drawn as a small square at its position.',
@@ -147,7 +152,12 @@
 			wheel:
 				'Farbkreis der 24 Farbfelder: Der Winkel ist der Farbton, dunklere Farbfelder liegen näher an der Mitte.',
 			wheelCaption:
-				'Die 24 Farben auf dem Farbkreis. Der Winkel ist der Farbton (Rot oben), der Abstand von der Mitte die Helligkeit: dunkler innen, heller außen. Der Rand zeigt alle Farbtöne. Beweg den Regler Gruppierung, und die Farben verteilen sich rund um den Kreis oder sammeln sich in Gruppen.',
+				'Die 24 Farben auf dem Farbkreis. Der Winkel ist der Farbton (Rot oben), der Abstand von der Mitte die Helligkeit: dunkler innen, heller außen. Der Rand zeigt alle Farbtöne. Beweg den Regler Gruppierung, und die Farben verteilen sich rund um den Kreis oder sammeln sich in Gruppen, oder zieh ein Farbfeld auf dem Kreis, um seine Farbe zu ändern.',
+			ownColours:
+				'Das sind jetzt deine eigenen Farben: Der Regler Gruppierung oder Zurücksetzen holt die erzeugten zurück.',
+			swatchName: 'Farbfeld {n} von 24, {f}, RGB {r}, {g}, {b}',
+			wheelSwatch:
+				'{name}. Zieh es um den Kreis, um den Farbton zu ändern, nach innen oder außen für die Helligkeit.',
 			swatch: 'Farbfeld {n} von 24, {f}, RGB {r}, {g}, {b}, bei {x}, {y}',
 			selectedSwatch: 'Gewählt: Farbfeld {n}, {f}, RGB {r}, {g}, {b}',
 			chartColours: 'Karte mit 24 Farbfeldern, jedes als kleines Quadrat an seiner Position.',
@@ -209,7 +219,19 @@
 	/** The points t-SNE sees: RGB values or pixels. */
 	/** Colours example: 1 = four families and a purple, 0 = evenly around the colour circle. */
 	let grouping = $state(1);
-	const rgbs = $derived(swatchColours(grouping));
+	/** Your own colours, made by dragging on the colour wheel; the slider goes back to generated ones. */
+	let custom = $state.raw<[number, number, number][] | null>(null);
+	const rgbs = $derived(custom ?? swatchColours(grouping));
+	function setGrouping(v: number) {
+		grouping = v;
+		custom = null;
+	}
+	function moveColour(i: number, rgb: [number, number, number]) {
+		const next = (custom ?? rgbs).slice();
+		next[i] = rgb;
+		custom = next;
+		start = null;
+	}
 	const vectors = $derived(colours ? rgbs : digits.map((d) => d.pixels));
 	const n = $derived(vectors.length);
 	const ids = $derived(Array.from({ length: n }, (_, i) => i));
@@ -234,6 +256,7 @@
 	const affCache: Record<string, Affinities> = {};
 	const aff = $derived.by(() => {
 		if (!n) return null;
+		if (colours && custom) return affinities(vectors, perplexity);
 		return (affCache[`${example}-${grouping}-${perplexity}`] ??= affinities(vectors, perplexity));
 	});
 
@@ -245,7 +268,10 @@
 	const bestCache: Record<string, number> = {};
 	const bestKl = $derived.by(() => {
 		if (!aff) return null;
-		return (bestCache[`${example}-${grouping}-${perplexity}`] ??= Math.min(
+		const key = colours && custom ? null : `${example}-${grouping}-${perplexity}`;
+		const cached = key === null ? undefined : bestCache[key];
+		if (cached !== undefined) return cached;
+		const best = Math.min(
 			...Array.from({ length: RUNS }, (_, k) => {
 				const rng = createRng(k + 1);
 				return tsnePath(
@@ -254,7 +280,9 @@
 					{ every: 1000 }
 				).at(-1)!.kl;
 			})
-		));
+		);
+		if (key !== null) bestCache[key] = best;
+		return best;
 	});
 
 	// Algorithm mode: a run from your map or from a random start
@@ -372,6 +400,7 @@
 		layout = startLayout(24);
 		size = 20;
 		grouping = 1;
+		custom = null;
 		perplexity = 5;
 		selected = 0;
 		start = null;
@@ -470,7 +499,7 @@
 			{#if colours}
 				<Slider
 					label={L.grouping}
-					bind:value={grouping}
+					bind:value={() => grouping, setGrouping}
 					min={0}
 					max={1}
 					step={0.1}
@@ -517,7 +546,20 @@
 		<div class="main">
 			<div class="plot" bind:clientWidth={boxWidth}>
 				{#if colours}
-					<ColourWheel {rgbs} selected={sel} label={L.wheel} caption={L.wheelCaption} />
+					<ColourWheel
+						{rgbs}
+						selected={sel}
+						label={L.wheel}
+						caption={custom ? `${L.wheelCaption} ${L.ownColours}` : L.wheelCaption}
+						describe={(i) => {
+							const rgb = rgbs[i] ?? [0, 0, 0];
+							const [r, g, b] = rgb;
+							const f = L.hue[hueName(rgb)];
+							return fill(L.wheelSwatch, { name: fill(L.swatchName, { n: i + 1, f, r, g, b }) });
+						}}
+						onmove={moveColour}
+						onselect={(i) => (selected = i)}
+					/>
 				{/if}
 				<div class="square" style:width="{side + MARGIN.left + MARGIN.right}px">
 					<Chart
@@ -674,7 +716,7 @@
 	code={python({
 		example,
 		colours: rgbs,
-		grouping,
+		grouping: custom ? null : grouping,
 		perplexity,
 		map: yourMap,
 		start: mode === 'model' && source === 'random' ? 'random' : 'yours'
