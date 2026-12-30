@@ -1103,7 +1103,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Beginne mit jedem Punkt als eigenem Cluster und verschmilz immer die beiden nächsten. Die gesamte Verschmelzungsgeschichte bleibt erhalten, sodass du die Anzahl der Gruppen erst danach wählen kannst.'
 		},
 		modules: ['clustering/hierarchical'],
-		see: ['linkage', 'dendrogram', 'divisive-clustering']
+		see: ['linkage', 'dendrogram', 'divisive-clustering', 'birch']
 	},
 	{
 		id: 'linkage',
@@ -1134,6 +1134,26 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['clustering/hierarchical'],
 		see: ['hierarchical-clustering', 'k-means', 'dendrogram']
+	},
+	{
+		id: 'birch',
+		term: { en: 'BIRCH', de: 'BIRCH' },
+		definition: {
+			en: 'A clustering method that reads the data once and keeps only summaries (clustering features) in a balanced tree, the CF tree. A new point joins the closest summary if its radius stays within a threshold, otherwise it opens a new one; a global step such as Ward linkage then groups the summaries into clusters.',
+			de: 'Ein Clustering-Verfahren, das die Daten einmal liest und nur Zusammenfassungen (Clustering-Features) in einem balancierten Baum behält, dem CF-Baum. Ein neuer Punkt kommt in die nächste Zusammenfassung, wenn ihr Radius innerhalb einer Schwelle bleibt, sonst eröffnet er eine neue; ein globaler Schritt wie Ward-Linkage fasst die Zusammenfassungen dann zu Clustern zusammen.'
+		},
+		modules: ['clustering/birch'],
+		see: ['clustering-feature', 'hierarchical-clustering', 'k-means']
+	},
+	{
+		id: 'clustering-feature',
+		term: { en: 'Clustering feature (CF)', de: 'Clustering-Feature (CF)' },
+		definition: {
+			en: 'The summary of a group of points that BIRCH keeps: the count N, the linear sum LS and the sum of squares SS. Centre and radius follow from it, and two summaries are merged by adding them, without the points.',
+			de: 'Die Zusammenfassung einer Gruppe von Punkten, die BIRCH behält: die Anzahl N, die lineare Summe LS und die Quadratsumme SS. Zentrum und Radius folgen daraus, und zwei Zusammenfassungen verschmelzen durch Addieren, ohne die Punkte.'
+		},
+		modules: ['clustering/birch'],
+		see: ['birch']
 	},
 	{
 		id: 'gaussian-mixture',

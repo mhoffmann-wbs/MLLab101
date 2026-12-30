@@ -1696,5 +1696,43 @@ for _X in _bsets:
     _bis.append(_case)
 fixtures["bisecting"] = _bis
 
+# BIRCH: the CF tree (entries per node, leaf order, centres) and the labels after the global step.
+# sklearn's Birch has no randomness; the engine repeats its arithmetic, so the trees match exactly.
+# The last set is the app's lightning-strike stream (static/data/birch-strikes.csv).
+import warnings as _warnings
+from sklearn.cluster import Birch
+from sklearn.exceptions import ConvergenceWarning as _ConvergenceWarning
+
+_birng = np.random.default_rng(41)
+_strikes = np.loadtxt(Path(__file__).resolve().parent.parent / "static/data/birch-strikes.csv", delimiter=",")
+_birch_sets = [
+    np.vstack([np.round(_birng.normal(c, s, (m, 2)), 2)
+               for c, s, m in [((0, 0), 0.7, 40), ((4, 1), 1.0, 50), ((1, 5), 0.5, 30)]]),
+    np.round(_birng.uniform(0, 10, (150, 2)), 2),
+    _strikes[:, 1:],
+]
+
+
+def _cf_tree(node):
+    return [{"n": int(sc.n_samples_), **({"child": _cf_tree(sc.child_)} if sc.child_ is not None else {})}
+            for sc in node.subclusters_]
+
+
+_birch = []
+for _set, _X in enumerate(_birch_sets):
+    for _T, _B in [(0.3, 3), (0.5, 3), (0.5, 5), (0.8, 4), (0.8, 50), (1.0, 2), (1.5, 50)]:
+        with _warnings.catch_warnings():
+            _warnings.simplefilter("ignore", _ConvergenceWarning)
+            _m = Birch(threshold=_T, branching_factor=_B, n_clusters=3).fit(_X)
+        _birch.append({
+            "set": _set, "threshold": _T, "branchingFactor": _B,
+            "tree": _cf_tree(_m.root_),
+            "centres": _m.subcluster_centers_.tolist(),
+            "counts": [int(sc.n_samples_) for leaf in _m._get_leaves() for sc in leaf.subclusters_],
+            # the 2,000 strikes: group sizes only, to keep this file small
+            **({"labels": _m.labels_.tolist()} if _set < 2 else {"groupSizes": np.bincount(_m.labels_).tolist()}),
+        })
+fixtures["birch"] = {"sets": [X.tolist() for X in _birch_sets[:2]], "cases": _birch}
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

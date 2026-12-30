@@ -614,3 +614,45 @@ export const ROAD_BOUNDS: [[number, number], [number, number]] = [
 	[0, 10],
 	[1.5, 7.5]
 ];
+
+/**
+ * BIRCH: 2,000 lightning strikes (km east, km north) from three storm cells, in the order they
+ * were recorded. Each strike comes from cell 0 (west, 45 %, sd 0.9), cell 1 (north-east, 25 %,
+ * sd 0.6) or cell 2 (south, 30 %, sd 1.0) at random, so the cells take turns in the stream.
+ * The first 40 strikes are the ones you sort by hand.
+ */
+export const STORM_CELLS: { centre: [number, number]; sd: number; share: number }[] = [
+	{ centre: [2.8, 6.6], sd: 0.9, share: 0.45 },
+	{ centre: [7.2, 7.6], sd: 0.6, share: 0.25 },
+	{ centre: [6.0, 2.6], sd: 1.0, share: 0.3 }
+];
+function strikes(n: number, seed: number) {
+	const rng = createRng(seed);
+	const X: Point2[] = [];
+	const cell: number[] = [];
+	for (let i = 0; i < n; i++) {
+		const u = rng.next();
+		const c =
+			u < STORM_CELLS[0].share ? 0 : u < STORM_CELLS[0].share + STORM_CELLS[1].share ? 1 : 2;
+		const { centre, sd } = STORM_CELLS[c];
+		X.push({ x: round(rng.normal(centre[0], sd)), y: round(rng.normal(centre[1], sd)) });
+		cell.push(c);
+	}
+	return { X, cell };
+}
+const strikeStream = strikes(2000, 23);
+export const lightningStrikes: Point2[] = strikeStream.X;
+/** The storm cell of each of `lightningStrikes`. */
+export const strikeCellOf: number[] = strikeStream.cell;
+/** The first 40 strikes: the stream you sort by hand. */
+export const FIRST_STRIKES = 40;
+
+export const STRIKE_BOUNDS: [[number, number], [number, number]] = [
+	[-0.5, 10],
+	[-0.5, 10]
+];
+
+/** The strikes as CSV (cell, km east, km north; no header) for the Python snippets, under `static/data/`. */
+export const STRIKES_CSV = 'birch-strikes.csv';
+export const strikesCsv = () =>
+	lightningStrikes.map((p, i) => `${strikeCellOf[i]},${p.x},${p.y}`).join('\n') + '\n';

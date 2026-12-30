@@ -79,17 +79,15 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 5. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
 6. **Clustering playground.** Pick a shape (blobs, smiley, moons, rings, packed circles, density bars, stretched,
    uniform, your own drawing), add noise, compare six models side by side, then open one and fit it yourself.
+7. **BIRCH ★** (Phase 19). _You:_ the first 40 lightning strikes stream in; put each into a summary (CF = N, LS, SS)
+   or open a new one, radius ≤ T; scoreboard = number of summaries vs BIRCH's rule. _Algorithm:_ the CF tree grows and
+   splits (B = 2, 3, 4, 50), then the global step (Ward on the centres). Section _Two thousand strikes in one pass_:
+   threshold, stream order, growth curve of the summary count.
 
 Backlog (more modules for the chapter):
 
-- **BIRCH ★** (noted 2026-12-30, after the top-down section of _Hierarchical clustering_). Its own module, not part of
-  the hierarchical one: the CF tree is a compressed index of the data, not a dendrogram, and the point is scale (one
-  pass, bounded memory). _You:_ points stream in one by one; absorb each into the nearest subcluster or open a new one
-  under a threshold radius; a counter shows the compression (e.g. 2,000 points → 31 summaries of (N, LS, SS)).
-  _Algorithm:_ the CF tree grows and splits nodes, then the global step (`AgglomerativeClustering` on the subcluster
-  centres, sklearn's default). Lessons: order dependence (shuffle the stream), threshold = memory vs. accuracy, round
-  summaries miss chains. sklearn `Birch` has no randomness, so a port can match exactly (careful with the node split:
-  farthest pair as seeds). Could be paired with mini-batch K-Means as "clustering large data".
+- BIRCH in the clustering playground; BIRCH next to mini-batch K-Means as "clustering large data"; "round summaries
+  miss chains" (a chain of strikes along a squall line, with single linkage as the global step).
 
 ### 6 Dimensionality reduction (`dimensionality-reduction`)
 
@@ -931,6 +929,33 @@ module.
       bisecting cuts the road in the middle (46.41, ARI 1). At 3 groups Ward wins (towns + road, 27.04 vs 32.21). Up to
       4 groups (sklearn's seeds disagree from 5). The comparison linkage is selectable (Ward for the settlements,
       single for the road); engine ties now in tree order as sklearn
+
+### Phase 19 – BIRCH ✅ (2026-12-30)
+
+Asked for on 2026-12-30 (noted in the chapter backlog after Phase 18). Its own module `clustering/birch` (order 35,
+between hierarchical clustering and Gaussian mixtures).
+
+- [x] Engine (`lib/ml/birch.ts`): `CFTree` (insert one point, sklearn's `_CFNode.insert_cf_subcluster` and
+      `_split_node` with the same products in the same order: distances as (−2·c·x) + ‖c‖², merge radius with
+      (1/N)·LS, split seeds = argmax of (−2·cᵢ·cⱼ + ‖cᵢ‖²) + ‖cⱼ‖², linked leaves), `InsertEvent` (absorb/new, the
+      entry compared, merged radius, path, splits, root growth), `snapshot`, `birchPath`, `globalStep` (Ward on the
+      centres via `linkage`/`cutTree`, then `pairwise_distances_argmin`'s formula), CF helpers (`pointCF`, `addCF`,
+      `radiusOf`, `mergedRadius`, `fitsWithin`, `summarySpread`). Fixtures `birch`: three sets (blobs, uniform, the app's
+      2,000 strikes read from `static/data/birch-strikes.csv`) × seven (T, B) pairs; tree shape, leaf counts and centres
+      match sklearn bit for bit, labels up to numbering (group sizes for the strikes)
+- [x] Data (`lightningStrikes`, seed 23): 2,000 strikes from three storm cells (45 / 25 / 30 %, sd 0.9 / 0.6 / 1.0)
+      in random turns; the first 40 are the hand stream. CSV via `scripts/gen_tsne_shapes.ts`, a test checks it
+- [x] Story numbers (T = 0.8 km): 40 strikes → 9 summaries (B = 50); by hand 8 (strike 30: closest summary 0.83 km,
+      another one 0.71 km); B = 3 → 10 (strike 11 goes down the wrong branch: 1.82 km instead of 0.40 km), height 3,
+      splits at 4, 18, 30; Ward k = 3 on the centres: ARI 1. 2,000 strikes → 22 summaries (the last at strike 663),
+      hidden spread 4.0 %, ARI 0.98; T = 0.5 → 61 (1.8 %), T = 1.6 → 3 (16 %), T = 1.0 → ARI 0.86, T = 2 → 4 > 3;
+      reversed 21, west to east 15 (1,114 instead of 763 km²)
+- [x] `Simulation.svelte` (You: click a summary or New summary, refusal message, hover preview of the merged radius,
+      BIRCH's choice / rule for the rest, Undo; Algorithm: Stepper over the 40 strikes + the global step, step texts
+      incl. "the walk down the tree never sees it", B = 2/3/4/50, leaf colours, `CFTreeView.svelte`), `Stream.svelte`
+      (T, order, k; Stepper in chunks of 50; growth curve), two PythonPanels (`python`, `pythonStream` with
+      `partial_fit` in chunks; checked in `.venv`)
+- [x] Content EN/DE, key formulas (CF, additivity, centre and radius), glossary _BIRCH_, _clustering feature_
 
 ## Additional examples (backlog)
 
