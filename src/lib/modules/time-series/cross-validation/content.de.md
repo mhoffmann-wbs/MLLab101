@@ -40,6 +40,8 @@ Fehler und ein Gewinner da. Der Schalter oben zeigt, was stattdessen _gemischte_
 
 </TryThis>
 
+---
+
 ## Die Folds und der Fehler
 
 Die Reihe habe n Monate, h sei die Testgröße und g die Lücke. Für Fold i, dessen Testfenster im Monat s<sub>i</sub>
@@ -55,6 +57,8 @@ Fold-Fehler:
 
 Die Prognose ŷ für einen Testmonat wird vom Ende des Trainingsfensters aus gemacht. Ein Monat, der j Schritte nach den
 Trainingsdaten liegt, ist also eine j-Schritt-Prognose (plus die Lücke).
+
+---
 
 ## Warum eine Lücke: Ziele, die mehrere Tage umfassen
 

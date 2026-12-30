@@ -51,6 +51,8 @@ matches it. On the **banana**, where the gradient is tiny along the floor, Adam'
 
 </TryThis>
 
+---
+
 ## Two valleys
 
 Choose the surface **Two valleys**. A shallow valley (loss 0.60) lies next to a deeper one (loss 0), with a ridge between
@@ -67,6 +69,8 @@ against the arrow and explore.
 The loss surface of a real network has many such valleys. That is one reason why training the same network from
 different random starts gives different results. In practice, though, the valleys a large network ends up in tend to be
 about equally good.
+
+---
 
 ## Four update rules
 

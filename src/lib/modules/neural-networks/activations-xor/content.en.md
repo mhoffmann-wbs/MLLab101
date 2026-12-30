@@ -49,6 +49,8 @@ constant 50 %. And if both hidden neurons are identical, they stay identical.
 
 </TryThis>
 
+---
+
 ## How many hidden units? A circle on a lawn
 
 Switch the example to **Sprinkler (circle)**. A sprinkler in the middle of a 10 × 10 m lawn waters a circle of radius
@@ -72,6 +74,8 @@ look. Some starts get stuck: with 3 tanh units, start 6 ends as a band at 84 %, 
 for every sensor so that nothing passes through them any more. And on the new sensors the algorithm stays at
 82–94 %, below your hexagon. It only knows the 100 sensors, and between them it places the boundary wherever the loss
 is low enough. You know that the sprinkler waters a circle.
+
+---
 
 ## The network and its activations
 

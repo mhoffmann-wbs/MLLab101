@@ -30,6 +30,8 @@ Lernrate bestimmt die Schrittweite.
 
 </TryThis>
 
+---
+
 ## Der Verlust und sein Minimum
 
 Das Modell sagt ŷ = b₀ + b₁x voraus. Der Verlust, den du minimiert hast, ist der mittlere quadratische Fehler:

@@ -59,6 +59,8 @@ der Jahre im Job.
 
 </TryThis>
 
+---
+
 ## Die Formeln
 
 Eine logistische Regression ist linear in den Log-Odds. Die Rückzahlungswahrscheinlichkeit ist deren Sigmoid:

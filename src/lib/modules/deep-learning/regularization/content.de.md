@@ -48,6 +48,8 @@ dieses Laufs anzusehen.
 
 </TryThis>
 
+---
+
 ## Was das Raster zeigt
 
 Die Heatmap im Modus **Algorithmus** enthält alle 20 Ergebnisse: den Validierungsverlust nach Epoche 300, darunter den Trainingsverlust.
@@ -73,6 +75,8 @@ ist ungefähr das, was frühes Stoppen im letzten Modul erreicht hat (0,445, mit
 dass jemand die Kurve beobachten muss. Nimm kleine Unterschiede zwischen den Zellen mit Vorsicht: 200
 Validierungsstellen sind wenig, und du hast die beste von 20 Zellen auf ihnen gewählt, deshalb ist 0,439 als Schätzung
 für neue Daten etwas zu optimistisch.
+
+---
 
 ## Die Formeln
 

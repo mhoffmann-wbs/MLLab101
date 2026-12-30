@@ -36,6 +36,8 @@ Dieser Lauf startet von selbst im Hintergrund, kurz nachdem die Seite geladen is
 die Wertung ein Ziel hat, sobald dein eigener Lauf fertig ist. Seine gelernten Kernel sind als kleine Heatmaps
 gezeichnet, für die erste und die zweite Schicht, und alle Karten darunter gehören jetzt zum gelernten Netz.
 
+---
+
 ## Was die beiden Läufe erreichen
 
 Mit den vier Kantenkerneln erreicht das Netz nach 20 Epochen **89,2 %** auf den Testziffern und einen Test-Loss von
@@ -73,6 +75,8 @@ Die erste Schicht sind nur 40 der 1066 Parameter, und sie bestimmt, was der Rest
 - Lies die Genauigkeitskurven beider Läufe ab. Welcher liegt nach 5 Epochen vorn, welcher nach 20?
 
 </TryThis>
+
+---
 
 ## Die Formeln
 

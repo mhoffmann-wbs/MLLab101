@@ -40,6 +40,8 @@ descent without the rescaling.
 
 </TryThis>
 
+---
+
 ## The loss as a landscape
 
 For the line ŷ = b₀ + b₁x the height of the landscape at the point (b₀, b₁) is

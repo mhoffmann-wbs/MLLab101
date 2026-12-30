@@ -73,6 +73,8 @@ with the number of edges, not with the number of pairs.
 
 </TryThis>
 
+---
+
 ## All 600 digits: UMAP next to t-SNE
 
 Both maps below start from the PCA map and run at the same time: t-SNE with perplexity 30, UMAP with the
@@ -102,6 +104,8 @@ Both maps below start from the PCA map and run at the same time: t-SNE with perp
 - Compare where the 3s, 5s and 8s lie on both maps. Which pairs of digits touch on both?
 
 </TryThis>
+
+---
 
 ## The key formulas
 

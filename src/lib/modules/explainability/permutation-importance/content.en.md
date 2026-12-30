@@ -40,6 +40,8 @@ Age and years in the job move together (age is 0.79 correlated with years in the
 model can lean on the other. Both can look less important than they really are, and a feature with a true effect can
 come out near zero because a twin covers for it.
 
+---
+
 ## Drop the column instead
 
 Switch **Example** to **Drop & refit**. Instead of shuffling a column of the one fitted model, you now **train the
@@ -78,6 +80,8 @@ features or a slow model that adds up, which is why permutation importance is th
 
 </TryThis>
 
+---
+
 ## The formula
 
 Let _s_ be the model's score (here accuracy) on the data, and _s<sub>k,j</sub>_ the score after shuffling column _j_ in
@@ -89,6 +93,8 @@ Drop-column importance replaces the shuffled score by the score _s<sub>−j</sub
 _j_ (with log loss as the score, the sign is flipped so that a larger loss means a larger importance):
 
 <Formula tex={String.raw`\text{importance}_j^{\text{drop}} = s - s_{-j}`} />
+
+---
 
 ## Takeaway
 

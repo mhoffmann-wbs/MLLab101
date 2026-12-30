@@ -23,6 +23,8 @@ zwischen deiner Skizze und der PD-Kurve; mit dem Schalter blendest du die Kurve 
 Wechsle dann zu **Algorithmus** und drück den Knopf. Zuerst erscheinen fünf einzelne Anträge, jeder mit eigener Linie und
 einem Punkt, wo er wirklich liegt, dann alle 240 Linien und schließlich ihr Mittelwert in Orange.
 
+---
+
 ## Zentrierte Linien
 
 Im Diagramm zur Schuldenquote beginnen die 240 Linien auf sehr unterschiedlichen Höhen, von P = 0,07 bis 0,98. So ist
@@ -49,6 +51,8 @@ Platz nach unten), ein Teil ist das, was die Bäume gelernt haben.
 - Welche Anträge gewinnen im zentrierten Einkommens-Diagramm am meisten durch ein höheres Einkommen? Beschreibt der Mittelwert eine typische Linie?
 
 </TryThis>
+
+---
 
 ## Was die Kurven sagen können und was nicht
 

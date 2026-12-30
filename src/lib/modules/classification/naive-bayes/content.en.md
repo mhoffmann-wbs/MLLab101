@@ -51,6 +51,8 @@ measurement at a time, and the last step shows what the naive assumption leaves 
 
 </TryThis>
 
+---
+
 ## Bayes' rule and the naive product
 
 Bayes' rule turns "how likely are these words in spam" into "how likely is spam given these words". Write c for the
@@ -65,6 +67,8 @@ The naive assumption splits the message's probability into one factor per word o
 The denominator is the same for both classes, so it drops out when you compare them. The probabilities of the two
 classes are then normalised to sum to 1.
 
+---
+
 ## The smoothed estimate
 
 With n<sub>cw</sub> the number of times word w occurs in the training messages of class c, N<sub>c</sub> the total number
@@ -74,12 +78,16 @@ of word occurrences in class c, and |V| the vocabulary size:
 
 With α = 1 this is classic Laplace smoothing. The class prior P(c) is the share of training messages in class c.
 
+---
+
 ## Log space
 
 Multiplying dozens of small numbers underflows quickly, so implementations add logarithms instead. The factors become
 terms of a sum, and a word that occurs twice simply counts twice:
 
 <Formula tex={String.raw`\log P(c \mid \mathbf{x}) = \log P(c) + \sum_{j} n_j \log P(w_j \mid c) + \text{const.}`} />
+
+---
 
 ## Measurements: Gaussian naive Bayes
 

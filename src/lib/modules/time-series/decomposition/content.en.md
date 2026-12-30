@@ -21,6 +21,8 @@ centred moving average over one year (that is the trend), subtracts it, averages
 (that is the season) and keeps the rest as the residual. The data here is synthetic, so you can switch on the true parts
 and see how close the method gets.
 
+---
+
 ## A season that grows
 
 In the example **Growing season**, the scheme expands into new districts. The trend climbs from about 15 to about 70
@@ -57,6 +59,8 @@ decompose additively.
 - In the **Algorithm** mode, compare step 2 for the two models. Why do the July dots spread out in the additive model and line up in the multiplicative one?
 
 </TryThis>
+
+---
 
 ## The model and its three parts
 

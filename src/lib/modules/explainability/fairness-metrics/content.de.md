@@ -42,6 +42,8 @@ Schwellenwerten, du siehst also, was jedes mit den beiden anderen Lücken und mi
 
 </TryThis>
 
+---
+
 ## Die Gruppe steckt nicht in den Daten, aber in den Merkmalen
 
 Die sensible Spalte wegzulassen heißt „Fairness durch Unwissenheit" (fairness through unawareness). Andere Spalten
@@ -52,6 +54,8 @@ nicht. Gruppe B verdient außerdem weniger (im Schnitt 35 T€ gegenüber 42 T�
 tatsächlich, das Modell nutzt es also weiter. (Die Genauigkeit auf den Test-Anträgen steigt von 72,5 % auf 75,8 %,
 bei 120 Test-Zeilen ist ein Antrag aber 0,8 PP, das liegt im Rauschen.) Ein Merkmal zu entfernen ändert, wie das Modell
 zu seinen Entscheidungen kommt, macht das Ergebnis aber nicht von selbst gleich.
+
+---
 
 ## Welche Definition ist die richtige?
 

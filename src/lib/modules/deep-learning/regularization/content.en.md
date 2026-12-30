@@ -45,6 +45,8 @@ while the page stays usable. Press a cell to look at that run's curves and map.
 
 </TryThis>
 
+---
+
 ## What the grid shows
 
 The heatmap in **Algorithm** mode holds all 20 results: the validation loss after epoch 300, with the training loss under it.
@@ -69,6 +71,8 @@ it hardly matters when you stop: the lowest value of any epoch is 0.435, at epoc
 stopping reached in the last module (0.445, with a slightly smaller network), but without needing to watch the
 curve. Take small differences between cells with a grain of salt: 200 validation spots are few, and you picked the
 best of 20 cells on them, so 0.439 is a little optimistic as an estimate for new data.
+
+---
 
 ## The formulas
 

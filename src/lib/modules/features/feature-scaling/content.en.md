@@ -51,6 +51,8 @@ done in a few dozen steps.
 
 </TryThis>
 
+---
+
 ## Five scalers compared
 
 Standardising is not the only way to put a column on a common footing. scikit-learn has five common tools for it, and
@@ -119,6 +121,8 @@ learns its statistics in `fit`, so fit it on the training rows only, ideally ins
 
 </TryThis>
 
+---
+
 ## Scaling and clustering
 
 K-Means groups rows by the same kind of straight-line distance as k-NN, so the units decide here too, and the
@@ -148,6 +152,8 @@ groups. If you know that location matters more, weigh it more, or leave the size
 - Look at the centre squares at s = 1: where do they sit on the distance axis, and what does that tell you about the two clusters?
 
 </TryThis>
+
+---
 
 ## The formulas
 

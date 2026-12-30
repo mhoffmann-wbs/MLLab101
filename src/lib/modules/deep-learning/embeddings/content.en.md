@@ -46,6 +46,8 @@ map is laid over yours to compare.
 
 </TryThis>
 
+---
+
 ## What the numbers show
 
 A map with all points on one spot has the loss log 11 = 2.398, which is also where the algorithm starts (2.393, the
@@ -69,6 +71,8 @@ by eye.
 
 Finally, the loss only depends on distances, so rotating, mirroring or shifting a map does not change it. That is why
 the learned map is moved onto yours before the two are compared: it is the same map in another position.
+
+---
 
 ## The formulas
 

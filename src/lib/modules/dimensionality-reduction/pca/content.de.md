@@ -40,6 +40,8 @@ zweiten (**PC2**), genau 90° weiter. Am Ende erscheinen die beiden Komponenten 
 doppelt so lang wie ihre Standardabweichung. (Echte Implementierungen sparen sich das Durchdrehen und lesen beide
 Richtungen in einem Schritt aus der Kovarianzmatrix ab.)
 
+---
+
 ## Verschiedene Einheiten
 
 Im Beispiel **Verschiedene Einheiten** kommen die 40 Personen mit Körpergröße und Gewicht. Auch die beiden hängen
@@ -66,6 +68,8 @@ mit mehr Merkmalen sagen die Richtungen etwas aus.)
 Also: Haben die Merkmale verschiedene Einheiten, standardisiere vor der PCA. In scikit-learn ist das
 `make_pipeline(StandardScaler(), PCA())`. Nur wenn alle Merkmale dieselbe Einheit haben und ihre Streuung etwas
 bedeutet, wie bei den Pixeln unten, ist die PCA auf den Rohwerten die richtige Wahl.
+
+---
 
 ## Eigene Wolke
 
@@ -100,6 +104,8 @@ Merkmale weder gemeinsam noch verschieden stark, hat die PCA nichts, womit sie a
 
 </TryThis>
 
+---
+
 ## Ziffern komprimieren
 
 Jetzt dieselbe Idee in 196 Dimensionen. Jede handgeschriebene Ziffer ist ein 14×14-Bild, also eine Liste von 196
@@ -114,6 +120,8 @@ k Komponenten behalten, und die kleinen Bilder zeigen die Komponenten selbst: Je
 Durchschnittsbild addiert wird, blaue Pixel mit positivem und orange mit negativem Gewicht.
 
 <Reconstruction />
+
+---
 
 ## Die wichtigsten Formeln
 

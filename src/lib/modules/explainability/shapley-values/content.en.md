@@ -47,6 +47,8 @@ lookup. For 20 features it would be a million sets, which is why libraries appro
 
 </TryThis>
 
+---
+
 ## What fair means
 
 Four properties single out the Shapley value as the only way of sharing the difference that is fair in this sense:
@@ -55,6 +57,8 @@ Four properties single out the Shapley value as the only way of sharing the diff
 - **Symmetry:** two features that add exactly the same to every set of other features get the same value.
 - **Dummy:** a feature that never changes the prediction, whichever features are already in, gets 0.
 - **Additivity:** for a model that is the sum of two models, the values are the sums of the two sets of values.
+
+---
 
 ## The formula
 

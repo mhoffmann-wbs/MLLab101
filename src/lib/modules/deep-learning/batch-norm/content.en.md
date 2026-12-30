@@ -46,6 +46,8 @@ batch, at the epoch you are looking at. Drag the epoch slider to look at any ear
 
 </TryThis>
 
+---
+
 ## What the numbers show
 
 In layer 3, unit 0, standardising the 20 values turns a clump of width 0.006 into a cloud that fills the steep middle
@@ -73,6 +75,8 @@ A second look at the gradient chart shows batch norm's effect is not a one-off a
 learning rate 0.3, the gradients with batch norm are 3.5·10⁻³ in layer 1 and 1.6·10⁻² at the output: they are smaller
 because the loss is smaller, but the first layer is no longer a million times behind.
 
+---
+
 ## Training and evaluation are different
 
 During training, batch norm uses the batch's own mean and spread, so the output for one spot depends on the other 19 spots
@@ -83,6 +87,8 @@ loss curves and the maps in this module all use evaluation mode. In the readout 
 for the unit you picked, the batch values with the running averages the network will use: for layer 3, unit 0 at epoch
 100 they are −0.096 and 0.0217 on the batch and −0.097 and 0.0223 as running averages. A running average lags behind
 a unit that is still changing, which is one reason why validation can differ from training with batch norm.
+
+---
 
 ## The formulas
 

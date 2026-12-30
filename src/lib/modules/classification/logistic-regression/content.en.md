@@ -46,6 +46,8 @@ where all three varieties are equally likely.
 
 </TryThis>
 
+---
+
 ## From a score to a probability
 
 The model computes a linear score and turns it into a probability with the sigmoid:

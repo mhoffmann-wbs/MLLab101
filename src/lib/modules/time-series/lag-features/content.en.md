@@ -32,6 +32,8 @@ validation. The scoreboard compares it with the seasonal naive forecast, which s
 A linear model can continue a trend, because a weight times a growing lag keeps growing. A regression tree cannot:
 each leaf predicts the average of training days, so its forecast stays inside the range it has seen.
 
+---
+
 ## One model per day ahead: the direct forecast
 
 The recursive forecast uses one model 28 times, so a small bias in the one-step model is applied over and over. The
@@ -67,6 +69,8 @@ when the one-step model is good, there is little error to pile up.
 - **Direct** example: find a feature set where the two strategies are equally good in the backtest. What does that say about the one-step model?
 
 </TryThis>
+
+---
 
 ## The formulas
 

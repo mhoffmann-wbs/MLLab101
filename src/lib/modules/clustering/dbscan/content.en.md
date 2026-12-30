@@ -33,6 +33,8 @@ cluster reaches stays noise. The **k-distance plot** helps with choosing ε: for
 minPts-th nearest fix, sorted. Fixes below the ε rule are core points. In **Two paths**, the knee of the curve is a
 good first guess.
 
+---
+
 ## Groups of different density
 
 In the example **Different densities**, a crowded playground sits right next to a café terrace, 320 m apart, with 25
@@ -45,6 +47,8 @@ about 0.17 km the radius bridges the short gap between playground and café, whi
 the meadow holds together (most of it from 0.25 km, all of it from 0.37 km, adjusted Rand index 0.72). In between,
 the meadow falls apart into fragments. The small chart shows the agreement for
 every ε: no setting reaches all three groups.
+
+---
 
 ## OPTICS: one ordering for every ε
 
@@ -67,6 +71,8 @@ where they rise as steeply, so every valley gets its own depth. That is scikit-l
 several shallow sub-valleys, and ξ takes each of them for a cluster. The brackets under the plot show every nested
 valley ξ finds. With min. samples 10 and ξ = 0.02, or 9 and ξ = 0.19, it does find all three groups (0.94 and 0.95).
 The plot holds the answer, but reading it off takes two well-chosen numbers.
+
+---
 
 ## HDBSCAN: every ε at once
 
@@ -114,6 +120,8 @@ In **Different densities**:
 - With HDBSCAN on, lower the minimum to 3 and then to 2. Why does it suddenly find many small clusters, and what happens to the tree?
 
 </TryThis>
+
+---
 
 ## Definitions
 

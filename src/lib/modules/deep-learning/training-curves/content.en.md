@@ -37,6 +37,8 @@ restored. The grid shows the same rule on all twelve combinations of learning ra
 
 </TryThis>
 
+---
+
 ## What the curves show
 
 With the default settings (learning rate 0.001, batch size 20) the validation loss reaches its lowest value, 0.445,
@@ -50,6 +52,8 @@ learning rate of 0.01 and batch size 5, the best epoch is 3 and the validation l
 minimum. With a learning rate of 0.0003 and batch size 60, the validation loss is still falling at epoch 300 and early
 stopping never fires. So the useful number of epochs is not a constant of the problem, it depends on how fast you
 move through it.
+
+---
 
 ## The rule
 

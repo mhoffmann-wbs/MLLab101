@@ -52,6 +52,8 @@ es.
 
 </TryThis>
 
+---
+
 ## Wie viele versteckte Neuronen? Ein Kreis auf dem Rasen
 
 Wechsle das Beispiel zu **Rasensprenger (Kreis)**. Ein Rasensprenger in der Mitte eines Rasens von 10 × 10 m bewässert
@@ -78,6 +80,8 @@ als Band bei 84 %, und ReLU-Neuronen können absterben, das heißt, sie sind fü
 durch sie hindurch. Und auf den neuen Sensoren bleibt der Algorithmus bei 82–94 %, unter deinem Sechseck. Er kennt
 nur die 100 Sensoren und legt die Grenze zwischen ihnen dorthin, wo der Loss niedrig genug ist. Du weißt, dass der
 Sprenger einen Kreis bewässert.
+
+---
 
 ## Das Netz und seine Aktivierungen
 

@@ -92,6 +92,8 @@ score and the algorithm stay the same.
 
 </TryThis>
 
+---
+
 ## All 600 digits
 
 Back to the digits: the same algorithm on all 600 of them, 60 of each, next to PCA. Both maps start from the same place:
@@ -118,6 +120,8 @@ What you can and cannot read from a t-SNE map:
 
 So use t-SNE to look at data and to find questions, not to measure things. The positions on the map are not features:
 there is no `transform` for new data in scikit-learn's TSNE, because a new point would need a new map.
+
+---
 
 ## What the map hides
 
@@ -193,12 +197,16 @@ default step size every t-SNE run is chaotic, and tiny rounding differences grow
 
 </TryThis>
 
+---
+
 ## UMAP for comparison
 
 **UMAP** draws the same kind of map by a different route: it ties every digit to a fixed number of nearest neighbours,
 which gives a sparse graph instead of a weight for every pair, and then lays out the graph with pulls along its edges
 and pushes from a few random points. Its work grows with the number of edges, not with the number of pairs. In the
 [UMAP module](../umap/) you untangle such a graph by hand and race UMAP against t-SNE on all 600 digits.
+
+---
 
 ## The key formulas
 

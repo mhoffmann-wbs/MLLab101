@@ -48,6 +48,8 @@ Gradiententabelle neben deinen Schätzungen. Der letzte Schritt ist ein Update d
 
 </TryThis>
 
+---
+
 ## Eine tiefere Kette: verschwindende Gradienten
 
 Stell das Beispiel auf **Tiefere Kette (2-2-2-1)**. Dasselbe Beispiel läuft jetzt durch zwei versteckte Schichten mit je
@@ -74,6 +76,8 @@ Das δ eines versteckten Neurons in Schicht l ist ein Produkt entlang des Rückw
 unten fügt einen Faktor aus Gewicht mal Steigung hinzu:
 
 <Formula tex={String.raw`\delta^{(l)}_j = \Bigl(\sum_k w^{(l+1)}_{jk}\,\delta^{(l+1)}_k\Bigr)\cdot f'\bigl(z^{(l)}_j\bigr), \qquad \sigma'(z) \le \tfrac14, \quad \mathrm{ReLU}'(z) = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}`} />
+
+---
 
 ## Die wichtigsten Formeln
 

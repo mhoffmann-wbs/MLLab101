@@ -37,6 +37,8 @@ keeps t·w but drops the powers, so you can see what each family of columns cont
 
 </TryThis>
 
+---
+
 ## The formulas
 
 With the columns t, w, t² and t·w, the model is

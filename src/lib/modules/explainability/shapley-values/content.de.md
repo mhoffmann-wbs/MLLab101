@@ -52,6 +52,8 @@ Mengen, deshalb nähern Bibliotheken die Werte an.
 
 </TryThis>
 
+---
+
 ## Was fair heißt
 
 Vier Eigenschaften zeichnen den Shapley-Wert als die einzige Art aus, den Unterschied in diesem Sinn fair zu verteilen:
@@ -60,6 +62,8 @@ Vier Eigenschaften zeichnen den Shapley-Wert als die einzige Art aus, den Unters
 - **Symmetrie:** Zwei Merkmale, die zu jeder Menge anderer Merkmale genau gleich viel beitragen, bekommen denselben Wert.
 - **Dummy:** Ein Merkmal, das die Vorhersage nie ändert, egal welche Merkmale schon dabei sind, bekommt 0.
 - **Additivität:** Ist ein Modell die Summe zweier Modelle, sind seine Werte die Summe der Werte beider Modelle.
+
+---
 
 ## Die Formel
 

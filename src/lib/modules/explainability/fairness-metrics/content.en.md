@@ -40,6 +40,8 @@ each one does to the other two gaps and to accuracy. A fourth row searches for t
 
 </TryThis>
 
+---
+
 ## The group is not in the data, but it is in the features
 
 Dropping the sensitive column is called "fairness through unawareness". Other columns can stand in for the group: a
@@ -49,6 +51,8 @@ of those from district 4. Refitting the model without district, at a threshold o
 and income really does drive repayment, so the model keeps using it. (Accuracy on the test applications rises from
 72.5 % to 75.8 %, but with 120 test rows one application is 0.8 pp, so that is within the noise.) Removing a feature
 changes how the model reaches its decisions, but it does not by itself make the outcome equal.
+
+---
 
 ## Which definition is right?
 

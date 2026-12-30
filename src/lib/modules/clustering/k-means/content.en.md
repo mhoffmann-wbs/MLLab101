@@ -27,6 +27,8 @@ That does not mean it finds the _best_ placement. It finds the nearest local opt
 where you started. That is why K-Means is run several times from random starts (k-means++ spreads them out) and the best
 result is kept. Press **Best of 10 random k-means++ starts** to see it.
 
+---
+
 ## Long, thin groups
 
 In the example **Two long streets**, 50 stops lie along two parallel streets, 8 km long and 2.4 km apart. One route per
@@ -42,6 +44,8 @@ objective, and long or unequal groups do not fit it.
 A **Gaussian mixture** gives every group its own shape, a long thin ellipse if needed. In Algorithm mode the Gaussian
 mixture button fits one from 10 random starts and finds the two streets. Started from the K-Means split, which is
 scikit-learn's default, EM stays stuck in that split, so the restarts matter here too.
+
+---
 
 ## Groups of different size
 
@@ -74,6 +78,8 @@ button finds both places exactly, in this case even from scikit-learn's K-Means 
 - Still in town and village, can you place the two depots so that no town stop goes to the village depot? What does that cost in inertia, and what does the Gaussian mixture do instead?
 
 </TryThis>
+
+---
 
 ## The objective and the two steps
 

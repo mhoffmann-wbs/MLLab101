@@ -42,6 +42,8 @@ Abstieg ohne diese Skalierung zu sehen.
 
 </TryThis>
 
+---
+
 ## Der Fehler als Landschaft
 
 Für die Gerade ŷ = b₀ + b₁x ist die Höhe der Landschaft am Punkt (b₀, b₁)

@@ -42,6 +42,8 @@ zusammen wie vorher Größe und Entfernung.
 
 </TryThis>
 
+---
+
 ## Das Modell auf zwei Arten
 
 Mit zwei Merkmalen ist die Vorhersage eine gewichtete Summe:

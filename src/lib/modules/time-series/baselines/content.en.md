@@ -27,6 +27,8 @@ punishes big misses harder). MAPE is the error as a percentage of the actual val
 "same month last year" did _on the training data_, so it has no unit: below 1 means better than that rule was in
 training, above 1 worse. The best value in each column is marked.
 
+---
+
 ## A daily series: same day last week
 
 Switch the example to **Bakery, daily**. The bakery sells loaves every day, and the week shapes the numbers: Monday is
@@ -51,6 +53,8 @@ latest week carries most of the information. The Python snippet prints the four-
 - Why must the test window come after the training data? What would be wrong with picking twelve random months as the test set?
 
 </TryThis>
+
+---
 
 ## The four forecasts and the four errors
 

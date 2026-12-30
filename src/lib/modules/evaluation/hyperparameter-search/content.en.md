@@ -32,6 +32,8 @@ Then comes the step that makes the search honest. The best cell is refitted on a
 **test set**, 100 points that were never used to choose anything. That score is usually a bit lower than the best CV
 score: among 20 cells you picked the one that looked best, and some of that is luck.
 
+---
+
 ## Random search with the same budget
 
 The grid tests 20 machines but only **5 values of γ** and 4 values of C. If one hyperparameter matters much more than
@@ -60,6 +62,8 @@ depends only on the share of the space that is good.
 - Use your five tries in the **You** mode of the random example. Where did you look first, and does the shaded map at the end agree with you?
 
 </TryThis>
+
+---
 
 ## The kernel and the score
 

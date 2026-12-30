@@ -54,6 +54,8 @@ wo der Gradient entlang des Bodens winzig ist, zahlt sich Adams Skalierung aus.
 
 </TryThis>
 
+---
+
 ## Zwei Täler
 
 Wähle die Fläche **Zwei Täler**. Ein flaches Tal (Verlust 0,60) liegt neben einem tieferen (Verlust 0), dazwischen ein
@@ -70,6 +72,8 @@ beschließen, gegen den Pfeil zu gehen und zu erkunden.
 Die Verlustfläche eines echten Netzes hat viele solcher Täler. Das ist ein Grund, warum dasselbe Netz von verschiedenen
 Zufallsstarts aus zu verschiedenen Ergebnissen kommt. In der Praxis sind die Täler, in denen ein großes Netz landet,
 allerdings meist etwa gleich gut.
+
+---
 
 ## Vier Update-Regeln
 

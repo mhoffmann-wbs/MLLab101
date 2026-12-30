@@ -149,6 +149,25 @@ describe('ridge and lasso vs. scikit-learn', () => {
 			);
 		}
 	});
+	it('ridge with more columns than rows (dual form) solves the normal equations', () => {
+		// 6 rows, 10 columns: the gradient Xcᵀ(Xc w − yc) + α w of the centred problem is zero
+		const X = Array.from({ length: 6 }, (_, i) =>
+			Array.from({ length: 10 }, (_, j) => Math.sin(3 * i + 7 * j + i * j))
+		);
+		const y = [3, -1, 4, 1, -5, 9];
+		const alpha = 0.7;
+		const m = fitRidge(X, y, alpha);
+		const mx = Array.from({ length: 10 }, (_, j) => X.reduce((a, r) => a + r[j], 0) / 6);
+		const my = y.reduce((a, b) => a + b, 0) / 6;
+		const res = X.map(
+			(r, i) => r.reduce((a, v, j) => a + (v - mx[j]) * m.weights[j], 0) - (y[i] - my)
+		);
+		m.weights.forEach((w, j) => {
+			const g = X.reduce((a, r, i) => a + (r[j] - mx[j]) * res[i], 0) + alpha * w;
+			expect(Math.abs(g)).toBeLessThan(1e-10);
+		});
+		expect(m.intercept).toBeCloseTo(my - mx.reduce((a, v, j) => a + v * m.weights[j], 0), 12);
+	});
 	it('constrained fits sit on the budget boundary and beat any other point there', () => {
 		for (const [penalty, norm] of [
 			['ridge', l2],

@@ -37,6 +37,8 @@ is a sinusoid, with its maximum at the first component (**PC1**) and its minimum
 further. At the end, the two components appear as arrows from the mean, each as long as twice its standard deviation.
 (Real implementations skip the sweep and read both directions off the covariance matrix in one step.)
 
+---
+
 ## Different units
 
 In the example **Different units**, the 40 people come with their height and their weight. Height and weight go together
@@ -62,6 +64,8 @@ directions start to say something.)
 So: when features are in different units, standardise before PCA. In scikit-learn that is
 `make_pipeline(StandardScaler(), PCA())`. Only when all features share one unit and their spreads mean something, as with
 the pixels below, is PCA on the raw values the right choice.
+
+---
 
 ## Your own cloud
 
@@ -96,6 +100,8 @@ nor differ in spread, PCA has nothing to work with.
 
 </TryThis>
 
+---
+
 ## Compressing digits
 
 Now the same idea in 196 dimensions. Each handwritten digit is a 14×14 image, so a list of 196 pixel values. PCA finds 196
@@ -109,6 +115,8 @@ keep, and the small images show the components themselves: each one is a pattern
 average image, with blue pixels weighted positively and orange ones negatively.
 
 <Reconstruction />
+
+---
 
 ## The key formulas
 

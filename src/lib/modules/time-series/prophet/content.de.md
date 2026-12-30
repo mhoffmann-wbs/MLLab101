@@ -22,6 +22,8 @@ Wechsle zu **Algorithmus**: Er passt alle Spalten auf einmal mit kleinsten Quadr
 Changepoint-Tagen. Das Modell erscheint in vier Schritten: erst nur der Trend, dann mit der Jahressaison, dann mit der
 Wochensaison, dann mit den Feiertagen. Im letzten Schritt schaut das Modell außerdem 90 Tage über die Daten hinaus.
 
+---
+
 ## Automatische Changepoints
 
 Das echte Prophet fragt dich nicht, wo der Trend knickt. Im Beispiel **Automatische Changepoints** verteilt es 25
@@ -64,6 +66,8 @@ nicht exakt auf null landet: Bei τ = 0,05 verteilt es den Knick nahe Tag 400 au
   steigt der Prognose-MSE?
 
 </TryThis>
+
+---
 
 ## Das Modell
 

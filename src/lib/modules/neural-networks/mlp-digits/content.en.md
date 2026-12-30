@@ -48,6 +48,8 @@ reproduces the run exactly.
 
 </TryThis>
 
+---
+
 ## Shifted digits
 
 Switch the example to **Shifted test digits**. The network is the same and so are its 480 training digits; only the
@@ -66,6 +68,8 @@ With 16 hidden units and 30 epochs the shifted test digits rise from 55.8 % to 7
 invariance has a price: the network has to learn each pattern in five places, so it needs more units, and every epoch
 is five times the work. The next module, **Convolution by hand**, builds the same idea into the network instead: one small kernel
 slides over the whole picture, so a stroke is found wherever it sits.
+
+---
 
 ## The network
 

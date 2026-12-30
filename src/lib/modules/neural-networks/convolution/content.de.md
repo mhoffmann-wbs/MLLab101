@@ -45,6 +45,8 @@ Auch ein CNN lernt per Gradientenabstieg: Sobald die Schichten gestapelt sind, g
 
 </TryThis>
 
+---
+
 ## Zwei Kernel: beide Kanten
 
 Wechsle zum Beispiel **Beide Kanten (zwei Kernel)**. Das Ziel ist jetzt die Stärke senkrechter Kanten in beide
@@ -67,6 +69,8 @@ Kernel 2 wird von selbst zur umgedrehten Kante. Nach 200 Schritten mit Lernrate 
 er mit zwei gleichen Kerneln, bleibt er hängen: Beide bekommen in jedem Schritt denselben Gradienten und bleiben
 Zwillinge und kommen nie unter das, was ein einzelner Kernel schafft: 0,85 für zwei senkrechte Kanten und 0,46 für zwei Identitäten. Echte Netze starten jeden Kernel
 deshalb mit anderen Zufallswerten.
+
+---
 
 ## Die wichtigsten Formeln
 

@@ -27,6 +27,8 @@ Dendrogramm wachsen. Sind alle Dörfer verbunden, kannst du die gestrichelte Lin
 Dörfer unter dem Schnitt werden nach ihrem Cluster eingefärbt. Ändere das Linkage und sieh zu, wie sich der Baum und mit
 ihm die Cluster verändern.
 
+---
+
 ## Vierzig Häuser, vier Linkages
 
 Im Beispiel **Drei Siedlungen** liegen 40 Häuser in drei Siedlungen, die du auf einen Blick auseinanderhältst: ein Dorf
@@ -60,6 +62,8 @@ dir die Formen in deinen Daten an, bevor du wählst.
 - Schneide im Modus **Algorithmus** alle vier Bäume in vier und dann in fünf Cluster. Welches Linkage schneidet jetzt am besten ab, und was steckt in seinen zusätzlichen Clustern?
 
 </TryThis>
+
+---
 
 ## Die Linkage-Regeln
 

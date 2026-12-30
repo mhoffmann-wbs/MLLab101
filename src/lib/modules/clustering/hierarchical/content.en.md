@@ -24,6 +24,8 @@ Then switch to **Algorithm**. It runs the same procedure merge by merge and grow
 joined, drag the dashed line to cut the tree: the villages below the cut are coloured by the cluster they belong to.
 Change the linkage and watch the tree, and with it the clusters, change shape.
 
+---
+
 ## Forty houses, four linkages
 
 In the example **Three settlements**, 40 houses lie in three settlements you can tell apart at a glance: a village of 14
@@ -57,6 +59,8 @@ you choose.
 - In **Algorithm**, cut all four trees into four and then five clusters. Which linkage now does best, and what do its extra clusters contain?
 
 </TryThis>
+
+---
 
 ## The linkage rules
 

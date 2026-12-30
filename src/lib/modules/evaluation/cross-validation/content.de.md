@@ -51,6 +51,8 @@ tiefste Punkt dieser Linie ist der gewählte Grad.
 
 </TryThis>
 
+---
+
 ## Die Schätzung und ihre Streuung
 
 Zerlege die Daten in K Folds, und sei MSE_k der mittlere quadratische Fehler auf

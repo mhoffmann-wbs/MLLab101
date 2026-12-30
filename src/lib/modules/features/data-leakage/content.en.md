@@ -40,6 +40,8 @@ catalogue says nothing about the timing of a column. That knowledge is yours, an
 
 </TryThis>
 
+---
+
 ## The formulas
 
 The accuracy is the share of correct predictions:

@@ -38,6 +38,8 @@ _shuffled_ folds would do instead.
 
 </TryThis>
 
+---
+
 ## The folds and the score
 
 Let the series have n months, h the test size and g the gap. For fold i, with the test window starting at month s<sub>i</sub>:
@@ -51,6 +53,8 @@ do not overlap and sit at the end of the series. The cross-validation score is t
 
 The forecast ŷ for a test month is made from the end of the training window, so a month that is j steps after the
 training data is a j-step-ahead forecast (plus the gap).
+
+---
 
 ## Why a gap: targets that span several days
 

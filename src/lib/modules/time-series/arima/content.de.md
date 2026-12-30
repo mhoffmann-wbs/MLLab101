@@ -33,6 +33,8 @@ ihre Prognose. Noch ein Hinweis: Diese App passt mit der _bedingten Methode der 
 ersten Werte als gegeben), statsmodels dagegen mit _exakter Maximum-Likelihood-Schätzung_. Die Koeffizienten
 unterscheiden sich daher leicht; das Python-Snippet zeigt die Zahlen von statsmodels.
 
+---
+
 ## Ein Echo von einem Tag: das MA(1)
 
 Im Beispiel **Pakete (MA)** versendet ein Depot etwa 500 Pakete am Tag. Die Zahl wandert nicht, aber eine Überraschung
@@ -75,6 +77,8 @@ auf den Trainingstagen.
   außerhalb des Bandes?
 
 </TryThis>
+
+---
 
 ## Differenzen, ARMA und das BIC
 

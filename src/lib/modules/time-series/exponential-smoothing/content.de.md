@@ -25,6 +25,8 @@ Im Modus **Algorithmus** werden die Gewichte durch Minimieren der SSE gefunden. 
 Suche nach α an: Der Algorithmus probiert alle α von 0 bis 1 durch (β und γ bleiben bei ihren besten Werten), und das
 kleine Diagramm zeichnet die SSE nach, während sich die angepasste Linie verändert. Er endet am tiefsten Punkt.
 
+---
+
 ## Eine Saison, die wächst
 
 Im Beispiel **Wachsendes Muster** expandiert das System in neue Stadtteile (dieselbe Reihe wie im Modul zur Zerlegung).
@@ -57,6 +59,8 @@ halbiert die SSE auf 687. Die Prognose für 2024 folgt dem Sommer: Juli 100 gege
 - Wechsle zu **Holt-Winters ×** und lass die Regler, wo sie starten. Wie schneidet dein Test-MAE gegen die beste additive Anpassung ab?
 
 </TryThis>
+
+---
 
 ## Die wichtigsten Formeln
 

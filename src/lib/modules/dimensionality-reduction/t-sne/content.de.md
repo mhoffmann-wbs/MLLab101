@@ -103,6 +103,8 @@ Raum siehst du nicht mehr, nur noch die Karte. Aufgabe, Bewertung und Algorithmu
 
 </TryThis>
 
+---
+
 ## Alle 600 Ziffern
 
 Zurück zu den Ziffern: derselbe Algorithmus auf allen 600, je 60 pro Ziffer, neben der PCA. Beide Karten beginnen am
@@ -132,6 +134,8 @@ Was du aus einer t-SNE-Karte ablesen kannst und was nicht:
 
 Nutze t-SNE also, um dir Daten anzusehen und Fragen zu finden, nicht, um etwas zu messen. Die Positionen auf der Karte
 sind keine Merkmale: scikit-learns TSNE hat kein `transform` für neue Daten, weil ein neuer Punkt eine neue Karte bräuchte.
+
+---
 
 ## Was die Karte verschweigt
 
@@ -214,6 +218,8 @@ nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, u
 
 </TryThis>
 
+---
+
 ## UMAP zum Vergleich
 
 **UMAP** zeichnet dieselbe Art Karte auf einem anderen Weg: Es verbindet jede Ziffer mit einer festen Zahl nächster
@@ -221,6 +227,8 @@ Nachbarn, was einen dünnen Graphen statt eines Gewichts für jedes Paar ergibt,
 entlang seiner Kanten und Stößen von ein paar zufälligen Punkten aus. Sein Aufwand wächst mit der Zahl der Kanten, nicht
 mit der Zahl der Paare. Im [Modul UMAP](../umap/) entwirrst du so einen Graphen von Hand und lässt UMAP auf allen 600
 Ziffern gegen t-SNE antreten.
+
+---
 
 ## Die wichtigsten Formeln
 

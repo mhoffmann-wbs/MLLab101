@@ -22,6 +22,8 @@ einem zentrierten gleitenden Durchschnitt über ein Jahr (das ist der Trend), zi
 Kalendermonat (das ist das Jahresmuster) und behält den Rest als Residuum. Die Daten sind synthetisch, du kannst also
 die wahren Teile einblenden und sehen, wie nah die Methode herankommt.
 
+---
+
 ## Ein Muster, das wächst
 
 Im Beispiel **Wachsendes Muster** expandiert das System in neue Stadtteile. Der Trend steigt von etwa 15 auf etwa 70
@@ -58,6 +60,8 @@ aus einem Produkt eine Summe, und dann additiv zu zerlegen.
 - Vergleiche im Modus **Algorithmus** Schritt 2 für beide Modelle. Warum streuen die Juli-Punkte im additiven Modell und liegen im multiplikativen beieinander?
 
 </TryThis>
+
+---
 
 ## Das Modell und seine drei Teile
 

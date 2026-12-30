@@ -33,6 +33,8 @@ One note: this app fits by _conditional least squares_ (it starts from the first
 uses _exact maximum likelihood_. The two give slightly different coefficients; the Python snippet shows the
 statsmodels numbers.
 
+---
+
 ## A one-day echo: the MA(1)
 
 In the example **Parcels (MA)**, a depot ships about 500 parcels a day. The number does not wander, but a surprise
@@ -72,6 +74,8 @@ from day 162 on it is the mean, 499.3. So the test MAE over 20 days hardly diffe
   band?
 
 </TryThis>
+
+---
 
 ## Differencing, ARMA and the BIC
 

@@ -47,6 +47,8 @@ out, and the two get very different rents.
 
 </TryThis>
 
+---
+
 ## The formulas
 
 For two rows a and b with features j = 1 … d, the Minkowski distance of order p ≥ 1 is

@@ -21,6 +21,8 @@ Switch to **Algorithm** and it fits all columns at once by least squares, using 
 the model in four steps: the trend alone, then with the yearly season, then with the weekly season, then with the
 holidays. At the last step the model also looks 90 days beyond the data.
 
+---
+
 ## Automatic changepoints
 
 The real Prophet does not ask you where the trend bends. In the example **Automatic changepoints** it places 25
@@ -58,6 +60,8 @@ Prophet itself finds the same totals with a general-purpose optimiser, which doe
   forecast MSE climb?
 
 </TryThis>
+
+---
 
 ## The model
 

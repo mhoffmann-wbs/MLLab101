@@ -46,6 +46,8 @@ through γ from 0.01 to 100 at your C, and the small chart shows training and te
 
 </TryThis>
 
+---
+
 ## The margin and the hard-margin problem
 
 A linear classifier computes the score f(x) = b + w·x and predicts class 1 where it is positive. The points with
@@ -61,6 +63,8 @@ and y = +1 for the espresso blend, a wide street without any point inside means:
 
 Minimising ‖w‖ is the same as maximising the width 2/‖w‖.
 
+---
+
 ## The soft margin
 
 When the data cannot be separated, each violation gets a hinge loss, the amount by which a point falls short of its side
@@ -70,6 +74,8 @@ of the band:
 
 A point outside the band costs nothing. Inside the band the loss is between 0 and 1, and on the wrong side it exceeds 1.
 A small C favours a wide margin and tolerates violations, a large C favours few violations and accepts a narrow margin.
+
+---
 
 ## The kernel trick
 

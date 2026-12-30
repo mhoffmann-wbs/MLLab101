@@ -48,6 +48,8 @@ der Trainingsfehler sie.
 
 </TryThis>
 
+---
+
 ## Die Formeln
 
 Der Kreuzvalidierungsfehler ist der Mittelwert der K Fold-Fehler, jeweils auf Zeilen berechnet, die der Fit nicht gesehen

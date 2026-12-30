@@ -47,6 +47,8 @@ sense. The scoreboard compares your result with the algorithm's.
 
 </TryThis>
 
+---
+
 ## Two new models
 
 **Mean shift** puts a window of radius h (the **bandwidth**) on every point. Each window moves to the mean of the points

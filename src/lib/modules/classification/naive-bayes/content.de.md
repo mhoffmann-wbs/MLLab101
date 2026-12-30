@@ -55,6 +55,8 @@ letzte Schritt zeigt, was die naive Annahme weglässt.
 
 </TryThis>
 
+---
+
 ## Bayes-Regel und das naive Produkt
 
 Die Bayes-Regel macht aus „wie wahrscheinlich sind diese Wörter in Spam“ die Frage „wie wahrscheinlich ist Spam bei
@@ -70,6 +72,8 @@ w<sub>m</sub>:
 Der Nenner ist für beide Klassen gleich und fällt beim Vergleich weg. Danach werden die Wahrscheinlichkeiten der beiden
 Klassen auf Summe 1 normiert.
 
+---
+
 ## Die geglättete Schätzung
 
 Sei n<sub>cw</sub> die Anzahl, wie oft Wort w in den Trainingsnachrichten der Klasse c vorkommt, N<sub>c</sub> die
@@ -80,12 +84,16 @@ Gesamtzahl der Wortvorkommen in Klasse c und |V| die Größe des Vokabulars:
 Mit α = 1 ist das die klassische Laplace-Glättung. Die A-priori-Wahrscheinlichkeit P(c) ist der Anteil der
 Trainingsnachrichten der Klasse c.
 
+---
+
 ## Log-Raum
 
 Das Multiplizieren vieler kleiner Zahlen läuft schnell in den Unterlauf, deshalb addieren Implementierungen
 Logarithmen. Aus den Faktoren werden Summanden, und ein Wort, das zweimal vorkommt, zählt einfach zweimal:
 
 <Formula tex={String.raw`\log P(c \mid \mathbf{x}) = \log P(c) + \sum_{j} n_j \log P(w_j \mid c) + \text{const.}`} />
+
+---
 
 ## Messwerte: Gaußsches Naive Bayes
 

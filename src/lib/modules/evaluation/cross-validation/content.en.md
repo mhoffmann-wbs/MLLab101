@@ -49,6 +49,8 @@ folds and the orange line their mean. The lowest point of that line is the chose
 
 </TryThis>
 
+---
+
 ## The estimate and its spread
 
 Split the data into K folds and let MSE_k be the mean squared error on fold k of the

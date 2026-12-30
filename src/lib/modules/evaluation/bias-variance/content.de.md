@@ -52,6 +52,8 @@ statt fast reines Rauschen.
 
 </TryThis>
 
+---
+
 ## Die Zerlegung
 
 Die wahre Kurve heiße f(x), die verrauschte Messung y = f(x) + ε mit Varianz σ², und die angepasste Kurve f̂(x), die vom

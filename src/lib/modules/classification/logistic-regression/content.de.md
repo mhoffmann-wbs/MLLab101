@@ -48,6 +48,8 @@ immer in einem Punkt, an dem alle drei Sorten gleich wahrscheinlich sind.
 
 </TryThis>
 
+---
+
 ## Vom Wert zur Wahrscheinlichkeit
 
 Das Modell berechnet einen linearen Wert und macht daraus mit der Sigmoid-Funktion eine Wahrscheinlichkeit:

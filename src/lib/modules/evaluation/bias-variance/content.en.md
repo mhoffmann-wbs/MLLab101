@@ -50,6 +50,8 @@ balance, and its error is a mix of all three parts instead of almost pure noise.
 
 </TryThis>
 
+---
+
 ## The decomposition
 
 Call the true curve f(x), the noisy measurement y = f(x) + ε with variance σ², and the fitted curve f̂(x), which depends

@@ -40,6 +40,8 @@ marked.
 
 </TryThis>
 
+---
+
 ## The scores
 
 Each score answers a different question about the four counts:
@@ -55,6 +57,8 @@ harmonic mean of precision and recall. It is only high when both are, and it ign
 **Youden's J** is recall minus false positive rate: the height of the ROC point above the diagonal. The **AUC**, the area
 under the ROC curve, summarises all thresholds at once. It is the probability that a randomly chosen defective part
 gets a higher score than a randomly chosen good one: 1 is a perfect ranking, 0.5 is guessing.
+
+---
 
 ## Unequal costs and the precision–recall curve
 

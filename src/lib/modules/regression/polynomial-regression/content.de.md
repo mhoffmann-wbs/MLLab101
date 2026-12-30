@@ -46,6 +46,8 @@ umkehren, sagt also voraus, dass der Akkustand wieder sinkt. Hier ist ein niedri
 
 </TryThis>
 
+---
+
 ## Polynom-Merkmale und zwei Fehler
 
 Ein Polynom vom Grad d ist ein lineares Modell auf den Spalten u, u², …, uᵈ:

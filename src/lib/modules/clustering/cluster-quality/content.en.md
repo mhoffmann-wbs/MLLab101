@@ -41,6 +41,8 @@ separated from. Below the map, the selected score is taken apart into its number
 Switch to **Algorithm** to let K-Means group the points, with as many clusters as **Clusters** says; the same slider
 sets your colours in the You mode. The small charts mark the k each score prefers. Drag points and watch whether the preferred k moves.
 
+---
+
 ## Where they agree, where they don't
 
 **Clear groups.** Three round groups far apart: your grouping is also the one K-Means finds, the silhouette is 0.75,
@@ -76,6 +78,8 @@ kind of clusters they were built for.
 The silhouette, Calinski–Harabasz and Davies–Bouldin are ratios of distances and do not change. Inertia can only
 compare groupings of the same data in the same units, never two datasets.
 
+---
+
 ## Can you beat K-Means?
 
 K-Means looks for the grouping with the lowest inertia, and for nothing else. So on inertia you can at best tie with
@@ -109,6 +113,8 @@ on a score shows that the score and the algorithm want different things, not tha
 - In any preset, switch to Algorithm and set k one above the "true" number. Which score punishes the extra cluster most clearly?
 
 </TryThis>
+
+---
 
 ## How many clusters? The gap statistic
 
@@ -162,6 +168,8 @@ With W_k the inertia of the best K-Means fit with k clusters, W*_kb that of refe
 scikit-learn has no function for the gap statistic, but it takes a few lines with `KMeans` (see the Python code).
 The reference box can also be aligned with the principal components of the data, which helps with tilted, elongated
 clusters.
+
+---
 
 ## Scoring against known groups
 
@@ -223,6 +231,8 @@ The AMI subtracts E[I], the mutual information expected for random groupings wit
 
 <Formula tex={String.raw`\text{AMI} = \frac{I(Y; C) - E[I]}{\tfrac12\left[H(Y) + H(C)\right] - E[I]}`} />
 
+---
+
 ## Other algorithms, same scores
 
 So far every grouping came from K-Means or from you. The internal scores accept any labels, so you can also use them
@@ -260,6 +270,8 @@ settings.
 - In **Algorithm** mode, compare the rows "noise left out" and "≤ 10 % noise" on every example.
 
 </TryThis>
+
+---
 
 ## The four scores
 

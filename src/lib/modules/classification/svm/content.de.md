@@ -49,6 +49,8 @@ Diagramm zeigt Trainings- und Test-Accuracy nebeneinander.
 
 </TryThis>
 
+---
+
 ## Der Rand und das Hard-Margin-Problem
 
 Ein linearer Klassifikator berechnet den Wert f(x) = b + w·x und sagt Klasse 1 voraus, wo er positiv ist. Die Punkte mit
@@ -64,6 +66,8 @@ die Morgenmischung und y = +1 für Espresso bedeutet eine breite Straße ohne Pu
 
 ‖w‖ zu minimieren heißt, die Breite 2/‖w‖ zu maximieren.
 
+---
+
 ## Der weiche Rand
 
 Lassen sich die Daten nicht trennen, bekommt jede Verletzung einen Hinge-Loss, also den Betrag, um den ein Punkt seine
@@ -74,6 +78,8 @@ Seite des Bandes verfehlt:
 Ein Punkt außerhalb des Bandes kostet nichts. Im Band liegt der Loss zwischen 0 und 1, auf der falschen Seite über 1.
 Ein kleines C bevorzugt einen breiten Rand und duldet Verletzungen, ein großes C bevorzugt wenige Verletzungen und
 nimmt einen schmalen Rand in Kauf.
+
+---
 
 ## Der Kernel-Trick
 

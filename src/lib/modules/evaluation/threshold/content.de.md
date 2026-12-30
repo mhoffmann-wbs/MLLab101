@@ -41,6 +41,8 @@ Schwellenwert für das Ziel markiert.
 
 </TryThis>
 
+---
+
 ## Die Kennzahlen
 
 Jede Kennzahl beantwortet eine andere Frage zu den vier Zahlen:
@@ -58,6 +60,8 @@ hoch sind, und ignoriert die richtig negativen:
 Fläche unter der ROC-Kurve, fasst alle Schwellenwerte auf einmal zusammen. Sie ist die Wahrscheinlichkeit, dass ein
 zufällig gewähltes fehlerhaftes Teil einen höheren Wert bekommt als ein zufällig gewähltes gutes: 1 ist eine perfekte
 Rangfolge, 0,5 ist Raten.
+
+---
 
 ## Ungleiche Kosten und die Precision-Recall-Kurve
 

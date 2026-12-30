@@ -43,6 +43,8 @@ the charge going down again. Here a low degree **underfits**.
 
 </TryThis>
 
+---
+
 ## Polynomial features and two errors
 
 A polynomial of degree d is a linear model on the columns u, u², …, uᵈ:

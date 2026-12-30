@@ -57,6 +57,8 @@ nothing is not telling you the effect of years in the job.
 
 </TryThis>
 
+---
+
 ## The formulas
 
 A logistic regression is linear in the log-odds. The probability of repayment is its sigmoid:

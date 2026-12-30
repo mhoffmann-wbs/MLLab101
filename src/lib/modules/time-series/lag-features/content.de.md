@@ -34,6 +34,8 @@ Ein lineares Modell kann einen Trend fortsetzen, denn ein Gewicht mal ein wachse
 Regressionsbaum kann das nicht: Jedes Blatt sagt den Mittelwert von Trainingstagen voraus, die Prognose bleibt also
 innerhalb des Bereichs, den er gesehen hat.
 
+---
+
 ## Ein Modell pro Tag im Voraus: die direkte Prognose
 
 Die rekursive Prognose nutzt ein Modell 28-mal, ein kleiner Fehler im Einschritt-Modell wird also immer wieder
@@ -72,6 +74,8 @@ Wochentag des Zieltags also nur für _h_ = 1, 8, 15 und 22. Mit Lag 1 und Lag 7 
 - Beispiel **Direkt**: Finde ein Feature-Set, mit dem beide Strategien im Backtest gleich gut sind. Was sagt das über das Einschritt-Modell?
 
 </TryThis>
+
+---
 
 ## Die Formeln
 

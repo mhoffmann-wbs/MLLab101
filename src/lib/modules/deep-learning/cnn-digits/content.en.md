@@ -33,6 +33,8 @@ starts by itself in the background a moment after the page has loaded (it takes 
 has a target as soon as you finish your own run. Its learned kernels are drawn as small heatmaps, first layer and second
 layer, and all the maps below now belong to the learned net.
 
+---
+
 ## What the two runs reach
 
 With the four edge kernels, the net reaches **89.2 %** on the test digits after 20 epochs and a test loss of 0.296.
@@ -67,6 +69,8 @@ The first layer is only 40 of the 1066 parameters, and it decides what the rest 
 - Read the accuracy curves of both runs. Which one is ahead after 5 epochs, and which after 20?
 
 </TryThis>
+
+---
 
 ## The formulas
 

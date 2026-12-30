@@ -36,6 +36,8 @@ aber nicht weiter. Was kein Cluster erreicht, bleibt Rauschen. Das **k-Distanz-D
 zeigt für jeden Punkt den Abstand zu seinem minPts-ten nächsten Punkt, sortiert. Punkte unter der ε-Linie sind
 Kernpunkte. In **Zwei Wege** ist das Knie der Kurve ein guter erster Tipp.
 
+---
+
 ## Gruppen unterschiedlicher Dichte
 
 Im Beispiel **Unterschiedliche Dichte** liegt ein voller Spielplatz direkt neben einer Café-Terrasse, 320 m entfernt, mit
@@ -48,6 +50,8 @@ bei 0,85 stehen. Erhöhst du ε, überbrückt der Radius ab etwa 0,17 km die kur
 die beiden verschmelzen zu einem Cluster, lange bevor die Wiese zusammenhält (größtenteils ab 0,25 km, ganz ab 0,37 km,
 Adjusted Rand Index 0,72). Dazwischen zerfällt die Wiese in Bruchstücke.
 Das kleine Diagramm zeigt die Übereinstimmung für jedes ε: Keine Einstellung erreicht alle drei Gruppen.
+
+---
 
 ## OPTICS: eine Reihenfolge für jedes ε
 
@@ -74,6 +78,8 @@ Die Wiese hat mehrere flache Teiltäler, und ξ hält jedes davon für einen Clu
 zeigen alle verschachtelten Täler, die ξ findet. Mit Mindestanzahl 10 und ξ = 0,02 oder mit 9 und ξ = 0,19 findet es
 alle drei Gruppen (0,94 und 0,95). Das Diagramm enthält die Antwort, aber um sie abzulesen, braucht es zwei gut
 gewählte Zahlen.
+
+---
 
 ## HDBSCAN: jedes ε zugleich
 
@@ -125,6 +131,8 @@ In **Unterschiedliche Dichte**:
 - Senke mit HDBSCAN die Mindestanzahl auf 3 und dann auf 2. Warum findet es plötzlich viele kleine Cluster, und was passiert mit dem Baum?
 
 </TryThis>
+
+---
 
 ## Definitionen
 

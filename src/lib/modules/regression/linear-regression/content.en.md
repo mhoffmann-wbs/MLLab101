@@ -29,6 +29,8 @@ direction the MSE falls fastest and takes a small step that way, again and again
 
 </TryThis>
 
+---
+
 ## The loss and its minimum
 
 The model predicts ŷ = b₀ + b₁x. The loss you have been minimising is the mean squared error:

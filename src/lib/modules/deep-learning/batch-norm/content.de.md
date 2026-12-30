@@ -51,6 +51,8 @@ ansehen.
 
 </TryThis>
 
+---
+
 ## Was die Zahlen zeigen
 
 In Schicht 3, Einheit 0, macht die Standardisierung der 20 Werte aus einem Klumpen der Breite 0,006 eine Wolke, die den
@@ -80,6 +82,8 @@ Ein zweiter Blick auf das Gradienten-Diagramm zeigt, dass die Wirkung der Batch-
 dem Training mit Lernrate 0,3 sind die Gradienten mit Batch-Norm 3,5·10⁻³ in Schicht 1 und 1,6·10⁻² am Ausgang: Sie sind
 kleiner, weil der Verlust kleiner ist, aber die erste Schicht liegt nicht mehr um das Millionenfache zurück.
 
+---
+
 ## Training und Auswertung sind verschieden
 
 Beim Training nutzt die Batch-Norm Mittelwert und Streuung des Batches selbst, die Ausgabe für eine Stelle hängt also
@@ -92,6 +96,8 @@ Einheit die Werte des Batches mit den gleitenden Mitteln vergleichen, die das Ne
 Einheit 0 sind es bei Epoche 100 −0,096 und 0,0217 auf dem Batch und −0,097 und 0,0223 als gleitende Mittel. Ein
 gleitendes Mittel hinkt einer Einheit hinterher, die sich noch verändert, ein Grund dafür, dass mit Batch-Norm die
 Validierung vom Training abweichen kann.
+
+---
 
 ## Die Formeln
 

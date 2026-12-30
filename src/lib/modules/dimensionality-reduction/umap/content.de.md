@@ -80,6 +80,8 @@ Zahl der Paare.
 
 </TryThis>
 
+---
+
 ## Alle 600 Ziffern: UMAP neben t-SNE
 
 Beide Karten unten starten von der PCA-Karte und laufen gleichzeitig: t-SNE mit Perplexität 30, UMAP mit den Werten für
@@ -112,6 +114,8 @@ Beide Karten unten starten von der PCA-Karte und laufen gleichzeitig: t-SNE mit 
 - Vergleiche, wo die 3en, 5en und 8en auf beiden Karten liegen. Welche Ziffernpaare berühren sich auf beiden?
 
 </TryThis>
+
+---
 
 ## Die wichtigsten Formeln
 

@@ -2,6 +2,7 @@ import { mdsvex } from 'mdsvex';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { deferSimulations } from './src/lib/ui/deferPreprocess.ts';
 
 export default defineConfig({
 	plugins: [
@@ -14,7 +15,7 @@ export default defineConfig({
 			adapter: adapter({ fallback: '404.html' }),
 			paths: { base: (process.env.BASE_PATH ?? '') as '' | `/${string}` },
 			prerender: { handleMissingId: 'warn' },
-			preprocess: [mdsvex({ extensions: ['.svx', '.md'] })],
+			preprocess: [deferSimulations(), mdsvex({ extensions: ['.svx', '.md'] })],
 			extensions: ['.svelte', '.svx', '.md']
 		})
 	],

@@ -34,6 +34,8 @@ Dann folgt der Schritt, der die Suche ehrlich macht. Die beste Zelle wird auf al
 **Testdatensatz** bewertet, 100 Punkten, die bei keiner Auswahl benutzt wurden. Dieser Wert liegt meist etwas unter der
 besten CV-Genauigkeit: Aus 20 Zellen hast du die gewählt, die am besten aussah, und ein Teil davon ist Zufall.
 
+---
+
 ## Zufallssuche mit demselben Budget
 
 Das Raster testet 20 Maschinen, aber nur **5 Werte von γ** und 4 Werte von C. Wenn ein Hyperparameter viel mehr zählt
@@ -63,6 +65,8 @@ gibt. Sie hängt nur vom Anteil des Raums ab, der gut ist.
 - Nutze deine fünf Versuche im Modus **Du** des Zufallsbeispiels. Wo hast du zuerst gesucht, und stimmt die schattierte Karte am Ende mit dir überein?
 
 </TryThis>
+
+---
 
 ## Der Kernel und der Score
 

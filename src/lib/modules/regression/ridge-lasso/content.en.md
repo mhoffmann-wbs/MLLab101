@@ -44,6 +44,8 @@ squares does: it spreads the weight over features that tell the same story.
 
 </TryThis>
 
+---
+
 ## Penalty and budget
 
 Scikit-learn writes both models as a penalty added to the squared error. With weights w and intercept b (never

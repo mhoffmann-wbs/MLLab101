@@ -24,6 +24,8 @@ In the **Algorithm** mode the weights are found by minimising the SSE. Press the
 the algorithm tries every α from 0 to 1 (with β and γ held at their best values), and the small chart traces the SSE
 as the fitted line changes. It ends at the lowest point.
 
+---
+
 ## A season that grows
 
 In the example **Growing season**, the scheme expands into new districts (the same series as in the decomposition
@@ -54,6 +56,8 @@ moderate weights (α = 0.14, β = 0.08, γ = 0.11), puts July at ×1.47 (+47 %, 
 - Switch to **Holt-Winters ×** and leave the sliders where they start. How does your test MAE compare with the best additive fit?
 
 </TryThis>
+
+---
 
 ## Key formulas
 

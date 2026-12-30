@@ -44,6 +44,8 @@ the widest gap to both groups. That is the job of the support vector machine.
 
 </TryThis>
 
+---
+
 ## Grams and a score from 0 to 10
 
 Switch the example to **Weight (g)**. A scale now replaces the size reading: each fruit's weight in grams, between 42
@@ -62,6 +64,8 @@ Now switch the features to **standardised**. Each input becomes (value − mean)
 0 and spread by about 1. Your line stays where it is; only its numbers change. The same rule from the same line is done
 after 2 updates, in epoch 2. This is one reason why the inputs to a neural network are usually standardised first: a
 learning step changes every weight by the same rule, and that only works well when all inputs are on a similar scale.
+
+---
 
 ## The neuron in formulas
 

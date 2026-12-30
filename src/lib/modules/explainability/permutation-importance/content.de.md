@@ -44,6 +44,8 @@ sich ihre Wichtigkeit**. Alter und Jahre im Job laufen zusammen (Korrelation 0,7
 sich auf das andere stützen. Beide können dadurch weniger wichtig aussehen, als sie sind, und ein Merkmal mit echtem
 Effekt kann nahe null landen, weil ein Zwilling einspringt.
 
+---
+
 ## Die Spalte stattdessen weglassen
 
 Stelle **Beispiel** auf **Weglassen & neu trainieren**. Statt eine Spalte des einen trainierten Modells zu mischen,
@@ -86,6 +88,8 @@ Werkzeug für den Alltag.
 
 </TryThis>
 
+---
+
 ## Die Formel
 
 Sei _s_ der Score des Modells (hier die Genauigkeit) auf den Daten und _s<sub>k,j</sub>_ der Score, nachdem Spalte _j_ in
@@ -98,6 +102,8 @@ _j_ neu trainiert wurde (mit dem Log Loss als Score dreht sich das Vorzeichen um
 Wichtigkeit bedeutet):
 
 <Formula tex={String.raw`\text{Wichtigkeit}_j^{\text{drop}} = s - s_{-j}`} />
+
+---
 
 ## Fazit
 

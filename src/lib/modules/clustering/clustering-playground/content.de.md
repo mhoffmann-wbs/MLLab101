@@ -50,6 +50,8 @@ das sinnvoll ist. Die Anzeigetafel vergleicht dein Ergebnis mit dem des Algorith
 
 </TryThis>
 
+---
+
 ## Zwei neue Modelle
 
 **Mean Shift** setzt auf jeden Punkt ein Fenster mit Radius h (der **Bandbreite**). Jedes Fenster wandert zum

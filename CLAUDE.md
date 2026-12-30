@@ -24,6 +24,7 @@ Content rules:
 - Every module ships with both `en` and `de` content.
 - Module text structure: short intuition → simulation in **You** mode (manual fit) → **Algorithm** mode (the algorithm
   fits, animated where possible) → `<TryThis>` tasks → key formula(s) → short takeaway.
+- Put a `---` line (with a blank line before it) above every `##` heading: it renders as the divider between sections.
 
 Always ship a module with **one** example first. Note further example ideas in the "Additional examples" backlog in
 PLAN.md, and add them later as a switch inside the same module:
@@ -83,6 +84,9 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `Art.svelte`: decorative 240×120 tile SVG built from `src/lib/ui/art.css` and `art.ts`. It shows the finished
     picture at rest and a short animation on hover.
   - `regression/linear-regression` is the reference module to copy from.
+  - Simulation tags on their own line in `content.*.md` (all but Formula, TryThis, MnistCredit) are wrapped in
+    `Deferred` by `lib/ui/deferPreprocess.ts`: after a client-side navigation the text shows first and the simulations
+    mount one per frame. Keep their top-level computations cheap anyway (a slow one still freezes the page while it mounts).
 - **`src/lib/modules/learningPaths.ts`**: the learning paths on the start page (ordered `chapter/slug` lists), checked
   against the registry at build time.
 - **`src/lib/glossary/terms.ts`**: glossary terms (EN/DE definition, 1–3 explaining modules, see-also ids), shown at

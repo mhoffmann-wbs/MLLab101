@@ -29,6 +29,8 @@ bestraft große Fehler stärker). Der MAPE ist der Fehler in Prozent des tatsäc
 durch den Fehler von „gleicher Monat im Vorjahr“ _auf den Trainingsdaten_ und hat deshalb keine Einheit: Unter 1 heißt
 besser als diese Regel im Training, über 1 schlechter. Der beste Wert jeder Spalte ist markiert.
 
+---
+
 ## Eine tägliche Reihe: gleicher Tag letzte Woche
 
 Stell das Beispiel auf **Bäckerei, täglich**. Die Bäckerei verkauft jeden Tag Brote, und die Woche prägt die Zahlen:
@@ -55,6 +57,8 @@ Python-Snippet gibt den Vier-Wochen-Durchschnitt neben den Baselines aus.
 - Warum muss das Testfenster nach den Trainingsdaten liegen? Was wäre falsch daran, zwölf zufällige Monate als Testdaten zu nehmen?
 
 </TryThis>
+
+---
 
 ## Die vier Prognosen und die vier Fehler
 

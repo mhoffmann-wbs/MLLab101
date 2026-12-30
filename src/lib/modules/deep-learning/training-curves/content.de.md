@@ -39,6 +39,8 @@ Batchgröße.
 
 </TryThis>
 
+---
+
 ## Was die Kurven zeigen
 
 Mit den Standardwerten (Lernrate 0,001, Batchgröße 20) erreicht der Validierungsverlust seinen niedrigsten Wert, 0,445,
@@ -52,6 +54,8 @@ Geschichte früher abspielt. Bei Lernrate 0,01 und Batchgröße 5 ist die beste 
 endet bei 3,27, weit über seinem Minimum. Bei Lernrate 0,0003 und Batchgröße 60 fällt der Validierungsverlust in Epoche
 300 noch immer, und frühes Stoppen greift nie. Die sinnvolle Zahl der Epochen ist also keine Konstante des Problems,
 sondern hängt davon ab, wie schnell du dich hindurchbewegst.
+
+---
 
 ## Die Regel
 

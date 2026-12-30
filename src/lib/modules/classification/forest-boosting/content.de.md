@@ -50,6 +50,8 @@ Mittel ist glatt.
 
 </TryThis>
 
+---
+
 ## Eine Kurve boosten
 
 Boosting gibt es nicht nur für Klassen. Stell das Beispiel auf **Temperaturkurve**: Beim quadratischen Fehler ist das
@@ -64,6 +66,8 @@ auf 0,84 °C², unter 1,44 °C², die Varianz des Rauschens in den Messungen: Di
 Testfehler ist nach 36 Stümpfen am kleinsten (1,57) und steigt bis Stufe 50 auf 1,79. Im Teil **Wald** zieht ein tiefer
 Baum eine Stufe durch jede Messung (Trainingsfehler 0, Test 3,01). Fünfundzwanzig gemittelte Bäume ergeben eine feinere,
 ruhigere Treppe (Test 2,12), und Bäume, die bei Tiefe 3 aufhören, sind noch besser (1,49).
+
+---
 
 ## Boosting und Mitteln
 

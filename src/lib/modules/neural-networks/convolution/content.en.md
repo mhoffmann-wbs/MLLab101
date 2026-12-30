@@ -45,6 +45,8 @@ CNN does it too: it has no closed form once the layers are stacked.
 
 </TryThis>
 
+---
+
 ## Two kernels: both edges
 
 Switch the example to **Both edges (two kernels)**. The target is now the strength of vertical edges in both directions,
@@ -65,6 +67,8 @@ There is no closed form any more: the ReLU switches parts of each kernel's gradi
 on its own. After 200 steps at learning rate 0.05 the MSE is 7·10⁻⁶. Start it from two identical kernels and it stays
 stuck: both get the same gradient at every step, so they remain twins and never get below what one kernel can do, 0.85 for two
 vertical edges and 0.46 for two identities. Real networks start every kernel at different random values for exactly this reason.
+
+---
 
 ## The key formulas
 

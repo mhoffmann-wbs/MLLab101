@@ -45,6 +45,8 @@ likes them anyway.
 
 </TryThis>
 
+---
+
 ## The formulas
 
 The cross-validation error is the mean of the K fold errors, each computed on rows that the fit did not see:

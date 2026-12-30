@@ -45,6 +45,8 @@ Wechsle zu **Algorithmus**, damit K-Means die Punkte gruppiert, mit so vielen Cl
 derselbe Regler legt im Modus Du deine Farben fest. Die kleinen Diagramme markieren das k, das jedes Maß bevorzugt. Zieh Punkte
 und beobachte, ob sich das bevorzugte k verschiebt.
 
+---
+
 ## Wo sie sich einig sind und wo nicht
 
 **Klare Gruppen.** Drei runde Gruppen, weit voneinander entfernt: Deine Gruppierung ist auch die, die K-Means findet,
@@ -82,6 +84,8 @@ sie die falsche Antwort; sie taugen also nur für die Art von Clustern, für die
 Million. Silhouette, Calinski-Harabasz und Davies-Bouldin sind Verhältnisse von Abständen und ändern sich nicht. Die
 Inertia kann nur Gruppierungen derselben Daten in derselben Einheit vergleichen, nie zwei Datensätze.
 
+---
+
 ## Kannst du K-Means schlagen?
 
 K-Means sucht die Gruppierung mit der kleinsten Inertia, und sonst nichts. Bei der Inertia kannst du also höchstens
@@ -116,6 +120,8 @@ Algorithmus Verschiedenes wollen, nicht, dass die eigene Gruppierung besser ist.
 - Wechsle in irgendeinem Beispiel zu Algorithmus und stell k eins über die „wahre“ Anzahl. Welches Maß bestraft den zusätzlichen Cluster am deutlichsten?
 
 </TryThis>
+
+---
 
 ## Wie viele Cluster? Die Gap-Statistik
 
@@ -172,6 +178,8 @@ Referenzdatensätzen:
 scikit-learn hat keine Funktion für die Gap-Statistik, aber mit `KMeans` sind es nur wenige Zeilen (siehe den
 Python-Code). Der Referenzkasten lässt sich auch an den Hauptkomponenten der Daten ausrichten; das hilft bei schräg
 liegenden, länglichen Clustern.
+
+---
 
 ## Bewerten mit bekannten Gruppen
 
@@ -235,6 +243,8 @@ Mittel haben:
 
 <Formula tex={String.raw`\text{AMI} = \frac{I(Y; C) - E[I]}{\tfrac12\left[H(Y) + H(C)\right] - E[I]}`} />
 
+---
+
 ## Andere Verfahren, dieselben Maße
 
 Bisher kam jede Gruppierung von K-Means oder von dir. Die internen Maße nehmen aber beliebige Labels. Du kannst mit
@@ -276,6 +286,8 @@ die beste Silhouette eingestellt.
 - Vergleiche im Modus **Algorithmus** die Zeilen „Rauschen weggelassen“ und „≤ 10 % Rauschen“ in jedem Beispiel.
 
 </TryThis>
+
+---
 
 ## Die vier Maße
 

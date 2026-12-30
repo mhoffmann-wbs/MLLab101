@@ -41,6 +41,8 @@ eingeordnet wird (Leave-one-out, ein Vogel stimmt also nie für sich selbst). **
 
 </TryThis>
 
+---
+
 ## Wenn die Einheiten entscheiden
 
 In **Flügel & Gewicht** werden die Vögel durch die Flügellänge in Zentimetern und das Körpergewicht in Gramm beschrieben.
@@ -60,6 +62,8 @@ Jetzt zählt 1 cm Flügel etwa so viel wie 14 g Gewicht, die Nachbarschaft ist i
 Trefferquote steigt auf etwa 96 %. In scikit-learn ist das `make_pipeline(StandardScaler(), KNeighborsClassifier())`.
 Die Pipeline passt den Scaler nur an die Trainingszeilen an, beim Leave-one-out sieht er den herausgelassenen Vogel also
 nie.
+
+---
 
 ## Abstand und Abstimmung
 

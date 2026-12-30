@@ -38,6 +38,8 @@ sich die Einsen vom Rest entfernt; am Ende bilden auch die Nullen eine lockere e
 die meisten anderen Klassen noch überlappen, weil zwei Zahlen nicht reichen, um alles zu trennen. Der Testfehler pendelt
 sich bei etwa **0,04** ein.
 
+---
+
 ## Was du ablesen kannst
 
 Der Fehler des Autoencoders auf den 120 Testziffern beträgt nach 150 Epochen **0,0397**. Zwei Vergleichswerte: Ein
@@ -71,6 +73,8 @@ Suche braucht 200.
 - Sieh dir die zehn aufgebauten Ziffern in Epoche 150 an. Welche sind eindeutig, und welche sind eher die beste Vermutung des Netzes?
 
 </TryThis>
+
+---
 
 ## Die Formeln
 

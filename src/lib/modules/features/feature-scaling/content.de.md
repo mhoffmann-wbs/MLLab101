@@ -53,6 +53,8 @@ Lernrate tausendfach größer, und der Abstieg ist nach wenigen Dutzend Schritte
 
 </TryThis>
 
+---
+
 ## Fünf Skalierer im Vergleich
 
 Standardisieren ist nicht der einzige Weg, eine Spalte auf einen gemeinsamen Maßstab zu bringen. scikit-learn hat dafür
@@ -127,6 +129,8 @@ dafür verzerrte Abstände in Kauf. Bäume brauchen keinen von ihnen. Welchen du
 
 </TryThis>
 
+---
+
 ## Skalierung und Clustering
 
 K-Means gruppiert Zeilen nach derselben Art von Luftlinienabstand wie k-NN, also entscheiden auch hier die Einheiten,
@@ -157,6 +161,8 @@ oder lass die Fläche beim Clustern weg.
 - Schau dir bei s = 1 die Quadrate der Clusterzentren an: Wo liegen sie auf der Entfernungsachse, und was sagt dir das über die beiden Cluster?
 
 </TryThis>
+
+---
 
 ## Die Formeln
 

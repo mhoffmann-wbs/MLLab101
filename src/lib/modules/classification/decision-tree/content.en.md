@@ -38,6 +38,8 @@ leaf is pure. Turn on the **test seeds**: they were held back and never used to 
 
 </TryThis>
 
+---
+
 ## Impurity and gain
 
 For a node with class shares p₁ … p_K, the two usual impurities are
@@ -53,6 +55,8 @@ CART picks, at every node, the feature j and threshold t with the largest ΔI, a
 between two neighbouring values. It then recurses on both sides. A leaf predicts its most common class. Nothing stops it
 but the depth limit or a pure leaf, so without a limit it can memorise noise: perfect on the training seeds, worse on new
 ones.
+
+---
 
 ## When the boundary is diagonal
 

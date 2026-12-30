@@ -41,6 +41,8 @@ viele Fragen hintereinander erlaubt sind. Bei „voll“ teilt es weiter, bis je
 
 </TryThis>
 
+---
+
 ## Unreinheit und Gewinn
 
 Für einen Knoten mit den Klassenanteilen p₁ … p_K sind die beiden üblichen Unreinheiten
@@ -56,6 +58,8 @@ CART wählt in jedem Knoten das Merkmal j und den Schwellenwert t mit dem größ
 genau zwischen zwei benachbarten Werten aus. Dann geht es auf beiden Seiten rekursiv weiter. Ein Blatt sagt seine
 häufigste Klasse voraus. Nur die Tiefengrenze oder ein reines Blatt hält den Baum auf, ohne Grenze kann er also Rauschen
 auswendig lernen: perfekt auf den Trainingssamen, schlechter auf neuen.
+
+---
 
 ## Wenn die Grenze schräg verläuft
 

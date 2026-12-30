@@ -24,6 +24,8 @@ two steps. In the E-step every fish gets a probability for each cloud under the 
 cloud is refitted from the fish it is responsible for, each fish counting as much as its probability. The score never
 goes down, and the ellipses slide to the species.
 
+---
+
 ## How many clouds, and which shape?
 
 In the example **How many species?**, a survey has measured 125 fish in a river. Nobody tells you how many species
@@ -65,6 +67,8 @@ species. It only asks which mixture explains the data best per parameter, and he
 - Compare **spherical** with k = 6 and **full** with k = 4: both have 23 parameters. Which term of the BIC makes the difference?
 
 </TryThis>
+
+---
 
 ## Mixture density and EM
 

@@ -28,6 +28,8 @@ Das heißt nicht, dass er die _beste_ Aufstellung findet. Er findet das nächstg
 ist, hängt vom Start ab. Darum lässt man K-Means mehrmals von zufälligen Startpunkten laufen (k-means++ streut sie
 weit auseinander) und behält das beste Ergebnis. Probier es mit **Beste von 10 zufälligen k-means++-Starts** aus.
 
+---
+
 ## Lange, schmale Gruppen
 
 Im Beispiel **Zwei lange Straßen** liegen 50 Stopps entlang zweier paralleler Straßen, 8 km lang und 2,4 km
@@ -44,6 +46,8 @@ Eine **Gaußsche Mischung** gibt jeder Gruppe ihre eigene Form, wenn nötig eine
 Algorithmus passt der Knopf für die Gaußsche Mischung eine von 10 zufälligen Starts aus an und findet die beiden Straßen. Vom K-Means-Split
 aus gestartet, wie es scikit-learn standardmäßig tut, bleibt EM in diesem Split hängen; auch hier kommt es also auf die
 Neustarts an.
+
+---
 
 ## Gruppen unterschiedlicher Größe
 
@@ -79,6 +83,8 @@ scikit-learn aus.
 - Kannst du bei Stadt und Dorf die zwei Depots so setzen, dass kein Stopp der Stadt zum Depot des Dorfs geht? Was kostet das an Inertia, und was macht die Gaußsche Mischung stattdessen?
 
 </TryThis>
+
+---
 
 ## Zielfunktion und die zwei Schritte
 

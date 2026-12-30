@@ -48,6 +48,8 @@ dieselbe Richtung wie eine, die viel größer und viel weiter draußen ist, und 
 
 </TryThis>
 
+---
+
 ## Die Formeln
 
 Für zwei Zeilen a und b mit den Merkmalen j = 1 … d ist der Minkowski-Abstand der Ordnung p ≥ 1

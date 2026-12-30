@@ -48,6 +48,8 @@ Support Vector Machine.
 
 </TryThis>
 
+---
+
 ## Gramm und eine Skala von 0 bis 10
 
 Schalte das Beispiel auf **Gewicht (g)**. Statt der Größe misst jetzt eine Waage: das Gewicht jeder Frucht in Gramm,
@@ -67,6 +69,8 @@ beide liegen also um 0 und streuen um etwa 1. Deine Gerade bleibt, wo sie ist; n
 Regel ist von derselben Geraden aus nach 2 Updates fertig, in Epoche 2. Das ist ein Grund, warum man die Eingaben eines
 neuronalen Netzes meist zuerst standardisiert: Ein Lernschritt ändert jedes Gewicht nach derselben Regel, und das
 funktioniert nur dann gut, wenn alle Eingaben auf einer ähnlichen Skala liegen.
+
+---
 
 ## Das Neuron in Formeln
 

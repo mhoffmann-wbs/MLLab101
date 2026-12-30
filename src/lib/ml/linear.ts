@@ -74,6 +74,19 @@ export function fitLinear(X: Matrix, y: ArrayLike<number>): LinearModel {
 export function fitRidge(X: Matrix, y: ArrayLike<number>, alpha: number): LinearModel {
 	const { mx, my, Xc, yc } = centre(X, y);
 	const p = mx.length;
+	const n = Xc.length;
+	if (p > n && alpha > 0) {
+		// Dual form w = Xcᵀ (Xc Xcᵀ + αI)⁻¹ yc: the same solution from an n × n system instead of
+		// p × p (feature hashing with 1024 columns and 120 rows would otherwise take seconds).
+		const K: Matrix = Xc.map((a, i) => Xc.map((b, j) => dot(a, b) + (i === j ? alpha : 0)));
+		const c = solve(K, yc);
+		const w = Array.from({ length: p }, (_, j) => {
+			let s = 0;
+			for (let i = 0; i < n; i++) s += Xc[i][j] * c[i];
+			return s;
+		});
+		return withIntercept(w, mx, my);
+	}
 	const A: Matrix = Array.from({ length: p }, (_, i) =>
 		Array.from({ length: p }, (_, j) => {
 			let s = 0;

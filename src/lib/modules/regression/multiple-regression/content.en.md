@@ -39,6 +39,8 @@ mostly near the centre, so age and distance are tangled up in the same way as si
 
 </TryThis>
 
+---
+
 ## The model in two ways
 
 With two features the prediction is a weighted sum:

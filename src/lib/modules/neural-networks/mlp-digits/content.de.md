@@ -49,6 +49,8 @@ sind schon gemischt), deshalb reproduziert der Python-Code unten den Lauf exakt.
 
 </TryThis>
 
+---
+
 ## Verschobene Ziffern
 
 Wechsle zum Beispiel **Verschobene Testziffern**. Das Netz ist dasselbe, ebenso seine 480 Trainingsziffern; nur die 120
@@ -69,6 +71,8 @@ Rolle spielen sollen. Mit 16 versteckten Neuronen und 30 Epochen steigen die ver
 Muster an fünf Stellen lernen, braucht also mehr Neuronen, und jede Epoche ist fünfmal so viel Arbeit. Das nächste
 Modul, **Faltung von Hand**, baut dieselbe Idee stattdessen ins Netz ein: Ein kleiner Kern gleitet über das ganze Bild, und ein
 Strich wird gefunden, wo auch immer er liegt.
+
+---
 
 ## Das Netz
 

@@ -45,6 +45,8 @@ gradient-descent update with the learning rate η.
 
 </TryThis>
 
+---
+
 ## A deeper chain: vanishing gradients
 
 Switch the example to **Deeper chain (2-2-2-1)**. The same example now runs through two hidden layers of two units each,
@@ -68,6 +70,8 @@ The δ of a hidden unit in layer l is a product along the way back to the output
 weight times slope:
 
 <Formula tex={String.raw`\delta^{(l)}_j = \Bigl(\sum_k w^{(l+1)}_{jk}\,\delta^{(l+1)}_k\Bigr)\cdot f'\bigl(z^{(l)}_j\bigr), \qquad \sigma'(z) \le \tfrac14, \quad \mathrm{ReLU}'(z) = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}`} />
+
+---
 
 ## Key formulas
 

@@ -47,6 +47,8 @@ Schritt 200 erreicht, wird die gelernte Karte über deine gelegt, damit du sie v
 
 </TryThis>
 
+---
+
 ## Was die Zahlen zeigen
 
 Eine Karte mit allen Punkten auf einer Stelle hat den Verlust log 11 = 2,398, und dort beginnt auch der Algorithmus
@@ -71,6 +73,8 @@ einer Gruppe nachstellt, die sich nach Augenmaß schwer beurteilen lassen.
 
 Schließlich hängt der Verlust nur von Abständen ab, Drehen, Spiegeln oder Verschieben einer Karte ändert ihn also nicht.
 Deshalb wird die gelernte Karte auf deine gelegt, bevor beide verglichen werden: Es ist dieselbe Karte in anderer Lage.
+
+---
 
 ## Die Formeln
 

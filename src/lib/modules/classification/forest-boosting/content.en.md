@@ -44,6 +44,8 @@ bootstrap sample: the leaves that were not drawn are faded. Every single tree is
 
 </TryThis>
 
+---
+
 ## Boosting a curve
 
 Boosting is not only for classes. Switch the example to **Temperature curve**: with the squared error the residual is
@@ -58,6 +60,8 @@ The model starts at the mean temperature (MSE 27.1 °C²). With η = 0.3, fifty 
 lowest after 36 stumps (1.57) and rises to 1.79 by stage 50. In the **Forest** part, one deep tree draws a step through
 every reading (training error 0, test 3.01). Twenty-five averaged trees give a finer, calmer staircase (test 2.12), and
 trees cut off at depth 3 do even better (1.49).
+
+---
 
 ## Boosting and averaging
 

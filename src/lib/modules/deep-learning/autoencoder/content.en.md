@@ -34,6 +34,8 @@ all digits on top of each other and every reconstruction is a smudge. After abou
 moved away from the rest; at the end the zeros form a loose group of their own too, while most other classes still
 overlap, because two numbers are not enough to separate everything. The test error settles near **0.04**.
 
+---
+
 ## What you can read off it
 
 The autoencoder's error on the 120 test digits is **0.0397** after 150 epochs. Two reference points: a model that
@@ -65,6 +67,8 @@ once, and a guess that is good on average is rarely exactly right for a single o
 - Look at the ten rebuilt digits at epoch 150. Which ones are unmistakable and which are the net's best guess?
 
 </TryThis>
+
+---
 
 ## The formulas
 

@@ -40,6 +40,8 @@ itself). **Sweep k** steps through all values.
 
 </TryThis>
 
+---
+
 ## When the units decide
 
 In **Wing & weight** the birds are described by wing length in centimetres and body weight in grams. Wing length
@@ -58,6 +60,8 @@ Now 1 cm of wing counts about as much as 14 g of weight, the neighbourhood in th
 accuracy climbs to about 96 %. In scikit-learn this is `make_pipeline(StandardScaler(), KNeighborsClassifier())`. The
 pipeline fits the scaler on the training rows only, so in leave-one-out the scaler never sees the bird that is left
 out.
+
+---
 
 ## Distance and vote
 

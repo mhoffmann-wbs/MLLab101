@@ -39,6 +39,8 @@ beiträgt.
 
 </TryThis>
 
+---
+
 ## Die Formeln
 
 Mit den Spalten t, w, t² und t·w lautet das Modell

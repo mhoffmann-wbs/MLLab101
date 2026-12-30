@@ -22,6 +22,8 @@ and the PD curve; the switch reveals the curve itself.
 Then switch to **Algorithm** and press the button. It first shows five single applicants, each with a line of their own
 and a dot where they really are, then all 240 lines, then their average in orange.
 
+---
+
 ## Centred lines
 
 In the debt-ratio chart the 240 lines start at very different heights, from P = 0.07 to 0.98, so it is hard to see
@@ -46,6 +48,8 @@ earner starting near 0.95 has less room to fall per step in log-odds), part is w
 - In the centred income chart, which applicants gain the most from a higher income? Does the average describe a typical line?
 
 </TryThis>
+
+---
 
 ## What the curves can and cannot say
 

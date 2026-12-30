@@ -26,6 +26,8 @@ Runde hat zwei Schritte. Im E-Schritt bekommt jeder Fisch unter den aktuellen El
 Wolke. Im M-Schritt wird jede Wolke aus den Fischen neu angepasst, für die sie verantwortlich ist, wobei jeder Fisch
 so viel zählt wie seine Wahrscheinlichkeit. Der Wert sinkt nie, und die Ellipsen wandern zu den Arten.
 
+---
+
 ## Wie viele Wolken, und welche Form?
 
 Im Beispiel **Wie viele Arten?** hat eine Zählung 125 Fische in einem Fluss vermessen. Niemand sagt dir, wie viele Arten
@@ -70,6 +72,8 @@ Arten.
 - Vergleiche **spherical** mit k = 6 und **full** mit k = 4: Beide haben 23 Parameter. Welcher Teil des BIC macht den Unterschied?
 
 </TryThis>
+
+---
 
 ## Mischdichte und EM
 

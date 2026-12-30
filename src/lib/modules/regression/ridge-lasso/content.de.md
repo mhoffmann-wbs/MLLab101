@@ -47,6 +47,8 @@ Es verteilt das Gewicht auf Merkmale, die dasselbe erzählen.
 
 </TryThis>
 
+---
+
 ## Strafterm und Budget
 
 Scikit-learn schreibt beide Modelle als Strafterm, der zum quadratischen Fehler addiert wird. Mit Gewichten w und
