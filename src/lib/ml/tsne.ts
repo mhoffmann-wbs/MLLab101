@@ -261,7 +261,16 @@ export interface TsneState {
 	exaggerated: boolean;
 	/** KL(P ‖ Q) of this map with the plain (not exaggerated) P. */
 	kl: number;
+	/** Set on the last state of a finished run: why it ended. */
+	stopped?: TsneStop;
 }
+
+/**
+ * Why a run ended: all iterations done, sklearn's no-progress rule (the KL, checked every 50
+ * iterations, has not beaten its best for more than 300 iterations), or a gradient norm below
+ * `minGradNorm`.
+ */
+export type TsneStop = 'max-iter' | 'no-progress' | 'small-gradient';
 
 /**
  * sklearn's optimiser, one iteration at a time. `step()` runs one iteration and returns false once
@@ -272,6 +281,8 @@ export class TsneRunner {
 	readonly Y: Float64Array;
 	iter = 0;
 	done = false;
+	/** Why the run ended, once `done`. */
+	stopReason: TsneStop | null = null;
 	readonly maxIter: number;
 	readonly exaggerationIter: number;
 	readonly exaggeration: number;
@@ -330,18 +341,20 @@ export class TsneRunner {
 			this.Y[k] += update[k];
 		}
 		this.iter = i + 1;
-		let stop = false;
+		let stop: TsneStop | null = null;
 		if (check) {
 			const limit = early ? this.exaggerationIter : this.#withoutProgress;
 			if (kl < this.#bestError) {
 				this.#bestError = kl;
 				this.#bestIter = i;
-			} else if (i - this.#bestIter > limit) stop = true;
-			if (Math.sqrt(norm) <= this.#minGradNorm) stop = true;
+			} else if (i - this.#bestIter > limit) stop = 'no-progress';
+			if (Math.sqrt(norm) <= this.#minGradNorm) stop = 'small-gradient';
 		}
 		if (this.iter >= phaseEnd || stop) {
-			if (!early || this.iter >= this.maxIter) this.done = true;
-			else {
+			if (!early || this.iter >= this.maxIter) {
+				this.done = true;
+				this.stopReason = this.iter >= this.maxIter ? 'max-iter' : (stop ?? 'max-iter');
+			} else {
 				// sklearn starts the second phase with a fresh optimiser state
 				this.#early = false;
 				this.#update.fill(0);
@@ -358,7 +371,8 @@ export class TsneRunner {
 			Y: Float64Array.from(this.Y),
 			iter: this.iter,
 			exaggerated: this.exaggerated,
-			kl: klDivergence(this.aff, this.Y)
+			kl: klDivergence(this.aff, this.Y),
+			...(this.stopReason ? { stopped: this.stopReason } : {})
 		};
 	}
 }

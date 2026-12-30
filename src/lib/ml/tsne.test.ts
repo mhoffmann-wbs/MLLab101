@@ -79,6 +79,7 @@ describe('t-SNE against sklearn (exact method)', () => {
 						every: 1000
 					}).at(-1)!;
 					expect(last.iter).toBe(r.nIter + 1);
+					expect(last.stopped).toBe(last.iter < 1000 ? 'no-progress' : 'max-iter');
 					r.embedding.forEach(([x, y], i) => {
 						expectClose(last.Y[2 * i], x, 1e-4, 1e-4);
 						expectClose(last.Y[2 * i + 1], y, 1e-4, 1e-4);
@@ -215,5 +216,22 @@ describe('what the map hides', () => {
 		const X = swissRoll.X as number[][];
 		expect(neighboursKept(swissRoll.sheet, pcaTransform(fitPca(X), X, 2), 10)).toBeCloseTo(0.49, 2);
 		expect(neighboursKept(swissRoll.sheet, run(X, 30), 10)).toBeGreaterThan(0.8);
+	});
+
+	it('says why a run stopped: all iterations, or no progress', () => {
+		const aff = affinities(
+			Array.from({ length: 12 }, (_, i) => [Math.cos(i), Math.sin(i), i / 4]),
+			3
+		);
+		const full = tsnePath(aff, flatMap(Array.from({ length: 12 }, (_, i) => [i * 1e-4, 0])), {
+			every: 1000
+		});
+		expect(full.at(-1)!.stopped).toBeDefined();
+		expect(full.slice(0, -1).every((s) => s.stopped === undefined)).toBe(true);
+		const short = tsnePath(aff, flatMap(Array.from({ length: 12 }, (_, i) => [i * 1e-4, 0])), {
+			maxIter: 300,
+			every: 1000
+		}).at(-1)!;
+		expect(short).toMatchObject({ iter: 300, stopped: 'max-iter' });
 	});
 });

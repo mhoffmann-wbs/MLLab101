@@ -47,7 +47,10 @@ Jeder zufällige Start landet auf einer anderen Karte: Die Gruppen liegen woande
 denn die Bewertung hängt nur davon ab, wer wem nahe ist. Manche Läufe bleiben aber mit einer deutlich schlechteren
 Bewertung hängen, zum Beispiel wenn eine Gruppe in zwei Teile zerfällt oder ein Punkt weit von seiner Gruppe
 weggeschleudert wird und die schwachen langen Federn ihn nicht mehr zurückholen. Deshalb nimmt die Anzeige den besten
-von fünf Läufen.
+von fünf Läufen. Bei sehr kleiner Perplexität kann ein Lauf nach der Übertreibung sogar auseinanderfallen: Die
+Schrittweiten wachsen immer weiter, die Punkte schießen übers Ziel hinaus, die Karte fliegt auseinander, und
+scikit-learn bricht früh mit einer viel schlechteren Bewertung ab. Seine eigenen Läufe auf diesen Farben tun das auch,
+etwa 2 von 5 bei Perplexität 2.
 
 Die **Perplexität** legt fest, wie viele Nachbarn für jeden Punkt zählen. Jeder Punkt legt eine Glockenkurve über die
 anderen, schmal, wo die Nachbarn nah sind, und breit, wo sie weit weg sind. Die Perplexität stellt ihre Breite so ein,
@@ -85,8 +88,8 @@ Raum siehst du nicht mehr, nur noch die Karte. Aufgabe, Bewertung und Algorithmu
   eine Lücke hat. Was zeichnet t-SNE jetzt?
 - Drück im Modus **Algorithmus** ein paarmal **Zufälliger Start**. Sehen die Karten gleich aus? Unterscheiden sich ihre
   Bewertungen?
-- Stell die Perplexität auf 2 und drück mehrmals **Zufälliger Start**. Manche Läufe enden mit einer höheren KL. Wie sieht
-  ihre Karte aus?
+- Stell die Perplexität auf 2 und drück mehrmals **Zufälliger Start**. Manche Läufe brechen früh mit einer viel höheren KL
+  ab. Wie sehen ihre Karte und ihre KL-Kurve aus?
 - Geh den Lauf bis Iteration 250 durch und beobachte die KL-Kurve. Was passiert mit der Bewertung, wenn die Übertreibung
   aufhört?
 - Stell auf **Ziffern** um. Eine Sieben landet zwischen den Einsen. Finde sie und klick sie an. Welche Ziffern sind ihr

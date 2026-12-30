@@ -779,6 +779,11 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       saturation kept. The first drag makes the set your own (caption says so; the Grouping slider or Reset brings back
       the generated colours; the snippet lists your colours). Your own colours are not cached; the best of 5 runs is
       recomputed on every move (a few ms for 24 points). A gap in the ring at grouping 0 gives an open chain
+- [x] Early stops explained (2026-12-30): `TsneRunner.stopReason` / `TsneState.stopped` ('max-iter', 'no-progress',
+      'small-gradient'). At perplexity 2 on the colours, sklearn's own optimiser comes apart after the exaggeration in
+      about 8 of 20 runs (KL jumps by ~3, stops after 700–950 iterations at KL 0.36–2.2); the app does the same. The
+      phase text now says "stopped without converging, best at iteration b (KL k)" when the final KL is above
+      best / 0.85, otherwise "no progress for 300 iterations", instead of "Done"
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
 - [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
       points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the

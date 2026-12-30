@@ -41,7 +41,9 @@ other at first: the springs of the Student t-distribution get weak with distance
 Every random start lands on a different map: the groups end up in other places, turned or mirrored. That does not matter,
 because the score only depends on who is close to whom. But some runs get stuck with a clearly worse score, for example
 when a group splits in two, or a point is flung far away from its group and the weak long springs cannot pull it back.
-That is why the scoreboard keeps the best of five runs.
+That is why the scoreboard keeps the best of five runs. At a very low perplexity a run can even come apart after the
+exaggeration: the step sizes keep growing, the points overshoot, the map flies apart, and scikit-learn stops early with a
+much worse score. Its own runs on these colours do this too, about 2 in 5 at perplexity 2.
 
 The **perplexity** sets how many neighbours count for each point. Each point spreads a bell curve over the others,
 narrow where the neighbours are close and wide where they are far, and the perplexity fixes its width so that it covers
@@ -77,8 +79,8 @@ score and the algorithm stay the same.
 - Set **Grouping** to 0 and drag three neighbouring colours on the wheel to the far side, so the ring has a gap. What
   does t-SNE draw now?
 - In **Algorithm** mode, press **Random start** a few times. Do the maps look the same? Do their scores differ?
-- Set the perplexity to 2 and press **Random start** several times. Some runs end with a higher KL. What does their map
-  look like?
+- Set the perplexity to 2 and press **Random start** several times. Some runs stop early with a much higher KL. What do
+  their map and KL curve look like?
 - Step through the run to iteration 250 and watch the KL curve. What happens to the score when the exaggeration stops?
 - Switch to **Digits**. One seven ends up among the ones. Find it and click it. Which digits are its closest in pixels,
   and what do their images have in common with it?

@@ -121,6 +121,11 @@
 				'Iteration {i} of {n}: early exaggeration. Every pull is 12 times stronger, so groups form first.',
 			iterLate: 'Iteration {i} of {n}: fine-tuning with the true neighbourhoods.',
 			iterDone: 'Done after {i} iterations.',
+			iterStalled:
+				'Stopped after {i} iterations: the KL has not beaten its best for 300 iterations, so scikit-learn stops here.',
+			iterBlewUp:
+				'Stopped after {i} iterations without converging. This run was best at iteration {b} (KL {k}); after that its steps grew too large and the map came apart. scikit-learn does the same at low perplexity: try another random start.',
+			iterFlat: 'Stopped after {i} iterations: the forces are almost zero.',
 			yoursNote: 'Your map: KL = {k}.',
 			klChart:
 				'Line chart of the KL divergence over the iterations so far, with the end of early exaggeration marked at iteration 250.',
@@ -196,6 +201,11 @@
 				'Iteration {i} von {n}: Early Exaggeration. Jeder Zug ist 12-mal stärker, damit sich zuerst Gruppen bilden.',
 			iterLate: 'Iteration {i} von {n}: Feinschliff mit den echten Nachbarschaften.',
 			iterDone: 'Fertig nach {i} Iterationen.',
+			iterStalled:
+				'Abgebrochen nach {i} Iterationen: Die KL hat ihren besten Wert seit 300 Iterationen nicht unterboten, also hört scikit-learn hier auf.',
+			iterBlewUp:
+				'Abgebrochen nach {i} Iterationen, ohne zu konvergieren. Am besten war dieser Lauf bei Iteration {b} (KL {k}); danach wurden seine Schritte zu groß, und die Karte ist auseinandergeflogen. scikit-learn macht bei kleiner Perplexität dasselbe: Versuch einen anderen zufälligen Start.',
+			iterFlat: 'Abgebrochen nach {i} Iterationen: Die Kräfte sind fast null.',
 			yoursNote: 'Deine Karte: KL = {k}.',
 			klChart:
 				'Liniendiagramm der KL-Divergenz über die bisherigen Iterationen, das Ende der Early Exaggeration ist bei Iteration 250 markiert.',
@@ -365,7 +375,17 @@
 	const finished = $derived(step !== null && index >= path.length - 1);
 	const phaseText = $derived.by(() => {
 		if (!step) return '';
-		if (finished) return fill(L.iterDone, { i: step.iter });
+		if (finished) {
+			if (step.stopped === 'small-gradient') return fill(L.iterFlat, { i: step.iter });
+			if (step.stopped !== 'no-progress') return fill(L.iterDone, { i: step.iter });
+			// The best map after the exaggeration: much better than the end means the run came apart
+			const best = path
+				.filter((st) => !st.exaggerated)
+				.reduce((a, b) => (b.kl < a.kl ? b : a), step);
+			return best.kl < 0.85 * step.kl
+				? fill(L.iterBlewUp, { i: step.iter, b: best.iter, k: fmtKl(best.kl) })
+				: fill(L.iterStalled, { i: step.iter });
+		}
 		if (step.iter === 0)
 			return fill(L.iterStart, { what: source === 'yours' ? L.yourMap : L.randomMap });
 		return fill(step.exaggerated ? L.iterEarly : L.iterLate, { i: step.iter, n: 1000 });
