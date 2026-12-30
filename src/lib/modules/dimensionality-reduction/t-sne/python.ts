@@ -1,7 +1,8 @@
 import { loadDigitsPython } from '#lib/python/digits.ts';
-import { HAND_CLASSES, HAND_INDICES } from './setup.ts';
+import { HAND_CLASSES, HAND_INDICES, SWATCHES, type Example } from './setup.ts';
 
 export interface HandParams {
+	example: Example;
 	perplexity: number;
 	/** Your map, 24 rows of (x, y), rounded to 2 decimals. */
 	map: number[][];
@@ -11,7 +12,51 @@ export interface HandParams {
 
 const rows = (m: number[][]) => m.map(([x, y]) => `    [${x}, ${y}],`).join('\n');
 
-export const python = ({ perplexity, map, start }: HandParams) => `import io
+export const python = (params: HandParams) =>
+	params.example === 'colours' ? pythonColours(params) : pythonDigits(params);
+
+const startComment = (start: HandParams['start']) =>
+	start === 'yours'
+		? 'starting from your map'
+		: 'from a random start (not the same random numbers as the app)';
+const startInit = (start: HandParams['start']) => (start === 'yours' ? 'your_map' : '"random"');
+
+const pythonColours = ({ perplexity, map, start }: HandParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.manifold import TSNE
+from sklearn.metrics import pairwise_distances
+# private helpers of scikit-learn, used here to score any map (yours) with t-SNE's own loss
+from sklearn.manifold._t_sne import _joint_probabilities, _kl_divergence
+
+# the app's 24 colours: red, green, blue (0-255), one row per swatch
+X = np.array([
+${SWATCHES.map((s) => `    [${s.rgb.join(', ')}],`).join('\n')}
+], dtype=float)
+
+perplexity = ${perplexity}
+your_map = np.array([
+${rows(map)}
+])
+
+# P: neighbourhoods in RGB; KL(P || Q) scores a map
+P = _joint_probabilities(pairwise_distances(X, squared=True), perplexity, 0)
+kl_yours = _kl_divergence(your_map.ravel(), P, 1, len(X), 2)[0]
+print(f"your map:  KL = {kl_yours:.3f}")
+
+# exact t-SNE (like the app), ${startComment(start)}
+tsne = TSNE(perplexity=perplexity, method="exact", init=${startInit(start)}, learning_rate="auto", random_state=0)
+Y = tsne.fit_transform(X)
+print(f"t-SNE map: KL = {tsne.kl_divergence_:.3f} after {tsne.n_iter_ + 1} iterations")
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
+for ax, M, title in [(axes[0], your_map, "your map"), (axes[1], Y, "t-SNE")]:
+    ax.scatter(M[:, 0], M[:, 1], c=X / 255, s=260, marker="s", edgecolors="grey")
+    ax.set_title(title)
+    ax.set_aspect("equal", adjustable="datalim")
+plt.show()
+`;
+
+const pythonDigits = ({ perplexity, map, start }: HandParams) => `import io
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE
@@ -36,8 +81,8 @@ P = _joint_probabilities(pairwise_distances(X, squared=True), perplexity, 0)
 kl_yours = _kl_divergence(your_map.ravel(), P, 1, len(X), 2)[0]
 print(f"your map:  KL = {kl_yours:.3f}")
 
-# exact t-SNE (like the app), ${start === 'yours' ? 'starting from your map' : 'from a random start (not the same random numbers as the app)'}
-tsne = TSNE(perplexity=perplexity, method="exact", init=${start === 'yours' ? 'your_map' : '"random"'}, learning_rate="auto", random_state=0)
+# exact t-SNE (like the app), ${startComment(start)}
+tsne = TSNE(perplexity=perplexity, method="exact", init=${startInit(start)}, learning_rate="auto", random_state=0)
 Y = tsne.fit_transform(X)
 print(f"t-SNE map: KL = {tsne.kl_divergence_:.3f} after {tsne.n_iter_ + 1} iterations")
 

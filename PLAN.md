@@ -82,8 +82,9 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 ### 6 Dimensionality reduction (`dimensionality-reduction`)
 
 1. **PCA.** _You:_ rotate the projection axis by hand and maximise the explained variance; reconstruction with k components.
-2. **t-SNE.** _You:_ arrange 24 handwritten digits so that each digit's closest digits on the map match its closest
-   digits in pixels (neighbour lists, force arrows, map size); _Algorithm:_ exact t-SNE from your map or a random
+2. **t-SNE.** _You:_ arrange 24 colour swatches (default; points in RGB) or 24 handwritten digits so that each
+   point's closest points on the map match its closest points in the original space (neighbour lists, force arrows,
+   map size); _Algorithm:_ exact t-SNE from your map or a random
    start, early exaggeration visible in the KL curve; then all 600 digits, PCA vs t-SNE, perplexity 5/30/100.
 3. **UMAP ★.** _You:_ untangle the neighbour graph of 24 digits (first 8 ones, fours, eights) by dragging; click a
    digit for ρ, σ, its directed weights and the union weights; n_neighbors 3–10, min_dist 0/0.1/0.25/0.5; score =
@@ -760,6 +761,12 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       iterations), KL curve with the end of exaggeration; scoreboard against the best of 5 runs. Section "All 600
       digits": PCA vs t-SNE (exact, ~1 s for 1000 iterations, animated), perplexity 5/30/100, random restarts,
       nearest-neighbour agreement (pixels 85.8 %, PCA 32.8 %, t-SNE ≈ 85 %)
+- [x] First example _Colours_ (added 2026-12-30), now the default; the digits are the second option of the example
+      switch. 24 swatches in `setup.ts` (`SWATCHES`): red, yellow, green and blue families of one hue each, HSL lightness
+      0.38–0.66, plus one purple (#24) whose nearest colours in RGB are the reds, all far away. Every family colour's
+      two nearest are in its own family (the lightest red's third is a yellow). Perplexity 5: best of 5 runs KL 0.061
+      (sklearn 0.062–0.07), the start layout 2.07 (same in sklearn); t-SNE separates the families and attaches the purple
+      to the reds. Python variant with the RGB rows; tests in `setup.test.ts`
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
 - [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
       points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the

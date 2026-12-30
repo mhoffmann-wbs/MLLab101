@@ -30,7 +30,16 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
-	import { handDigits, nearestSizeIndex, round2, SIZES, startLayout } from './setup.ts';
+	import {
+		handDigits,
+		nearestSizeIndex,
+		round2,
+		SIZES,
+		startLayout,
+		SWATCHES,
+		type Example,
+		type Family
+	} from './setup.ts';
 
 	const TOP = 5;
 	const EVERY = 5;
@@ -44,6 +53,27 @@
 
 	const text = {
 		en: {
+			exColours: 'Colours',
+			exDigits: 'Digits',
+			scenarioColours:
+				'24 colour swatches. Each is a point in 3-D: how much red, green and blue it has (0–255).',
+			scenarioDigits:
+				'24 handwritten digits of 14×14 pixels. Each is a point in 196-D: one dimension per pixel.',
+			family: {
+				red: 'red',
+				yellow: 'yellow',
+				green: 'green',
+				blue: 'blue',
+				purple: 'purple'
+			} as Record<Family, string>,
+			swatch: 'Swatch {n} of 24, {f}, RGB {r}, {g}, {b}, at {x}, {y}',
+			selectedSwatch: 'Selected: swatch {n}, {f}, RGB {r}, {g}, {b}',
+			chartColours: 'Map of 24 colour swatches, each drawn as a small square at its position.',
+			hintColours: 'Drag the swatches. Click one to see its neighbours.',
+			hintModelColours: 'Click a swatch to see its neighbours.',
+			legPullColours: 'neighbours in RGB of the selected swatch (thicker = closer)',
+			inRgb: 'Closest in RGB (p)',
+			pythonLabelColours: 'Python code: your map and t-SNE on 24 colours',
 			loading: 'Loading the digits …',
 			perplexity: 'Perplexity (about how many neighbours count)',
 			size: 'Map size (half-width)',
@@ -83,6 +113,27 @@
 			pythonLabel: 'Python code: your map and t-SNE on 24 digits'
 		},
 		de: {
+			exColours: 'Farben',
+			exDigits: 'Ziffern',
+			scenarioColours:
+				'24 Farbfelder. Jedes ist ein Punkt in 3-D: wie viel Rot, Grün und Blau es enthält (0–255).',
+			scenarioDigits:
+				'24 handgeschriebene Ziffern aus 14×14 Pixeln. Jede ist ein Punkt in 196-D: eine Dimension pro Pixel.',
+			family: {
+				red: 'Rot',
+				yellow: 'Gelb',
+				green: 'Grün',
+				blue: 'Blau',
+				purple: 'Lila'
+			} as Record<Family, string>,
+			swatch: 'Farbfeld {n} von 24, {f}, RGB {r}, {g}, {b}, bei {x}, {y}',
+			selectedSwatch: 'Gewählt: Farbfeld {n}, {f}, RGB {r}, {g}, {b}',
+			chartColours: 'Karte mit 24 Farbfeldern, jedes als kleines Quadrat an seiner Position.',
+			hintColours: 'Zieh die Farbfelder. Klick eins an, um seine Nachbarn zu sehen.',
+			hintModelColours: 'Klick ein Farbfeld an, um seine Nachbarn zu sehen.',
+			legPullColours: 'Nachbarn des gewählten Farbfelds in RGB (dicker = näher)',
+			inRgb: 'Am nächsten in RGB (p)',
+			pythonLabelColours: 'Python-Code: deine Karte und t-SNE auf 24 Farben',
 			loading: 'Die Ziffern werden geladen …',
 			perplexity: 'Perplexität (ungefähr: wie viele Nachbarn zählen)',
 			size: 'Kartengröße (halbe Breite)',
@@ -127,11 +178,15 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, key) => String(vars[key]));
 
+	let example = $state<Example>('colours');
+	const colours = $derived(example === 'colours');
 	let digits = $state.raw<Digit[]>([]);
 	onMount(async () => {
 		digits = handDigits(await loadDigits());
 	});
-	const n = $derived(digits.length);
+	/** The points t-SNE sees: RGB values or pixels. */
+	const vectors = $derived(colours ? SWATCHES.map((s) => s.rgb) : digits.map((d) => d.pixels));
+	const n = $derived(vectors.length);
 	const ids = $derived(Array.from({ length: n }, (_, i) => i));
 	/** Non-zero pixels of every digit, for drawing: column, row, darkness 0–1. */
 	const inks = $derived(
@@ -151,13 +206,10 @@
 	let layout = $state.raw<[number, number][]>(startLayout(24));
 
 	// Plain caches (not state): filled on demand inside the derived values below
-	const affCache: Record<number, Affinities> = {};
+	const affCache: Record<string, Affinities> = {};
 	const aff = $derived.by(() => {
 		if (!n) return null;
-		return (affCache[perplexity] ??= affinities(
-			digits.map((d) => d.pixels),
-			perplexity
-		));
+		return (affCache[`${example}-${perplexity}`] ??= affinities(vectors, perplexity));
 	});
 
 	const yourMap = $derived(layout.map(([x, y]) => [round2(x * size), round2(y * size)]));
@@ -165,10 +217,10 @@
 	const yourKl = $derived(aff ? klDivergence(aff, yourY) : NaN);
 
 	/** The algorithm's reference: the lowest KL of 5 runs from sklearn-style random starts. */
-	const bestCache: Record<number, number> = {};
+	const bestCache: Record<string, number> = {};
 	const bestKl = $derived.by(() => {
 		if (!aff) return null;
-		return (bestCache[perplexity] ??= Math.min(
+		return (bestCache[`${example}-${perplexity}`] ??= Math.min(
 			...Array.from({ length: RUNS }, (_, k) => {
 				const rng = createRng(k + 1);
 				return tsnePath(
@@ -285,6 +337,11 @@
 		const s = bestMapScale(aff, unit, 0.5, 400);
 		size = Number(s.toPrecision(2));
 	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		reset();
+	}
 	function reset() {
 		stepper.pause();
 		layout = startLayout(24);
@@ -298,6 +355,10 @@
 	const MARGIN = { top: 12, right: 14, bottom: 40, left: 52 };
 	const side = $derived(Math.max(0, Math.min(boxWidth - MARGIN.left - MARGIN.right, 460)));
 
+	const exampleOptions = $derived([
+		{ value: 'colours' as const, label: L.exColours },
+		{ value: 'digits' as const, label: L.exDigits }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -307,16 +368,42 @@
 		{ value: 'on' as const, label: L.on }
 	]);
 	const legendItems = $derived([
-		{ label: L.legPull, color: 'var(--series-1)' },
+		{ label: colours ? L.legPullColours : L.legPull, color: 'var(--series-1)' },
 		...(showForces === 'on' ? [{ label: L.legForce, color: 'var(--series-2)' }] : [])
 	]);
 	const tick = (v: number) => v.toLocaleString(lang, { maximumSignificantDigits: 3 });
 	const fmtKl = (v: number) => fmt(lang, v, 3);
 	const pct = (v: number) => `${fmt(lang, v * 100, v < 0.1 ? 1 : 0)} %`;
 	const algo = $derived(mode === 'model' && step !== null);
+	/** Accessible name of item i: swatch with family and RGB, or digit with its label. */
+	function itemName(i: number) {
+		if (colours) {
+			const [r, g, b] = SWATCHES[i].rgb;
+			return fill(L.selectedSwatch, { n: i + 1, f: L.family[SWATCHES[i].family], r, g, b });
+		}
+		return fill(L.selected, { n: i + 1, d: digits[i].label });
+	}
 </script>
 
 {#snippet thumb(i: number, px: number)}
+	{#if colours}
+		<svg class="thumb" viewBox="0 0 14 14" width={px} height={px} aria-hidden="true">
+			<rect
+				class="swatch"
+				x="0.5"
+				y="0.5"
+				width="13"
+				height="13"
+				rx="2"
+				style:fill="rgb({SWATCHES[i].rgb.join(',')})"
+			/>
+		</svg>
+	{:else}
+		{@render digitThumb(i, px)}
+	{/if}
+{/snippet}
+
+{#snippet digitThumb(i: number, px: number)}
 	<svg
 		class="thumb"
 		viewBox="0 0 {DIGIT_SIDE} {DIGIT_SIDE}"
@@ -335,6 +422,17 @@
 {/snippet}
 
 <div class="panel sim">
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.example')}</span>
+			<SegmentedControl
+				label={t(lang, 'fit.example')}
+				options={exampleOptions}
+				bind:value={() => example, setExample}
+			/>
+		</div>
+		<p class="note scenario">{colours ? L.scenarioColours : L.scenarioDigits}</p>
+	</div>
 	{#if !n || !aff}
 		<p class="note">{L.loading}</p>
 	{:else}
@@ -383,7 +481,11 @@
 		<div class="main">
 			<div class="plot" bind:clientWidth={boxWidth}>
 				<div class="square" style:width="{side + MARGIN.left + MARGIN.right}px">
-					<Chart label={L.chart} height={side + MARGIN.top + MARGIN.bottom} margin={MARGIN}>
+					<Chart
+						label={colours ? L.chartColours : L.chart}
+						height={side + MARGIN.top + MARGIN.bottom}
+						margin={MARGIN}
+					>
 						{#snippet children({ innerWidth, innerHeight })}
 							{@const x = scaleLinear().domain([-half, half]).range([0, innerWidth])}
 							{@const y = scaleLinear().domain([-half, half]).range([innerHeight, 0])}
@@ -437,6 +539,18 @@
 								onactivate={(i) => (selected = i)}
 								describe={(p) => {
 									const i = handles.indexOf(p);
+									if (colours) {
+										const [r, g, b] = SWATCHES[i]?.rgb ?? [0, 0, 0];
+										return fill(L.swatch, {
+											n: i + 1,
+											f: L.family[SWATCHES[i]?.family ?? 'red'],
+											r,
+											g,
+											b,
+											x: tick(p.x),
+											y: tick(p.y)
+										});
+									}
 									return fill(L.digit, {
 										d: digits[i]?.label ?? '',
 										n: i + 1,
@@ -448,7 +562,15 @@
 						{/snippet}
 					</Chart>
 				</div>
-				<p class="hint">{mode === 'manual' ? L.hint : L.hintModel}</p>
+				<p class="hint">
+					{mode === 'manual'
+						? colours
+							? L.hintColours
+							: L.hint
+						: colours
+							? L.hintModelColours
+							: L.hintModel}
+				</p>
 				<Legend items={legendItems} />
 			</div>
 
@@ -483,21 +605,15 @@
 				{/if}
 				<div class="selected">
 					<div class="big">{@render thumb(sel, 48)}</div>
-					<p class="note strong">
-						{fill(L.selected, { n: sel + 1, d: digits[sel].label })}
-					</p>
+					<p class="note strong">{itemName(sel)}</p>
 				</div>
-				{#each [{ title: L.inPixels, list: topP }, { title: L.onMap, list: topQ }] as group (group.title)}
+				{#each [{ title: colours ? L.inRgb : L.inPixels, list: topP }, { title: L.onMap, list: topQ }] as group (group.title)}
 					<div class="nb">
 						<p class="note">{group.title}</p>
 						<ul>
 							{#each group.list as e (e.j)}
 								<li class:shared={sharedSet.has(e.j)}>
-									<button
-										type="button"
-										onclick={() => (selected = e.j)}
-										aria-label={fill(L.selected, { n: e.j + 1, d: digits[e.j].label })}
-									>
+									<button type="button" onclick={() => (selected = e.j)} aria-label={itemName(e.j)}>
 										{@render thumb(e.j, 30)}
 									</button>
 									<span class="tabular">{pct(e.v)}</span>
@@ -516,11 +632,12 @@
 
 <PythonPanel
 	code={python({
+		example,
 		perplexity,
 		map: yourMap,
 		start: mode === 'model' && source === 'random' ? 'random' : 'yours'
 	})}
-	label={L.pythonLabel}
+	label={colours ? L.pythonLabelColours : L.pythonLabel}
 />
 
 <style>
@@ -528,6 +645,15 @@
 		margin: 1.5rem 0;
 		display: grid;
 		gap: 1rem;
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
 	}
 	.controls {
 		display: grid;
@@ -590,6 +716,14 @@
 	.thumb {
 		display: block;
 		overflow: visible;
+	}
+	.thumb .swatch {
+		stroke: var(--ink-2);
+		stroke-width: 0.6;
+	}
+	.digit.sel .thumb .swatch {
+		stroke: var(--ink);
+		stroke-width: 1.4;
 	}
 	.thumb .bg {
 		fill: var(--surface);
