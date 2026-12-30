@@ -15,14 +15,15 @@ Both features below are in centimetres, so they are on the same scale and nothin
 features in different units (say, centimetres and kilograms) you would rescale them first, because PCA would otherwise
 follow whichever feature has the largest numbers. The second example, **Different units**, shows what goes wrong.
 
-In the **You** mode, a line runs through the average person. Drag its handle to rotate it. Every person gets a
-perpendicular dashed line down to the axis, and the dot where it lands is that person's **projection**. The more the
+In the **You** mode, a line runs through the average person. Drag its handle to rotate it. The dots on the line
+are the people's **projections**: where each person lands if you drop a perpendicular onto the axis. Hover over the
+axis, or drag it, to see those perpendiculars as dashed lines. The more the
 projections spread out along the axis, the more of the data's variance your axis keeps. Both axes of the plot use the
 same scale, so the right angles you see are real right angles.
 
 The axis starts flat, at 0°. That is no PCA at all: each projection is just the person's height, and the variance along
-the axis is the variance of height. The grey line at right angles is the second axis of the rotated picture, and at 0°
-it is arm span. The two strips under the plot show the projections onto each axis side by side. Hover over the grey
+the axis is the variance of height. The grey line at right angles is the second axis of the rotated picture, with its own projections in grey, and
+at 0° it is arm span. The two strips under the plot show the projections onto each axis side by side. Hover over the grey
 axis, or its strip, to drop the people onto that one instead. However you turn the pair, the two variances add up to
 the same total; rotating only moves spread from one axis to the other. PCA turns them so that the first one gets as
 much as possible.

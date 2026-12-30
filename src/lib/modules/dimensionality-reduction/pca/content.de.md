@@ -17,15 +17,15 @@ werden. Bei Merkmalen in verschiedenen Einheiten (etwa Zentimeter und Kilogramm)
 sonst folgt die PCA einfach dem Merkmal mit den größten Zahlen. Das zweite Beispiel, **Verschiedene Einheiten**,
 zeigt, was dabei schiefgeht.
 
-Im Modus **Du** läuft eine Gerade durch den Durchschnittsmenschen. Zieh an ihrem Griff, um sie zu drehen. Von jeder
-Person führt eine gestrichelte Senkrechte auf die Achse, und der Punkt, an dem sie landet, ist die **Projektion** dieser
-Person. Je weiter sich die Projektionen entlang der Achse verteilen, desto mehr von der Varianz der Daten behält deine
+Im Modus **Du** läuft eine Gerade durch den Durchschnittsmenschen. Zieh an ihrem Griff, um sie zu drehen. Die Punkte
+auf der Geraden sind die **Projektionen** der Personen: Dort landet jede Person, wenn du von ihr das Lot auf die Achse
+fällst. Fahr mit der Maus über die Achse oder zieh an ihr, dann siehst du die Lote als gestrichelte Linien. Je weiter sich die Projektionen entlang der Achse verteilen, desto mehr von der Varianz der Daten behält deine
 Achse. Beide Achsen des Diagramms haben denselben Maßstab, die rechten Winkel, die du siehst, sind also echte rechte
 Winkel.
 
 Die Achse beginnt waagerecht, bei 0°. Das ist noch gar keine PCA: Jede Projektion ist einfach die Körpergröße der Person,
 und die Varianz entlang der Achse ist die Varianz der Körpergröße. Die graue Gerade im rechten Winkel ist die zweite
-Achse des gedrehten Bildes, bei 0° ist sie die Armspannweite. Die beiden Streifen unter dem Diagramm zeigen die
+Achse des gedrehten Bildes, mit ihren eigenen Projektionen in Grau, und bei 0° ist sie die Armspannweite. Die beiden Streifen unter dem Diagramm zeigen die
 Projektionen auf jede Achse nebeneinander. Fahr mit der Maus über die graue Achse oder ihren Streifen, um die Personen
 stattdessen auf sie zu loten. Wie du das Paar auch drehst, die beiden Varianzen ergeben zusammen immer dieselbe
 Gesamtvarianz; Drehen verschiebt nur Streuung von einer Achse auf die andere. PCA dreht sie so, dass die erste so viel

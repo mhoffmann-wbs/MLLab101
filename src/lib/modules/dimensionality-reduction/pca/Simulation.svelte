@@ -31,7 +31,7 @@
 		en: {
 			angle: 'Angle of your axis (°)',
 			angleShort: 'Angle',
-			hint: 'Drag the round handle to rotate your axis, or use the slider. The dashed lines show where each person lands on it. Hover over the grey axis, or its strip below, to drop the people onto that one instead.',
+			hint: 'Drag the round handle to rotate your axis, or use the slider. The dots on each axis are the projections of the people; hover over an axis, or its strip below, to see where each person lands.',
 			xAxis: 'Height (cm)',
 			yAxis: 'Arm span (cm)',
 			chart:
@@ -96,7 +96,7 @@
 		de: {
 			angle: 'Winkel deiner Achse (°)',
 			angleShort: 'Winkel',
-			hint: 'Zieh den runden Griff, um deine Achse zu drehen, oder nutze den Regler. Die gestrichelten Linien zeigen, wo jede Person auf ihr landet. Fahr mit der Maus über die graue Achse oder ihren Streifen darunter, um die Personen stattdessen auf sie zu loten.',
+			hint: 'Zieh den runden Griff, um deine Achse zu drehen, oder nutze den Regler. Die Punkte auf jeder Achse sind die Projektionen der Personen; fahr mit der Maus über eine Achse oder ihren Streifen darunter, um zu sehen, wo jede Person landet.',
 			xAxis: 'Körpergröße (cm)',
 			yAxis: 'Armspannweite (cm)',
 			chart:
@@ -267,7 +267,13 @@
 	const shownShare = $derived(share(shownAngle));
 	const shownColor = $derived(sweepAngle !== null ? 'var(--series-2)' : 'var(--series-3)');
 	/** Which axis the projections are dropped onto: 0 = your axis, 1 = the one at right angles (while hovered). */
-	let focusAxis = $state<0 | 1>(0);
+	let hoverAxis = $state<0 | 1 | null>(null);
+	const focusAxis = $derived(hoverAxis ?? 0);
+	/** Pointer held on the handle or the slider, or resting on the handle. */
+	let pressing = $state(false);
+	let overHandle = $state(false);
+	/** The dashed drop lines only appear while you look at an axis, turn it, or the sweep plays. */
+	const showDrops = $derived(hoverAxis !== null || pressing || overHandle || stepper.playing);
 	const projColor = $derived(focusAxis === 0 ? shownColor : 'var(--muted)');
 
 	const inside = (p: Point) =>
@@ -404,6 +410,8 @@
 	);
 </script>
 
+<svelte:window onpointerup={() => (pressing = false)} onpointercancel={() => (pressing = false)} />
+
 <div class="panel sim">
 	<div class="top">
 		<div class="field">
@@ -434,7 +442,7 @@
 	</div>
 
 	{#if mode === 'manual'}
-		<div class="controls">
+		<div class="controls" role="presentation" onpointerdown={() => (pressing = true)}>
 			<Slider
 				label={L.angle}
 				bind:value={angle}
@@ -504,7 +512,7 @@
 						y2={y(mean.y + t1 * d[1])}
 						style:stroke={shownColor}
 					/>
-					<g clip-path="url(#pca-clip-{uid})">
+					<g clip-path="url(#pca-clip-{uid})" class="drops" class:shown={showDrops}>
 						{#each X as p, i (i)}
 							{@const s = (p[0] - mean.x) * e[0] + (p[1] - mean.y) * e[1]}
 							<line
@@ -521,15 +529,19 @@
 						<circle class="pt" cx={x(p[0])} cy={y(p[1])} r="4.5" />
 					{/each}
 					<g clip-path="url(#pca-clip-{uid})">
-						{#each X as p, i (i)}
-							{@const s = (p[0] - mean.x) * e[0] + (p[1] - mean.y) * e[1]}
-							<circle
-								class="proj"
-								cx={x(mean.x + s * e[0])}
-								cy={y(mean.y + s * e[1])}
-								r="3"
-								style:fill={projColor}
-							/>
+						<!-- Projections onto both axes; the focused axis is drawn last, on top. -->
+						{#each focusAxis === 0 ? [1, 0] : [0, 1] as k (k)}
+							{@const v = k === 0 ? d : q}
+							{#each X as p, i (i)}
+								{@const s = (p[0] - mean.x) * v[0] + (p[1] - mean.y) * v[1]}
+								<circle
+									class="proj"
+									cx={x(mean.x + s * v[0])}
+									cy={y(mean.y + s * v[1])}
+									r="3"
+									style:fill={k === 0 ? shownColor : 'var(--muted)'}
+								/>
+							{/each}
 						{/each}
 					</g>
 					{#if done}
@@ -551,23 +563,32 @@
 							y1={y(mean.y + h.a * h.v[1])}
 							x2={x(mean.x + h.b * h.v[0])}
 							y2={y(mean.y + h.b * h.v[1])}
-							onpointerenter={() => (focusAxis = k as 0 | 1)}
-							onpointerleave={() => (focusAxis = 0)}
+							onpointerenter={() => (hoverAxis = k as 0 | 1)}
+							onpointerleave={() => (hoverAxis = null)}
 						/>
 					{/each}
 					{#if mode === 'manual'}
-						<DraggablePoints
-							bind:points={() => handles, setHandles}
-							xScale={x}
-							yScale={y}
-							innerWidth={w}
-							{innerHeight}
-							stepX={SPAN / 110}
-							stepY={SPAN / 110}
-							radius={9}
-							color="var(--series-3)"
-							describe={() => fill(L.handle, { a: fmt(lang, angle, 1) })}
-						/>
+						<g
+							role="presentation"
+							onpointerenter={() => (overHandle = true)}
+							onpointerleave={() => (overHandle = false)}
+							onpointerdown={() => (pressing = true)}
+							onfocusin={() => (overHandle = true)}
+							onfocusout={() => (overHandle = false)}
+						>
+							<DraggablePoints
+								bind:points={() => handles, setHandles}
+								xScale={x}
+								yScale={y}
+								innerWidth={w}
+								{innerHeight}
+								stepX={SPAN / 110}
+								stepY={SPAN / 110}
+								radius={9}
+								color="var(--series-3)"
+								describe={() => fill(L.handle, { a: fmt(lang, angle, 1) })}
+							/>
+						</g>
 					{/if}
 				{/snippet}
 			</Chart>
@@ -577,8 +598,8 @@
 				{strips}
 				radius={stripRadius}
 				note={spreadNote}
-				active={focusAxis}
-				onfocus={(k) => (focusAxis = k)}
+				active={hoverAxis ?? -1}
+				onfocus={(k) => (hoverAxis = k)}
 			/>
 		</div>
 
@@ -802,6 +823,13 @@
 	.proj {
 		stroke: var(--surface);
 		stroke-width: 1;
+	}
+	.drops {
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	.drops.shown {
+		opacity: 1;
 	}
 	.drop {
 		stroke-width: 1;

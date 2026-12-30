@@ -26,10 +26,10 @@
 		/** Half-width of the shared scale, so that spreads are comparable between strips and angles. */
 		radius: number;
 		note: string;
-		/** Index of the strip whose axis the scatter currently projects onto. */
+		/** Index of the hovered strip or axis (-1 = none). */
 		active: number;
-		/** Hover or keyboard focus on a strip: project onto its axis; leaving goes back to 0. */
-		onfocus: (k: 0 | 1) => void;
+		/** Hover or keyboard focus on a strip: project onto its axis; null when the pointer leaves. */
+		onfocus: (k: 0 | 1 | null) => void;
 	} = $props();
 </script>
 
@@ -41,7 +41,7 @@
 			role="group"
 			aria-label={s.title}
 			onpointerenter={() => onfocus(k as 0 | 1)}
-			onpointerleave={() => onfocus(0)}
+			onpointerleave={() => onfocus(null)}
 		>
 			<div class="head">
 				<span class="title">{s.title}</span>
