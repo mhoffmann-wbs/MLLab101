@@ -17,6 +17,7 @@
 	import GmmView from './views/GmmView.svelte';
 	import MeanShiftView from './views/MeanShiftView.svelte';
 	import SpectralView from './views/SpectralView.svelte';
+	import BirchView from './views/BirchView.svelte';
 	import {
 		decodeState,
 		defaultState,
@@ -67,6 +68,7 @@
 			bandwidth: 'Mean shift bandwidth',
 			linkage: 'Linkage',
 			nNeighbors: 'Spectral: neighbours per point',
+			threshold: 'BIRCH threshold T (largest summary radius)',
 			resetSettings: 'Settings for this shape',
 			compareHint:
 				'Every model runs on the same points with the settings above. Click a result to try that model yourself.',
@@ -105,6 +107,7 @@
 			bandwidth: 'Mean-Shift-Bandbreite',
 			linkage: 'Linkage',
 			nNeighbors: 'Spektral: Nachbarn pro Punkt',
+			threshold: 'BIRCH-Schwelle T (größter Radius einer Zusammenfassung)',
 			resetSettings: 'Einstellungen für diese Form',
 			compareHint:
 				'Jedes Modell läuft auf denselben Punkten mit den Einstellungen oben. Klick auf ein Ergebnis, um dieses Modell selbst auszuprobieren.',
@@ -137,13 +140,14 @@
 
 	/** Which settings matter for the current view. */
 	const USES: Record<View, (keyof Settings)[]> = {
-		compare: ['k', 'eps', 'minSamples', 'bandwidth', 'linkage', 'nNeighbors'],
+		compare: ['k', 'eps', 'minSamples', 'bandwidth', 'linkage', 'nNeighbors', 'threshold'],
 		kmeans: ['k'],
 		dbscan: ['eps', 'minSamples'],
 		hierarchical: ['linkage', 'k'],
 		gmm: ['k'],
 		meanshift: ['bandwidth'],
-		spectral: ['nNeighbors', 'k']
+		spectral: ['nNeighbors', 'k'],
+		birch: ['threshold', 'k']
 	};
 	const uses = $derived(new Set(USES[view]));
 
@@ -323,6 +327,16 @@
 					step={1}
 				/>
 			{/if}
+			{#if uses.has('threshold')}
+				<Slider
+					label={L.threshold}
+					bind:value={() => settings.threshold, (v) => setSetting('threshold', v)}
+					min={0.1}
+					max={2}
+					step={0.05}
+					format={fmt2}
+				/>
+			{/if}
 			{#if uses.has('linkage')}
 				<div class="field">
 					<span class="small">{L.linkage}</span>
@@ -365,6 +379,8 @@
 					<MeanShiftView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{:else if view === 'spectral'}
 					<SpectralView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
+				{:else if view === 'birch'}
+					<BirchView bind:mode X={data.X} truth={data.truth} {settings} {lang} />
 				{/if}
 			{/key}
 		{/if}

@@ -1,4 +1,5 @@
 import { BLOB_MAX, NOISE_MAX, SHAPE_IDS, type ShapeId } from '#lib/data/shapes.ts';
+import { birch } from '#lib/ml/birch.ts';
 import { dbscan, type PointKind } from '#lib/ml/dbscan.ts';
 import { covEllipse, fitGmm, predictComponent, type Mixture } from '#lib/ml/gmm.ts';
 import { cutTree, linkage, type Linkage, type Merge } from '#lib/ml/hierarchical.ts';
@@ -12,15 +13,17 @@ import {
 	type SpectralEmbedding
 } from '#lib/ml/spectral.ts';
 
-/** The six clustering models of the playground, in display order. */
-export type ModelId = 'kmeans' | 'dbscan' | 'hierarchical' | 'gmm' | 'meanshift' | 'spectral';
+/** The seven clustering models of the playground, in display order. */
+export type ModelId =
+	'kmeans' | 'dbscan' | 'hierarchical' | 'gmm' | 'meanshift' | 'spectral' | 'birch';
 export const MODEL_IDS: ModelId[] = [
 	'kmeans',
 	'dbscan',
 	'hierarchical',
 	'gmm',
 	'meanshift',
-	'spectral'
+	'spectral',
+	'birch'
 ];
 export type View = 'compare' | ModelId;
 
@@ -30,7 +33,8 @@ export const MODEL_NAMES: Record<ModelId, { en: string; de: string }> = {
 	hierarchical: { en: 'Hierarchical', de: 'Hierarchisch' },
 	gmm: { en: 'Gaussian mixture', de: 'Gaußsche Mischung' },
 	meanshift: { en: 'Mean shift', de: 'Mean Shift' },
-	spectral: { en: 'Spectral', de: 'Spektral' }
+	spectral: { en: 'Spectral', de: 'Spektral' },
+	birch: { en: 'BIRCH', de: 'BIRCH' }
 };
 
 /** The shared settings: every model reads the ones it needs. */
@@ -45,22 +49,99 @@ export interface Settings {
 	linkage: Linkage;
 	/** Spectral: neighbours per point in the similarity graph. */
 	nNeighbors: number;
+	/** BIRCH: largest radius of a summary (subcluster). */
+	threshold: number;
 }
+
+/** BIRCH's branching factor: sklearn's default, fixed in the playground. */
+export const BIRCH_BRANCHING = 50;
 
 export const K_MAX = 8;
 export const LINKAGES: Linkage[] = ['single', 'complete', 'average', 'ward'];
 
 /** Starting settings per shape: reasonable, not tuned to make every model win. */
 export const PRESETS: Record<ShapeId, Settings> = {
-	blobs: { k: 3, eps: 0.6, minSamples: 5, bandwidth: 1.2, linkage: 'ward', nNeighbors: 10 },
-	smiley: { k: 4, eps: 0.6, minSamples: 5, bandwidth: 1.2, linkage: 'single', nNeighbors: 10 },
-	moons: { k: 2, eps: 0.6, minSamples: 5, bandwidth: 1.2, linkage: 'single', nNeighbors: 10 },
-	rings: { k: 2, eps: 0.6, minSamples: 5, bandwidth: 1.5, linkage: 'single', nNeighbors: 10 },
-	circles: { k: 7, eps: 0.5, minSamples: 4, bandwidth: 1.5, linkage: 'ward', nNeighbors: 8 },
-	bars: { k: 3, eps: 0.5, minSamples: 5, bandwidth: 1.5, linkage: 'ward', nNeighbors: 10 },
-	stretched: { k: 3, eps: 0.7, minSamples: 5, bandwidth: 1.2, linkage: 'ward', nNeighbors: 10 },
-	uniform: { k: 3, eps: 0.6, minSamples: 5, bandwidth: 1.5, linkage: 'ward', nNeighbors: 10 },
-	custom: { k: 3, eps: 0.6, minSamples: 4, bandwidth: 1.2, linkage: 'ward', nNeighbors: 8 }
+	blobs: {
+		k: 3,
+		eps: 0.6,
+		minSamples: 5,
+		bandwidth: 1.2,
+		linkage: 'ward',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	smiley: {
+		k: 4,
+		eps: 0.6,
+		minSamples: 5,
+		bandwidth: 1.2,
+		linkage: 'single',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	moons: {
+		k: 2,
+		eps: 0.6,
+		minSamples: 5,
+		bandwidth: 1.2,
+		linkage: 'single',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	rings: {
+		k: 2,
+		eps: 0.6,
+		minSamples: 5,
+		bandwidth: 1.5,
+		linkage: 'single',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	circles: {
+		k: 7,
+		eps: 0.5,
+		minSamples: 4,
+		bandwidth: 1.5,
+		linkage: 'ward',
+		nNeighbors: 8,
+		threshold: 0.5
+	},
+	bars: {
+		k: 3,
+		eps: 0.5,
+		minSamples: 5,
+		bandwidth: 1.5,
+		linkage: 'ward',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	stretched: {
+		k: 3,
+		eps: 0.7,
+		minSamples: 5,
+		bandwidth: 1.2,
+		linkage: 'ward',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	uniform: {
+		k: 3,
+		eps: 0.6,
+		minSamples: 5,
+		bandwidth: 1.5,
+		linkage: 'ward',
+		nNeighbors: 10,
+		threshold: 0.5
+	},
+	custom: {
+		k: 3,
+		eps: 0.6,
+		minSamples: 4,
+		bandwidth: 1.2,
+		linkage: 'ward',
+		nNeighbors: 8,
+		threshold: 0.5
+	}
 };
 
 /** What each model returns; `labels` is −1 for DBSCAN noise. */
@@ -70,7 +151,16 @@ export type ModelResult =
 	| { model: 'hierarchical'; labels: number[]; merges: Merge[] }
 	| { model: 'gmm'; labels: number[]; mixture: Mixture; ellipses: Ellipse[] }
 	| { model: 'meanshift'; labels: number[]; centers: Matrix; climbs: SeedClimb[] }
-	| { model: 'spectral'; labels: number[]; rows: Matrix; values: number[]; affinity: Matrix };
+	| { model: 'spectral'; labels: number[]; rows: Matrix; values: number[]; affinity: Matrix }
+	| {
+			model: 'birch';
+			labels: number[];
+			/** Leaf entries (summaries) in sklearn's order, with their group after the global step. */
+			summaries: { centre: number[]; radius: number; n: number }[];
+			centreLabels: number[];
+			/** Levels of the CF tree. */
+			height: number;
+	  };
 
 export interface Ellipse {
 	cx: number;
@@ -161,6 +251,17 @@ function fitModel(model: ModelId, X: Matrix, s: Settings): ModelResult {
 				const rows = spectralRows(emb, k);
 				const { labels } = fitKMeans(rows, k, { seed: 0, nInit: 10 });
 				return { model, labels, rows, values: emb.values, affinity: emb.affinity };
+			});
+		case 'birch':
+			return cached(X, `birch:${s.threshold}:${k}`, () => {
+				const r = birch(X, { threshold: s.threshold, branchingFactor: BIRCH_BRANCHING, k });
+				return {
+					model,
+					labels: r.labels,
+					summaries: r.summaries.map(({ centre, radius, n }) => ({ centre, radius, n })),
+					centreLabels: r.centreLabels,
+					height: r.tree.height()
+				};
 			});
 	}
 }
@@ -276,7 +377,8 @@ export function decodeState(hash: string): PlaygroundState {
 			minSamples: Math.round(num(p.get('min'), 2, 20, base.minSamples)),
 			bandwidth: num(p.get('bw'), 0.3, 4, base.bandwidth),
 			linkage: LINKAGES.includes(link) ? link : base.linkage,
-			nNeighbors: Math.round(num(p.get('nn'), 3, 30, base.nNeighbors))
+			nNeighbors: Math.round(num(p.get('nn'), 3, 30, base.nNeighbors)),
+			threshold: num(p.get('t'), 0.1, 2, base.threshold)
 		}
 	};
 }

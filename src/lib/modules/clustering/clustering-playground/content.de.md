@@ -6,8 +6,9 @@
 
 Jedes Clustering-Verfahren hat seine eigene Vorstellung davon, was eine Gruppe ist. K-Means sucht runde Gruppen um ein
 Zentrum. DBSCAN sucht dichte Bereiche, getrennt durch leeres Gelände. Hierarchisches Clustering verbindet, was am
-nächsten liegt, eine Gaußsche Mischung passt geneigte Glocken an, Mean Shift steigt zu Dichtegipfeln auf und spektrales
-Clustering folgt Ketten von Nachbarn. Bei drei runden Wolken sind sich alle einig. Bei einem Smiley, zwei Monden oder
+nächsten liegt, eine Gaußsche Mischung passt geneigte Glocken an, Mean Shift steigt zu Dichtegipfeln auf, spektrales
+Clustering folgt Ketten von Nachbarn und BIRCH packt die Punkte erst in kleine runde Zusammenfassungen und gruppiert dann
+diese. Bei drei runden Wolken sind sich alle einig. Bei einem Smiley, zwei Monden oder
 einem Ring im Ring nicht, und genau daran verstehst du sie am schnellsten.
 
 Wähle unten eine Form. Ihre Farben zeigen die Teile, aus denen sie gebaut ist: beim Smiley zum Beispiel das Gesicht, die
@@ -16,7 +17,7 @@ Augen und den Mund. Die Modelle sehen diese Farben nie. Wenn du willst, füge Ra
 
 <Simulation />
 
-**Alle vergleichen** lässt die sechs Modelle mit den gezeigten Einstellungen auf denselben Punkten laufen und färbt jedes
+**Alle vergleichen** lässt die sieben Modelle mit den gezeigten Einstellungen auf denselben Punkten laufen und färbt jedes
 Bild nach den Clustern, die das Modell gefunden hat. Die Bewertung unter jedem Bild ist der **Adjusted Rand Index**
 gegenüber den Teilen der Form: 1 heißt, das Modell hat genau die Teile gefunden, 0 heißt, seine Gruppierung stimmt nicht
 besser überein als Zufall. Hinzugefügtes Rauschen zählt als ein weiterer Teil. Ein Modell, das Rauschen als Rauschen
@@ -32,6 +33,7 @@ Klick auf ein Bild, um dieses Modell zu öffnen. Im Modus **Du** übernimmst du 
 - **Gaußsche Mischung:** Klick, um Glocken zu setzen.
 - **Mean Shift:** Setz Fenster ab und sieh zu, wie sie aufsteigen.
 - **Spektral:** Setz die Zentren in der Einbettung, dem zweiten Bild.
+- **BIRCH:** Mach seinen globalen Schritt: Färbe die Zusammenfassungen in Gruppen ein.
 
 Im Modus **Algorithmus** rechnet das Modell, Schritt für Schritt, wo es Schritte gibt, und startet bei deiner Wahl, wo
 das sinnvoll ist. Die Anzeigetafel vergleicht dein Ergebnis mit dem des Algorithmus.
@@ -45,6 +47,7 @@ das sinnvoll ist. Die Anzeigetafel vergleicht dein Ergebnis mit dem des Algorith
 - Öffne **Spektral** bei den Ringen und sieh dir die Einbettung an. Wo landen die beiden Ringe? Verringere dann die Nachbarn pro Punkt, bis der Graph in mehr Stücke zerfällt.
 - **Dichte-Balken:** Finde ein ε für DBSCAN, bei dem der dichte mittlere Balken und die beiden dünnen als Cluster erhalten bleiben. Gibt es eines?
 - **Mean Shift** bei Wolken: Mach die Bandbreite klein, dann groß. Wie ändert sich die Zahl der Gipfel, und trifft sie jemals die Zahl der Wolken, ohne dass du sie vorgibst?
+- **BIRCH** bei **Zwei Monde**: Mit T = 0,5 sind die Zusammenfassungen klein, trotzdem schneidet der globale Schritt mit Ward die Monde schlecht. Öffne BIRCH und färbe die Zusammenfassungen selbst ein. Bekommst du beide Monde? Erhöhe dann T, bis selbst deine Färbung sie nicht mehr trennen kann.
 - **Gleichverteilte** Punkte haben überhaupt keine Gruppen. Was finden die Modelle trotzdem?
 - **Selbst zeichnen:** Zeichne etwas, das K-Means richtig und DBSCAN falsch einteilt, und dann umgekehrt.
 

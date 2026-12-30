@@ -1,4 +1,4 @@
-<!-- All six models on the same data, side by side; a click opens one of them. -->
+<!-- All seven models on the same data, side by side; a click opens one of them. -->
 <script lang="ts">
 	import { fmt } from '#lib/i18n/index.ts';
 	import type { Lang } from '#lib/i18n/langs.ts';
@@ -147,7 +147,7 @@
 <style>
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 0.75rem;
 	}
 	@media (max-width: 900px) {

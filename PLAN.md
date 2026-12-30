@@ -86,8 +86,8 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 
 Backlog (more modules for the chapter):
 
-- BIRCH in the clustering playground; BIRCH next to mini-batch K-Means as "clustering large data"; "round summaries
-  miss chains" (a chain of strikes along a squall line, with single linkage as the global step).
+- BIRCH next to mini-batch K-Means as "clustering large data"; "round summaries miss chains" (a chain of strikes along
+  a squall line, with single linkage as the global step).
 
 ### 6 Dimensionality reduction (`dimensionality-reduction`)
 
@@ -956,6 +956,11 @@ between hierarchical clustering and Gaussian mixtures).
       (T, order, k; Stepper in chunks of 50; growth curve), two PythonPanels (`python`, `pythonStream` with
       `partial_fit` in chunks; checked in `.venv`)
 - [x] Content EN/DE, key formulas (CF, additivity, centre and radius), glossary _BIRCH_, _clustering feature_
+- [x] BIRCH in the clustering playground (2026-12-30): seventh model (setting T, B = 50 fixed, shared k), compare grid
+      now 4 columns. You: BIRCH's summaries are given, you do the global step by painting them into groups (click or
+      drag, brush per group, start from BIRCH's groups); Algorithm: the points stream into the tree (Stepper,
+      ~6 s), then Ward on the centres. Same partitions and subcluster counts as sklearn on five shapes; two moons at
+      T = 0.5: Ward 0.18, best painting 1.00 (T = 2: 0.20)
 
 ## Additional examples (backlog)
 

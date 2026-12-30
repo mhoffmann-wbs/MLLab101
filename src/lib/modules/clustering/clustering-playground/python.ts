@@ -24,9 +24,18 @@ const MODELS: Record<ModelId, { name: string; make: (s: Settings) => string }> =
 		name: 'Spectral',
 		make: (s) =>
 			`SpectralClustering(n_clusters=${s.k}, affinity="nearest_neighbors", n_neighbors=${s.nNeighbors}, random_state=0)`
-	}
+	},
+	birch: { name: 'BIRCH', make: (s) => `Birch(threshold=${s.threshold}, n_clusters=${s.k})` }
 };
-const ORDER: ModelId[] = ['kmeans', 'dbscan', 'hierarchical', 'gmm', 'meanshift', 'spectral'];
+const ORDER: ModelId[] = [
+	'kmeans',
+	'dbscan',
+	'hierarchical',
+	'gmm',
+	'meanshift',
+	'spectral',
+	'birch'
+];
 
 /** Rows of numbers, wrapped so the snippet stays readable. */
 function wrap(items: string[], perLine: number, indent = '    '): string {
@@ -72,11 +81,13 @@ truth[truth == -1] = truth.max() + 1
 		.join('\n');
 	const plot =
 		models.length > 1
-			? `fig, axes = plt.subplots(2, 3, figsize=(10, 7))
+			? `fig, axes = plt.subplots(2, 4, figsize=(12, 6.5))
+for ax in axes.flat:
+    ax.axis("off")
 for ax, (name, labels) in zip(axes.flat, results.items()):
     ax.scatter(X[:, 0], X[:, 1], c=labels, cmap="tab10", s=8)
     ax.set_title(f"{name}: {score(labels):.2f}")
-    ax.set_xticks([]); ax.set_yticks([]); ax.set_aspect("equal")
+    ax.set_aspect("equal")
 plt.tight_layout()
 plt.show()`
 			: `name, labels = next(iter(results.items()))

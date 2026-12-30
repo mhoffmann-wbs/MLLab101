@@ -6,7 +6,8 @@
 
 Every clustering method carries its own idea of what a group is. K-Means looks for round groups around a centre.
 DBSCAN looks for dense regions separated by empty ground. Hierarchical clustering joins whatever is closest, a Gaussian
-mixture fits tilted bells, mean shift climbs to density peaks and spectral clustering follows chains of neighbours. On
+mixture fits tilted bells, mean shift climbs to density peaks, spectral clustering follows chains of neighbours and
+BIRCH first squeezes the points into small round summaries, then groups those. On
 three round blobs they all agree. On a smiley, two moons or a ring around a ring they don't, and that is the
 quickest way to understand them.
 
@@ -15,7 +16,7 @@ example. The models never see these colours. Add noise if you like: random point
 
 <Simulation />
 
-**Compare all** runs the six models on the same points with the settings shown, and colours each picture by the
+**Compare all** runs the seven models on the same points with the settings shown, and colours each picture by the
 clusters that model found. The score under each picture is the **adjusted Rand index** against the parts of the shape:
 1 means the model found exactly the parts, 0 means its grouping agrees no better than chance. Added noise counts as one
 more part, so a model that sets the noise aside as noise is rewarded, and one that forces it into the clusters loses
@@ -29,6 +30,7 @@ Click a picture to open that model. In **You** mode you do its job by hand:
 - **Gaussian mixture:** click to place bells.
 - **Mean shift:** drop windows and watch them climb.
 - **Spectral:** set the centres in the embedding, the second picture.
+- **BIRCH:** do its global step: paint the summaries into groups.
 
 In **Algorithm** mode the model runs, step by step where there are steps, and starts from your choice where that makes
 sense. The scoreboard compares your result with the algorithm's.
@@ -42,6 +44,7 @@ sense. The scoreboard compares your result with the algorithm's.
 - Open **Spectral** on the rings and look at the embedding. Where do the two rings end up? Then lower the neighbours per point until the graph falls apart into more pieces.
 - **Density bars:** find an ε for DBSCAN that keeps the dense middle bar and the two sparse ones as clusters. Is there one?
 - **Mean shift** on blobs: make the bandwidth small, then large. How does the number of peaks change, and does it ever match the number of blobs without you telling it?
+- **BIRCH** on **Two moons**: with T = 0.5 the summaries are small, yet Ward's global step cuts the moons badly. Open BIRCH and paint the summaries yourself. Can you get both moons? Then raise T until even your painting can no longer separate them.
 - **Uniform** points have no groups at all. What do the models find anyway?
 - **Draw your own:** draw something that K-Means gets right and DBSCAN gets wrong, then the opposite.
 
