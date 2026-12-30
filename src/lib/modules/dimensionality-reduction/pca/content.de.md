@@ -15,7 +15,7 @@ stärksten streuen, dann die nächste im rechten Winkel dazu und so weiter. Dies
 Beide Merkmale unten sind in Zentimetern angegeben, haben also denselben Maßstab, und es muss nichts standardisiert
 werden. Bei Merkmalen in verschiedenen Einheiten (etwa Zentimeter und Kilogramm) würdest du sie zuerst umskalieren,
 sonst folgt die PCA einfach dem Merkmal mit den größten Zahlen. Das zweite Beispiel, **Verschiedene Einheiten**,
-zeigt, was dabei schiefgeht.
+zeigt, was dabei schiefgeht. Im dritten, **Eigene Wolke**, stellst du Korrelation und Streuung selbst ein.
 
 Im Modus **Du** läuft eine Gerade durch den Durchschnittsmenschen. Zieh an ihrem Griff, um sie zu drehen. Die Punkte
 auf der Geraden sind die **Projektionen** der Personen: Dort landet jede Person, wenn du von ihr das Lot auf die Achse
@@ -67,6 +67,24 @@ Also: Haben die Merkmale verschiedene Einheiten, standardisiere vor der PCA. In 
 `make_pipeline(StandardScaler(), PCA())`. Nur wenn alle Merkmale dieselbe Einheit haben und ihre Streuung etwas
 bedeutet, wie bei den Pixeln unten, ist die PCA auf den Rohwerten die richtige Wahl.
 
+## Eigene Wolke
+
+Wie viel die PCA gewinnt, hängt von der Form der Wolke ab. Im Beispiel **Eigene Wolke** stellst du sie mit zwei
+Reglern ein: die Korrelation ρ zwischen x₁ und x₂ und wie weit x₂ im Vergleich zu x₁ streut. Beide Merkmale haben
+dieselbe Einheit, die Gesamtvarianz ist also einfach 1 + σ₂². Es bleiben immer dieselben 40 Punkte; die Regler dehnen
+und scheren sie nur, so kannst du Einstellungen direkt vergleichen.
+
+- **Gleiche Streuung, ρ = 0,8** (der Start): PC1 liegt bei 45° und erhält 90 %. Bei gleicher Streuung liegt PC1 immer
+  bei 45° (bei negativem ρ bei 135°) und erhält (1 + |ρ|)/2: 65 % bei ρ = 0,3, 97,5 % bei ρ = 0,95.
+- **Gleiche Streuung, ρ = 0**: Jede Achse erhält 50 %. Die Kurve im Modus Algorithmus ist flach, und beide Streifen
+  sind bei jedem Winkel gleich breit. Es gibt keine Richtung zu finden, und die PCA kann nichts komprimieren.
+- **ρ = 0, σ₂ = 0,5**: PC1 bleibt bei 0°, also bei x₁ selbst, und erhält 1/(1 + 0,25) = 80 %. Ohne Korrelation dreht
+  die PCA gar nicht; sie sortiert die Merkmale nur nach ihrer Streuung.
+- **ρ = 0,5, σ₂ = 0,5**: beides zugleich. PC1 kippt nur bis 16,8° und erhält 86 %.
+
+Die PCA lohnt sich also, wenn Merkmale gemeinsam schwanken (|ρ| groß) oder ihre Streuungen stark verschieden sind. Gilt
+beides nicht, hat sie nichts, womit sie arbeiten kann.
+
 <TryThis>
 
 - Bei 0° sind beide Streifen etwa gleich breit. Dreh die Achse und beobachte sie: Welcher wächst, welcher schrumpft, und was bleibt gleich?
@@ -75,6 +93,8 @@ bedeutet, wie bei den Pixeln unten, ist die PCA auf den Rohwerten die richtige W
 - Lass den Durchlauf laufen und beobachte den Punkt auf der Kurve. Wo ändert sich die Kurve am langsamsten, und was heißt das dafür, wie genau du zielen musst?
 - Stell in **Verschiedene Einheiten** die Einheiten auf m, kg und dreh deine Achse von Hand. Wie weit kannst du sie aus der Senkrechten kippen, bevor du viel verlierst? Was sagt das über die Rolle der Körpergröße?
 - Lass den Durchlauf einmal laufen und vergleiche die Tabelle für alle vier Einheiten. Welche Wahl behandelt beide Merkmale fair, und was behält PC1 von jedem?
+- Stell in **Eigene Wolke** ρ = 0 und gleiche Streuung ein. Dreh deine Achse: Warum ändern sich die beiden Streifen nie? Erhöhe dann ρ schrittweise und sieh zu, wie sich der Abstand zwischen den Streifen öffnet.
+- Finde dort zwei verschiedene Einstellungen, in denen PC1 etwa 90 % erhält: eine mit gleicher Streuung und eine ohne Korrelation. Wie unterscheiden sich die Bilder?
 - Wie viele Komponenten brauchst du im Ziffernbeispiel unten, um 90 % der Varianz zu behalten? Vergleiche das mit den 196 Pixeln.
 - Sieh dir die ersten Komponenten als Bilder an. Was scheinen sie zu erkennen? Und überlege, warum die PCA zuerst den Mittelwert abzieht: Was würde die erste Komponente beschreiben, wenn sie es nicht täte?
 

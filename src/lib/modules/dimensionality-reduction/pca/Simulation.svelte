@@ -2,7 +2,13 @@
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { fitPca, projectedVariance } from '#lib/ml/pca.ts';
-	import { bodySizes, BODY_BOUNDS, heightWeight } from '#lib/data/clusters.ts';
+	import {
+		bodySizes,
+		BODY_BOUNDS,
+		CLOUD_BOUNDS,
+		correlatedCloud,
+		heightWeight
+	} from '#lib/data/clusters.ts';
 	import { standardize } from '#lib/ml/linear.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
@@ -18,9 +24,10 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import Spread, { type Strip } from './Spread.svelte';
-	import { python, pythonUnits, type Units } from './python.ts';
+	import { python, pythonCloud, pythonUnits, type Units } from './python.ts';
 
-	type Example = 'body' | 'units';
+	type Example = 'body' | 'units' | 'cloud';
+	const CLOUD_DEFAULT = { rho: 0.8, sd2: 1 };
 	type Bounds = [[number, number], [number, number]];
 
 	const START_ANGLE = 0;
@@ -60,7 +67,14 @@
 			pc2: 'PC2 is at right angles and keeps the remaining {s} %.',
 			exBody: 'Body sizes',
 			exUnits: 'Different units',
+			exCloud: 'Your own cloud',
 			scenarioBody: 'Height and arm span of 40 people, both in centimetres.',
+			scenarioCloud:
+				'Two features in the same unit: x₁ with standard deviation 1, and x₂. Set how strongly they are correlated and how much x₂ spreads, then compare.',
+			rho: 'Correlation ρ',
+			sd2: 'Spread of x₂ (σ₂ / σ₁)',
+			chartCloud:
+				'Scatter plot of 40 points with the chosen correlation and spread, equal scaling on both axes, your axis and the axis at right angles through the mean, their projections and, after fitting, the two principal components.',
 			scenarioUnits:
 				'Height and weight of 40 people. Choose the unit of height, or standardise both features.',
 			units: 'Units',
@@ -125,7 +139,14 @@
 			pc2: 'PC2 steht im rechten Winkel darauf und erhält die übrigen {s} %.',
 			exBody: 'Körpergrößen',
 			exUnits: 'Verschiedene Einheiten',
+			exCloud: 'Eigene Wolke',
 			scenarioBody: 'Körpergröße und Armspannweite von 40 Personen, beide in Zentimetern.',
+			scenarioCloud:
+				'Zwei Merkmale in derselben Einheit: x₁ mit Standardabweichung 1 und x₂. Stell ein, wie stark sie korrelieren und wie weit x₂ streut, und vergleiche.',
+			rho: 'Korrelation ρ',
+			sd2: 'Streuung von x₂ (σ₂ / σ₁)',
+			chartCloud:
+				'Streudiagramm von 40 Punkten mit der gewählten Korrelation und Streuung, gleichem Maßstab auf beiden Achsen, deiner Achse und der Achse im rechten Winkel durch den Mittelpunkt, ihren Projektionen und nach dem Anpassen den beiden Hauptkomponenten.',
 			scenarioUnits:
 				'Körpergröße und Gewicht von 40 Personen. Wähl die Einheit der Größe oder standardisiere beide Merkmale.',
 			units: 'Einheiten',
@@ -199,8 +220,14 @@
 	function analyse(X: number[][], bounds: Bounds) {
 		const pca = fitPca(X);
 		const totalVar = pca.explainedVariance.reduce((a, b) => a + b, 0);
+		// Rounded to 0.1° first, so that a direction just below 180° reads as 0°.
 		const pc1Angle =
-			((Math.atan2(pca.components[0][1], pca.components[0][0]) * 180) / Math.PI + 180) % 180;
+			Number(
+				(
+					((Math.atan2(pca.components[0][1], pca.components[0][0]) * 180) / Math.PI + 180) %
+					180
+				).toFixed(1)
+			) % 180;
 		const curve = Array.from({ length: 181 }, (_, a) => ({
 			x: a,
 			y: projectedVariance(X, rad(a))
@@ -239,7 +266,15 @@
 
 	let example = $state<Example>('body');
 	let units = $state<Units>('cm');
-	const D = $derived(example === 'body' ? bodyData : unitData[units]);
+	let rho = $state(CLOUD_DEFAULT.rho);
+	let sd2 = $state(CLOUD_DEFAULT.sd2);
+	const cloud = $derived(correlatedCloud(rho, sd2).map((p) => [p.x, p.y]));
+	const cloudData = $derived(analyse(cloud, CLOUD_BOUNDS));
+	const D = $derived(
+		example === 'body' ? bodyData : example === 'cloud' ? cloudData : unitData[units]
+	);
+	/** Decimals for variances: the standardised and the unit-free cloud have small numbers. */
+	const dec = $derived(example === 'cloud' || (example === 'units' && units === 'z') ? 2 : 1);
 	const X = $derived(D.X);
 	const pca = $derived(D.pca);
 	const mean = $derived(D.mean);
@@ -253,7 +288,9 @@
 	/** Distance of the drag handle from the mean. */
 	const handleR = $derived(0.4 * SPAN);
 	const share = (deg: number) => projectedVariance(X, rad(deg)) / totalVar;
-	const varUnit = $derived(example === 'body' ? ' cm²' : units === 'z' ? '' : ` (${L.mixed})`);
+	const varUnit = $derived(
+		example === 'body' ? ' cm²' : example === 'cloud' || units === 'z' ? '' : ` (${L.mixed})`
+	);
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let angle = $state(START_ANGLE);
@@ -311,6 +348,16 @@
 	function reset() {
 		clearPath();
 		angle = START_ANGLE;
+		rho = CLOUD_DEFAULT.rho;
+		sd2 = CLOUD_DEFAULT.sd2;
+	}
+	function setRho(v: number) {
+		rho = v;
+		clearPath();
+	}
+	function setSd2(v: number) {
+		sd2 = v;
+		clearPath();
 	}
 	function setExample(next: Example) {
 		if (next === example) return;
@@ -325,7 +372,8 @@
 	}
 	const exampleOptions = $derived([
 		{ value: 'body' as const, label: L.exBody },
-		{ value: 'units' as const, label: L.exUnits }
+		{ value: 'units' as const, label: L.exUnits },
+		{ value: 'cloud' as const, label: L.exCloud }
 	]);
 	const unitOptions = $derived([
 		{ value: 'm' as const, label: L.uM },
@@ -375,8 +423,12 @@
 	]);
 	const pct = (v: number) => `${fmt(lang, v * 100, 1)} %`;
 	const fmtNum = (v: number) => v.toLocaleString(lang);
-	const xLabel = $derived(example === 'body' ? L.xAxis : L.xUnits[units]);
-	const yLabel = $derived(example === 'body' ? L.yAxis : L.yUnits[units]);
+	const xLabel = $derived(
+		example === 'body' ? L.xAxis : example === 'cloud' ? 'x₁' : L.xUnits[units]
+	);
+	const yLabel = $derived(
+		example === 'body' ? L.yAxis : example === 'cloud' ? 'x₂' : L.yUnits[units]
+	);
 	const unitLabel = (u: Units) => unitOptions.find((o) => o.value === u)?.label ?? u;
 	const fmtDeg = (v: number) => `${fmt(lang, v, v % 1 === 0 ? 0 : 1)}°`;
 
@@ -384,7 +436,7 @@
 	const stripRadius = $derived(
 		1.05 * Math.max(...X.map((p) => Math.hypot(p[0] - mean.x, p[1] - mean.y)))
 	);
-	const fmtVar = (v: number) => fmt(lang, v, units === 'z' && example === 'units' ? 2 : 1);
+	const fmtVar = (v: number) => fmt(lang, v, dec);
 	const strips = $derived.by<Strip[]>(() =>
 		[shownAngle, shownAngle + 90].map((deg, k) => {
 			const c = Math.cos(rad(deg));
@@ -422,7 +474,13 @@
 				bind:value={() => example, setExample}
 			/>
 		</div>
-		<p class="note scenario">{example === 'units' ? L.scenarioUnits : L.scenarioBody}</p>
+		<p class="note scenario">
+			{example === 'units'
+				? L.scenarioUnits
+				: example === 'cloud'
+					? L.scenarioCloud
+					: L.scenarioBody}
+		</p>
 	</div>
 	<div class="top">
 		<div class="field">
@@ -440,6 +498,26 @@
 			</div>
 		{/if}
 	</div>
+	{#if example === 'cloud'}
+		<div class="controls">
+			<Slider
+				label={L.rho}
+				bind:value={() => rho, setRho}
+				min={-0.95}
+				max={0.95}
+				step={0.05}
+				format={(v) => fmt(lang, v, 2)}
+			/>
+			<Slider
+				label={L.sd2}
+				bind:value={() => sd2, setSd2}
+				min={0.1}
+				max={1}
+				step={0.05}
+				format={(v) => fmt(lang, v, 2)}
+			/>
+		</div>
+	{/if}
 
 	{#if mode === 'manual'}
 		<div class="controls" role="presentation" onpointerdown={() => (pressing = true)}>
@@ -466,7 +544,10 @@
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={example === 'units' ? L.chartUnits : L.chart} height={chartHeight}>
+			<Chart
+				label={example === 'units' ? L.chartUnits : example === 'cloud' ? L.chartCloud : L.chart}
+				height={chartHeight}
+			>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const k = Math.min(innerWidth, innerHeight) / SPAN}
 					{@const w = SPAN * k}
@@ -618,9 +699,9 @@
 				<dt>{L.angleShort}</dt>
 				<dd>{fmtDeg(shownAngle)}</dd>
 				<dt>{L.varAlong}</dt>
-				<dd>{fmt(lang, projectedVariance(X, rad(shownAngle)), units === 'z' ? 2 : 1)}{varUnit}</dd>
+				<dd>{fmt(lang, projectedVariance(X, rad(shownAngle)), dec)}{varUnit}</dd>
 				<dt>{L.total}</dt>
-				<dd>{fmt(lang, totalVar, units === 'z' ? 2 : 1)}{varUnit}</dd>
+				<dd>{fmt(lang, totalVar, dec)}{varUnit}</dd>
 				<dt>{L.share}</dt>
 				<dd>{pct(shownShare)}</dd>
 			</dl>
@@ -643,7 +724,7 @@
 						{@const sy = scaleLinear()
 							.domain([0, curveMax * 1.08])
 							.range([innerHeight, 0])}
-						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, 0)} />
+						<AxisY scale={sy} {innerWidth} ticks={3} format={(v) => fmt(lang, v, dec - 1)} />
 						<AxisX
 							scale={sx}
 							{innerHeight}
@@ -731,6 +812,8 @@
 
 {#if example === 'units'}
 	<PythonPanel code={pythonUnits({ people: HW, units, angle })} />
+{:else if example === 'cloud'}
+	<PythonPanel code={pythonCloud({ points: cloud, rho, sd2, angle })} />
 {:else}
 	<PythonPanel code={python({ people: X, angle })} />
 {/if}

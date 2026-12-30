@@ -7,6 +7,8 @@ import { fitPca } from '#lib/ml/pca.ts';
 import {
 	BODY_BOUNDS,
 	bodySizes,
+	CLOUD_BOUNDS,
+	correlatedCloud,
 	FISH_BOUNDS,
 	fishCatch,
 	PATH_BOUNDS,
@@ -72,5 +74,24 @@ describe('unsupervised datasets', () => {
 
 	it('body sizes are dominated by one direction', () => {
 		expect(fitPca(M(bodySizes)).explainedVarianceRatio[0]).toBeGreaterThan(0.9);
+	});
+
+	it('the adjustable cloud has the chosen correlation and spreads, and fits its bounds', () => {
+		for (const [rho, sd2] of [
+			[0, 1],
+			[0.8, 1],
+			[-0.6, 0.5],
+			[0.95, 0.1]
+		]) {
+			const X = M(correlatedCloud(rho, sd2));
+			const n = X.length;
+			const m = [0, 1].map((j) => X.reduce((a, r) => a + r[j], 0) / n);
+			const cov = (i: number, j: number) =>
+				X.reduce((a, r) => a + (r[i] - m[i]) * (r[j] - m[j]), 0) / (n - 1);
+			expect(Math.sqrt(cov(0, 0))).toBeCloseTo(1, 2);
+			expect(Math.sqrt(cov(1, 1))).toBeCloseTo(sd2, 2);
+			if (sd2 >= 0.5) expect(cov(0, 1) / Math.sqrt(cov(0, 0) * cov(1, 1))).toBeCloseTo(rho, 2);
+			expect(inside(correlatedCloud(rho, sd2), CLOUD_BOUNDS)).toBe(true);
+		}
 	});
 });

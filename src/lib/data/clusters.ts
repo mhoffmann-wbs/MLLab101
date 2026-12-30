@@ -267,6 +267,43 @@ export const BODY_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 /**
+ * 40 standard-normal pairs, whitened: sample mean 0, standard deviation 1 (n − 1) and correlation 0, exactly.
+ * `correlatedCloud` reshapes these same points, so every setting shows the same 40 points.
+ */
+const WHITE: [number, number][] = (() => {
+	const rng = createRng(29);
+	const raw = Array.from({ length: 40 }, () => [rng.normal(), rng.normal()]);
+	const n = raw.length;
+	const m = [0, 1].map((j) => raw.reduce((a, r) => a + r[j], 0) / n);
+	const c = raw.map((r) => [r[0] - m[0], r[1] - m[1]]);
+	const cov = (i: number, j: number) => c.reduce((a, r) => a + r[i] * r[j], 0) / (n - 1);
+	// Cholesky factor of the sample covariance, then solve L·z = c for each row.
+	const l11 = Math.sqrt(cov(0, 0));
+	const l21 = cov(0, 1) / l11;
+	const l22 = Math.sqrt(cov(1, 1) - l21 ** 2);
+	return c.map(([a, b]) => {
+		const z1 = a / l11;
+		return [z1, (b - l21 * z1) / l22];
+	});
+})();
+
+/** Largest distance of a whitened point from the origin: bounds that fit every setting of `correlatedCloud`. */
+const WHITE_RADIUS = Math.max(...WHITE.map(([a, b]) => Math.hypot(a, b)));
+export const CLOUD_BOUNDS: [[number, number], [number, number]] = [
+	[-1.1 * WHITE_RADIUS, 1.1 * WHITE_RADIUS],
+	[-1.1 * WHITE_RADIUS, 1.1 * WHITE_RADIUS]
+];
+
+/**
+ * Two features in one unit with standard deviations 1 and `sd2` (at most 1) and correlation `rho`, before rounding
+ * to two decimals.
+ */
+export function correlatedCloud(rho: number, sd2: number): Point2[] {
+	const k = Math.sqrt(1 - rho ** 2);
+	return WHITE.map(([a, b]) => ({ x: round(a), y: round(sd2 * (rho * a + k * b)) }));
+}
+
+/**
  * PCA, second example: height (whole cm) and weight (kg, one decimal) of 40 people. The same
  * data in m, cm or mm gives three different first components; standardised, PC1 sits at 45°.
  */

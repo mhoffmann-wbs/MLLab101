@@ -111,6 +111,53 @@ plt.legend()
 plt.show()
 `;
 
+export interface CloudParams {
+	/** [x1, x2], one row per point. */
+	points: number[][];
+	rho: number;
+	sd2: number;
+	/** The reader's axis, degrees from the x1 axis. */
+	angle: number;
+}
+
+export const pythonCloud = ({ points, rho, sd2, angle }: CloudParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+
+# The cloud shown above: x1 with standard deviation 1, x2 with ${sd2}, correlation ${rho}
+X = np.array([
+${points.map((p) => `    [${p[0]}, ${p[1]}],`).join('\n')}
+])
+print("standard deviations:", X.std(axis=0, ddof=1).round(2))
+print("correlation:", np.corrcoef(X.T)[0, 1].round(2))
+
+# Your axis and the one at right angles: their variances always add up to the total
+angle = np.radians(${Number(angle.toFixed(1))})
+w = np.array([np.cos(angle), np.sin(angle)])
+v = np.array([-np.sin(angle), np.cos(angle)])
+total_var = X.var(axis=0, ddof=1).sum()
+for name, axis in [("your axis", w), ("at right angles", v)]:
+    var = np.var(X @ axis, ddof=1)
+    print(f"{name:16} variance {var:.2f}, share {var / total_var:.1%}")
+
+pca = PCA().fit(X)
+pc1_angle = np.degrees(np.arctan2(pca.components_[0][1], pca.components_[0][0])) % 180
+print(f"PC1 points at {pc1_angle:.1f} degrees and keeps {pca.explained_variance_ratio_[0]:.1%}")
+
+mean = pca.mean_
+plt.scatter(X[:, 0], X[:, 1], s=15)
+for comp, var, name in zip(pca.components_, pca.explained_variance_, ["PC1", "PC2"]):
+    plt.annotate("", mean + 2 * np.sqrt(var) * comp, mean,
+                 arrowprops=dict(arrowstyle="->", color="tab:orange", lw=2))
+    plt.text(*(mean + 2.2 * np.sqrt(var) * comp), name)
+plt.axline(mean, mean + w, linestyle="--", color="tab:green", label="your axis")
+plt.gca().set_aspect("equal", adjustable="datalim")
+plt.xlabel("x1")
+plt.ylabel("x2")
+plt.legend()
+plt.show()
+`;
+
 export const pythonDigits = ({ k }: DigitsParams) => `import io
 import numpy as np
 import matplotlib.pyplot as plt
