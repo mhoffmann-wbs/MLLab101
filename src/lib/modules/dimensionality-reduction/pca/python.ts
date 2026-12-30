@@ -115,16 +115,15 @@ export interface CloudParams {
 	/** [x1, x2], one row per point. */
 	points: number[][];
 	rho: number;
-	sd2: number;
 	/** The reader's axis, degrees from the x1 axis. */
 	angle: number;
 }
 
-export const pythonCloud = ({ points, rho, sd2, angle }: CloudParams) => `import numpy as np
+export const pythonCloud = ({ points, rho, angle }: CloudParams) => `import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.decomposition import PCA
 
-# The cloud shown above: x1 with standard deviation 1, x2 with ${sd2}, correlation ${rho}
+# The cloud shown above: x1 and x2 with standard deviation 1, correlation ${rho}
 X = np.array([
 ${points.map((p) => `    [${p[0]}, ${p[1]}],`).join('\n')}
 ])

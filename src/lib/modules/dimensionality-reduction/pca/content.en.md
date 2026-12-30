@@ -14,7 +14,7 @@ directions are the **principal components**. If you keep only the first few, you
 Both features below are in centimetres, so they are on the same scale and nothing needs to be standardised first. With
 features in different units (say, centimetres and kilograms) you would rescale them first, because PCA would otherwise
 follow whichever feature has the largest numbers. The second example, **Different units**, shows what goes wrong. In the third, **Your own cloud**, you set the
-correlation and the spreads yourself.
+correlation yourself.
 
 In the **You** mode, a line runs through the average person. Drag its handle to rotate it. The dots on the line
 are the people's **projections**: where each person lands if you drop a perpendicular onto the axis. Hover over the
@@ -65,23 +65,21 @@ the pixels below, is PCA on the raw values the right choice.
 
 ## Your own cloud
 
-How much PCA gains depends on the shape of the cloud. In the example **Your own cloud** you set it with two sliders: the
-correlation ρ between x₁ and x₂, and how much x₂ spreads compared with x₁. Both features are in the same unit, so the
-total variance is simply 1 + σ₂². The points stay the same 40; the sliders only stretch and shear them, so you can
-compare settings directly.
+How much PCA gains depends on the shape of the cloud. In the example **Your own cloud** you set it with one slider: the
+correlation ρ between x₁ and x₂. Both features are in the same unit and have standard deviation 1, so the total
+variance is always 2. The points stay the same 40; the slider only stretches and shears them, so you can compare
+settings directly.
 
-- **Equal spreads, ρ = 0.8** (the start): PC1 lies at 45° and keeps 90 %. With equal spreads, PC1 is always at 45°
-  (135° for negative ρ) and keeps (1 + |ρ|)/2: 65 % at ρ = 0.3, 97.5 % at ρ = 0.95.
-- **Equal spreads, ρ = 0**: every axis keeps 50 %. The curve in Algorithm mode is flat, and both strips are equally
+- **ρ = 0.8** (the start): PC1 lies at 45° and keeps 90 %. With equal spreads, PC1 is always at 45° (135° for
+  negative ρ) and keeps (1 + |ρ|)/2: 65 % at ρ = 0.3, 97.5 % at ρ = 0.95.
+- **ρ = 0**: every axis keeps 50 %. The curve in Algorithm mode is flat, and both strips are equally
   wide at every angle. There is no direction to find, and PCA cannot compress anything.
-- **ρ = 0, σ₂ = 0.5**: PC1 stays at 0°, which is x₁ itself, and keeps 1/(1 + 0.25) = 80 %. Without correlation, PCA
-  does not rotate at all; it only sorts the features by spread.
-- **ρ = 0.5, σ₂ = 0.5**: both effects at once. PC1 tilts only to 16.8° and keeps 86 %.
-- **ρ = ±1**: every point lies on one line. PC1 lies along it and keeps 100 %, PC2 keeps nothing, whatever σ₂ is.
-  The two features are really one, and PCA replaces them by a single number without losing anything.
+- **ρ = ±1**: every point lies on one line. PC1 lies along it and keeps 100 %, PC2 keeps nothing. The two features
+  are really one, and PCA replaces them by a single number without losing anything.
 
-So PCA pays off when features move together (|ρ| large) or when their spreads differ a lot. When neither is true, it
-has nothing to work with.
+So with equal spreads, the correlation decides how much PCA gains. Spreads that differ pull PC1 towards the feature
+that varies more, even without any correlation, as **Different units** shows. When the features neither move together
+nor differ in spread, PCA has nothing to work with.
 
 <TryThis>
 
@@ -91,8 +89,8 @@ has nothing to work with.
 - Run the sweep and watch the dot on the curve. Where does the curve change slowest, and what does that mean for how precisely you must aim?
 - In **Different units**, set the units to m, kg and rotate your axis by hand. How far can you tilt it away from straight up before you lose much? What does that tell you about the role height plays?
 - Run the sweep once and compare the table for all four choices of units. Which choice treats both features fairly, and what does PC1 keep of each?
-- In **Your own cloud**, set ρ = 0 and an equal spread. Rotate your axis: why do the two strips never change? Then raise ρ step by step and watch the gap between the strips open.
-- Still there, find two different settings in which PC1 keeps about 90 %: one with equal spreads and one without correlation. How do the pictures differ?
+- In **Your own cloud**, set ρ = 0. Rotate your axis: why do the two strips never change? Then raise ρ step by step and watch the gap between the strips open.
+- Still there, which ρ makes PC1 keep 75 %? Check your answer with (1 + |ρ|)/2, and find the second ρ that does the same.
 - In the digit example below, how many components do you need to keep 90 % of the variance? Compare that with 196 pixels.
 - Look at the first components as images. What do they seem to detect? Then think about why PCA subtracts the mean first: what would the first component describe if you did not?
 

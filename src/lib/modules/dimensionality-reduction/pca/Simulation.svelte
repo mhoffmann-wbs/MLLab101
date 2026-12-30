@@ -27,7 +27,7 @@
 	import { python, pythonCloud, pythonUnits, type Units } from './python.ts';
 
 	type Example = 'body' | 'units' | 'cloud';
-	const CLOUD_DEFAULT = { rho: 0.8, sd2: 1 };
+	const CLOUD_DEFAULT = { rho: 0.8 };
 	type Bounds = [[number, number], [number, number]];
 
 	const START_ANGLE = 0;
@@ -70,9 +70,8 @@
 			exCloud: 'Your own cloud',
 			scenarioBody: 'Height and arm span of 40 people, both in centimetres.',
 			scenarioCloud:
-				'Two features in the same unit: x₁ with standard deviation 1, and x₂. Set how strongly they are correlated and how much x₂ spreads, then compare.',
+				'Two features in the same unit, both with standard deviation 1. Set how strongly they are correlated, then compare.',
 			rho: 'Correlation ρ',
-			sd2: 'Spread of x₂ (σ₂ / σ₁)',
 			chartCloud:
 				'Scatter plot of 40 points with the chosen correlation and spread, equal scaling on both axes, your axis and the axis at right angles through the mean, their projections and, after fitting, the two principal components.',
 			scenarioUnits:
@@ -142,9 +141,8 @@
 			exCloud: 'Eigene Wolke',
 			scenarioBody: 'Körpergröße und Armspannweite von 40 Personen, beide in Zentimetern.',
 			scenarioCloud:
-				'Zwei Merkmale in derselben Einheit: x₁ mit Standardabweichung 1 und x₂. Stell ein, wie stark sie korrelieren und wie weit x₂ streut, und vergleiche.',
+				'Zwei Merkmale in derselben Einheit, beide mit Standardabweichung 1. Stell ein, wie stark sie korrelieren, und vergleiche.',
 			rho: 'Korrelation ρ',
-			sd2: 'Streuung von x₂ (σ₂ / σ₁)',
 			chartCloud:
 				'Streudiagramm von 40 Punkten mit der gewählten Korrelation und Streuung, gleichem Maßstab auf beiden Achsen, deiner Achse und der Achse im rechten Winkel durch den Mittelpunkt, ihren Projektionen und nach dem Anpassen den beiden Hauptkomponenten.',
 			scenarioUnits:
@@ -267,8 +265,7 @@
 	let example = $state<Example>('body');
 	let units = $state<Units>('cm');
 	let rho = $state(CLOUD_DEFAULT.rho);
-	let sd2 = $state(CLOUD_DEFAULT.sd2);
-	const cloud = $derived(correlatedCloud(rho, sd2).map((p) => [p.x, p.y]));
+	const cloud = $derived(correlatedCloud(rho).map((p) => [p.x, p.y]));
 	const cloudData = $derived(analyse(cloud, CLOUD_BOUNDS));
 	const D = $derived(
 		example === 'body' ? bodyData : example === 'cloud' ? cloudData : unitData[units]
@@ -349,14 +346,9 @@
 		clearPath();
 		angle = START_ANGLE;
 		rho = CLOUD_DEFAULT.rho;
-		sd2 = CLOUD_DEFAULT.sd2;
 	}
 	function setRho(v: number) {
 		rho = v;
-		clearPath();
-	}
-	function setSd2(v: number) {
-		sd2 = v;
 		clearPath();
 	}
 	function setExample(next: Example) {
@@ -504,14 +496,6 @@
 				label={L.rho}
 				bind:value={() => rho, setRho}
 				min={-1}
-				max={1}
-				step={0.05}
-				format={(v) => fmt(lang, v, 2)}
-			/>
-			<Slider
-				label={L.sd2}
-				bind:value={() => sd2, setSd2}
-				min={0.1}
 				max={1}
 				step={0.05}
 				format={(v) => fmt(lang, v, 2)}
@@ -813,7 +797,7 @@
 {#if example === 'units'}
 	<PythonPanel code={pythonUnits({ people: HW, units, angle })} />
 {:else if example === 'cloud'}
-	<PythonPanel code={pythonCloud({ points: cloud, rho, sd2, angle })} />
+	<PythonPanel code={pythonCloud({ points: cloud, rho, angle })} />
 {:else}
 	<PythonPanel code={python({ people: X, angle })} />
 {/if}

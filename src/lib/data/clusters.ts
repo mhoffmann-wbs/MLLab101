@@ -298,7 +298,7 @@ export const CLOUD_BOUNDS: [[number, number], [number, number]] = [
  * Two features in one unit with standard deviations 1 and `sd2` (at most 1) and correlation `rho`, before rounding
  * to two decimals.
  */
-export function correlatedCloud(rho: number, sd2: number): Point2[] {
+export function correlatedCloud(rho: number, sd2 = 1): Point2[] {
 	const k = Math.sqrt(1 - rho ** 2);
 	return WHITE.map(([a, b]) => ({ x: round(a), y: round(sd2 * (rho * a + k * b)) }));
 }
