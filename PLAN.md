@@ -848,6 +848,52 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] Glossary: neighbour graph, negative sampling, min_dist; UMAP term points to the module; learning path
       "Find structure without labels" ends with UMAP
 
+### Phase 17 – PCA in 3-D (planned, not started)
+
+Asked for on 2026-12-30: a 3-D PCA example with an ellipsoid instead of an ellipse. Builds on `Scatter3D` (see
+Phase 15). **Open decision, confirm with the user before building:** its own section _PCA in 3-D_ in the PCA module,
+between "Your own cloud" and "Compressing digits" (recommended, like t-SNE's _What the map hides_: the 2-D
+simulation's angle sweep and drag handle don't carry over to 3-D), or a third option of the existing example switch
+(the CLAUDE.md rule for examples). The plan below assumes its own section.
+
+- [ ] Data (`lib/data/clusters.ts`, or `synthetic.ts` if it fits better): `ellipsoid3d`, 60 seeded points
+      (`createRng`), standard deviations 3, 1.5 and 0.5 along three axes, then turned by a fixed rotation so that no
+      axis lines up with x₁, x₂, x₃; rounded to 2 decimals so the snippet can list them. Expected explained variance
+      about 78 / 20 / 2 % (check the actual sample). Second dataset _almost flat_: the same with 3, 1.5 and 0.1
+      (third component ≈ 0 %: two components are enough). The datasets are switched by a `SegmentedControl` inside
+      the section; the switch clears any fit
+- [ ] Engine (`lib/ml/pca.ts`): `fitPca` already works in any dimension. Add `projectedVariance3d(X, dir)` for a unit
+      vector, a helper `direction(azimuth, elevation)` → unit vector, `perpendicular(w, angle)` → the unit vector
+      at `angle` within the plane at right angles to `w` (a fixed basis of that plane, e.g. from a cross product
+      with the axis least aligned with `w`), and `planeVariance(X, w1, w2)` (variance kept by the plane). Tests,
+      plus fixture cases in `scripts/gen_fixtures.py` (`PCA(n_components=3)` on `ellipsoid3d`: components, explained
+      variance ratio)
+- [ ] Component `pca/Pca3D.svelte`. Left: `Scatter3D` with a fixed `frame` (so the view doesn't jump), the cloud,
+      your axes as arrows through the mean (drawn in the `children(project)` snippet), in _Algorithm_ mode PC1–PC3
+      as arrows (series-2) and the PC1–PC2 plane as a translucent parallelogram; optionally a short line from each
+      point to its projection on the plane. Right: the points flattened onto your plane (your axis 1 × axis 2),
+      drawn to scale, next to PCA's plane in Algorithm mode
+  - _You_ mode, step 1: two sliders, **turn** (azimuth 0–360°) and **tilt** (elevation −90…90°), aim your first
+    axis; readout of the variance along it and its share of the total. Step 2: one slider, the **angle** of your
+    second axis within the plane at right angles to the first; readout of the variance your plane keeps
+  - _Algorithm_ mode: PC1, PC2, PC3 appear (animated in order if simple); Scoreboard (`higherIsBetter`): share of
+    variance kept by your plane vs. PCA's plane; explained variance of each component as bars
+  - Mode switch `fit.mode`; module strings in the local `{ en, de }` object; colours: data series-1, PCA series-2,
+    yours series-3; text colours only from text tokens
+- [ ] Python (`pca/python.ts`): the 60 rows embedded; `PCA(n_components=3)`, `explained_variance_ratio_`, the variance
+      of your two axes (the snippet gets your angles); a 3-D matplotlib scatter (`projection="3d"`) with the PC arrows,
+      and the flattened 2-D view; runs in Pyodide and a normal install
+- [ ] Content EN/DE (`pca/content.*.md`): short intuition (an ellipsoid has three axes; PCA finds them longest first),
+      how to use the view (drag or arrow keys), what the almost flat cloud shows, `<TryThis>` tasks (find the longest
+      axis by turning the view first; why is the second axis easier once the first is set; how much does the third
+      component add on the almost flat cloud), formula: the covariance matrix is 3 × 3 and the eigen equation
+      `Σ w = λ w`
+- [ ] Verify: check, lint, test; screenshots in both languages, both themes, `W=500`; drag test with synthetic
+      PointerEvents (see the t-SNE 3-D drag test in the 2026-12-30 session: dispatch `pointerdown`/`pointermove`/
+      `pointerup` on `rect.handle` and read its `aria-valuetext`); a11y audit at zero; the snippet run in `.venv`
+- [ ] Glossary: maybe _ellipsoid_ is not needed; check whether _principal component_ / _explained variance_ need a
+      3-D sentence. PLAN: tick this phase and note the numbers
+
 ## Additional examples (backlog)
 
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
