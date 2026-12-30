@@ -23,6 +23,8 @@
 		type Affinities
 	} from '#lib/ml/tsne.ts';
 	import Chart from '#lib/viz/Chart.svelte';
+	import Scatter3D from '#lib/viz/Scatter3D.svelte';
+	import type { View3D } from '#lib/viz/project3d.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
@@ -72,6 +74,17 @@
 				'At a low perplexity the two groups mix. From 30 on the tight group sits in the middle, but blown up to a third or half the size of the wide one instead of a fiftieth; at 50 the wide group turns into a ring around it, a ring the input never had. At 100 the inner group shrinks to a dot.',
 			readKnot:
 				'At perplexity 2 each point sees little more than its two neighbours along the knot, and the loop tears, in different places and a different number of times in every run. From 30 on, every run draws the same closed loop. Press Random start a few times at each perplexity.',
+			leftPlot: 'Left plot',
+			view3d: '3-D',
+			viewAbove: 'From above',
+			inputTitle3dRoll: 'The roll in 3-D (drag to turn it)',
+			inputTitle3dKnot: 'The knot in 3-D (drag to turn it)',
+			inputChart3dRoll:
+				'3-D scatter plot of the Swiss roll that you can turn, coloured from the inner end of the roll (blue) to the outer end (orange).',
+			inputChart3dKnot:
+				'3-D scatter plot of the trefoil knot that you can turn, coloured along the loop from blue to orange and back.',
+			turn: 'Turn the 3-D view (arrow keys)',
+			turned: 'turned {y}°, tilted {p}°',
 			random: 'Random start',
 			pause: 'Pause',
 			resume: 'Continue',
@@ -154,6 +167,17 @@
 				'Bei kleiner Perplexität mischen sich die beiden Gruppen. Ab 30 sitzt die dichte Gruppe in der Mitte, aber auf ein Drittel bis die Hälfte der weiten aufgebläht statt auf ein Fünfzigstel; bei 50 wird die weite Gruppe zu einem Ring um sie, einem Ring, den die Eingabe nie hatte. Bei 100 schrumpft die innere Gruppe zu einem Punkt.',
 			readKnot:
 				'Bei Perplexität 2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang des Knotens, und die Schleife reißt, in jedem Lauf an anderen Stellen und unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Drück bei jeder Perplexität ein paarmal auf Zufälliger Start.',
+			leftPlot: 'Linkes Diagramm',
+			view3d: '3-D',
+			viewAbove: 'Von oben',
+			inputTitle3dRoll: 'Die Rolle in 3-D (zum Drehen ziehen)',
+			inputTitle3dKnot: 'Der Knoten in 3-D (zum Drehen ziehen)',
+			inputChart3dRoll:
+				'Drehbares 3-D-Streudiagramm der Biskuitrolle, eingefärbt vom inneren Ende der Rolle (blau) zum äußeren (orange).',
+			inputChart3dKnot:
+				'Drehbares 3-D-Streudiagramm des Kleeblattknotens, entlang der Schleife von blau nach orange und zurück eingefärbt.',
+			turn: 'Die 3-D-Ansicht drehen (Pfeiltasten)',
+			turned: 'gedreht um {y}°, geneigt um {p}°',
 			random: 'Zufälliger Start',
 			pause: 'Pause',
 			resume: 'Weiter',
@@ -215,6 +239,11 @@
 	/** Distances: points per group (40 or 200). Pure noise: dimensions (2 or 100). */
 	let count = $state(40);
 	let dims = $state(2);
+	/** Swiss roll and knot: the left plot in 3-D (turnable) or flat (PCA / from above). */
+	let leftView = $state<'3d' | 'flat'>('3d');
+	let rollView = $state<View3D>({ yaw: 0.35, pitch: 1.1, up: 1 });
+	let knotView3 = $state<View3D>({ yaw: 0, pitch: 0.9, up: 2 });
+	const threeD = $derived((shape === 'roll' || shape === 'knot') && leftView === '3d');
 	/** Which entry of `tsneShapes` the current example and variant use. */
 	const key = $derived<ShapeId | 'roll' | 'knot'>(
 		shape === 'distances' && count === 200
@@ -419,6 +448,10 @@
 	const perplexityOptions = PERPLEXITIES.map((p) => ({ value: p, label: String(p) }));
 	const countOptions = [40, 200].map((n) => ({ value: n, label: String(n) }));
 	const dimsOptions = [2, 100].map((n) => ({ value: n, label: String(n) }));
+	const leftOptions = $derived([
+		{ value: '3d' as const, label: L.view3d },
+		{ value: 'flat' as const, label: shape === 'roll' ? L.inPca : L.viewAbove }
+	]);
 	const scenario = $derived(
 		{
 			sizes: L.scSizes,
@@ -457,22 +490,30 @@
 		shape === 'roll' ? L.inPca : key === 'noise100' ? L.inFirst2 : L.inInput
 	);
 	const inputTitle = $derived(
-		shape === 'roll'
-			? L.inputTitleRoll
-			: shape === 'knot'
-				? L.inputTitleKnot
-				: highDims
-					? fill(L.inputTitleHigh, { d: data.X[0].length })
-					: L.inputTitle
+		threeD
+			? shape === 'roll'
+				? L.inputTitle3dRoll
+				: L.inputTitle3dKnot
+			: shape === 'roll'
+				? L.inputTitleRoll
+				: shape === 'knot'
+					? L.inputTitleKnot
+					: highDims
+						? fill(L.inputTitleHigh, { d: data.X[0].length })
+						: L.inputTitle
 	);
 	const inputChart = $derived(
-		shape === 'roll'
-			? L.inputChartRoll
-			: shape === 'knot'
-				? L.inputChartKnot
-				: highDims
-					? fill(L.inputChartHigh, { d: data.X[0].length })
-					: L.inputChart
+		threeD
+			? shape === 'roll'
+				? L.inputChart3dRoll
+				: L.inputChart3dKnot
+			: shape === 'roll'
+				? L.inputChartRoll
+				: shape === 'knot'
+					? L.inputChartKnot
+					: highDims
+						? fill(L.inputChartHigh, { d: data.X[0].length })
+						: L.inputChart
 	);
 	const mapChart = $derived(
 		shape === 'roll' ? L.mapChartRoll : shape === 'knot' ? L.mapChartKnot : L.mapChart
@@ -533,6 +574,11 @@
 					bind:value={() => count, setCount}
 				/>
 			</div>
+		{:else if shape === 'roll' || shape === 'knot'}
+			<div class="field">
+				<span class="label">{L.leftPlot}</span>
+				<SegmentedControl label={L.leftPlot} options={leftOptions} bind:value={leftView} />
+			</div>
 		{:else if shape === 'noise'}
 			<div class="field">
 				<span class="label">{L.dims}</span>
@@ -562,23 +608,56 @@
 					margin={{ top: 8, right: 8, bottom: 8, left: 8 }}
 				>
 					{#snippet children({ innerWidth, innerHeight })}
-						{@const side = Math.min(innerWidth, innerHeight)}
-						{@const x = scaleLinear()
-							.domain(view.dom.x)
-							.range([(innerWidth - side) / 2, (innerWidth + side) / 2])}
-						{@const y = scaleLinear()
-							.domain(view.dom.y)
-							.range([(innerHeight + side) / 2, (innerHeight - side) / 2])}
-						<rect
-							class="frame"
-							x={(innerWidth - side) / 2}
-							y={(innerHeight - side) / 2}
-							width={side}
-							height={side}
-						/>
-						{#each view.P as p, i (i)}
-							<circle class="pt" cx={x(p[0])} cy={y(p[1])} r="3.5" style="--c: {data.colors[i]}" />
-						{/each}
+						{#if v === 0 && threeD}
+							{#if shape === 'roll'}
+								<Scatter3D
+									points={swissRoll.X}
+									colors={data.colors}
+									{innerWidth}
+									{innerHeight}
+									bind:view={rollView}
+									axisLabels={['x', 'y', 'z']}
+									label={L.turn}
+									describe={(y, p) => fill(L.turned, { y, p })}
+								/>
+							{:else}
+								<Scatter3D
+									points={trefoil.X}
+									colors={data.colors}
+									{innerWidth}
+									{innerHeight}
+									bind:view={knotView3}
+									path="closed"
+									axisLabels={['x', 'y', 'z']}
+									label={L.turn}
+									describe={(y, p) => fill(L.turned, { y, p })}
+								/>
+							{/if}
+						{:else}
+							{@const side = Math.min(innerWidth, innerHeight)}
+							{@const x = scaleLinear()
+								.domain(view.dom.x)
+								.range([(innerWidth - side) / 2, (innerWidth + side) / 2])}
+							{@const y = scaleLinear()
+								.domain(view.dom.y)
+								.range([(innerHeight + side) / 2, (innerHeight - side) / 2])}
+							<rect
+								class="frame"
+								x={(innerWidth - side) / 2}
+								y={(innerHeight - side) / 2}
+								width={side}
+								height={side}
+							/>
+							{#each view.P as p, i (i)}
+								<circle
+									class="pt"
+									cx={x(p[0])}
+									cy={y(p[1])}
+									r="3.5"
+									style="--c: {data.colors[i]}"
+								/>
+							{/each}
+						{/if}
 					{/snippet}
 				</Chart>
 			</figure>

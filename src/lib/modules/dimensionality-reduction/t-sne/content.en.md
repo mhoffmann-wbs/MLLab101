@@ -143,16 +143,16 @@ drawn from; t-SNE never sees them.
   input the outer group is about 50 times as spread out. On the map at 30 the tight group sits in the middle, but at
   between a third and half the size of the wide one (ratio about 2.4). At 50 the wide group turns into a ring around it.
   The input has no ring: a ring on a map can be a cloud around a denser core. At 100 the inner group collapses to a dot.
-- **Swiss roll.** A flat sheet rolled up in 3-D. This input cannot be drawn directly, so the left plot shows its PCA,
-  the best flat view a linear projection can give. It looks along the axis of the roll: the spiral is visible, but the
-  height is gone, so points from the bottom and the top of the sheet land on top of each other: of each point's 10
-  nearest neighbours on the unrolled sheet, only 49 % are also its nearest on the PCA map. The t-SNE map at perplexity
-  30 keeps about 85 %. It follows the sheet, though it may tear it into strips; what it keeps are the neighbourhoods,
-  not the overall shape.
-- **Knot.** A trefoil knot is a closed loop in 3-D that winds around itself. At perplexity 2 each point sees little
-  more than its two neighbours along the loop, and the map tears it (the number counts the tears). Press
-  **Random start** a few times: every run tears it in different places and a different number of times. From 30 on,
-  every run draws the same closed loop. When runs disagree, do not trust any single one of them.
+- **Swiss roll.** A flat sheet rolled up in 3-D. The left plot shows it in 3-D: drag it (or use the arrow keys) to turn
+  it. Switch **Left plot** to **PCA** for the best flat view a linear projection can give. It looks along the axis of
+  the roll: the spiral is visible, but the height is gone, so points from the bottom and the top of the sheet land on
+  top of each other: of each point's 10 nearest neighbours on the unrolled sheet, only 49 % are also its nearest on the
+  PCA map. The t-SNE map at perplexity 30 keeps about 85 %. It follows the sheet, though it may tear it into strips;
+  what it keeps are the neighbourhoods, not the overall shape.
+- **Knot.** A trefoil knot is a closed loop in 3-D that winds around itself; turn it on the left to see how. At
+  perplexity 2 each point sees little more than its two neighbours along the loop, and the map tears it (the number
+  counts the tears). Press **Random start** a few times: every run tears it in different places and a different number
+  of times. From 30 on, every run draws the same closed loop. When runs disagree, do not trust any single one of them.
 
 Every map above needs its iterations. Each run here may take up to 5000 (`max_iter=5000`, five times scikit-learn's
 default), and stops earlier once the KL no longer improves; at a low perplexity many runs use all 5000. Press
@@ -175,6 +175,8 @@ default step size every t-SNE run is chaotic, and tiny rounding differences grow
 - In **Group in a group**, run perplexity 5, 30 and 50. If you only had the map at 50, what would you guess the wide
   group looks like?
 - In **Swiss roll**, follow the colours from blue to orange on both plots. Where does PCA put the two ends of the roll, and where does t-SNE?
+- In **Knot**, turn the 3-D plot until the loop no longer crosses itself on the screen. Can you? Then compare the map
+  at 30 with **From above**.
 - In **Knot**, set the perplexity to 2 and press **Random start** five times. How many different maps do you get? Do
   the same at 30.
 - In any example, press **Pause** at about iteration 100, then at 300. How far is each from the finished map?

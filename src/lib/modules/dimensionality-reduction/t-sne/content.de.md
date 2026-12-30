@@ -159,16 +159,18 @@ zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
   einem Drittel bis der Hälfte der Größe der weiten (Verhältnis etwa 2,4). Bei 50 wird die weite Gruppe zu einem Ring um
   sie. Die Eingabe hat keinen Ring: Ein Ring auf einer Karte kann eine Wolke um einen dichteren Kern sein. Bei 100 fällt
   die innere Gruppe zu einem Punkt zusammen.
-- **Biskuitrolle.** Eine flache Fläche, in 3-D aufgerollt. Diese Eingabe lässt sich nicht direkt zeichnen, darum zeigt
-  das linke Diagramm ihre PCA, die beste flache Ansicht, die eine lineare Projektion liefern kann. Sie schaut entlang
-  der Achse der Rolle: Die Spirale ist sichtbar, aber die Höhe fehlt, also landen Punkte vom unteren und oberen Rand der
-  Fläche aufeinander: Von den 10 nächsten Nachbarn jedes Punkts auf der ausgerollten Fläche sind nur 49 % auch auf der
-  PCA-Karte seine nächsten. Die t-SNE-Karte bei Perplexität 30 behält etwa 85 %. Sie folgt der Fläche, auch wenn sie sie
-  in Streifen reißen kann; was sie bewahrt, sind die Nachbarschaften, nicht die Gesamtform.
-- **Knoten.** Ein Kleeblattknoten ist eine geschlossene Schleife in 3-D, die sich um sich selbst windet. Bei Perplexität
-  2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang der Schleife, und die Karte reißt sie auf (die Zahl
-  zählt die Risse). Drück ein paarmal auf **Zufälliger Start**: Jeder Lauf reißt sie an anderen Stellen und
-  unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Wenn Läufe sich widersprechen, trau keinem einzelnen davon.
+- **Biskuitrolle.** Eine flache Fläche, in 3-D aufgerollt. Das linke Diagramm zeigt sie in 3-D: Zieh daran (oder nimm
+  die Pfeiltasten), um sie zu drehen. Stell **Linkes Diagramm** auf **PCA** für die beste flache Ansicht, die eine
+  lineare Projektion liefern kann. Sie schaut entlang der Achse der Rolle: Die Spirale ist sichtbar, aber die Höhe
+  fehlt, also landen Punkte vom unteren und oberen Rand der Fläche aufeinander: Von den 10 nächsten Nachbarn jedes
+  Punkts auf der ausgerollten Fläche sind nur 49 % auch auf der PCA-Karte seine nächsten. Die t-SNE-Karte bei
+  Perplexität 30 behält etwa 85 %. Sie folgt der Fläche, auch wenn sie sie in Streifen reißen kann; was sie bewahrt,
+  sind die Nachbarschaften, nicht die Gesamtform.
+- **Knoten.** Ein Kleeblattknoten ist eine geschlossene Schleife in 3-D, die sich um sich selbst windet; dreh ihn links,
+  um zu sehen, wie. Bei Perplexität 2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang der Schleife, und
+  die Karte reißt sie auf (die Zahl zählt die Risse). Drück ein paarmal auf **Zufälliger Start**: Jeder Lauf reißt sie
+  an anderen Stellen und unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Wenn Läufe sich
+  widersprechen, trau keinem einzelnen davon.
 
 Jede Karte oben braucht ihre Iterationen. Jeder Lauf hier darf bis zu 5000 dauern (`max_iter=5000`, das Fünffache
 des Standardwerts von scikit-learn) und endet früher, sobald die KL nicht mehr besser wird; bei kleiner Perplexität
@@ -192,6 +194,8 @@ nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, u
 - Lass in **Gruppe in Gruppe** Perplexität 5, 30 und 50 laufen. Wenn du nur die Karte bei 50 hättest, wie sähe die weite
   Gruppe deiner Vermutung nach aus?
 - Folge in **Biskuitrolle** den Farben von Blau nach Orange in beiden Diagrammen. Wo legt PCA die beiden Enden der Rolle hin, und wo t-SNE?
+- Dreh in **Knoten** das 3-D-Diagramm, bis sich die Schleife auf dem Bildschirm nicht mehr kreuzt. Gelingt dir das?
+  Vergleiche dann die Karte bei 30 mit **Von oben**.
 - Stell in **Knoten** die Perplexität auf 2 und drück fünfmal auf **Zufälliger Start**. Wie viele verschiedene Karten
   bekommst du? Mach dasselbe bei 30.
 - Drück in irgendeinem Beispiel bei etwa Iteration 100 auf **Pause**, dann bei 300. Wie weit ist jede von der fertigen Karte entfernt?

@@ -82,6 +82,8 @@
 	import { forward, type Layer } from '#lib/ml/nn.ts';
 	import Dendrogram from '#lib/viz/Dendrogram.svelte';
 	import LabelMap from '#lib/viz/LabelMap.svelte';
+	import Scatter3D from '#lib/viz/Scatter3D.svelte';
+	import { trefoil } from '#lib/data/clusters.ts';
 	import { linkage } from '#lib/ml/hierarchical.ts';
 	import { villages } from '#lib/data/clusters.ts';
 	import { growTree } from '#lib/ml/tree.ts';
@@ -404,6 +406,27 @@
 			height={240}
 			ringed={[3, 17]}
 		/>
+	</section>
+
+	<section class="panel">
+		<h2>Scatter3D (drag or arrow keys to turn; closed path)</h2>
+		<Chart
+			label="Scatter3D demo: a trefoil knot"
+			height={280}
+			margin={{ top: 8, right: 8, bottom: 8, left: 8 }}
+		>
+			{#snippet children({ innerWidth, innerHeight })}
+				<Scatter3D
+					points={trefoil.X}
+					colors={trefoil.t.map((t) => (t < Math.PI ? 'var(--series-1)' : 'var(--series-2)'))}
+					{innerWidth}
+					{innerHeight}
+					path="closed"
+					axisLabels={['x', 'y', 'z']}
+					label="Turn the 3-D view"
+				/>
+			{/snippet}
+		</Chart>
 	</section>
 
 	<section class="panel">

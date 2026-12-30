@@ -815,6 +815,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
         The 100-D and 50-D inputs are served as `static/data/tsne-*.csv` for the snippets, written by
         `scripts/gen_tsne_shapes.ts` (run with node; a test checks they match). Skipped from the article: the elongated 50-D
         Gaussian and the two parallel lines (subtle effect)
+  - [x] 3-D view (2026-12-30): `lib/viz/Scatter3D.svelte` + `project3d.ts` (orthographic, yaw around the `up`
+        axis, pitch; drag or arrow keys, `role="slider"`; box wire frame, depth-sorted points, farther = smaller and
+        paler; optional closed path; in the gallery). Swiss roll and Knot show their input in 3-D by default, with a
+        _Left plot_ switch to the flat view (PCA / from above)
 - [x] Glossary (t-SNE, perplexity, KL divergence), learning path "Find structure without labels"
 - [x] Section _UMAP for comparison_ (added 2026-12-29): engine `umap.ts`, the classic algorithm of umap-learn
       (`compatibility_layout=True`) with exact neighbours: `nearestNeighbours`, `smoothKnnDist` (ρ, σ by bisection),

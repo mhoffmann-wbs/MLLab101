@@ -112,6 +112,8 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   snippet. It hosts layer components that take d3 scales as props:
   - axes, Line, Area, RuleX/RuleY, Histogram, DensityCurve, IntervalStack, HoverLayer + Tooltip, Legend (HTML);
   - DraggableDots (1D) and DraggablePoints (2D), which handle pointer, touch and keyboard.
+  - Scatter3D: a 3-D scatter the reader turns by dragging or with the arrow keys (orthographic, `project3d.ts`),
+    with an optional line through the points and a `children(project)` snippet for extra marks.
 
   Svelte renders the SVG; d3 supplies only scales, shapes and maths. All primitives appear in the dev-only gallery
   `/dev/viz`.
