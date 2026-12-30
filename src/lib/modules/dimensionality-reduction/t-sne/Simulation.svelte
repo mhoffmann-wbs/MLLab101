@@ -30,6 +30,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { python } from './python.ts';
+	import ColourWheel from './ColourWheel.svelte';
 	import {
 		handDigits,
 		nearestSizeIndex,
@@ -73,6 +74,10 @@
 				pink: 'pink'
 			} as Record<HueName, string>,
 			grouping: 'Grouping (0 = even colour circle, 1 = four groups)',
+			wheel:
+				'Colour wheel of the 24 swatches: the angle is the hue, darker swatches sit nearer the centre.',
+			wheelCaption:
+				'The 24 colours on the colour wheel. The angle is the hue (red at the top), the distance from the centre the lightness: darker inside, lighter outside. The rim shows every hue. Move the Grouping slider to see the colours spread around the wheel or gather into groups.',
 			swatch: 'Swatch {n} of 24, {f}, RGB {r}, {g}, {b}, at {x}, {y}',
 			selectedSwatch: 'Selected: swatch {n}, {f}, RGB {r}, {g}, {b}',
 			chartColours: 'Map of 24 colour swatches, each drawn as a small square at its position.',
@@ -139,6 +144,10 @@
 				pink: 'Pink'
 			} as Record<HueName, string>,
 			grouping: 'Gruppierung (0 = gleichmäßiger Farbkreis, 1 = vier Gruppen)',
+			wheel:
+				'Farbkreis der 24 Farbfelder: Der Winkel ist der Farbton, dunklere Farbfelder liegen näher an der Mitte.',
+			wheelCaption:
+				'Die 24 Farben auf dem Farbkreis. Der Winkel ist der Farbton (Rot oben), der Abstand von der Mitte die Helligkeit: dunkler innen, heller außen. Der Rand zeigt alle Farbtöne. Beweg den Regler Gruppierung, und die Farben verteilen sich rund um den Kreis oder sammeln sich in Gruppen.',
 			swatch: 'Farbfeld {n} von 24, {f}, RGB {r}, {g}, {b}, bei {x}, {y}',
 			selectedSwatch: 'Gewählt: Farbfeld {n}, {f}, RGB {r}, {g}, {b}',
 			chartColours: 'Karte mit 24 Farbfeldern, jedes als kleines Quadrat an seiner Position.',
@@ -507,6 +516,9 @@
 
 		<div class="main">
 			<div class="plot" bind:clientWidth={boxWidth}>
+				{#if colours}
+					<ColourWheel {rgbs} selected={sel} label={L.wheel} caption={L.wheelCaption} />
+				{/if}
 				<div class="square" style:width="{side + MARGIN.left + MARGIN.right}px">
 					<Chart
 						label={colours ? L.chartColours : L.chart}

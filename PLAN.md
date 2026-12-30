@@ -772,6 +772,9 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       are equal, 51); in between hue, S and L move linearly. Names from the hue (`hueName`). At 0 t-SNE draws a closed
       ring at every perplexity (KL 0.483 at 2, all 5 runs; sklearn the same). Ring tears into arcs at 0.1 (perplexity
       2), holds to about 0.2 at 5; at 15 the groups still sit on a circle up to 0.6
+- [x] Colours: `ColourWheel.svelte` above the map (added 2026-12-30): every swatch at its hue angle (red at the top),
+      distance from the centre = lightness, a hue rim, the selected swatch outlined; swatches glide when the grouping
+      changes (not with reduced motion)
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
 - [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
       points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the
