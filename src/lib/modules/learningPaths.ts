@@ -85,6 +85,7 @@ export const learningPaths: LearningPath[] = [
 			'clustering/gaussian-mixture',
 			'clustering/dbscan',
 			'clustering/hierarchical',
+			'clustering/birch',
 			'clustering/clustering-playground',
 			'dimensionality-reduction/pca',
 			'dimensionality-reduction/t-sne',
