@@ -231,14 +231,14 @@ export function treeLabels(tree: DivisiveTree, n: number): number[] {
 
 /**
  * Bisecting k-means: `nSplits` times, split the group with the largest spread (the first one in
- * node order on ties) by its best 2-means split. The tree after the first s splits is the
+ * tree order on ties, as sklearn) by its best 2-means split. The tree after the first s splits is the
  * clustering into s + 1 groups.
  */
 export function bisectingKMeans(X: Matrix, nSplits: number): DivisiveTree {
 	let tree = rootTree(X);
 	for (let s = 0; s < nSplits; s++) {
 		let id = -1;
-		for (const leaf of leafGroups(tree).sort((a, b) => a - b))
+		for (const leaf of leafGroups(tree))
 			if (
 				tree.nodes[leaf].members.length > 1 &&
 				(id < 0 || tree.nodes[leaf].spread > tree.nodes[id].spread)

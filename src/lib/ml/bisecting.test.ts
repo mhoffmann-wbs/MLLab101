@@ -16,7 +16,9 @@ import {
 	withoutLastSplit,
 	withSplit
 } from './bisecting.ts';
-import { settlementHouses } from '#lib/data/clusters.ts';
+import { roadHouses, roadTownOf, settlementHouses } from '#lib/data/clusters.ts';
+import { adjustedRandIndex } from './kmeans.ts';
+import { cutTree, linkage } from './hierarchical.ts';
 
 const canonical = (labels: number[]) => {
 	const ids = new Map<number, number>();
@@ -136,5 +138,29 @@ describe('bisecting k-means', () => {
 		// river | town | hamlet: the settlements, with less spread than bisecting k-means at 3
 		expect(totalSpread(t2)).toBeLessThan(totalSpread(firstSplits(tree, 2)));
 		expectClose(spread(X, t0.nodes[0].members), t0.nodes[0].spread);
+	});
+});
+
+describe('bisecting k-means on two towns joined by a road', () => {
+	const X = roadHouses.map((h) => [h.x, h.y]);
+	const n = X.length;
+	const tree = bisectingKMeans(X, 3);
+	it('inertia for 2–4 groups and the labels for 2 match sklearn (n_init=50)', () => {
+		[46.409875, 32.21364833333334, 21.479467083333336].forEach((w, s) =>
+			expectClose(totalSpread(firstSplits(tree, s + 1)), w, 1e-12)
+		);
+		const want2 = [...new Array(16).fill(1), ...new Array(16).fill(0), 1, 1, 1, 1, 0, 0, 0, 0];
+		expect(treeLabels(firstSplits(tree, 1), n)).toEqual(canonical(want2));
+		expect(adjustedRandIndex(roadTownOf, treeLabels(firstSplits(tree, 1), n))).toBe(1);
+	});
+	it('bottom-up linkages give the whole road to one town; single linkage chains through it', () => {
+		for (const m of ['complete', 'average', 'ward'] as const) {
+			const labels = cutTree(linkage(X, m), n, 2);
+			const road = labels.slice(32);
+			expect(new Set(road).size).toBe(1);
+			expect(labels.filter((l) => l === road[0]).length).toBe(24);
+		}
+		const single = cutTree(linkage(X, 'single'), n, 2);
+		expect(single.filter((l) => l === 1).length).toBe(1);
 	});
 });

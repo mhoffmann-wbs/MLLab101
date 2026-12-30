@@ -100,15 +100,26 @@ plt.show()
 
 export interface TopDownParams {
 	points: number[][];
-	/** True settlement per house: 0 = river village, 1 = town, 2 = hamlet. */
+	/** The grouping a person sees, per house. */
 	groups: number[];
+	/** Comment on the grouping's labels. */
+	truthComment: string;
+	/** Linkage to compare with. */
+	method: Params['method'];
 	/** Number of groups to compare (at least 2). */
 	k: number;
 	/** Your groups (You mode): one label per house. */
 	mine?: number[];
 }
 
-export const pythonTopDown = ({ points, groups, k, mine }: TopDownParams) => `import numpy as np
+export const pythonTopDown = ({
+	points,
+	groups,
+	truthComment,
+	method,
+	k,
+	mine
+}: TopDownParams) => `import numpy as np
 import matplotlib.pyplot as plt
 from scipy.cluster.hierarchy import linkage, fcluster
 from sklearn.cluster import BisectingKMeans, KMeans
@@ -118,8 +129,8 @@ from sklearn.metrics import adjusted_rand_score
 X = np.array([
 ${points.map(([x, y]) => `    [${x}, ${y}]`).join(',\n')},
 ])
-# The settlement each house belongs to: 0 = river village, 1 = town, 2 = hamlet
-settlement = np.array([${groups.join(', ')}])
+# ${truthComment}
+truth = np.array([${groups.join(', ')}])
 
 
 def spread(X, labels):
@@ -131,7 +142,7 @@ ${
 		? `
 # Your groups, split by hand
 mine = np.array([${mine.join(', ')}])
-print(f"you:               {len(set(mine))} groups, spread {spread(X, mine):7.2f}, ARI {adjusted_rand_score(settlement, mine):.2f}")
+print(f"you:               {len(set(mine))} groups, spread {spread(X, mine):7.2f}, ARI {adjusted_rand_score(truth, mine):.2f}")
 `
 		: ''
 }
@@ -141,19 +152,19 @@ k = ${Math.max(2, k)}
 top_down = BisectingKMeans(n_clusters=k, n_init=50, random_state=0,
                            bisecting_strategy="biggest_inertia").fit(X)
 print(f"bisecting k-means: {k} groups, spread {top_down.inertia_:7.2f}, "
-      f"ARI {adjusted_rand_score(settlement, top_down.labels_):.2f}")
+      f"ARI {adjusted_rand_score(truth, top_down.labels_):.2f}")
 
-# Bottom up: Ward linkage, its tree cut into the same number of groups
-ward = fcluster(linkage(X, method="ward"), t=k, criterion="maxclust")
-print(f"Ward linkage:      {k} groups, spread {spread(X, ward):7.2f}, "
-      f"ARI {adjusted_rand_score(settlement, ward):.2f}")
+# Bottom up: ${method} linkage, its tree cut into the same number of groups
+bottom_up = fcluster(linkage(X, method="${method}"), t=k, criterion="maxclust")
+print(f"${method} linkage:${' '.repeat(Math.max(1, 10 - method.length))}{k} groups, spread {spread(X, bottom_up):7.2f}, "
+      f"ARI {adjusted_rand_score(truth, bottom_up):.2f}")
 
 # Plain k-means places all k centres at once and can still move every house
 flat = KMeans(n_clusters=k, n_init=20, random_state=0).fit(X)
 print(f"k-means:           {k} groups, spread {flat.inertia_:7.2f}, "
-      f"ARI {adjusted_rand_score(settlement, flat.labels_):.2f}")
+      f"ARI {adjusted_rand_score(truth, flat.labels_):.2f}")
 
-panels = [("bisecting k-means", top_down.labels_), ("Ward", ward), ("k-means", flat.labels_)]${
+panels = [("bisecting k-means", top_down.labels_), ("${method} linkage", bottom_up), ("k-means", flat.labels_)]${
 	mine
 		? `
 panels.insert(0, ("you", mine))`

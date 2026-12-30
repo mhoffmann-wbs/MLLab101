@@ -583,3 +583,34 @@ export function ellipsoid3d(sds: [number, number, number] = [3, 1.5, 0.5]): numb
 }
 export const ELLIPSOID_SDS: [number, number, number] = [3, 1.5, 0.5];
 export const FLAT_SDS: [number, number, number] = [3, 1.5, 0.1];
+
+/**
+ * Hierarchical clustering, top-down section, second example: two round towns of 16 houses,
+ * 5.6 km apart, joined by a road with 8 houses 0.4 km apart (km). Each road house belongs to the
+ * nearer town. The road houses are so close together that bottom-up linkages make the road one
+ * group before it meets either town.
+ */
+export const roadHouses: Point2[] = (() => {
+	const rng = createRng(5);
+	const out: Point2[] = [];
+	for (let i = 0; i < 16; i++)
+		out.push({ x: round(rng.normal(2.2, 0.6)), y: round(rng.normal(4.5, 0.6)) });
+	for (let i = 0; i < 16; i++)
+		out.push({ x: round(rng.normal(7.8, 0.6)), y: round(rng.normal(4.5, 0.6)) });
+	for (let i = 0; i < 8; i++)
+		out.push({
+			x: round(3.4 + 3.2 * ((i + 0.5) / 8) + rng.normal(0, 0.05)),
+			y: round(4.5 + rng.normal(0, 0.08))
+		});
+	return out;
+})();
+
+/** The town of each of `roadHouses`: 0 = west, 1 = east; road houses count to the nearer town. */
+export const roadTownOf: number[] = roadHouses.map((h, i) =>
+	i < 16 ? 0 : i < 32 ? 1 : h.x < 5 ? 0 : 1
+);
+
+export const ROAD_BOUNDS: [[number, number], [number, number]] = [
+	[0, 10],
+	[1.5, 7.5]
+];

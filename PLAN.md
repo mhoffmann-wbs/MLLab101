@@ -924,6 +924,13 @@ module.
       (Scoreboard: Ward grey, bisecting orange); snippet adds Ward. Text: top-down fails at three groups, the number
       that matters here, but beats Ward at two (250.00 vs 268.95) and four (65.40 vs 69.40); the spread does not single
       out three (best 1–4 groups: 462.18 → 250.00 → 138.83 → 63.62)
+- [x] Second example _Two towns and a road_ (`roadHouses`, seed 5: two towns of 16, sd 0.6, 5.6 km apart, a road of
+      8 houses 0.4 km apart; road houses belong to the nearer town). Finding first: on clean two-group data Ward and
+      bisecting K-Means agree (same objective); a bridge fools single linkage. Here every linkage first makes the road one
+      group, then gives it whole to the east town: complete/Ward 63.58, average 70.24 (ARI 0.63), single chains (0.00);
+      bisecting cuts the road in the middle (46.41, ARI 1). At 3 groups Ward wins (towns + road, 27.04 vs 32.21). Up to
+      4 groups (sklearn's seeds disagree from 5). The comparison linkage is selectable (Ward for the settlements,
+      single for the road); engine ties now in tree order as sklearn
 
 ## Additional examples (backlog)
 
@@ -934,9 +941,6 @@ module.
 
 - _Linear regression:_ a log-target example (prices).
 - _Ridge & Lasso:_ Elastic Net (a third penalty in the five-feature example).
-
-- _Hierarchical clustering, top down:_ an example where top-down wins, e.g. two dense groups joined by a thin bridge of
-  points that leads bottom-up linkages astray early, while the first split sees the whole picture.
 
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ distance-weighted votes.

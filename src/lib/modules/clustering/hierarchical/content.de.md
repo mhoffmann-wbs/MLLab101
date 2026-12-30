@@ -80,7 +80,8 @@ Gruppe, in die sie reicht, entlang ihrer Verlängerung, sodass die beiden Hälft
 Anzeige vergleicht die Streuung, die in deinen Gruppen bleibt, mit der Streuung, die Bisecting K-Means nach ebenso vielen Teilungen übrig
 lässt. Im Baum ist jede noch nicht geteilte Gruppe ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an
 Häusern. Im Modus **Algorithmus** teilt Bisecting K-Means immer den höchsten Block. Wenn es durchgelaufen ist, wähle die
-Zahl der Gruppen und vergleiche mit dem Ward-Linkage, dessen Baum in ebenso viele Gruppen geschnitten wird.
+Zahl der Gruppen und vergleiche mit einem Linkage, dessen Baum in ebenso viele Gruppen geschnitten wird. Der Schalter
+oben enthält ein zweites Beispiel, **Zwei Städte und eine Straße**.
 
 <TopDown />
 
@@ -108,6 +109,18 @@ von oben deshalb nicht allgemein schlechter. Bei zwei Gruppen findet Bisecting K
 Richtungen treffen gierige Entscheidungen, die sie nie überdenken. Welche dafür bezahlt, hängt davon ab, wo ihr Fehler
 liegt, und hier liegt er beim Teilen von oben ganz oben.
 
+Das zweite Beispiel, **Zwei Städte und eine Straße**, dreht das Bild um. Zwei Städte mit je 16 Häusern liegen 5,6 km
+auseinander, verbunden durch eine Straße mit 8 Häusern im Abstand von 0,4 km. Jedes Haus an der Straße gehört zur
+näheren Stadt, hier ist die Kette also _keine_ Gruppe. Bisecting K-Means schneidet die Straße bei seiner ersten Teilung
+in der Mitte durch: 20 Häuser auf jeder Seite, Streuung 46,41 km², genau die zwei Städte. Von unten sind die Häuser an
+der Straße einander die nächsten Nachbarn, also fasst jedes Linkage die Straße zuerst zu einer Gruppe zusammen, bevor
+sie eine der Städte erreicht. Ist die Straße erst eine Gruppe, kann sie sich nur als Ganzes einer Stadt anschließen.
+Complete-, Average- und Ward-Linkage geben alle 8 Häuser an der Straße der östlichen Stadt (24 gegen 16 Häuser,
+Streuung 63,58 km² bei Complete und Ward, 70,24 km² bei Average, Übereinstimmung 0,63). Single-Linkage folgt der Kette
+von einer Stadt zur anderen und behält ein einzelnes Haus im Norden als zweite Gruppe (Übereinstimmung 0). Diesmal ist
+der Fehler, der sich nicht zurücknehmen lässt, eine Verschmelzung. Bei drei Gruppen schneidet Ward wieder gut ab: die
+zwei Städte und die Straße dazwischen, mit 27,04 km², weniger als die 32,21 km² von Bisecting K-Means.
+
 Von oben zu teilen hat eigene Stärken: Schon die erste Entscheidung sieht alle Daten, und du kannst nach ein paar
 Teilungen aufhören, ohne den Rest des Baums zu bauen. Von unten beginnt es mit den nächsten Paaren, sieht nur deren
 Nachbarschaft und braucht alle 39 Verschmelzungen, bevor die Spitze des Baums feststeht.
@@ -123,6 +136,7 @@ dieselben Teilungen.
 - Mach die erste Teilung jetzt so wie Bisecting K-Means, mitten durch den Fluss. Erreichst du mit späteren Teilungen trotzdem noch die drei Siedlungen?
 - Achte im Modus **Algorithmus** darauf, welcher Block als Nächstes geteilt wird. Ist es immer die Gruppe mit den meisten Häusern?
 - Wähle im Modus **Algorithmus** 2, 3 und 4 Gruppen und vergleiche Bisecting K-Means mit Ward. Wo gewinnt das Teilen von oben, und wo verliert es?
+- Vergleiche in **Zwei Städte und eine Straße** Bisecting K-Means bei zwei Gruppen mit jedem Linkage. Welche geben die ganze Straße einer Stadt, und warum passiert das von unten, aber nicht von oben?
 
 </TryThis>
 

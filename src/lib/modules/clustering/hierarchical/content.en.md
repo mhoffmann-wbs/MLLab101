@@ -75,8 +75,8 @@ In **You**, you do the splitting: drag a cutting line into a group and press Spl
 into, along its extension, so the two halves lie on either side of it. The scoreboard compares the spread left in your
 groups with the spread bisecting K-Means has left after the same number of splits. In the tree, every
 group not split yet is a block, as tall as its spread and as wide as its number of houses. In **Algorithm**, bisecting
-K-Means always splits the tallest block. Once it has run, choose the number of groups and compare it with Ward linkage,
-its tree cut into as many groups.
+K-Means always splits the tallest block. Once it has run, choose the number of groups and compare it with a linkage,
+its tree cut into as many groups. The switch at the top holds a second example, **Two towns and a road**.
 
 <TopDown />
 
@@ -102,6 +102,17 @@ two groups bisecting K-Means finds the best split there is (250.00 km², Ward 26
 than Ward (65.40 against 69.40 km²). Both directions make greedy decisions they never revisit. Which one pays depends on
 where its mistake falls, and here top-down's falls at the top.
 
+The second example, **Two towns and a road**, turns the picture around. Two towns of 16 houses lie 5.6 km apart,
+joined by a road with 8 houses, 0.4 km from one to the next. Each road house belongs to the nearer town, so here the
+chain is _not_ a group. Bisecting K-Means cuts the road in the middle at its first split: 20 houses on each side,
+spread 46.41 km², exactly the two towns. Bottom-up, the road houses are each other's closest neighbours, so every
+linkage first joins the road into one group before it reaches either town. Once the road is a group, it can only join
+one town as a whole. Complete, average and Ward linkage give all 8 road houses to the eastern town (24 against 16
+houses, spread 63.58 km² for complete and Ward, 70.24 km² for average, agreement 0.63). Single linkage chains along the
+road from one town to the other and keeps a lone house in the north as its second group (agreement 0). This time the
+mistake that cannot be taken back is a merge. At three groups Ward does well again: the two towns and the road between
+them, with 27.04 km², less than the 32.21 km² of bisecting K-Means.
+
 Top-down has its own strengths: the very first decision sees all the data, and you can stop after a few splits without
 building the rest of the tree. Bottom-up starts with the closest pairs, sees only their neighbourhood, and needs all
 39 merges before the top of the tree is known.
@@ -116,6 +127,7 @@ either side of a straight line. With 50 starts per split (`n_init=50`), scikit-l
 - Now make the first split the way bisecting K-Means does, through the middle of the river. Can you still reach the three settlements with later splits?
 - In **Algorithm**, watch which block is split next. Is it always the group with the most houses?
 - In **Algorithm**, choose 2, 3 and 4 groups and compare bisecting K-Means with Ward. Where does top-down win, and where does it lose?
+- In **Two towns and a road**, compare bisecting K-Means with each linkage at two groups. Which ones give the whole road to one town, and why does that happen bottom-up but not top-down?
 
 </TryThis>
 

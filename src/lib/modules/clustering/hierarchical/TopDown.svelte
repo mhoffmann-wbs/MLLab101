@@ -1,6 +1,6 @@
 <!--
-	Section "Top down" of the hierarchical-clustering module: divisive clustering of the 40 houses
-	in three settlements. In You mode you drag a cutting line (two handles) into a group: the
+	Section "Top down" of the hierarchical-clustering module: divisive clustering of 40 houses,
+	in two examples (three settlements; two towns joined by a road). In You mode you drag a cutting line (two handles) into a group: the
 	group it reaches into is split by the line's extension; in Algorithm mode bisecting K-Means splits the group with the largest spread by its
 	best 2-means split, step by step. The tree on the right draws every group not split yet as a
 	block whose height is its spread, so the algorithm always splits the tallest block.
@@ -25,8 +25,16 @@
 		type DivisiveTree
 	} from '#lib/ml/bisecting.ts';
 	import { adjustedRandIndex } from '#lib/ml/kmeans.ts';
-	import { cutTree, linkage } from '#lib/ml/hierarchical.ts';
-	import { settlementHouses, settlementOf, SETTLEMENT_BOUNDS } from '#lib/data/clusters.ts';
+	import { cutTree, linkage, type Linkage } from '#lib/ml/hierarchical.ts';
+	import {
+		roadHouses,
+		roadTownOf,
+		ROAD_BOUNDS,
+		settlementHouses,
+		settlementOf,
+		SETTLEMENT_BOUNDS,
+		type Point2
+	} from '#lib/data/clusters.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
 	import AxisY from '#lib/viz/AxisY.svelte';
@@ -41,7 +49,7 @@
 
 	const text = {
 		en: {
-			hint: 'Drag the two round handles (or move them with the arrow keys) so that your cutting line reaches into the group you want to split, then press Split. The line splits that group along its extension. Up to eight groups.',
+			hint: 'Drag the two round handles (or move them with the arrow keys) so that your cutting line reaches into the group you want to split, then press Split. The line splits that group along its extension. Up to {max} groups.',
 			split: 'Split the group',
 			undo: 'Undo',
 			run: 'Split top-down',
@@ -56,20 +64,33 @@
 			one: '1 group',
 			many: '{k} groups',
 			matched: 'You matched bisecting K-Means.',
-			beat: 'You beat bisecting K-Means: it cannot take back its first split.',
+			beat: 'You beat bisecting K-Means: it cannot take back an earlier split.',
 			preview:
 				'Your line splits a group of {m} houses (spread {v} km²) into {a} and {b} houses and lowers its spread by {d} km². The best line for this group lowers it by {best} km².',
 			noGroup:
 				'Your line does not reach into any group: move it across the group you want to split.',
 			twoGroups:
 				'Your line reaches into {c} groups: shorten it or move it so that it reaches into just one.',
-			full: 'Eight groups: that is enough here. Undo a split to try another one.',
-			state: '{g}, spread {t} km², agreement with the three settlements (adjusted Rand index) {a}.',
+			full: '{max} groups: that is enough here. Undo a split to try another one.',
+			state: '{g}, spread {t} km², agreement with {truth} (adjusted Rand index) {a}.',
+			truthSettlements: 'the three settlements',
+			truthRoad: 'the two towns',
+			exSettlements: 'Three settlements',
+			exRoad: 'Two towns and a road',
+			scenarioSettlements:
+				'The 40 houses from above: a village along a river, a town, a hamlet and two lone farms.',
+			scenarioRoad:
+				'Two towns of 16 houses, joined by a road with 8 houses; each road house belongs to the nearer town.',
+			compare: 'Compare with',
+			single: 'Single',
+			complete: 'Complete',
+			average: 'Average',
 			groups: 'Groups',
 			metricAlg: 'Spread left inside the groups (km², lower is better)',
-			ward: 'Ward linkage (bottom up)',
+			ward: 'Ward',
+			bottomUp: '{l} linkage (bottom up)',
 			topDown: 'Bisecting K-Means (top down)',
-			wardState: 'Ward linkage cut into {g}: spread {t} km², agreement {a}.',
+			compareState: '{l} linkage cut into {g}: spread {t} km², agreement {a}.',
 			map: 'Map of the 40 houses, coloured by group, with your split line through two draggable handles.',
 			mapAlg: 'Map of the 40 houses, coloured by group, with the line of the latest split.',
 			tree: 'Tree of the splits: every group not split yet is a block whose height is its spread and whose width is its number of houses; a split joins two blocks at the height of the group it split.',
@@ -79,7 +100,7 @@
 			pythonLabel: 'Python code: top-down clustering'
 		},
 		de: {
-			hint: 'Zieh die beiden runden Griffe (oder bewege sie mit den Pfeiltasten) so, dass deine Schnittlinie in die Gruppe reicht, die du teilen willst, und drück dann auf Teilen. Die Linie teilt diese Gruppe entlang ihrer Verlängerung. Bis zu acht Gruppen.',
+			hint: 'Zieh die beiden runden Griffe (oder bewege sie mit den Pfeiltasten) so, dass deine Schnittlinie in die Gruppe reicht, die du teilen willst, und drück dann auf Teilen. Die Linie teilt diese Gruppe entlang ihrer Verlängerung. Bis zu {max} Gruppen.',
 			split: 'Gruppe teilen',
 			undo: 'Rückgängig',
 			run: 'Von oben teilen',
@@ -94,21 +115,33 @@
 			one: '1 Gruppe',
 			many: '{k} Gruppen',
 			matched: 'Du hast Bisecting K-Means eingeholt.',
-			beat: 'Du schlägst Bisecting K-Means: Es kann seine erste Teilung nicht zurücknehmen.',
+			beat: 'Du schlägst Bisecting K-Means: Es kann keine frühere Teilung zurücknehmen.',
 			preview:
 				'Deine Linie teilt eine Gruppe aus {m} Häusern (Streuung {v} km²) in {a} und {b} Häuser und senkt ihre Streuung um {d} km². Die beste Linie für diese Gruppe senkt sie um {best} km².',
 			noGroup:
 				'Deine Linie reicht in keine Gruppe: Schieb sie über die Gruppe, die du teilen willst.',
 			twoGroups:
 				'Deine Linie reicht in {c} Gruppen: Kürze oder verschieb sie, bis sie nur in eine reicht.',
-			full: 'Acht Gruppen: Das reicht hier. Nimm eine Teilung zurück, um eine andere zu versuchen.',
-			state:
-				'{g}, Streuung {t} km², Übereinstimmung mit den drei Siedlungen (adjustierter Rand-Index) {a}.',
+			full: '{max} Gruppen: Das reicht hier. Nimm eine Teilung zurück, um eine andere zu versuchen.',
+			state: '{g}, Streuung {t} km², Übereinstimmung mit {truth} (adjustierter Rand-Index) {a}.',
+			truthSettlements: 'den drei Siedlungen',
+			truthRoad: 'den zwei Städten',
+			exSettlements: 'Drei Siedlungen',
+			exRoad: 'Zwei Städte und eine Straße',
+			scenarioSettlements:
+				'Die 40 Häuser von oben: ein Dorf entlang eines Flusses, eine Stadt, ein Weiler und zwei einzelne Höfe.',
+			scenarioRoad:
+				'Zwei Städte mit je 16 Häusern, verbunden durch eine Straße mit 8 Häusern; jedes Haus an der Straße gehört zur näheren Stadt.',
+			compare: 'Vergleiche mit',
+			single: 'Single',
+			complete: 'Complete',
+			average: 'Average',
 			groups: 'Gruppen',
 			metricAlg: 'Streuung, die in den Gruppen bleibt (km², weniger ist besser)',
-			ward: 'Ward-Linkage (von unten)',
+			ward: 'Ward',
+			bottomUp: '{l}-Linkage (von unten)',
 			topDown: 'Bisecting K-Means (von oben)',
-			wardState: 'Ward-Linkage, in {g} geschnitten: Streuung {t} km², Übereinstimmung {a}.',
+			compareState: '{l}-Linkage, in {g} geschnitten: Streuung {t} km², Übereinstimmung {a}.',
 			map: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit deiner Teilungslinie durch zwei verschiebbare Griffe.',
 			mapAlg: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit der Linie der letzten Teilung.',
 			tree: 'Baum der Teilungen: Jede noch nicht geteilte Gruppe ist ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an Häusern; eine Teilung verbindet zwei Blöcke auf der Höhe der Gruppe, die sie geteilt hat.',
@@ -124,22 +157,78 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 
-	const houses = settlementHouses;
-	const n = houses.length;
-	const X = houses.map((h) => [h.x, h.y]);
+	type Example = 'settlements' | 'road';
+	type Box = [[number, number], [number, number]];
+	interface ExampleSpec {
+		houses: Point2[];
+		/** The grouping a person sees, for the agreement score. */
+		truth: number[];
+		bounds: Box;
+		/** Most splits allowed (sklearn's splits are stable up to here with n_init=50). */
+		maxSplits: number;
+		/** Linkage compared with in Algorithm mode, at first. */
+		compare: Linkage;
+		start: Point[];
+		/** Comment on the truth labels in the Python snippet. */
+		truthComment: string;
+	}
+	const SPECS: Record<Example, ExampleSpec> = {
+		settlements: {
+			houses: settlementHouses,
+			truth: settlementOf,
+			bounds: SETTLEMENT_BOUNDS,
+			maxSplits: 7,
+			compare: 'ward',
+			start: [
+				{ x: 2, y: 8.5 },
+				{ x: 8, y: 0.8 }
+			],
+			truthComment: 'The settlement each house belongs to: 0 = river village, 1 = town, 2 = hamlet'
+		},
+		road: {
+			houses: roadHouses,
+			truth: roadTownOf,
+			bounds: ROAD_BOUNDS,
+			maxSplits: 3,
+			compare: 'single',
+			start: [
+				{ x: 3, y: 7 },
+				{ x: 4.2, y: 2 }
+			],
+			truthComment:
+				'The town each house belongs to: 0 = west, 1 = east (road houses: the nearer town)'
+		}
+	};
+	/** Bisecting K-Means on each example, computed once. */
+	const ALGS: Record<Example, DivisiveTree> = {
+		settlements: bisectingKMeans(
+			settlementHouses.map((h) => [h.x, h.y]),
+			SPECS.settlements.maxSplits
+		),
+		road: bisectingKMeans(
+			roadHouses.map((h) => [h.x, h.y]),
+			SPECS.road.maxSplits
+		)
+	};
 	const PALETTE = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--series-${i})`);
-	const MAX_SPLITS = 7;
-	const ALG = bisectingKMeans(X, MAX_SPLITS);
-	const ROOT_SPREAD = ALG.nodes[0].spread;
-	const WARD = linkage(X, 'ward');
-	const START_HANDLES: Point[] = [
-		{ x: 2, y: 8.5 },
-		{ x: 8, y: 0.8 }
-	];
+	const METHODS: Linkage[] = ['single', 'complete', 'average', 'ward'];
+
+	let example = $state<Example>('settlements');
+	const spec = $derived(SPECS[example]);
+	const houses = $derived(spec.houses);
+	const n = $derived(houses.length);
+	const X = $derived(houses.map((h) => [h.x, h.y]));
+	const truth = $derived(spec.truth);
+	const BOUNDS = $derived(spec.bounds);
+	const MAX_SPLITS = $derived(spec.maxSplits);
+	const ALG = $derived(ALGS[example]);
+	const ROOT_SPREAD = $derived(ALG.nodes[0].spread);
 
 	let mode = $state<'manual' | 'model'>('manual');
-	let yours = $state<DivisiveTree>(rootTree(X));
-	let handles = $state<Point[]>(START_HANDLES.map((p) => ({ ...p })));
+	let compareMethod = $state<Linkage>('ward');
+	let yours = $state<DivisiveTree>(rootTree(settlementHouses.map((h) => [h.x, h.y])));
+	let handles = $state<Point[]>(SPECS.settlements.start.map((p) => ({ ...p })));
+	const compareMerges = $derived(linkage(X, compareMethod));
 	const stepper = new Stepper({ interval: 1100 });
 
 	$effect(() => () => stepper.pause());
@@ -164,25 +253,31 @@
 	});
 	const k = $derived(leaves.length);
 	const total = $derived(totalSpread(tree));
-	const ari = $derived(adjustedRandIndex(settlementOf, treeLabels(tree, n)));
+	const ari = $derived(adjustedRandIndex(truth, treeLabels(tree, n)));
 	const groupsText = $derived(k === 1 ? L.one : fill(L.many, { k }));
 
-	/** Ward's tree cut into as many groups as bisecting K-Means has now (Algorithm mode). */
+	/** The compared linkage's tree cut into as many groups as bisecting K-Means has now (Algorithm mode). */
 	const ward = $derived.by(() => {
 		if (mode !== 'model' || k < 2) return null;
-		const labels = cutTree(WARD, n, k);
+		const labels = cutTree(compareMerges, n, k);
 		const groups = Array.from({ length: k }, (_, c) =>
 			labels.flatMap((l, i) => (l === c ? [i] : []))
 		);
 		return {
 			spread: groups.reduce((sum, g) => sum + spread(X, g), 0),
-			ari: adjustedRandIndex(settlementOf, labels)
+			ari: adjustedRandIndex(truth, labels)
 		};
 	});
-	const groupOptions = Array.from({ length: MAX_SPLITS + 1 }, (_, i) => ({
-		value: i + 1,
-		label: String(i + 1)
-	}));
+	const groupOptions = $derived(
+		Array.from({ length: MAX_SPLITS + 1 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))
+	);
+	const methodOptions = $derived(METHODS.map((m) => ({ value: m, label: L[m] })));
+	const exampleOptions = $derived([
+		{ value: 'settlements' as const, label: L.exSettlements },
+		{ value: 'road' as const, label: L.exRoad }
+	]);
+	const truthText = $derived(example === 'road' ? L.truthRoad : L.truthSettlements);
+	const compareLabel = $derived(fill(L.bottomUp, { l: L[compareMethod] }));
 
 	// You mode: the groups your cutting line reaches into, and how it would split them
 	const P = $derived([handles[0].x, handles[0].y] as const);
@@ -210,7 +305,13 @@
 		stepper.pause();
 		stepper.load(0, { play: false });
 		yours = rootTree(X);
-		handles = START_HANDLES.map((p) => ({ ...p }));
+		handles = spec.start.map((p) => ({ ...p }));
+	}
+	function setExample(next: Example) {
+		if (next === example) return;
+		example = next;
+		compareMethod = spec.compare;
+		reset();
 	}
 
 	// Algorithm mode: the latest split and its line (perpendicular bisector of the two centres)
@@ -228,7 +329,6 @@
 		};
 	});
 
-	type Box = [[number, number], [number, number]];
 	/** The part of the line through p in direction d that lies inside the box (Liang–Barsky). */
 	function clip(p: number[], d: number[], box: Box): [number[], number[]] | null {
 		let lo = -Infinity;
@@ -249,7 +349,6 @@
 			[p[0] + hi * d[0], p[1] + hi * d[1]]
 		];
 	}
-	const BOUNDS = SETTLEMENT_BOUNDS as Box;
 	/** The box around a group's houses, with a margin. */
 	function boxOf(members: number[], pad = 0.5): Box {
 		const xs = members.map((i) => X[i][0]);
@@ -315,7 +414,7 @@
 	}
 
 	const message = $derived.by(() => {
-		if (mode === 'manual') return L.hint;
+		if (mode === 'manual') return fill(L.hint, { max: MAX_SPLITS + 1 });
 		if (!stepper.length) return L.algStart;
 		if (!lastSplit) return fill(L.algStep0, { v: num(ROOT_SPREAD) });
 		return fill(L.algStep, {
@@ -327,7 +426,7 @@
 		});
 	});
 	const previewText = $derived.by(() => {
-		if (yours.splits.length >= MAX_SPLITS) return L.full;
+		if (yours.splits.length >= MAX_SPLITS) return fill(L.full, { max: MAX_SPLITS + 1 });
 		if (!target || !best)
 			return reached.length ? fill(L.twoGroups, { c: reached.length }) : L.noGroup;
 		const group = yours.nodes[target.id];
@@ -344,12 +443,26 @@
 	const code = $derived(
 		pythonTopDown({
 			points: X,
-			groups: settlementOf,
+			groups: truth,
+			truthComment: spec.truthComment,
+			method: compareMethod,
 			k,
 			mine: mode === 'manual' && k > 1 ? treeLabels(yours, n) : undefined
 		})
 	);
 </script>
+
+<div class="top">
+	<div class="field">
+		<span class="label">{t(lang, 'fit.example')}</span>
+		<SegmentedControl
+			label={t(lang, 'fit.example')}
+			options={exampleOptions}
+			bind:value={() => example, setExample}
+		/>
+	</div>
+	<p class="note scenario">{example === 'road' ? L.scenarioRoad : L.scenarioSettlements}</p>
+</div>
 
 <div class="controls">
 	<div class="field">
@@ -364,6 +477,10 @@
 				options={groupOptions}
 				bind:value={() => step + 1, (v) => stepper.seek(v - 1)}
 			/>
+		</div>
+		<div class="field">
+			<span class="label">{L.compare}</span>
+			<SegmentedControl label={L.compare} options={methodOptions} bind:value={compareMethod} />
 		</div>
 	{/if}
 </div>
@@ -498,7 +615,7 @@
 		<Scoreboard
 			metric={L.metricAlg}
 			yours={ward.spread}
-			yoursLabel={L.ward}
+			yoursLabel={compareLabel}
 			yoursColor="var(--ink-2)"
 			best={total}
 			bestLabel={L.topDown}
@@ -507,10 +624,17 @@
 			format={num}
 		/>
 	{/if}
-	<p class="note">{fill(L.state, { g: groupsText, t: num(total), a: num(ari) })}</p>
+	<p class="note">
+		{fill(L.state, { g: groupsText, t: num(total), a: num(ari), truth: truthText })}
+	</p>
 	{#if ward}
 		<p class="note">
-			{fill(L.wardState, { g: groupsText, t: num(ward.spread), a: num(ward.ari) })}
+			{fill(L.compareState, {
+				l: L[compareMethod],
+				g: groupsText,
+				t: num(ward.spread),
+				a: num(ward.ari)
+			})}
 		</p>
 	{/if}
 </div>
@@ -518,6 +642,15 @@
 <PythonPanel {code} label={L.pythonLabel} />
 
 <style>
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.5rem;
+		align-items: end;
+	}
+	.scenario {
+		flex: 1 1 240px;
+	}
 	.controls {
 		display: flex;
 		flex-wrap: wrap;
