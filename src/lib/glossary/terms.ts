@@ -1043,7 +1043,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Ein Clustering-Verfahren, das Cluster durch dichte Bereiche wachsen lässt: Punkte innerhalb eines Radius zueinander schließen sich an. Es findet gekrümmte Cluster und markiert dünn besiedelte Punkte als Rauschen.'
 		},
 		modules: ['clustering/dbscan'],
-		see: ['core-point', 'k-means', 'hdbscan']
+		see: ['core-point', 'k-means', 'optics', 'hdbscan']
 	},
 	{
 		id: 'hdbscan',
@@ -1053,7 +1053,17 @@ export const terms: GlossaryTerm[] = [
 			de: 'Eine hierarchische Variante von DBSCAN: Sie baut die Cluster für alle Radien zugleich als Baum auf und behält die, die über den größten Bereich von Radien stabil bleiben. So werden dichte und dünne Gruppen gefunden, und kein ε muss gewählt werden.'
 		},
 		modules: ['clustering/dbscan'],
-		see: ['dbscan', 'mutual-reachability', 'condensed-tree', 'hierarchical-clustering']
+		see: ['dbscan', 'optics', 'mutual-reachability', 'condensed-tree', 'hierarchical-clustering']
+	},
+	{
+		id: 'optics',
+		term: { en: 'OPTICS', de: 'OPTICS' },
+		definition: {
+			en: 'A relative of DBSCAN that visits the points in a special order: always the unvisited point that is easiest to reach. Its reachability plot shows dense groups as valleys and gaps as peaks, so the DBSCAN clustering for every radius can be read off one plot.',
+			de: 'Ein Verwandter von DBSCAN, der die Punkte in einer besonderen Reihenfolge besucht: immer den unbesuchten Punkt, der am leichtesten zu erreichen ist. Sein Erreichbarkeitsdiagramm zeigt dichte Gruppen als Täler und Lücken als Spitzen, sodass sich die DBSCAN-Clusterung für jeden Radius aus einem Diagramm ablesen lässt.'
+		},
+		modules: ['clustering/dbscan'],
+		see: ['dbscan', 'hdbscan', 'core-point']
 	},
 	{
 		id: 'mutual-reachability',

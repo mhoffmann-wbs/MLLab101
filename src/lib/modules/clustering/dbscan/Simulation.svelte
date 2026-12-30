@@ -4,6 +4,7 @@
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { dbscan, dbscanEvents, epsNeighborhoods, kDistances } from '#lib/ml/dbscan.ts';
 	import { hdbscan, levelAt } from '#lib/ml/hdbscan.ts';
+	import { optics, opticsCut, opticsXi } from '#lib/ml/optics.ts';
 	import { adjustedRandIndex, fitKMeans } from '#lib/ml/kmeans.ts';
 	import {
 		DENSITY_BOUNDS,
@@ -26,6 +27,7 @@
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import CondensedTree from './CondensedTree.svelte';
+	import ReachabilityPlot from './ReachabilityPlot.svelte';
 	import { python } from './python.ts';
 
 	type Example = 'paths' | 'densities';
@@ -103,6 +105,34 @@
 			algo: 'Algorithm',
 			algoDbscan: 'DBSCAN (your ε)',
 			algoHdbscan: 'HDBSCAN (every ε)',
+			algoOptics: 'OPTICS (ordering)',
+			extract: 'Clusters from',
+			extractXi: 'steepness ξ',
+			extractCut: 'cut at your ε',
+			xi: 'Steepness ξ',
+			chartO:
+				'Map of GPS fixes. OPTICS visits them one by one: grey dots are visited, hollow ones not yet; each line joins a fix to the fix it was reached from. At the end the colours are the extracted clusters.',
+			legVisited: 'visited',
+			legReach: 'reached from',
+			oStart:
+				'Press play: OPTICS starts at the first fix and always moves on to the unvisited fix that is easiest to reach. Each step adds one bar to the reachability plot.',
+			oStep: 'Fix {i} visited ({k} of {n}): reachability {r} km.',
+			oNew: 'Fix {i} visited ({k} of {n}): no visited fix reaches it, so it starts a new walk (bar ∞).',
+			oDoneCut:
+				'All fixes visited. Cut at your ε = {eps} km: each valley below the line is a cluster. Result: {c} clusters, {n} noise points.',
+			oDoneXi:
+				'All fixes visited. ξ = {xi}: a cluster starts where the plot drops by at least {pct} % and ends where it rises as steeply. Result: {c} clusters, {n} noise points.',
+			oLabelCut: 'OPTICS, cut at ε',
+			oLabelXi: 'OPTICS, ξ = {xi}',
+			reach: 'Reachability plot',
+			reachChart:
+				'Bar chart of every fix’s reachability distance in OPTICS order. Low valleys are dense groups, peaks are the gaps between them; your ε is a dashed line.',
+			reachAxis: 'reachability (km)',
+			reachOrder: 'fixes in OPTICS order',
+			reachNote:
+				'Valleys are dense groups, peaks the gaps between them: a sparse group is a shallow, wide valley. Cutting at your ε (dashed) gives DBSCAN’s clusters.',
+			reachNoteXi:
+				'Under the plot: the nested clusters ξ finds. Inner ones come first, and each fix keeps the first cluster that claims it; those are coloured.',
 			minClusterSize: 'Min. cluster size (= min. samples)',
 			chartH:
 				'Map of GPS fixes. HDBSCAN lowers ε step by step: grey lines are spanning-tree edges no longer than ε, colours are the clusters at that ε, crosses are fixes that have fallen out.',
@@ -191,6 +221,34 @@
 			algo: 'Algorithmus',
 			algoDbscan: 'DBSCAN (dein ε)',
 			algoHdbscan: 'HDBSCAN (jedes ε)',
+			algoOptics: 'OPTICS (Reihenfolge)',
+			extract: 'Cluster aus',
+			extractXi: 'Steilheit ξ',
+			extractCut: 'Schnitt bei deinem ε',
+			xi: 'Steilheit ξ',
+			chartO:
+				'Karte von GPS-Punkten. OPTICS besucht sie einen nach dem anderen: Graue Punkte sind besucht, hohle noch nicht; jede Linie verbindet einen Punkt mit dem Punkt, von dem aus er erreicht wurde. Am Ende zeigen die Farben die gefundenen Cluster.',
+			legVisited: 'besucht',
+			legReach: 'erreicht von',
+			oStart:
+				'Drück auf Start: OPTICS beginnt beim ersten Punkt und geht immer zum unbesuchten Punkt weiter, der am leichtesten zu erreichen ist. Jeder Schritt fügt dem Erreichbarkeitsdiagramm einen Balken hinzu.',
+			oStep: 'Punkt {i} besucht ({k} von {n}): Erreichbarkeit {r} km.',
+			oNew: 'Punkt {i} besucht ({k} von {n}): Kein besuchter Punkt erreicht ihn, er beginnt also einen neuen Weg (Balken ∞).',
+			oDoneCut:
+				'Alle Punkte besucht. Schnitt bei deinem ε = {eps} km: Jedes Tal unter der Linie ist ein Cluster. Ergebnis: {c} Cluster, {n} Rauschpunkte.',
+			oDoneXi:
+				'Alle Punkte besucht. ξ = {xi}: Ein Cluster beginnt, wo das Diagramm um mindestens {pct} % fällt, und endet, wo es ebenso steil steigt. Ergebnis: {c} Cluster, {n} Rauschpunkte.',
+			oLabelCut: 'OPTICS, Schnitt bei ε',
+			oLabelXi: 'OPTICS, ξ = {xi}',
+			reach: 'Erreichbarkeitsdiagramm',
+			reachChart:
+				'Balkendiagramm der Erreichbarkeitsdistanz jedes Punkts in OPTICS-Reihenfolge. Tiefe Täler sind dichte Gruppen, Spitzen die Lücken dazwischen; dein ε ist eine gestrichelte Linie.',
+			reachAxis: 'Erreichbarkeit (km)',
+			reachOrder: 'Punkte in OPTICS-Reihenfolge',
+			reachNote:
+				'Täler sind dichte Gruppen, Spitzen die Lücken dazwischen: Eine dünne Gruppe ist ein flaches, breites Tal. Ein Schnitt bei deinem ε (gestrichelt) ergibt die Cluster von DBSCAN.',
+			reachNoteXi:
+				'Unter dem Diagramm: die verschachtelten Cluster, die ξ findet. Innere kommen zuerst, und jeder Punkt behält den ersten Cluster, der ihn beansprucht; diese sind farbig.',
 			minClusterSize: 'Mindestgröße Cluster (= Mindestanzahl)',
 			chartH:
 				'Karte von GPS-Punkten. HDBSCAN verkleinert ε Schritt für Schritt: Graue Linien sind Spannbaum-Kanten, die nicht länger als ε sind, Farben die Cluster bei diesem ε, Kreuze herausgefallene Punkte.',
@@ -242,7 +300,10 @@
 
 	let mode = $state<'manual' | 'model'>('manual');
 	/** Which algorithm Algorithm mode shows; kept when the example changes. */
-	let algo = $state<'dbscan' | 'hdbscan'>('dbscan');
+	let algo = $state<'dbscan' | 'optics' | 'hdbscan'>('dbscan');
+	/** OPTICS: how clusters are read off the reachability plot. */
+	let extract = $state<'xi' | 'cut'>('xi');
+	let xi = $state(0.05);
 	let eps = $state(EXAMPLES.paths.eps);
 	let minSamples = $state(EXAMPLES.paths.min);
 
@@ -290,7 +351,40 @@
 	});
 	const step = $derived(stepper.index);
 	const hd = $derived(mode === 'model' && algo === 'hdbscan');
-	const current = $derived(mode === 'model' && !hd && step > 0 ? events[step - 1] : null);
+	const op = $derived(mode === 'model' && algo === 'optics');
+	const current = $derived(mode === 'model' && !hd && !op && step > 0 ? events[step - 1] : null);
+
+	// ---- OPTICS: walk through the ordering one fix per step, then extract ----
+	const opt = $derived(optics(X, minSamples));
+	const oXi = $derived(opticsXi(opt, minSamples, xi));
+	const oLabels = $derived(extract === 'xi' ? oXi.labels : opticsCut(opt, eps));
+	const ostepper = new Stepper({ interval: 90 });
+	$effect(() => () => ostepper.pause());
+	$effect(() => {
+		const n = opt.ordering.length + 1;
+		untrack(() => ostepper.load(n, { play: false }));
+	});
+	$effect(() => {
+		if (!op) untrack(() => ostepper.pause());
+	});
+	const oVisited = $derived(ostepper.index);
+	const oFinal = $derived(oVisited >= opt.ordering.length);
+	const oCurrent = $derived(oVisited > 0 && !oFinal ? opt.ordering[oVisited - 1] : null);
+	const oVisitedSet = $derived(new Set(opt.ordering.slice(0, oVisited)));
+	const oCount = $derived({
+		c: new Set(oLabels.filter((l) => l >= 0)).size,
+		n: oLabels.filter((l) => l < 0).length
+	});
+	const oCaption = $derived.by(() => {
+		if (oFinal)
+			return extract === 'xi'
+				? fill(L.oDoneXi, { xi: fmt(lang, xi, 2), pct: Math.round(xi * 100), ...oCount })
+				: fill(L.oDoneCut, { eps: fmtEps(eps), ...oCount });
+		if (oCurrent === null) return L.oStart;
+		const r = opt.reachability[oCurrent];
+		const vars = { i: oCurrent + 1, k: oVisited, n: opt.ordering.length, r: fmtEps(r) };
+		return fill(Number.isFinite(r) ? L.oStep : L.oNew, vars);
+	});
 
 	// ---- HDBSCAN: min. cluster size = min. samples = your minimum ----
 	const hdb = $derived(hdbscan(X, minSamples));
@@ -351,6 +445,12 @@
 		kind: 'core' | 'border' | 'noise' | null;
 	}
 	const view = $derived.by<View[]>(() => {
+		if (op)
+			return oFinal
+				? oLabels.map((l) => (l < 0 ? { label: -1, kind: 'noise' } : { label: l, kind: 'core' }))
+				: X.map((_, i) =>
+						oVisitedSet.has(i) ? { label: ROOT, kind: 'core' } : { label: null, kind: null }
+					);
 		if (hd)
 			return hIds.map((id) =>
 				id < 0
@@ -369,12 +469,29 @@
 		return v;
 	});
 	const viewLabels = $derived(view.map((v) => v.label ?? -1));
-	const yourAri = $derived(adjustedRandIndex(viewLabels, groups));
-	const nClusters = $derived(new Set(viewLabels.filter((l) => l >= 0 || l === ROOT)).size);
-	const nNoise = $derived(view.filter((v) => v.kind === 'noise').length);
+	const yourAri = $derived(adjustedRandIndex(op ? oLabels : viewLabels, groups));
+	const nClusters = $derived(
+		op ? oCount.c : new Set(viewLabels.filter((l) => l >= 0 || l === ROOT)).size
+	);
+	const nNoise = $derived(op ? oCount.n : view.filter((v) => v.kind === 'noise').length);
+	/** The fix the current step is about (ringed on the map). */
+	const focus = $derived(op ? oCurrent : (current?.index ?? null));
+	/** Lines on the map: HDBSCAN's tree edges ≤ ε, or OPTICS' links to the predecessor. */
+	const mapEdges = $derived(
+		hd
+			? hEdges
+			: op && !oFinal
+				? opt.ordering
+						.slice(0, oVisited)
+						.filter((p) => opt.predecessor[p] >= 0)
+						.map((p) => ({ a: opt.predecessor[p], b: p }))
+				: []
+	);
 	const labelled = $derived(view.filter((v) => v.label !== null).length);
 
-	const circleAt = $derived(mode === 'manual' ? selected : hd ? null : (current?.index ?? null));
+	const circleAt = $derived(
+		mode === 'manual' ? selected : hd || op ? null : (current?.index ?? null)
+	);
 	const selNeighbours = $derived(selected === null ? 0 : hood[selected].length);
 	const selKind = $derived(selected === null ? null : result.kinds[selected]);
 
@@ -407,7 +524,12 @@
 	const clusterColor = (c: number) => `var(--series-${(c % 8) + 1})`;
 	const algoOptions = $derived([
 		{ value: 'dbscan' as const, label: L.algoDbscan },
+		{ value: 'optics' as const, label: L.algoOptics },
 		{ value: 'hdbscan' as const, label: L.algoHdbscan }
+	]);
+	const extractOptions = $derived([
+		{ value: 'xi' as const, label: L.extractXi },
+		{ value: 'cut' as const, label: L.extractCut }
 	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
@@ -510,9 +632,25 @@
 				<SegmentedControl label={L.algo} options={algoOptions} bind:value={algo} />
 			</div>
 		{/if}
+		{#if op}
+			<div class="field">
+				<span class="label">{L.extract}</span>
+				<SegmentedControl label={L.extract} options={extractOptions} bind:value={extract} />
+			</div>
+		{/if}
 	</div>
 
 	<div class="controls">
+		{#if op && extract === 'xi'}
+			<Slider
+				label={L.xi}
+				bind:value={xi}
+				min={0.01}
+				max={0.3}
+				step={0.01}
+				format={(v) => fmt(lang, v, 2)}
+			/>
+		{/if}
 		<Slider
 			label={L.eps}
 			bind:value={eps}
@@ -533,11 +671,14 @@
 			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
 		</div>
 	</div>
-	{#if mode === 'model'}<PlayControls stepper={hd ? hstepper : stepper} />{/if}
+	{#if mode === 'model'}<PlayControls stepper={hd ? hstepper : op ? ostepper : stepper} />{/if}
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={hd ? L.chartH : mode === 'model' ? L.chartSteps : L.chart} height={chartHeight}>
+			<Chart
+				label={hd ? L.chartH : op ? L.chartO : mode === 'model' ? L.chartSteps : L.chart}
+				height={chartHeight}
+			>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const unit = Math.min(innerWidth / (XD[1] - XD[0]), innerHeight / (YD[1] - YD[0]))}
 					{@const x = scaleLinear()
@@ -548,7 +689,7 @@
 						.range([unit * (YD[1] - YD[0]), 0])}
 					<AxisY scale={y} {innerWidth} label={L.yAxis} grid ticks={5} format={fmtKm} />
 					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtKm} />
-					{#each hEdges as e, k (k)}
+					{#each mapEdges as e, k (k)}
 						<line
 							class="edge"
 							x1={x(X[e.a][0])}
@@ -582,10 +723,10 @@
 								{#if selected === i}<circle class="sel" cx={x(p[0])} cy={y(p[1])} r="9" />{/if}
 							</g>
 						{:else}
-							<g class:now={current?.index === i}>
+							<g class:now={focus === i}>
 								{@render glyph(i, x(p[0]), y(p[1]))}
 							</g>
-							{#if current?.index === i}
+							{#if focus === i}
 								<circle class="sel" cx={x(p[0])} cy={y(p[1])} r="9" />
 							{/if}
 						{/if}
@@ -593,13 +734,29 @@
 				{/snippet}
 			</Chart>
 			<ul class="legend">
-				{#if hd}
+				{#if op && !oFinal}
+					<li>
+						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+							><circle class="rootpt" r="3.6" /></svg
+						>{L.legVisited}
+					</li>
+					<li>
+						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+							><circle class="open" r="4" /></svg
+						>{L.legOpen}
+					</li>
+					<li>
+						<svg width="18" height="14" viewBox="-9 -7 18 14" aria-hidden="true"
+							><line class="edge" x1="-8" x2="8" y1="0" y2="0" /></svg
+						>{L.legReach}
+					</li>
+				{:else if hd || op}
 					<li>
 						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
 							><circle class="pt" r="5" style="--c: var(--series-1)" /></svg
 						>{L.legIn}
 					</li>
-					{#if !hFinal}
+					{#if hd && !hFinal}
 						<li>
 							<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
 								><circle class="rootpt" r="3.6" /></svg
@@ -659,6 +816,8 @@
 								: fill(L.pickedNoise, { m: minSamples })}
 					{/if}
 				</p>
+			{:else if op}
+				<p class="hint" role="status"><strong>{oCaption}</strong></p>
 			{:else if hd}
 				<p class="hint" role="status"><strong>{hCaption}</strong></p>
 			{:else}
@@ -674,11 +833,15 @@
 			<Scoreboard
 				metric={example === 'densities' ? L.metricGroups : L.metric}
 				yours={yourAri}
-				yoursLabel={hd && hFinal
-					? L.hdbLabel
-					: mode === 'model'
-						? t(lang, 'fit.current')
-						: undefined}
+				yoursLabel={op
+					? extract === 'xi'
+						? fill(L.oLabelXi, { xi: fmt(lang, xi, 2) })
+						: L.oLabelCut
+					: hd && hFinal
+						? L.hdbLabel
+						: mode === 'model'
+							? t(lang, 'fit.current')
+							: undefined}
 				yoursColor={mode === 'model' ? 'var(--series-2)' : undefined}
 				best={example === 'densities' ? sweepBest.ari : kmAri}
 				bestLabel={example === 'densities' ? fill(L.bestEps, { m: minSamples }) : L.kmeans}
@@ -696,7 +859,7 @@
 					<dt>{L.noise}</dt>
 					<dd>{nNoise}</dd>
 				</div>
-				{#if !hd}
+				{#if !hd && !op}
 					<div>
 						<dt>{L.cores}</dt>
 						<dd>{nCore}</dd>
@@ -720,6 +883,23 @@
 					formatStability={(v) => fmt(lang, v, 0)}
 				/>
 				<p class="note">{hFinal ? L.treeNoteFinal : L.treeNote}</p>
+			{:else if op}
+				<p class="label">{L.reach}</p>
+				<ReachabilityPlot
+					result={opt}
+					visited={oVisited}
+					final={oFinal}
+					labels={oLabels}
+					colorOf={clusterColor}
+					{eps}
+					xi={extract === 'xi' ? oXi : null}
+					label={L.reachChart}
+					axisLabel={L.reachAxis}
+					orderLabel={L.reachOrder}
+					yourEps={L.treeYourEps}
+					formatKm={(v) => fmt(lang, v, 2)}
+				/>
+				<p class="note">{oFinal && extract === 'xi' ? L.reachNoteXi : L.reachNote}</p>
 			{:else if example === 'densities'}
 				<p class="label">{fill(L.sweep, { m: minSamples })}</p>
 				<Chart
@@ -754,7 +934,7 @@
 					{fill(L.sweepNote, { best: fmt(lang, sweepBest.ari, 2), eps: fmtKm(sweepBest.eps) })}
 				</p>
 			{/if}
-			{#if !hd}
+			{#if !hd && !op}
 				<p class="label">{L.kdist}</p>
 				<Chart
 					label={L.kdistChart}
@@ -792,7 +972,9 @@
 		eps,
 		minSamples,
 		densities: example === 'densities',
-		hdbscan: hd
+		algo: hd ? 'hdbscan' : op ? 'optics' : 'dbscan',
+		extract,
+		xi
 	})}
 />
 

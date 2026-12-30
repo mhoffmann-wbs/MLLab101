@@ -479,6 +479,32 @@ for Xs, params in [(Xd, [(5, None), (8, None), (4, 2)]), (Xmix, [(5, None), (3, 
                       "clusterRows": rows})
     hdb_sets.append({"X": Xs.tolist(), "cases": cases})
 fixtures["hdbscan"] = hdb_sets
+# OPTICS: the ordering, reachability (inf as "Infinity"), predecessors, xi labels and hierarchy,
+# and cuts at several eps (cluster_optics_dbscan)
+from sklearn.cluster import OPTICS, cluster_optics_dbscan
+
+def _inf(a):
+    return ["Infinity" if np.isinf(v) else float(v) for v in a]
+
+opt_sets = []
+for Xs in [Xd, Xmix]:
+    cases = []
+    for ms in [3, 5, 8]:
+        o = OPTICS(min_samples=ms).fit(Xs)
+        case = {"minSamples": ms, "ordering": o.ordering_.tolist(), "reachability": _inf(o.reachability_),
+                "core": _inf(o.core_distances_), "predecessor": o.predecessor_.tolist(), "xi": [], "cut": []}
+        for xi in [0.05, 0.1, 0.2]:
+            ox = OPTICS(min_samples=ms, xi=xi).fit(Xs)
+            case["xi"].append({"xi": xi, "labels": ox.labels_.tolist(),
+                               "clusters": ox.cluster_hierarchy_.tolist()})
+        for eps in [0.1, 0.2, 0.35]:
+            case["cut"].append({"eps": eps, "labels": cluster_optics_dbscan(
+                reachability=o.reachability_, core_distances=o.core_distances_,
+                ordering=o.ordering_, eps=eps).tolist()})
+        cases.append(case)
+    opt_sets.append({"X": Xs.tolist(), "cases": cases})
+fixtures["optics"] = opt_sets
+
 # numpy's unstable default argsort, which orders equal MST edges in sklearn
 arng = np.random.default_rng(72)
 fixtures["argsort"] = [{"v": v.tolist(), "order": np.argsort(v).tolist()}

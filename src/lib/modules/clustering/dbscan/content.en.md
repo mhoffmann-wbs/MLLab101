@@ -44,10 +44,32 @@ the meadow holds together (most of it from 0.25 km, all of it from 0.37 km, adju
 the meadow falls apart into fragments. The small chart shows the agreement for
 every ε: no setting reaches all three groups.
 
+## OPTICS: one ordering for every ε
+
+The way out is to stop choosing one ε. **OPTICS** was the first answer. Switch to **Algorithm**, choose **OPTICS
+(ordering)** and press play. OPTICS starts at one fix and then always moves on to the unvisited fix that is easiest to
+reach from the fixes visited so far. "Easy to reach" is the **reachability distance**: the distance to a visited fix,
+but at least that fix's core distance (its k-distance from above). Each step adds one bar to the **reachability
+plot**, and on the map a line joins the new fix to the fix it was reached from.
+
+OPTICS stays inside a dense group until the group is used up. So the group becomes a valley of low bars, and the jump
+to the next group is a peak. A sparse group, like the meadow, is a shallow, wide valley.
+
+The plot holds the DBSCAN result for every ε. Choose **cut at your ε**: each valley below the dashed line becomes a
+cluster, the same as DBSCAN with that ε apart from border points. Move the ε slider to cut at another height without
+running anything again. But a cut is still one ε, so it hits the same wall: at best an adjusted Rand index of 0.85.
+
+**Steepness ξ** reads the plot differently. A cluster starts where the bars drop by at least a fraction ξ and ends
+where they rise as steeply, so every valley gets its own depth. That is scikit-learn's default,
+`OPTICS(min_samples=5, xi=0.05)`. Here it finds 7 clusters, with an adjusted Rand index of only 0.17: the meadow has
+several shallow sub-valleys, and ξ takes each of them for a cluster. The brackets under the plot show every nested
+valley ξ finds. With min. samples 10 and ξ = 0.02, or 9 and ξ = 0.19, it does find all three groups (0.94 and 0.95).
+The plot holds the answer, but reading it off takes two well-chosen numbers.
+
 ## HDBSCAN: every ε at once
 
-The way out is to stop choosing one ε. **HDBSCAN** builds the clusters for every ε at once, as a tree, and keeps the
-clusters that stay stable the longest. A dense group may be stable at a small radius, a sparse one at a large radius.
+**HDBSCAN** also builds the clusters for every ε at once, as a tree, but it decides by itself which clusters to keep:
+the ones that stay stable the longest. A dense group may be stable at a small radius, a sparse one at a large radius.
 
 Switch to **Algorithm** and choose **HDBSCAN (every ε)**. Your minimum now has two jobs: it is the minimum number of
 samples, and it is also the smallest group that counts as a cluster. HDBSCAN works in four steps.
@@ -67,7 +89,7 @@ samples, and it is also the smallest group that counts as a cluster. HDBSCAN wor
 At min. samples 5, HDBSCAN finds all three groups, with 9 noise points and an adjusted Rand index of 0.98. These are the
 same labels that scikit-learn's `HDBSCAN(min_cluster_size=5)` gives in the Python code. The dashed line in the tree is
 your ε. Roughly speaking, DBSCAN cuts the whole tree at that one height, while HDBSCAN cuts each branch at its own.
-OPTICS follows a related idea.
+Unlike ξ in OPTICS, the stability rule needs no extra number.
 
 <TryThis>
 
@@ -78,6 +100,9 @@ OPTICS follows a related idea.
 - Compare with the K-Means bar. Why can no choice of centres follow a curved path?
 - In **Different densities**, find the ε where the meadow first holds together as one cluster. What has happened to playground and café by then?
 - Still there, change the minimum number of samples and watch the agreement chart. Does any combination of ε and minimum find all three groups?
+- Switch to **OPTICS** and play the walk. Where in the plot does it move from the playground to the café, and where to the meadow? How do you see each move on the map?
+- Choose **cut at your ε** and move the ε slider. Compare with DBSCAN at the same ε: what stays the same, and what differs?
+- Choose **steepness ξ** and look for a ξ and a minimum that find all three groups. How wide is the range that works?
 - Switch to **HDBSCAN** and step through the sweep. At which ε does the meadow split off from the rest, and at which ε does it fall apart?
 - With HDBSCAN on, lower the minimum to 3 and then to 2. Why does it suddenly find many small clusters, and what happens to the tree?
 
@@ -99,8 +124,12 @@ density-reachable from one core point; a **border point** is in a cluster but is
 point reaches is **noise**. Because the chain of steps runs only through core points, a cluster can wind along a
 curve.
 
-For HDBSCAN, the **core distance** core(p) is the distance from p to its minPts-th nearest point, itself counted. The
-**mutual reachability distance** of two points is
+For OPTICS and HDBSCAN, the **core distance** core(p) is the distance from p to its minPts-th nearest point, itself
+counted. OPTICS' **reachability distance** of q from p is
+
+<Formula tex={String.raw`\operatorname{reach}(q \mid p) = \max\{\operatorname{core}(p),\ \lVert p - q \rVert\}`} />
+
+HDBSCAN uses the symmetric **mutual reachability distance**
 
 <Formula tex={String.raw`d_{\text{mreach}}(p, q) = \max\{\operatorname{core}(p),\ \operatorname{core}(q),\ \lVert p - q \rVert\}`} />
 
@@ -112,5 +141,6 @@ where λ<sub>p</sub> is the level at which p leaves C, either by falling out or 
 
 **Takeaway:** DBSCAN defines clusters by density instead of by centres. You trade the question "how many clusters?"
 for "how close is close (ε) and how many make a crowd (minPts)?". In return you get arbitrary shapes and an honest
-noise label. Its weak spot is clusters of very different density, where a single ε cannot fit them all. HDBSCAN fixes
-that by building the clusters for every ε and keeping the most stable ones, each at its own ε.
+noise label. Its weak spot is clusters of very different density, where a single ε cannot fit them all. OPTICS orders the
+points so that the clustering for every ε can be read off one plot. HDBSCAN builds the clusters for every ε as well,
+and keeps the most stable ones, each at its own ε.

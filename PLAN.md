@@ -431,6 +431,14 @@ move here.
       tree (`CondensedTree.svelte`, log ε axis, your ε dashed); the last step selects and labels the kept clusters
       with their stability. Section "HDBSCAN: every ε at once", formulas for mutual reachability and stability.
       Glossary terms "Mutual reachability distance", "Condensed tree"
+- [x] _DBSCAN:_ OPTICS in Algorithm mode (DBSCAN / OPTICS / HDBSCAN). New engine `optics.ts`: ordering, reachability
+      and predecessors as sklearn's `compute_optics_graph` (minkowski distance √Σ(x−y)², rounding to 15 decimals,
+      first index on ties), `opticsCut` (= `cluster_optics_dbscan`) and `opticsXi` (= `cluster_optics_xi` with
+      predecessor correction, hierarchy and labels); all match sklearn and Pyodide exactly (min 2–10, ten ξ values,
+      both examples). The walk adds one bar per step to the reachability plot (`ReachabilityPlot.svelte`) with a line
+      to each fix's predecessor on the map; at the end, clusters from "steepness ξ" (slider, ξ hierarchy as brackets)
+      or "cut at your ε". Densities: ξ 0.05 gives 7 clusters (ARI 0.17), the best cut 0.85, ξ finds all three only
+      with min 9–10 (0.94/0.95). Section "OPTICS: one ordering for every ε", reachability formula, glossary "OPTICS"
 - [x] _Hierarchical clustering:_ "Three settlements" (`settlementHouses`: a river village of 14 houses on an 8.5 km
       arc, a town of 16, a hamlet of 8, two lone farms). In You the algorithm builds the tree for your linkage and you
       drag the cut (scoreboard: adjusted Rand index against the best linkage and cut, 1). Algorithm grows all four trees
