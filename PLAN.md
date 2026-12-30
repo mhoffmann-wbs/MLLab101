@@ -759,9 +759,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       whose pixel neighbours are all ones), drag them, click one for its 5 closest digits in pixels vs on the map, force
       arrows, map-size slider with "best size"; Algorithm mode from your map or a random start (path every 5
       iterations), KL curve with the end of exaggeration; scoreboard against the best of 5 runs. Section "All 600
-      digits": PCA vs t-SNE (exact, ~1 s per 1000 iterations, animated; `max_iter` 5000 since 2026-12-30:
-      agreement stays ≈ 85 %, KL 0.84 → 0.81 at 5 and 30, perplexity 100 stops at 900 either way), perplexity
-      5/30/100, random restarts,
+      digits": PCA vs t-SNE (exact, ~1 s per 1000 iterations, animated; `max_iter` 100 000 since 2026-12-30, with
+      Pause/Continue: at 5 and 30 runs never converge and hit the limit after about 4 min; KL 0.84 / 0.81 / 0.79 at
+      1000 / 5000 / 100 000 for perplexity 5, 0.84 / 0.81 / 0.81 for 30; agreement ≈ 85 % throughout; perplexity 100
+      stops at 900), perplexity 5/30/100, random restarts,
       nearest-neighbour agreement (pixels 85.8 %, PCA 32.8 %, t-SNE ≈ 85 %)
 - [x] First example _Colours_ (added 2026-12-30), now the default; the digits are the second option of the example
       switch. 24 swatches in `setup.ts` (`SWATCHES`): red, yellow, green and blue families of one hue each, HSL lightness
@@ -803,15 +804,19 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
         the 10 nearest sheet neighbours kept, PCA 49 %, t-SNE ≈ 85 % at 30 (76 % at 5, 72 % at 100); sklearn gives the
         same 49 % / 85 %. Colours fade series-1 → series-2 along the roll
   - [x] Examples after Wattenberg et al., "How to Use t-SNE Effectively" (Distill 2016), added 2026-12-30, own data
-        and text. Perplexity 2/5/30/50/100, `max_iter` 5000 (app and snippets; most runs stop earlier by sklearn's
-        rules), Pause/Continue and **Random start**. _Distances_: switch 40/200 points per group (`distances200`):
-        at 200 the gap ratio is ≈ 1.0 at every perplexity (sklearn 1.0–1.02). _Pure noise_: switch 2/100 dimensions
+        and text. Perplexity 2/5/30/50/100, `max_iter` 100 000 as a safety net (snippets: 5000); runs end by
+        sklearn's rules, at the limit or on Pause (which also scores the map). At 2 and 5 sklearn's rules never fire
+        (the map keeps growing, the KL creeps down), so those runs go to the limit (120 points ≈ 13 s in Chrome).
+        Animation (`pace.ts`): 3 iterations per frame up to 300, then as many as fit in 12 ms. Pause/Continue and **Random start**. _Distances_: switch 40/200 points per group (`distances200`):
+        at 200 the gap ratio is ≈ 1.0 at every perplexity (sklearn 1.0–1.02; also after 100 000 iterations). _Pure noise_: switch 2/100 dimensions
         (`noise100`, left plot = first two coordinates): at 5 the 2-D cloud clumps (silhouette 0.57), the 100-D one
         not (0.36; sklearn 0.55 / 0.37). New _Group in a group_ (`nested`, 2 × 75 in 50-D, sd 10 and 0.2): spread
         ratio 49.6 in the input, 2.4 at 30, 3.4 at 50 with a ring around the inner group, ~260 at 100 (inner group a
         dot); sklearn the same. New _Knot_ (`trefoil`, 200 points; colour blue → orange → blue along the loop),
-        score `loopBreaks` (`tsne.ts`, steps stretched > 6× the median): at 2 runs tear differently (app 1–6, sklearn
-        0–1), at 30 and 100 every run 0. Distances at 30 is 2.1 with 5000 iterations (1.3 at 1000; sklearn 2.11).
+        score `loopBreaks` (`tsne.ts`, steps stretched > 6× the median): at 2 runs tear differently (at 5000 iterations app
+        1–6, sklearn 0–1; at 100 000 most close the loop again: 0, 1, 6, 0, 0, 0), at 30 and 100 every run 0.
+        Distances at 30 never converges and the far group keeps drifting: gap ratio 1.3 / 2.1 / 4.6 at 1000 / 5000 /
+        100 000 (sklearn 2.11 at 5000); at 50 it converges at 2.1, at 100 at 3.5. The other numbers hardly move.
         The 100-D and 50-D inputs are served as `static/data/tsne-*.csv` for the snippets, written by
         `scripts/gen_tsne_shapes.ts` (run with node; a test checks they match). Skipped from the article: the elongated 50-D
         Gaussian and the two parallel lines (subtle effect)
@@ -851,10 +856,9 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 ### Phase 17 – PCA in 3-D (planned, not started)
 
 Asked for on 2026-12-30: a 3-D PCA example with an ellipsoid instead of an ellipse. Builds on `Scatter3D` (see
-Phase 15). **Open decision, confirm with the user before building:** its own section _PCA in 3-D_ in the PCA module,
-between "Your own cloud" and "Compressing digits" (recommended, like t-SNE's _What the map hides_: the 2-D
-simulation's angle sweep and drag handle don't carry over to 3-D), or a third option of the existing example switch
-(the CLAUDE.md rule for examples). The plan below assumes its own section.
+Phase 15). **Decided (2026-12-30): its own section** _PCA in 3-D_ in the PCA module, between "Your own cloud" and
+"Compressing digits", like t-SNE's _What the map hides_ (the 2-D simulation's angle sweep and drag handle don't carry
+over to 3-D), not a third option of the existing example switch.
 
 - [ ] Data (`lib/data/clusters.ts`, or `synthetic.ts` if it fits better): `ellipsoid3d`, 60 seeded points
       (`createRng`), standard deviations 3, 1.5 and 0.5 along three axes, then turned by a fixed rotation so that no

@@ -94,11 +94,14 @@ score and the algorithm stay the same.
 
 ## All 600 digits
 
-Back to the digits: the same algorithm on all 600 of them, 60 of each, next to PCA. Both maps start from the same place: scikit-learn starts
-t-SNE from the PCA map, shrunk to tiny coordinates. Press **Run t-SNE** and watch the groups separate. The numbers below
-the maps check one thing for every digit: does its nearest neighbour show the same digit? In the 196 pixels that is true
-for 85.8 % of the digits. On the PCA map only for 32.8 %, because two directions cannot separate ten digits. On the t-SNE
-map it is about as high as in the pixels.
+Back to the digits: the same algorithm on all 600 of them, 60 of each, next to PCA. Both maps start from the same place:
+scikit-learn starts t-SNE from the PCA map, shrunk to tiny coordinates. Press **Run t-SNE** and watch the groups
+separate. The numbers below the maps check one thing for every digit: does its nearest neighbour show the same digit? In
+the 196 pixels that is true for 85.8 % of the digits. On the PCA map only for 32.8 %, because two directions cannot
+separate ten digits. On the t-SNE map it is about as high as in the pixels. At perplexity 5 and 30 a run never converges
+by scikit-learn's rules and would go on to the limit of 100,000 iterations, several minutes. It gains nothing that you
+could see: after 5,000 iterations the KL still changes in the second decimal, the agreement by a tenth of a percent at
+most. Press **Pause** once the map looks settled.
 
 <AllDigits />
 
@@ -130,10 +133,12 @@ drawn from; t-SNE never sees them.
   come out about the same size (ratio about 1.0); even at 100 the ratio is only about 1.6. Every point looks for about
   as many neighbours as the perplexity says, and finds them at whatever distance they are.
 - **Distances.** The far gap is 4 times the near gap. At perplexity 5 the map spaces the three groups evenly (ratio
-  about 1.0), at 30 and 50 the ratio is about 2.1, half the true one. Only at 100, close to the 120 points, does each
-  point see far enough to bring most of the gap back (about 3.5). Switch to **200** points per group: now even 100 is only half a group, and the map
-  spaces the groups evenly at every perplexity (about 1.0). The perplexity a map needs grows with the size of its
-  groups, and when the groups differ in size, no single value may suit them all.
+  about 1.0). At 50 the run converges at about 2.1, half the true ratio, and at 100, close to the 120 points, at about
+  3.5. At 30 it never converges: the far group keeps drifting away, and the ratio depends only on how long the run goes,
+  about 1.3 after 1,000 iterations, 2.1 after 5,000 and 4.6 after 100,000, more than the true 4. Switch to **200**
+  points per group: now even 100 is only half a group, and the map spaces the groups evenly at every perplexity (about
+  1.0). The perplexity a map needs grows with the size of its groups, and when the groups differ in size, no single
+  value may suit them all.
 - **Pure noise.** One round cloud has no groups, and K-Means on it reaches a best silhouette of about 0.35. On the map
   at perplexity 5 it reaches about 0.6: chance clumps have become islands that look like clusters. At 100 the map is
   back to a single, slightly clumpy cloud. Switch to **100** dimensions, and the left plot shows the first two of
@@ -151,15 +156,18 @@ drawn from; t-SNE never sees them.
   what it keeps are the neighbourhoods, not the overall shape.
 - **Knot.** A trefoil knot is a closed loop in 3-D that winds around itself; turn it on the left to see how. At
   perplexity 2 each point sees little more than its two neighbours along the loop, and the map tears it (the number
-  counts the tears). Press **Random start** a few times: every run tears it in different places and a different number
-  of times. From 30 on, every run draws the same closed loop. When runs disagree, do not trust any single one of them.
+  counts the tears). Press **Random start** a few times: every run tears it in different places. Runs that go on long
+  enough often close the loop again, but not all of them, so two runs can disagree. From 30 on, every run soon settles
+  on the same closed loop. When runs disagree, do not trust any single one of them.
 
-Every map above needs its iterations. Each run here may take up to 5000 (`max_iter=5000`, five times scikit-learn's
-default), and stops earlier once the KL no longer improves; at a low perplexity many runs use all 5000. Press
-**Pause** during the first 250, the early exaggeration: the groups are still
-squeezed together, and the map looks nothing like the finished one. scikit-learn always runs at least 250 iterations
-(`max_iter` cannot be lower), but a run stopped soon after that can still look pinched. If a map looks odd, run it
-longer before you read it.
+Every map above needs its iterations. A run here goes on until it converges by scikit-learn's rules, until you press
+**Pause**, or until a limit of 100,000 iterations (a hundred times scikit-learn's default `max_iter`). From perplexity
+30 up most runs converge within a few thousand. At 2 and 5 they never do: the map keeps growing and the KL keeps
+creeping down, so those runs go on until you stop them. Pausing also scores the map as it is. The Python snippets stop
+at 5000 iterations, so that they finish in reasonable time. Press **Pause** during the first 250, the early
+exaggeration: the groups are still squeezed together, and the map looks nothing like the finished one. scikit-learn
+always runs at least 250 iterations (`max_iter` cannot be lower), but a run stopped soon after that can still look
+pinched. If a map looks odd, run it longer before you read it.
 
 The Python snippet runs scikit-learn on the same points. Its numbers are close to the app's but not identical: with the
 default step size every t-SNE run is chaotic, and tiny rounding differences grow over thousands of iterations.
@@ -179,6 +187,8 @@ default step size every t-SNE run is chaotic, and tiny rounding differences grow
   at 30 with **From above**.
 - In **Knot**, set the perplexity to 2 and press **Random start** five times. How many different maps do you get? Do
   the same at 30.
+- In **Distances** at perplexity 30, press **Pause** at about 1,000, 5,000 and 20,000 iterations. What does the gap
+  ratio say each time? Which of the three would you report?
 - In any example, press **Pause** at about iteration 100, then at 300. How far is each from the finished map?
 
 </TryThis>

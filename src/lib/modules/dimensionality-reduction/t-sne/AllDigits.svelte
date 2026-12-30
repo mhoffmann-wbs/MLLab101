@@ -16,20 +16,22 @@
 	import { createRng } from '#lib/ml/rng.ts';
 	import LabelMap from '#lib/viz/LabelMap.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import { MAX_ITER, stepFrame } from './pace.ts';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { pythonAll } from './python.ts';
 
 	const PERPLEXITIES = [5, 30, 100];
-	/** Iterations per run at most (sklearn `max_iter`); most runs stop earlier, once the KL stops improving. */
-	const MAX_ITER = 5000;
-	const PER_FRAME = 12;
 
 	const text = {
 		en: {
 			loading: 'Loading the digits …',
 			perplexity: 'Perplexity',
 			run: 'Run t-SNE',
+			pause: 'Pause',
+			resume: 'Continue',
+			paused: 'Paused at iteration {i} of {n}{phase} · KL {kl}',
+			doneLimit: 'Stopped at the limit of {n} iterations: KL(P ‖ Q) = {kl}.',
 			again: 'Run again from a random start',
 			pcaTitle: 'PCA: the two directions of largest variance',
 			tsneTitle: 't-SNE',
@@ -44,9 +46,9 @@
 			ready: 'Iteration 0: {what}, shrunk to tiny coordinates. Press “Run t-SNE”.',
 			fromPca: 'the PCA map',
 			fromRandom: 'random positions',
-			running: 'Iteration {i} of {n}{phase}',
+			running: 'Iteration {i} of {n}{phase} · KL {kl}',
 			early: ' (early exaggeration)',
-			done: 'Done: KL(P ‖ Q) = {kl} after {i} iterations.',
+			done: 'Converged: KL(P ‖ Q) = {kl} after {i} iterations.',
 			agreeTitle: 'Nearest neighbour shows the same digit',
 			pixels: 'in the 196 pixels',
 			pcaMap: 'on the PCA map',
@@ -58,6 +60,10 @@
 			loading: 'Die Ziffern werden geladen …',
 			perplexity: 'Perplexität',
 			run: 't-SNE starten',
+			pause: 'Pause',
+			resume: 'Weiter',
+			paused: 'Angehalten bei Iteration {i} von {n}{phase} · KL {kl}',
+			doneLimit: 'Beim Limit von {n} Iterationen angehalten: KL(P ‖ Q) = {kl}.',
 			again: 'Noch einmal, mit zufälligem Start',
 			pcaTitle: 'PCA: die zwei Richtungen größter Varianz',
 			tsneTitle: 't-SNE',
@@ -72,9 +78,9 @@
 			ready: 'Iteration 0: {what}, auf winzige Koordinaten geschrumpft. Drück „t-SNE starten“.',
 			fromPca: 'die PCA-Karte',
 			fromRandom: 'zufällige Positionen',
-			running: 'Iteration {i} von {n}{phase}',
+			running: 'Iteration {i} von {n}{phase} · KL {kl}',
 			early: ' (Early Exaggeration)',
-			done: 'Fertig: KL(P ‖ Q) = {kl} nach {i} Iterationen.',
+			done: 'Konvergiert: KL(P ‖ Q) = {kl} nach {i} Iterationen.',
 			agreeTitle: 'Der nächste Nachbar zeigt dieselbe Ziffer',
 			pixels: 'in den 196 Pixeln',
 			pcaMap: 'auf der PCA-Karte',
@@ -103,6 +109,8 @@
 	let done = $state(false);
 	let running = $state(false);
 	let finalKl = $state(NaN);
+	let kl = $state(NaN);
+	let atLimit = $state(false);
 	let tsneAgree = $state(NaN);
 	let run: TsneRunner | null = null;
 	let frame = 0;
@@ -158,6 +166,8 @@
 		iter = run.iter;
 		exaggerated = run.exaggerated;
 		done = run.done;
+		atLimit = run.stopReason === 'max-iter';
+		kl = klDivergence(run.aff, run.Y);
 		if (run.done) {
 			finalKl = klDivergence(run.aff, run.Y);
 			tsneAgree = nearestNeighbourAgreement(map, labels);
@@ -175,12 +185,16 @@
 			return;
 		}
 		const tick = () => {
-			for (let k = 0; k < PER_FRAME && r.step(); k++);
+			stepFrame(r);
 			show();
 			if (r.done) running = false;
 			else frame = requestAnimationFrame(tick);
 		};
 		frame = requestAnimationFrame(tick);
+	}
+	function pause() {
+		cancelAnimationFrame(frame);
+		running = false;
 	}
 
 	function setPerplexity(p: number) {
@@ -215,10 +229,19 @@
 	});
 	const status = $derived(
 		done
-			? fill(L.done, { kl: fmt(lang, finalKl, 3), i: iter })
+			? fill(atLimit ? L.doneLimit : L.done, {
+					kl: fmt(lang, finalKl, 3),
+					i: fmt(lang, iter, 0),
+					n: fmt(lang, MAX_ITER, 0)
+				})
 			: iter === 0
 				? fill(L.ready, { what: source === 'pca' ? L.fromPca : L.fromRandom })
-				: fill(L.running, { i: iter, n: MAX_ITER, phase: exaggerated ? L.early : '' })
+				: fill(running ? L.running : L.paused, {
+						i: fmt(lang, iter, 0),
+						n: fmt(lang, MAX_ITER, 0),
+						phase: exaggerated ? L.early : '',
+						kl: fmt(lang, kl, 3)
+					})
 	);
 	const pct = (v: number) => (Number.isFinite(v) ? `${fmt(lang, v * 100, 1)} %` : L.notYet);
 	const perplexityOptions = $derived(PERPLEXITIES.map((p) => ({ value: p, label: String(p) })));
@@ -238,8 +261,14 @@
 				/>
 			</div>
 			<div class="buttons">
-				<Button variant="primary" onclick={play} disabled={running}>{L.run}</Button>
-				<Button onclick={again} disabled={running}>{L.again}</Button>
+				{#if running}
+					<Button variant="primary" onclick={pause}>{L.pause}</Button>
+				{:else}
+					<Button variant="primary" onclick={play}>
+						{iter > 0 && !done ? L.resume : L.run}
+					</Button>
+				{/if}
+				<Button onclick={again}>{L.again}</Button>
 			</div>
 		</div>
 		<p class="phase" role="status">{status}</p>

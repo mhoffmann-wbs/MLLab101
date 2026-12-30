@@ -288,7 +288,7 @@ describe('what the map hides', () => {
 		expect(new Set(low).size).toBeGreaterThan(1);
 		expect(loopBreaks(X, X)).toBe(0);
 		expect(loopBreaks(X, fromRandom(100, 1))).toBe(0);
-	});
+	}, 30_000);
 
 	it('serves the high-dimensional shapes to Python as the same numbers', () => {
 		for (const [key, file] of Object.entries(SHAPE_CSV))

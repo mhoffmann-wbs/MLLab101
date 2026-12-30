@@ -15,6 +15,7 @@
 	import {
 		affinities,
 		flatMap,
+		klDivergence,
 		loopBreaks,
 		neighboursKept,
 		randomStart,
@@ -29,13 +30,11 @@
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { pythonHides } from './python.ts';
+	import { MAX_ITER, stepFrame } from './pace.ts';
 
 	type Shape = 'sizes' | 'distances' | 'noise' | 'nested' | 'roll' | 'knot';
 	const ROLL_K = 10;
 	const PERPLEXITIES = [2, 5, 30, 50, 100];
-	/** Iterations per run at most (sklearn `max_iter`); most runs stop earlier, once the KL stops improving. */
-	const MAX_ITER = 5000;
-	const PER_FRAME = 20;
 	const groupColor = (g: number) => ['var(--series-1)', 'var(--series-4)', 'var(--series-5)'][g];
 
 	const text = {
@@ -73,7 +72,7 @@
 			readNested:
 				'At a low perplexity the two groups mix. From 30 on the tight group sits in the middle, but blown up to a third or half the size of the wide one instead of a fiftieth; at 50 the wide group turns into a ring around it, a ring the input never had. At 100 the inner group shrinks to a dot.',
 			readKnot:
-				'At perplexity 2 each point sees little more than its two neighbours along the knot, and the loop tears, in different places and a different number of times in every run. From 30 on, every run draws the same closed loop. Press Random start a few times at each perplexity.',
+				'At perplexity 2 each point sees little more than its two neighbours along the knot, and the loop tears. Runs that go on long enough often close it again, but not all of them, and each tears in different places. From 30 on, every run soon settles on the same closed loop. Press Random start a few times at each perplexity.',
 			leftPlot: 'Left plot',
 			view3d: '3-D',
 			viewAbove: 'From above',
@@ -89,7 +88,7 @@
 			pause: 'Pause',
 			resume: 'Continue',
 			readyRandom: 'Iteration 0: the map starts from random tiny coordinates (start {s}).',
-			paused: 'Paused at iteration {i} of {n}{phase}.',
+			paused: 'Paused at iteration {i} of {n}{phase} · KL {kl}',
 			scRoll:
 				'300 points on a flat sheet that is rolled up in 3-D, coloured from the inner to the outer end. PCA can only look at the roll from one direction. Does t-SNE unroll it?',
 			inputTitleRoll: 'PCA of the 3-D roll (its best flat view)',
@@ -115,19 +114,20 @@
 			inputChart: 'Scatter plot of the input points, coloured by their group, drawn to scale.',
 			mapChart: 'Scatter plot of the t-SNE map of the same points, coloured by their group.',
 			ready: 'Iteration 0: the map starts from the PCA of the input, shrunk to tiny coordinates.',
-			running: 'Iteration {i} of {n}{phase}',
+			running: 'Iteration {i} of {n}{phase} · KL {kl}',
 			early: ' (early exaggeration)',
-			done: 'Done after {i} iterations.',
+			done: 'Converged after {i} iterations · KL {kl}',
+			doneLimit: 'Stopped at the limit of {n} iterations · KL {kl}',
 			mSizes: 'Spread of the wide group ÷ spread of the tight group',
 			mDistances: 'Far gap ÷ near gap (between group centres)',
 			mNoise: 'Best silhouette of K-Means, k = 2…8 (higher = clumpier)',
 			inInput: 'input',
 			onMap: 'map',
-			afterRun: 'after the run',
+			afterRun: 'after the run or on pause',
 			readSizes:
 				'Every point gets about the same number of neighbours, so the wide group is stretched and the tight group is blown up until both look alike.',
 			readDistances:
-				'Once two groups are apart, t-SNE barely cares how far. A larger perplexity brings part of the large gap back, but only one close to the size of the data brings back most of it.',
+				'Once two groups are apart, t-SNE barely cares how far. At 50 and 100 the run converges and the ratio settles. At 30 it never converges, and the far group drifts away for as long as the run goes: pause at different iterations and compare.',
 			readNoise:
 				'At a low perplexity each point only looks at a handful of neighbours, and chance clumps in the noise turn into islands that look like clusters.',
 			pythonLabel: 'Python code: what the t-SNE map hides'
@@ -166,7 +166,7 @@
 			readNested:
 				'Bei kleiner Perplexität mischen sich die beiden Gruppen. Ab 30 sitzt die dichte Gruppe in der Mitte, aber auf ein Drittel bis die Hälfte der weiten aufgebläht statt auf ein Fünfzigstel; bei 50 wird die weite Gruppe zu einem Ring um sie, einem Ring, den die Eingabe nie hatte. Bei 100 schrumpft die innere Gruppe zu einem Punkt.',
 			readKnot:
-				'Bei Perplexität 2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang des Knotens, und die Schleife reißt, in jedem Lauf an anderen Stellen und unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Drück bei jeder Perplexität ein paarmal auf Zufälliger Start.',
+				'Bei Perplexität 2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang des Knotens, und die Schleife reißt. Läufe, die lange genug weiterlaufen, schließen sie oft wieder, aber nicht alle, und jeder reißt an anderen Stellen. Ab 30 kommt jeder Lauf bald bei derselben geschlossenen Schleife an. Drück bei jeder Perplexität ein paarmal auf Zufälliger Start.',
 			leftPlot: 'Linkes Diagramm',
 			view3d: '3-D',
 			viewAbove: 'Von oben',
@@ -183,7 +183,7 @@
 			resume: 'Weiter',
 			readyRandom:
 				'Iteration 0: Die Karte startet bei zufälligen winzigen Koordinaten (Start {s}).',
-			paused: 'Angehalten bei Iteration {i} von {n}{phase}.',
+			paused: 'Angehalten bei Iteration {i} von {n}{phase} · KL {kl}',
 			scRoll:
 				'300 Punkte auf einer flachen Fläche, die in 3-D aufgerollt ist, eingefärbt vom inneren zum äußeren Ende. PCA kann die Rolle nur aus einer Richtung ansehen. Rollt t-SNE sie auf?',
 			inputTitleRoll: 'PCA der 3-D-Rolle (ihre beste flache Ansicht)',
@@ -211,19 +211,20 @@
 			mapChart: 'Streudiagramm der t-SNE-Karte derselben Punkte, eingefärbt nach ihrer Gruppe.',
 			ready:
 				'Iteration 0: Die Karte startet bei der PCA der Eingabe, auf winzige Koordinaten geschrumpft.',
-			running: 'Iteration {i} von {n}{phase}',
+			running: 'Iteration {i} von {n}{phase} · KL {kl}',
 			early: ' (Early Exaggeration)',
-			done: 'Fertig nach {i} Iterationen.',
+			done: 'Konvergiert nach {i} Iterationen · KL {kl}',
+			doneLimit: 'Beim Limit von {n} Iterationen angehalten · KL {kl}',
 			mSizes: 'Streuung der weiten Gruppe ÷ Streuung der dichten Gruppe',
 			mDistances: 'Großer Abstand ÷ kleiner Abstand (zwischen den Gruppenmitten)',
 			mNoise: 'Beste Silhouette von K-Means, k = 2…8 (höher = klumpiger)',
 			inInput: 'Eingabe',
 			onMap: 'Karte',
-			afterRun: 'nach dem Lauf',
+			afterRun: 'nach dem Lauf oder bei Pause',
 			readSizes:
 				'Jeder Punkt bekommt etwa gleich viele Nachbarn, also wird die weite Gruppe gestaucht und die dichte aufgebläht, bis beide gleich aussehen.',
 			readDistances:
-				'Sobald zwei Gruppen getrennt sind, ist es t-SNE fast egal, wie weit. Eine größere Perplexität bringt einen Teil des großen Abstands zurück, aber erst eine nahe der Datengröße das meiste davon.',
+				'Sobald zwei Gruppen getrennt sind, ist es t-SNE fast egal, wie weit. Bei 50 und 100 konvergiert der Lauf, und das Verhältnis steht fest. Bei 30 konvergiert er nie, und die ferne Gruppe driftet weg, solange der Lauf geht: Drück bei verschiedenen Iterationen auf Pause und vergleiche.',
 			readNoise:
 				'Bei kleiner Perplexität schaut jeder Punkt nur auf eine Handvoll Nachbarn, und zufällige Klumpen im Rauschen werden zu Inseln, die wie Cluster aussehen.',
 			pythonLabel: 'Python-Code: was die t-SNE-Karte verschweigt'
@@ -292,6 +293,8 @@
 	let exaggerated = $state(true);
 	let done = $state(false);
 	let running = $state(false);
+	let kl = $state(NaN);
+	let atLimit = $state(false);
 	/** 0: the run starts from PCA; otherwise the number of the random start. */
 	let start = $state(0);
 	let starts = 0;
@@ -362,6 +365,8 @@
 		iter = run.iter;
 		exaggerated = run.exaggerated;
 		done = run.done;
+		atLimit = run.stopReason === 'max-iter';
+		kl = klDivergence(run.aff, run.Y);
 		if (run.done) mapValue = measure(map, data.group);
 	}
 	function play() {
@@ -375,16 +380,18 @@
 			return;
 		}
 		const tick = () => {
-			for (let k = 0; k < PER_FRAME && r.step(); k++);
+			stepFrame(r);
 			show();
 			if (r.done) running = false;
 			else frame = requestAnimationFrame(tick);
 		};
 		frame = requestAnimationFrame(tick);
 	}
+	/** Pausing also scores the map as it is, so you can follow how the number changes with the run. */
 	function pause() {
 		cancelAnimationFrame(frame);
 		running = false;
+		if (map.length) mapValue = measure(map, data.group);
 	}
 	function randomRun() {
 		prepare(true);
@@ -529,16 +536,18 @@
 						? String(v)
 						: `${fmt(lang, v, 1)}×`;
 	const phase = $derived(exaggerated ? L.early : '');
+	const nMax = $derived(fmt(lang, MAX_ITER, 0));
+	const klText = $derived(fmt(lang, kl, 3));
 	const status = $derived(
 		done
-			? fill(L.done, { i: iter })
+			? fill(atLimit ? L.doneLimit : L.done, { i: fmt(lang, iter, 0), n: nMax, kl: klText })
 			: iter === 0
 				? start > 0
 					? fill(L.readyRandom, { s: start })
 					: L.ready
 				: running
-					? fill(L.running, { i: iter, n: MAX_ITER, phase })
-					: fill(L.paused, { i: iter, n: MAX_ITER, phase })
+					? fill(L.running, { i: fmt(lang, iter, 0), n: nMax, phase, kl: klText })
+					: fill(L.paused, { i: fmt(lang, iter, 0), n: nMax, phase, kl: klText })
 	);
 	let boxWidth = $state(0);
 	const plotHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.95, 240), 340)));

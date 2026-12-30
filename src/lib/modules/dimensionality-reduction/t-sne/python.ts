@@ -135,6 +135,8 @@ maps = {
     "PCA": PCA(n_components=2).fit_transform(X),
     # the app uses method="exact"; the default (Barnes-Hut) is an approximation that scales to
     # many thousands of points. Both start from PCA, and every run lands on a different map.
+    # The app runs up to 100000 iterations; 5000 keeps this run short. At a low perplexity the
+    # map keeps growing for as long as it runs.
     "t-SNE": TSNE(perplexity=${perplexity}, max_iter=5000, random_state=0).fit_transform(X),
 }
 
@@ -260,7 +262,7 @@ const pythonOthers = (shape: ShapeId, perplexity: number, data: HidesParams['dat
 			: `print("input${dims > 2 ? ` (all ${dims} dimensions)` : ''}:", round(measure(X), 2))`;
 	const loop =
 		shape === 'distances200'
-			? `# 600 points: each exact run takes a few seconds. Try 5, 30 and 100.
+			? `# 600 points: an exact run takes a while (longer in the browser). Try 5, 30 and 100.
 for perplexity in (${perplexity},):`
 			: `for perplexity in (2, 5, 30, 50, 100):`;
 	return `${file ? 'import io\n' : ''}import numpy as np
@@ -287,8 +289,9 @@ ${HIDES_MEASURE[shape]}
 ${input}
 maps = {}
 ${loop}
-    # Like the app: exact gradients, start from PCA, at most 5000 iterations. Every run is chaotic, so the numbers come out
-    # close to the app's, not identical.
+    # Like the app: exact gradients, start from PCA. The app runs up to 100000 iterations; 5000
+    # keep this short, and at a low perplexity the map keeps changing for that long. Every run is
+    # chaotic, so the numbers come out close to the app's, not identical.
     maps[perplexity] = TSNE(perplexity=perplexity, method="exact", init="pca",
                             random_state=0, max_iter=5000).fit_transform(X)
     print(f"t-SNE map, perplexity {perplexity:3d}:", round(measure(maps[perplexity]), 2))

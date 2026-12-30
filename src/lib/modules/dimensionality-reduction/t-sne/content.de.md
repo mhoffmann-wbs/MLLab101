@@ -105,11 +105,15 @@ Raum siehst du nicht mehr, nur noch die Karte. Aufgabe, Bewertung und Algorithmu
 
 ## Alle 600 Ziffern
 
-Zurück zu den Ziffern: derselbe Algorithmus auf allen 600, je 60 pro Ziffer, neben der PCA. Beide Karten beginnen am selben Ort:
-scikit-learn startet t-SNE mit der PCA-Karte, auf winzige Koordinaten geschrumpft. Drück **t-SNE starten** und sieh zu,
-wie sich die Gruppen trennen. Die Zahlen unter den Karten prüfen für jede Ziffer eines: Zeigt ihr nächster Nachbar
-dieselbe Ziffer? In den 196 Pixeln stimmt das für 85,8 % der Ziffern. Auf der PCA-Karte nur für 32,8 %, denn zwei
-Richtungen können zehn Ziffern nicht trennen. Auf der t-SNE-Karte ist es ungefähr so hoch wie in den Pixeln.
+Zurück zu den Ziffern: derselbe Algorithmus auf allen 600, je 60 pro Ziffer, neben der PCA. Beide Karten beginnen am
+selben Ort: scikit-learn startet t-SNE mit der PCA-Karte, auf winzige Koordinaten geschrumpft. Drück **t-SNE starten**
+und sieh zu, wie sich die Gruppen trennen. Die Zahlen unter den Karten prüfen für jede Ziffer eines: Zeigt ihr nächster
+Nachbar dieselbe Ziffer? In den 196 Pixeln stimmt das für 85,8 % der Ziffern. Auf der PCA-Karte nur für 32,8 %, denn
+zwei Richtungen können zehn Ziffern nicht trennen. Auf der t-SNE-Karte ist es ungefähr so hoch wie in den Pixeln. Bei
+Perplexität 5 und 30 konvergiert ein Lauf nach den Regeln von scikit-learn nie und würde bis zum Limit von 100.000
+Iterationen laufen, mehrere Minuten. Sichtbar gewinnt er dabei nichts: Nach 5.000 Iterationen ändert sich die KL noch in
+der zweiten Nachkommastelle, die Übereinstimmung höchstens um ein Zehntelprozent. Drück auf **Pause**, sobald die Karte
+ruhig aussieht.
 
 <AllDigits />
 
@@ -143,11 +147,13 @@ zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
   Perplexität 30 beide etwa gleich groß heraus (Verhältnis etwa 1,0); selbst bei 100 ist das Verhältnis nur etwa 1,6.
   Jeder Punkt sucht ungefähr so viele Nachbarn, wie die Perplexität sagt, und findet sie in jedem Abstand.
 - **Abstände.** Der große Abstand ist 4-mal so groß wie der kleine. Bei Perplexität 5 verteilt die Karte die drei
-  Gruppen gleichmäßig (Verhältnis etwa 1,0), bei 30 und 50 ist das Verhältnis etwa 2,1, die Hälfte des wahren. Erst bei 100, nahe an den 120 Punkten, sieht jeder
-  Punkt weit genug, um den Abstand größtenteils zurückzuholen (etwa 3,5). Wechsle auf **200** Punkte je Gruppe: Jetzt
-  ist selbst 100 nur eine halbe Gruppe, und die Karte verteilt die Gruppen bei jeder Perplexität gleichmäßig (etwa 1,0).
-  Die Perplexität, die eine Karte braucht, wächst mit der Größe ihrer Gruppen, und sind die Gruppen verschieden groß,
-  passt vielleicht kein einzelner Wert zu allen.
+  Gruppen gleichmäßig (Verhältnis etwa 1,0). Bei 50 konvergiert der Lauf bei etwa 2,1, der Hälfte des wahren
+  Verhältnisses, und bei 100, nahe an den 120 Punkten, bei etwa 3,5. Bei 30 konvergiert er nie: Die ferne Gruppe driftet
+  immer weiter weg, und das Verhältnis hängt nur davon ab, wie lange der Lauf geht, etwa 1,3 nach 1.000 Iterationen, 2,1
+  nach 5.000 und 4,6 nach 100.000, mehr als die wahren 4. Wechsle auf **200** Punkte je Gruppe: Jetzt ist selbst 100 nur
+  eine halbe Gruppe, und die Karte verteilt die Gruppen bei jeder Perplexität gleichmäßig (etwa 1,0). Die Perplexität,
+  die eine Karte braucht, wächst mit der Größe ihrer Gruppen, und sind die Gruppen verschieden groß, passt vielleicht
+  kein einzelner Wert zu allen.
 - **Reines Rauschen.** Eine runde Wolke hat keine Gruppen, und K-Means erreicht auf ihr eine beste Silhouette von etwa
   0,35. Auf der Karte erreicht es bei Perplexität 5 etwa 0,6: Zufällige Klumpen sind zu Inseln geworden, die wie
   Cluster aussehen. Bei 100 ist die Karte wieder eine einzige, leicht klumpige Wolke. Wechsle auf **100** Dimensionen;
@@ -169,14 +175,18 @@ zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
 - **Knoten.** Ein Kleeblattknoten ist eine geschlossene Schleife in 3-D, die sich um sich selbst windet; dreh ihn links,
   um zu sehen, wie. Bei Perplexität 2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang der Schleife, und
   die Karte reißt sie auf (die Zahl zählt die Risse). Drück ein paarmal auf **Zufälliger Start**: Jeder Lauf reißt sie
-  an anderen Stellen und unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Wenn Läufe sich
-  widersprechen, trau keinem einzelnen davon.
+  an anderen Stellen. Läufe, die lange genug weiterlaufen, schließen die Schleife oft wieder, aber nicht alle, also
+  können sich zwei Läufe widersprechen. Ab 30 kommt jeder Lauf bald bei derselben geschlossenen Schleife an. Wenn Läufe
+  sich widersprechen, trau keinem einzelnen davon.
 
-Jede Karte oben braucht ihre Iterationen. Jeder Lauf hier darf bis zu 5000 dauern (`max_iter=5000`, das Fünffache
-des Standardwerts von scikit-learn) und endet früher, sobald die KL nicht mehr besser wird; bei kleiner Perplexität
-brauchen viele Läufe alle 5000. Drück während der ersten 250, der Early Exaggeration, auf **Pause**: Die
-Gruppen sind noch zusammengedrückt, und die Karte sieht der fertigen kaum ähnlich. scikit-learn läuft immer mindestens
-250 Iterationen (`max_iter` darf nicht kleiner sein), aber auch ein Lauf, der bald danach endet, kann noch gestaucht
+Jede Karte oben braucht ihre Iterationen. Ein Lauf geht hier weiter, bis er nach den Regeln von scikit-learn
+konvergiert, bis du **Pause** drückst oder bis zu einem Limit von 100.000 Iterationen (dem Hundertfachen des
+Standardwerts von `max_iter`). Ab Perplexität 30 konvergieren die meisten Läufe innerhalb weniger Tausend. Bei 2 und 5
+nie: Die Karte wächst weiter, und die KL sinkt immer noch ein wenig, also laufen diese Läufe, bis du sie anhältst. Eine
+Pause bewertet auch die Karte, wie sie gerade ist. Die Python-Codes halten bei 5000 Iterationen an, damit sie in
+vertretbarer Zeit fertig werden. Drück während der ersten 250, der Early Exaggeration, auf **Pause**: Die Gruppen sind
+noch zusammengedrückt, und die Karte sieht der fertigen kaum ähnlich. scikit-learn läuft immer mindestens 250
+Iterationen (`max_iter` darf nicht kleiner sein), aber auch ein Lauf, der bald danach endet, kann noch gestaucht
 aussehen. Wenn eine Karte seltsam aussieht, lass sie länger laufen, bevor du sie liest.
 
 Der Python-Code lässt scikit-learn auf denselben Punkten laufen. Seine Zahlen liegen nah an denen der App, sind aber
@@ -198,6 +208,8 @@ nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, u
   Vergleiche dann die Karte bei 30 mit **Von oben**.
 - Stell in **Knoten** die Perplexität auf 2 und drück fünfmal auf **Zufälliger Start**. Wie viele verschiedene Karten
   bekommst du? Mach dasselbe bei 30.
+- Drück in **Abstände** bei Perplexität 30 bei etwa 1.000, 5.000 und 20.000 Iterationen auf **Pause**. Was sagt das
+  Verhältnis jedes Mal? Welches der drei würdest du berichten?
 - Drück in irgendeinem Beispiel bei etwa Iteration 100 auf **Pause**, dann bei 300. Wie weit ist jede von der fertigen Karte entfernt?
 
 </TryThis>
