@@ -23,6 +23,14 @@ Person. Je weiter sich die Projektionen entlang der Achse verteilen, desto mehr 
 Achse. Beide Achsen des Diagramms haben denselben Maßstab, die rechten Winkel, die du siehst, sind also echte rechte
 Winkel.
 
+Die Achse beginnt waagerecht, bei 0°. Das ist noch gar keine PCA: Jede Projektion ist einfach die Körpergröße der Person,
+und die Varianz entlang der Achse ist die Varianz der Körpergröße. Die graue Gerade im rechten Winkel ist die zweite
+Achse des gedrehten Bildes, bei 0° ist sie die Armspannweite. Die beiden Streifen unter dem Diagramm zeigen die
+Projektionen auf jede Achse nebeneinander. Fahr mit der Maus über die graue Achse oder ihren Streifen, um die Personen
+stattdessen auf sie zu loten. Wie du das Paar auch drehst, die beiden Varianzen ergeben zusammen immer dieselbe
+Gesamtvarianz; Drehen verschiebt nur Streuung von einer Achse auf die andere. PCA dreht sie so, dass die erste so viel
+wie möglich bekommt.
+
 <Simulation />
 
 Wechsle zu **Algorithmus** und drück den Knopf. Der Algorithmus macht dasselbe wie du, nur systematisch: Er dreht eine
@@ -61,6 +69,7 @@ bedeutet, wie bei den Pixeln unten, ist die PCA auf den Rohwerten die richtige W
 
 <TryThis>
 
+- Bei 0° sind beide Streifen etwa gleich breit. Dreh die Achse und beobachte sie: Welcher wächst, welcher schrumpft, und was bleibt gleich?
 - Finde im Modus **Du** den besten Winkel von Hand. Wie nah kommt dein Varianzanteil an den von PC1?
 - Such den schlechtesten Winkel. Welchen Anteil der Varianz behält er, und warum ist es genau die Richtung von PC2?
 - Lass den Durchlauf laufen und beobachte den Punkt auf der Kurve. Wo ändert sich die Kurve am langsamsten, und was heißt das dafür, wie genau du zielen musst?

@@ -17,12 +17,13 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
+	import Spread, { type Strip } from './Spread.svelte';
 	import { python, pythonUnits, type Units } from './python.ts';
 
 	type Example = 'body' | 'units';
 	type Bounds = [[number, number], [number, number]];
 
-	const START_ANGLE = 120;
+	const START_ANGLE = 0;
 	const SWEEP_STEPS = 90;
 	const UNITS: Units[] = ['m', 'cm', 'mm', 'z'];
 
@@ -30,7 +31,7 @@
 		en: {
 			angle: 'Angle of your axis (°)',
 			angleShort: 'Angle',
-			hint: 'Drag the round handle to rotate your axis, or use the slider. The dashed lines show where each person lands on it.',
+			hint: 'Drag the round handle to rotate your axis, or use the slider. The dashed lines show where each person lands on it. Hover over the grey axis, or its strip below, to drop the people onto that one instead.',
 			xAxis: 'Height (cm)',
 			yAxis: 'Arm span (cm)',
 			chart:
@@ -83,12 +84,19 @@
 			tableHeight: 'height',
 			tableWeight: 'weight',
 			tableNote:
-				'Same people, same information: only the unit changed. Standardised, both features count the same.'
+				'Same people, same information: only the unit changed. Standardised, both features count the same.',
+			legPerp: 'at right angles',
+			along: 'Along your axis ({a})',
+			perp: 'At right angles ({a})',
+			stripLabel:
+				'Strip plot of the 40 projections onto the axis at {a}, centred on the mean, with a band of one standard deviation on either side; variance {v}.',
+			spreadNote:
+				'The band covers one standard deviation either side of the mean. Rotating moves spread from one axis to the other, but the two variances always add up to the total: {a} + {b} = {t}.'
 		},
 		de: {
 			angle: 'Winkel deiner Achse (°)',
 			angleShort: 'Winkel',
-			hint: 'Zieh den runden Griff, um deine Achse zu drehen, oder nutze den Regler. Die gestrichelten Linien zeigen, wo jede Person auf ihr landet.',
+			hint: 'Zieh den runden Griff, um deine Achse zu drehen, oder nutze den Regler. Die gestrichelten Linien zeigen, wo jede Person auf ihr landet. Fahr mit der Maus über die graue Achse oder ihren Streifen darunter, um die Personen stattdessen auf sie zu loten.',
 			xAxis: 'Körpergröße (cm)',
 			yAxis: 'Armspannweite (cm)',
 			chart:
@@ -146,7 +154,14 @@
 			tableHeight: 'Größe',
 			tableWeight: 'Gewicht',
 			tableNote:
-				'Dieselben Personen, dieselbe Information: Nur die Einheit hat sich geändert. Standardisiert zählen beide Merkmale gleich.'
+				'Dieselben Personen, dieselbe Information: Nur die Einheit hat sich geändert. Standardisiert zählen beide Merkmale gleich.',
+			legPerp: 'im rechten Winkel',
+			along: 'Entlang deiner Achse ({a})',
+			perp: 'Im rechten Winkel dazu ({a})',
+			stripLabel:
+				'Streifendiagramm der 40 Projektionen auf die Achse bei {a}, um den Mittelwert zentriert, mit einem Band von einer Standardabweichung auf jeder Seite; Varianz {v}.',
+			spreadNote:
+				'Das Band reicht eine Standardabweichung zu beiden Seiten des Mittelwerts. Drehen verschiebt Streuung von einer Achse auf die andere, aber die beiden Varianzen ergeben zusammen immer die Gesamtvarianz: {a} + {b} = {t}.'
 		}
 	};
 
@@ -251,6 +266,9 @@
 	const shownAngle = $derived(sweepAngle ?? angle);
 	const shownShare = $derived(share(shownAngle));
 	const shownColor = $derived(sweepAngle !== null ? 'var(--series-2)' : 'var(--series-3)');
+	/** Which axis the projections are dropped onto: 0 = your axis, 1 = the one at right angles (while hovered). */
+	let focusAxis = $state<0 | 1>(0);
+	const projColor = $derived(focusAxis === 0 ? shownColor : 'var(--muted)');
 
 	const inside = (p: Point) =>
 		p.x >= bounds[0][0] && p.x <= bounds[0][1] && p.y >= bounds[1][0] && p.y <= bounds[1][1];
@@ -343,8 +361,9 @@
 	]);
 	const legendItems = $derived([
 		{ label: L.legData, color: 'var(--series-1)', kind: 'dot' as const },
-		{ label: L.legProj, color: shownColor, kind: 'dot' as const },
+		{ label: L.legProj, color: projColor, kind: 'dot' as const },
 		{ label: L.legYours, color: 'var(--series-3)', dashed: mode === 'model' },
+		{ label: L.legPerp, color: 'var(--muted)' },
 		...(sweepAngle !== null ? [{ label: L.legSweep, color: 'var(--series-2)' }] : []),
 		...(done ? [{ label: L.legPcs, color: 'var(--series-2)' }] : [])
 	]);
@@ -354,6 +373,35 @@
 	const yLabel = $derived(example === 'body' ? L.yAxis : L.yUnits[units]);
 	const unitLabel = (u: Units) => unitOptions.find((o) => o.value === u)?.label ?? u;
 	const fmtDeg = (v: number) => `${fmt(lang, v, v % 1 === 0 ? 0 : 1)}°`;
+
+	/** Largest distance of a point from the mean: the strips' shared half-width, the same at every angle. */
+	const stripRadius = $derived(
+		1.05 * Math.max(...X.map((p) => Math.hypot(p[0] - mean.x, p[1] - mean.y)))
+	);
+	const fmtVar = (v: number) => fmt(lang, v, units === 'z' && example === 'units' ? 2 : 1);
+	const strips = $derived.by<Strip[]>(() =>
+		[shownAngle, shownAngle + 90].map((deg, k) => {
+			const c = Math.cos(rad(deg));
+			const s = Math.sin(rad(deg));
+			const v = projectedVariance(X, rad(deg));
+			const a = fmtDeg(Number((deg % 180).toFixed(1)));
+			return {
+				title: fill(k === 0 ? L.along : L.perp, { a }),
+				value: `${fmtVar(v)}${varUnit} · ${pct(v / totalVar)}`,
+				coords: X.map((p) => (p[0] - mean.x) * c + (p[1] - mean.y) * s),
+				variance: v,
+				color: k === 0 ? shownColor : 'var(--muted)',
+				label: fill(L.stripLabel, { a, v: fmtVar(v) })
+			};
+		})
+	);
+	const spreadNote = $derived(
+		fill(L.spreadNote, {
+			a: fmtVar(strips[0].variance),
+			b: fmtVar(strips[1].variance),
+			t: fmtVar(totalVar)
+		})
+	);
 </script>
 
 <div class="panel sim">
@@ -421,6 +469,9 @@
 					{@const d = [Math.cos(rad(shownAngle)), Math.sin(rad(shownAngle))]}
 					{@const [t0, t1] = reach(shownAngle)}
 					{@const [u0, u1] = reach(angle)}
+					{@const q = [-d[1], d[0]]}
+					{@const [p0, p1] = reach(shownAngle + 90)}
+					{@const e = focusAxis === 0 ? d : q}
 					<AxisY scale={y} innerWidth={w} label={yLabel} grid format={fmtNum} ticks={6} />
 					<AxisX scale={x} {innerHeight} label={xLabel} ticks={6} format={fmtNum} />
 					<clipPath id="pca-clip-{uid}">
@@ -437,7 +488,16 @@
 						/>
 					{/if}
 					<line
+						class="axisline perp"
+						class:active={focusAxis === 1}
+						x1={x(mean.x + p0 * q[0])}
+						y1={y(mean.y + p0 * q[1])}
+						x2={x(mean.x + p1 * q[0])}
+						y2={y(mean.y + p1 * q[1])}
+					/>
+					<line
 						class="axisline"
+						class:faded={focusAxis === 1}
 						x1={x(mean.x + t0 * d[0])}
 						y1={y(mean.y + t0 * d[1])}
 						x2={x(mean.x + t1 * d[0])}
@@ -446,14 +506,14 @@
 					/>
 					<g clip-path="url(#pca-clip-{uid})">
 						{#each X as p, i (i)}
-							{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
+							{@const s = (p[0] - mean.x) * e[0] + (p[1] - mean.y) * e[1]}
 							<line
 								class="drop"
 								x1={x(p[0])}
 								y1={y(p[1])}
-								x2={x(mean.x + s * d[0])}
-								y2={y(mean.y + s * d[1])}
-								style:stroke={shownColor}
+								x2={x(mean.x + s * e[0])}
+								y2={y(mean.y + s * e[1])}
+								style:stroke={projColor}
 							/>
 						{/each}
 					</g>
@@ -462,13 +522,13 @@
 					{/each}
 					<g clip-path="url(#pca-clip-{uid})">
 						{#each X as p, i (i)}
-							{@const s = (p[0] - mean.x) * d[0] + (p[1] - mean.y) * d[1]}
+							{@const s = (p[0] - mean.x) * e[0] + (p[1] - mean.y) * e[1]}
 							<circle
 								class="proj"
-								cx={x(mean.x + s * d[0])}
-								cy={y(mean.y + s * d[1])}
+								cx={x(mean.x + s * e[0])}
+								cy={y(mean.y + s * e[1])}
 								r="3"
-								style:fill={shownColor}
+								style:fill={projColor}
 							/>
 						{/each}
 					</g>
@@ -483,6 +543,18 @@
 						{/each}
 					{/if}
 					<circle class="center" cx={x(mean.x)} cy={y(mean.y)} r="3" />
+					{#each [{ v: d, a: t0, b: t1 }, { v: q, a: p0, b: p1 }] as h, k (k)}
+						<line
+							class="hit"
+							role="presentation"
+							x1={x(mean.x + h.a * h.v[0])}
+							y1={y(mean.y + h.a * h.v[1])}
+							x2={x(mean.x + h.b * h.v[0])}
+							y2={y(mean.y + h.b * h.v[1])}
+							onpointerenter={() => (focusAxis = k as 0 | 1)}
+							onpointerleave={() => (focusAxis = 0)}
+						/>
+					{/each}
 					{#if mode === 'manual'}
 						<DraggablePoints
 							bind:points={() => handles, setHandles}
@@ -501,6 +573,13 @@
 			</Chart>
 			{#if mode === 'manual'}<p class="hint">{L.hint}</p>{/if}
 			<Legend items={legendItems} />
+			<Spread
+				{strips}
+				radius={stripRadius}
+				note={spreadNote}
+				active={focusAxis}
+				onfocus={(k) => (focusAxis = k)}
+			/>
 		</div>
 
 		<div class="readout">
@@ -732,6 +811,23 @@
 	.axisline {
 		stroke-width: 2.5;
 		stroke-linecap: round;
+	}
+	.axisline.perp {
+		stroke: var(--muted);
+		stroke-width: 1.75;
+	}
+	.axisline.perp.active {
+		stroke-width: 2.5;
+	}
+	.axisline.faded {
+		opacity: 0.45;
+	}
+	.hit {
+		stroke: transparent;
+		stroke-width: 16;
+		stroke-linecap: round;
+		pointer-events: stroke;
+		cursor: crosshair;
 	}
 	.axisline.dashed {
 		stroke-dasharray: 6 5;

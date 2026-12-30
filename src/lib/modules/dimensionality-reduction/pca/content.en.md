@@ -20,6 +20,13 @@ perpendicular dashed line down to the axis, and the dot where it lands is that p
 projections spread out along the axis, the more of the data's variance your axis keeps. Both axes of the plot use the
 same scale, so the right angles you see are real right angles.
 
+The axis starts flat, at 0°. That is no PCA at all: each projection is just the person's height, and the variance along
+the axis is the variance of height. The grey line at right angles is the second axis of the rotated picture, and at 0°
+it is arm span. The two strips under the plot show the projections onto each axis side by side. Hover over the grey
+axis, or its strip, to drop the people onto that one instead. However you turn the pair, the two variances add up to
+the same total; rotating only moves spread from one axis to the other. PCA turns them so that the first one gets as
+much as possible.
+
 <Simulation />
 
 Switch to **Algorithm** and press the button. The algorithm does what you did, but systematically: it sweeps an axis
@@ -56,6 +63,7 @@ the pixels below, is PCA on the raw values the right choice.
 
 <TryThis>
 
+- At 0° both strips are about equally wide. Rotate the axis and watch them: which one grows, which one shrinks, and what stays the same?
 - In the **You** mode, find the best angle by hand. How close does your share of variance get to PC1's?
 - Look for the worst angle. What share of the variance does it keep, and why is it exactly PC2's direction?
 - Run the sweep and watch the dot on the curve. Where does the curve change slowest, and what does that mean for how precisely you must aim?
