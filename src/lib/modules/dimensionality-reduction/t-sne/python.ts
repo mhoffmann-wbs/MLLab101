@@ -135,7 +135,7 @@ maps = {
     "PCA": PCA(n_components=2).fit_transform(X),
     # the app uses method="exact"; the default (Barnes-Hut) is an approximation that scales to
     # many thousands of points. Both start from PCA, and every run lands on a different map.
-    "t-SNE": TSNE(perplexity=${perplexity}, random_state=0).fit_transform(X),
+    "t-SNE": TSNE(perplexity=${perplexity}, max_iter=5000, random_state=0).fit_transform(X),
 }
 
 def nearest_agrees(Z):

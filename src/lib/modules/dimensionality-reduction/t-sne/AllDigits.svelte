@@ -21,7 +21,9 @@
 	import { pythonAll } from './python.ts';
 
 	const PERPLEXITIES = [5, 30, 100];
-	const PER_FRAME = 8;
+	/** Iterations per run at most (sklearn `max_iter`); most runs stop earlier, once the KL stops improving. */
+	const MAX_ITER = 5000;
+	const PER_FRAME = 12;
 
 	const text = {
 		en: {
@@ -42,7 +44,7 @@
 			ready: 'Iteration 0: {what}, shrunk to tiny coordinates. Press “Run t-SNE”.',
 			fromPca: 'the PCA map',
 			fromRandom: 'random positions',
-			running: 'Iteration {i} of 1000{phase}',
+			running: 'Iteration {i} of {n}{phase}',
 			early: ' (early exaggeration)',
 			done: 'Done: KL(P ‖ Q) = {kl} after {i} iterations.',
 			agreeTitle: 'Nearest neighbour shows the same digit',
@@ -70,7 +72,7 @@
 			ready: 'Iteration 0: {what}, auf winzige Koordinaten geschrumpft. Drück „t-SNE starten“.',
 			fromPca: 'die PCA-Karte',
 			fromRandom: 'zufällige Positionen',
-			running: 'Iteration {i} von 1000{phase}',
+			running: 'Iteration {i} von {n}{phase}',
 			early: ' (Early Exaggeration)',
 			done: 'Fertig: KL(P ‖ Q) = {kl} nach {i} Iterationen.',
 			agreeTitle: 'Der nächste Nachbar zeigt dieselbe Ziffer',
@@ -142,7 +144,9 @@
 		cancelAnimationFrame(frame);
 		running = false;
 		if (!X.length) return;
-		run = new TsneRunner((affCache[perplexity] ??= affinities(X, perplexity)), startMap());
+		run = new TsneRunner((affCache[perplexity] ??= affinities(X, perplexity)), startMap(), {
+			maxIter: MAX_ITER
+		});
 		show();
 		finalKl = NaN;
 		tsneAgree = NaN;
@@ -214,7 +218,7 @@
 			? fill(L.done, { kl: fmt(lang, finalKl, 3), i: iter })
 			: iter === 0
 				? fill(L.ready, { what: source === 'pca' ? L.fromPca : L.fromRandom })
-				: fill(L.running, { i: iter, phase: exaggerated ? L.early : '' })
+				: fill(L.running, { i: iter, n: MAX_ITER, phase: exaggerated ? L.early : '' })
 	);
 	const pct = (v: number) => (Number.isFinite(v) ? `${fmt(lang, v * 100, 1)} %` : L.notYet);
 	const perplexityOptions = $derived(PERPLEXITIES.map((p) => ({ value: p, label: String(p) })));

@@ -759,7 +759,9 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       whose pixel neighbours are all ones), drag them, click one for its 5 closest digits in pixels vs on the map, force
       arrows, map-size slider with "best size"; Algorithm mode from your map or a random start (path every 5
       iterations), KL curve with the end of exaggeration; scoreboard against the best of 5 runs. Section "All 600
-      digits": PCA vs t-SNE (exact, ~1 s for 1000 iterations, animated), perplexity 5/30/100, random restarts,
+      digits": PCA vs t-SNE (exact, ~1 s per 1000 iterations, animated; `max_iter` 5000 since 2026-12-30:
+      agreement stays ≈ 85 %, KL 0.84 → 0.81 at 5 and 30, perplexity 100 stops at 900 either way), perplexity
+      5/30/100, random restarts,
       nearest-neighbour agreement (pixels 85.8 %, PCA 32.8 %, t-SNE ≈ 85 %)
 - [x] First example _Colours_ (added 2026-12-30), now the default; the digits are the second option of the example
       switch. 24 swatches in `setup.ts` (`SWATCHES`): red, yellow, green and blue families of one hue each, HSL lightness
