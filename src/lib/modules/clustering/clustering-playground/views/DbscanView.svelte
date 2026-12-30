@@ -44,7 +44,7 @@
 		lang: Lang;
 	} = $props();
 
-	type Kind = 'core' | 'border' | 'none';
+	type Kind = 'core' | 'border' | 'noise' | 'none';
 
 	const text = {
 		en: {
@@ -65,6 +65,10 @@
 			core: 'Core: {v}',
 			border: 'Border: {v}',
 			noise: 'Noise / unlabelled: {v}',
+			legCore: 'core point',
+			legBorder: 'border point',
+			legNoise: 'noise',
+			legOpen: 'not yet labelled',
 			yoursLabel: 'Yours',
 			algoLabel: 'Algorithm',
 			kTitle: 'Sorted {k}-distances',
@@ -75,7 +79,7 @@
 			kChart:
 				'Sorted distance to the {k}-th nearest neighbour of every point with a horizontal line at ε.',
 			chart:
-				'Data points coloured by cluster; grey rings are noise or not yet labelled; a circle shows the ε neighbourhood of one point.'
+				'Data points coloured by cluster: core points filled, border points as rings in the cluster colour, noise as grey crosses, points not yet labelled as grey rings; a circle shows the ε neighbourhood of one point.'
 		},
 		de: {
 			hint: 'Klick auf einen Punkt. Ist er ein Kernpunkt (mindestens {min} Punkte innerhalb von ε, er selbst eingerechnet), wächst von ihm ein Cluster.',
@@ -95,6 +99,10 @@
 			core: 'Kern: {v}',
 			border: 'Rand: {v}',
 			noise: 'Rauschen / unmarkiert: {v}',
+			legCore: 'Kernpunkt',
+			legBorder: 'Randpunkt',
+			legNoise: 'Rauschen',
+			legOpen: 'noch nicht markiert',
 			yoursLabel: 'Deins',
 			algoLabel: 'Algorithmus',
 			kTitle: 'Sortierte {k}-Abstände',
@@ -105,7 +113,7 @@
 			kChart:
 				'Sortierter Abstand jedes Punkts zu seinem {k}-nächsten Nachbarn mit einer waagrechten Linie bei ε.',
 			chart:
-				'Datenpunkte, nach Cluster eingefärbt; graue Ringe sind Rauschen oder noch nicht markiert; ein Kreis zeigt die ε-Umgebung eines Punkts.'
+				'Datenpunkte, nach Cluster eingefärbt: Kernpunkte gefüllt, Randpunkte als Ringe in der Clusterfarbe, Rauschen als graue Kreuze, noch nicht markierte Punkte als graue Ringe; ein Kreis zeigt die ε-Umgebung eines Punkts.'
 		}
 	};
 	const L = $derived(text[lang]);
@@ -207,7 +215,7 @@
 		for (let e = 0; e < count; e++) {
 			const ev = run.events[e];
 			labels[ev.index] = ev.label;
-			kinds[ev.index] = ev.kind === 'noise' ? 'none' : ev.kind;
+			kinds[ev.index] = ev.kind;
 		}
 		return { labels, kinds, last: count > 0 ? run.events[count - 1].index : null };
 	});
@@ -219,12 +227,11 @@
 		stepper.load(Math.ceil(events.length / batch) + 1);
 	}
 
-	const algoKinds = $derived(algo.kinds.map((k): Kind => (k === 'noise' ? 'none' : k)));
 	const shown = $derived.by(() => {
 		if (mode === 'manual')
 			return { labels: grown.labels, kinds: grown.kinds, last: grown.last, animating: false };
 		if (replay) return { ...replay, animating: true };
-		return { labels: algo.labels, kinds: algoKinds, last: null, animating: false };
+		return { labels: algo.labels, kinds: algo.kinds, last: null, animating: false };
 	});
 	const finished = $derived(!!run && count >= run.events.length);
 
@@ -260,6 +267,13 @@
 	const eps2 = (v: number) => fmt(lang, v, 2);
 </script>
 
+{#snippet cross(cx: number, cy: number)}
+	<path
+		class="cross"
+		d="M{cx - 3.5},{cy - 3.5}L{cx + 3.5},{cy + 3.5}M{cx - 3.5},{cy + 3.5}L{cx + 3.5},{cy - 3.5}"
+	/>
+{/snippet}
+
 <ViewLayout bind:mode {lang}>
 	{#snippet controls()}
 		<div class="buttons">
@@ -291,7 +305,13 @@
 			label={L.chart}
 			onpick={mode === 'manual' ? pick : undefined}
 			pointClass={(i) =>
-				shown.kinds[i] === 'border' ? 'border' : shown.kinds[i] === 'none' ? 'unassigned' : ''}
+				shown.kinds[i] === 'border'
+					? 'hollow'
+					: shown.kinds[i] === 'noise'
+						? 'hidden'
+						: shown.kinds[i] === 'none'
+							? 'unassigned'
+							: ''}
 		>
 			{#snippet under({ x, y })}
 				{#if shown.last !== null}
@@ -304,6 +324,9 @@
 				{/if}
 			{/snippet}
 			{#snippet over({ x, y })}
+				{#each X as p, i (i)}
+					{#if shown.kinds[i] === 'noise'}{@render cross(x(p[0]), y(p[1]))}{/if}
+				{/each}
 				{#each neighbours as j (j)}
 					<circle class="nb" cx={x(X[j][0])} cy={y(X[j][1])} r="6.5" />
 				{/each}
@@ -318,6 +341,32 @@
 				{/if}
 			{/snippet}
 		</ClusterPlot>
+		<ul class="legend">
+			<li>
+				<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+					><circle class="lg" r="5" /></svg
+				>{L.legCore}
+			</li>
+			<li>
+				<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+					><circle class="lg hollow" r="5" /></svg
+				>{L.legBorder}
+			</li>
+			{#if mode === 'model'}
+				<li>
+					<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true">
+						{@render cross(0, 0)}
+					</svg>{L.legNoise}
+				</li>
+			{/if}
+			{#if shown.kinds.includes('none')}
+				<li>
+					<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+						><circle class="lg open" r="4" /></svg
+					>{L.legOpen}
+				</li>
+			{/if}
+		</ul>
 		{#if mode === 'manual'}
 			<p class="hint">{fill(L.hint, { min: settings.minSamples })}</p>
 		{/if}
@@ -372,6 +421,43 @@
 </ViewLayout>
 
 <style>
+	.cross {
+		fill: none;
+		stroke: var(--ink-2);
+		stroke-width: 1.6;
+		stroke-linecap: round;
+		pointer-events: none;
+	}
+	.legend {
+		list-style: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1rem;
+		margin: 0.25rem 0 0;
+		padding: 0;
+		font-size: 0.85rem;
+		color: var(--ink-2);
+	}
+	.legend li {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	.lg {
+		fill: var(--series-1);
+		stroke: var(--surface);
+		stroke-width: 1;
+	}
+	.lg.hollow {
+		fill: var(--surface);
+		stroke: var(--series-1);
+		stroke-width: 2;
+	}
+	.lg.open {
+		fill: var(--surface);
+		stroke: var(--ink-2);
+		stroke-width: 1.2;
+	}
 	.eps {
 		fill: var(--series-2);
 		fill-opacity: 0.1;

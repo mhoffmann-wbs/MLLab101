@@ -41,7 +41,7 @@
 		compact?: boolean;
 		maxHeight?: number;
 		radius?: number;
-		/** Extra CSS class per point (e.g. 'border', 'faded'). */
+		/** Extra CSS class per point (e.g. 'border', 'faded', 'hollow', 'hidden'). */
 		pointClass?: (i: number) => string;
 		under?: Snippet<[PlotScales]>;
 		over?: Snippet<[PlotScales]>;
@@ -139,6 +139,14 @@
 	}
 	.pt.border {
 		opacity: 0.55;
+	}
+	.pt.hollow {
+		fill: var(--surface);
+		stroke: var(--c);
+		stroke-width: 2;
+	}
+	.pt.hidden {
+		opacity: 0;
 	}
 	.pt.faded {
 		opacity: 0.25;
