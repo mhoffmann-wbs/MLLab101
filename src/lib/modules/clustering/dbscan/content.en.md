@@ -4,7 +4,7 @@
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
 
-Look at a map of GPS fixes from walkers in a park. Your eye finds two curved paths at once, and a few stray fixes
+Look at a map of GPS fixes from walkers in a park (the first example, **Two paths**). Your eye finds two curved paths at once, and a few stray fixes
 that belong to nobody. What did your eye use? It did not ask "where are two centres?". It saw regions where fixes are
 **packed densely**, separated by emptier ground.
 
@@ -20,8 +20,9 @@ point**: it is on the edge of a cluster. Everything else is noise.
 In the **You** mode you are the algorithm's two knobs. Drag the radius and the minimum, and the map is coloured live:
 filled shapes are core points, rings are border points, grey crosses are noise, and each cluster has its own colour and
 shape. Click a fix (or move between fixes with the arrow keys) to draw its ε circle and see how many fixes it holds. The
-scoreboard compares your result with the true grouping (adjusted Rand index) and with K-Means. The default ε is too
-small on purpose. The second example, **Different densities**, puts crowded and sparse groups into one park.
+scoreboard compares your result with the true grouping (adjusted Rand index) and with K-Means. In **Two paths**, the
+default ε is too small on purpose. The second example, **Different densities**, puts crowded and sparse groups into
+one park, and the sections below it come back to that example.
 
 <Simulation />
 
@@ -29,7 +30,8 @@ Switch to **Algorithm** and press play. DBSCAN takes the first core point, start
 every core point inside the circle pulls its own neighbours in, and so on, until no core point has unvisited neighbours
 left. Then it looks for the next unvisited core point. Border points join but do not spread any further. Whatever no
 cluster reaches stays noise. The **k-distance plot** helps with choosing ε: for each fix it shows the distance to its
-minPts-th nearest fix, sorted. Fixes below the ε rule are core points; the knee of the curve is a good first guess.
+minPts-th nearest fix, sorted. Fixes below the ε rule are core points. In **Two paths**, the knee of the curve is a
+good first guess.
 
 ## Groups of different density
 
@@ -46,8 +48,8 @@ every ε: no setting reaches all three groups.
 
 ## OPTICS: one ordering for every ε
 
-The way out is to stop choosing one ε. **OPTICS** was the first answer. Switch to **Algorithm**, choose **OPTICS
-(ordering)** and press play. OPTICS starts at one fix and then always moves on to the unvisited fix that is easiest to
+The way out is to stop choosing one ε. **OPTICS** was the first answer. Stay in **Different densities**, switch to
+**Algorithm**, choose **OPTICS (ordering)** and press play. OPTICS starts at one fix and then always moves on to the unvisited fix that is easiest to
 reach from the fixes visited so far. "Easy to reach" is the **reachability distance**: the distance to a visited fix,
 but at least that fix's core distance (its k-distance from above). Each step adds one bar to the **reachability
 plot**, and on the map a line joins the new fix to the fix it was reached from.
@@ -61,7 +63,7 @@ running anything again. But a cut is still one ε, so it hits the same wall: at 
 
 **Steepness ξ** reads the plot differently. A cluster starts where the bars drop by at least a fraction ξ and ends
 where they rise as steeply, so every valley gets its own depth. That is scikit-learn's default,
-`OPTICS(min_samples=5, xi=0.05)`. Here it finds 7 clusters, with an adjusted Rand index of only 0.17: the meadow has
+`OPTICS(min_samples=5, xi=0.05)`. In **Different densities** it finds 7 clusters, with an adjusted Rand index of only 0.17: the meadow has
 several shallow sub-valleys, and ξ takes each of them for a cluster. The brackets under the plot show every nested
 valley ξ finds. With min. samples 10 and ξ = 0.02, or 9 and ξ = 0.19, it does find all three groups (0.94 and 0.95).
 The plot holds the answer, but reading it off takes two well-chosen numbers.
@@ -71,7 +73,7 @@ The plot holds the answer, but reading it off takes two well-chosen numbers.
 **HDBSCAN** also builds the clusters for every ε at once, as a tree, but it decides by itself which clusters to keep:
 the ones that stay stable the longest. A dense group may be stable at a small radius, a sparse one at a large radius.
 
-Switch to **Algorithm** and choose **HDBSCAN (every ε)**. Your minimum now has two jobs: it is the minimum number of
+Still in **Different densities**, switch to **Algorithm** and choose **HDBSCAN (every ε)**. Your minimum now has two jobs: it is the minimum number of
 samples, and it is also the smallest group that counts as a cluster. HDBSCAN works in four steps.
 
 1. **Core distance.** For every fix, the distance to its minPts-th nearest fix: the k-distance from above. A fix in a
@@ -84,22 +86,27 @@ samples, and it is also the smallest group that counts as a cluster. HDBSCAN wor
    **condensed tree** on the right records all of it: each bar is a cluster, and it narrows as fixes fall out.
 4. **Selection.** The last step picks the clusters. A cluster's **stability** adds up how long each of its fixes stays,
    measured in 1/ε. From the bottom up, a cluster is kept if it is more stable than its sub-clusters together.
-   Here the meadow beats its fragments, and playground and café together lose to the two of them apart.
+   In **Different densities**, the meadow beats its fragments, and playground and café together lose to the two of them apart.
 
-At min. samples 5, HDBSCAN finds all three groups, with 9 noise points and an adjusted Rand index of 0.98. These are the
+In **Different densities** at min. samples 5, HDBSCAN finds all three groups, with 9 noise points and an adjusted Rand index of 0.98. These are the
 same labels that scikit-learn's `HDBSCAN(min_cluster_size=5)` gives in the Python code. The dashed line in the tree is
 your ε. Roughly speaking, DBSCAN cuts the whole tree at that one height, while HDBSCAN cuts each branch at its own.
 Unlike ξ in OPTICS, the stability rule needs no extra number.
 
 <TryThis>
 
+In **Two paths**:
+
 - Find the range of ε where both paths come out whole, with every stray fix as noise. How wide is it, and what is the adjusted Rand index inside it?
 - Make ε very small, then very large. What does each extreme do to the number of clusters and to the noise?
 - Switch to **Algorithm** and read ε off the knee of the k-distance plot. Then set it there and check the map.
 - Raise the minimum number of samples while ε stays put. Which points change from core to border or noise first, and why those?
 - Compare with the K-Means bar. Why can no choice of centres follow a curved path?
-- In **Different densities**, find the ε where the meadow first holds together as one cluster. What has happened to playground and café by then?
-- Still there, change the minimum number of samples and watch the agreement chart. Does any combination of ε and minimum find all three groups?
+
+In **Different densities**:
+
+- Find the ε where the meadow first holds together as one cluster. What has happened to playground and café by then?
+- Change the minimum number of samples and watch the agreement chart. Does any combination of ε and minimum find all three groups?
 - Switch to **OPTICS** and play the walk. Where in the plot does it move from the playground to the café, and where to the meadow? How do you see each move on the map?
 - Choose **cut at your ε** and move the ε slider. Compare with DBSCAN at the same ε: what stays the same, and what differs?
 - Choose **steepness ξ** and look for a ξ and a minimum that find all three groups. How wide is the range that works?

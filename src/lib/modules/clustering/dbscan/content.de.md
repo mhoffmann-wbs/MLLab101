@@ -4,7 +4,7 @@
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
 
-Sieh dir eine Karte mit GPS-Punkten von Spaziergängern in einem Park an. Dein Auge erkennt sofort zwei gekrümmte Wege
+Sieh dir eine Karte mit GPS-Punkten von Spaziergängern in einem Park an (das erste Beispiel, **Zwei Wege**). Dein Auge erkennt sofort zwei gekrümmte Wege
 und ein paar verirrte Punkte, die zu niemandem gehören. Woran liegt das? Du hast nicht gefragt: „Wo liegen zwei
 Mittelpunkte?“ Du hast Bereiche gesehen, in denen die Punkte **dicht gedrängt** liegen, getrennt durch leereres
 Gelände.
@@ -23,7 +23,9 @@ Im Modus **Du** bedienst du die beiden Regler des Algorithmus. Verändere Radius
 sich sofort um: Gefüllte Formen sind Kernpunkte, Ringe sind Randpunkte, graue Kreuze sind Rauschen, und jedes Cluster
 hat eine eigene Farbe und Form. Klick auf einen Punkt (oder wechsle mit den Pfeiltasten zwischen den Punkten), um seinen
 ε-Kreis zu zeichnen und zu sehen, wie viele Punkte darin liegen. Die Anzeigetafel vergleicht dein Ergebnis mit der
-wahren Gruppierung (Adjusted Rand Index) und mit K-Means. Das voreingestellte ε ist absichtlich zu klein. Das zweite Beispiel, **Unterschiedliche Dichte**, bringt dichte und dünne Gruppen in einen Park.
+wahren Gruppierung (Adjusted Rand Index) und mit K-Means. In **Zwei Wege** ist das voreingestellte ε absichtlich zu klein. Das zweite
+Beispiel, **Unterschiedliche Dichte**, bringt dichte und dünne Gruppen in einen Park; die Abschnitte unter der
+Simulation kommen auf dieses Beispiel zurück.
 
 <Simulation />
 
@@ -32,7 +34,7 @@ wachsen: Jeder Kernpunkt im Kreis zieht seine eigenen Nachbarn nach, und so weit
 Nachbarn hat. Dann sucht es den nächsten unbesuchten Kernpunkt. Randpunkte schließen sich an, geben die Ausbreitung
 aber nicht weiter. Was kein Cluster erreicht, bleibt Rauschen. Das **k-Distanz-Diagramm** hilft bei der Wahl von ε: Es
 zeigt für jeden Punkt den Abstand zu seinem minPts-ten nächsten Punkt, sortiert. Punkte unter der ε-Linie sind
-Kernpunkte; das Knie der Kurve ist ein guter erster Tipp.
+Kernpunkte. In **Zwei Wege** ist das Knie der Kurve ein guter erster Tipp.
 
 ## Gruppen unterschiedlicher Dichte
 
@@ -49,8 +51,8 @@ Das kleine Diagramm zeigt die Übereinstimmung für jedes ε: Keine Einstellung 
 
 ## OPTICS: eine Reihenfolge für jedes ε
 
-Der Ausweg ist, nicht mehr ein einziges ε zu wählen. **OPTICS** war die erste Antwort darauf. Wechsle zu
-**Algorithmus**, wähle **OPTICS (Reihenfolge)** und drück auf Start. OPTICS beginnt bei einem Punkt und geht dann
+Der Ausweg ist, nicht mehr ein einziges ε zu wählen. **OPTICS** war die erste Antwort darauf. Bleib bei
+**Unterschiedliche Dichte**, wechsle zu **Algorithmus**, wähle **OPTICS (Reihenfolge)** und drück auf Start. OPTICS beginnt bei einem Punkt und geht dann
 immer zum unbesuchten Punkt weiter, der von den bisher besuchten aus am leichtesten zu erreichen ist. „Leicht zu
 erreichen“ misst die **Erreichbarkeitsdistanz**: der Abstand zu einem besuchten Punkt, aber mindestens dessen
 Kerndistanz (seine k-Distanz von oben). Jeder Schritt fügt dem **Erreichbarkeitsdiagramm** einen Balken hinzu, und auf
@@ -67,7 +69,7 @@ gestrichelten Linie wird ein Cluster, genau wie bei DBSCAN mit diesem ε, abgese
 
 **Steilheit ξ** liest das Diagramm anders. Ein Cluster beginnt, wo die Balken um mindestens einen Anteil ξ fallen, und
 endet, wo sie ebenso steil steigen; so bekommt jedes Tal seine eigene Tiefe. Das ist die Voreinstellung von
-scikit-learn, `OPTICS(min_samples=5, xi=0.05)`. Hier findet sie 7 Cluster, mit einem Adjusted Rand Index von nur 0,17:
+scikit-learn, `OPTICS(min_samples=5, xi=0.05)`. In **Unterschiedliche Dichte** findet sie 7 Cluster, mit einem Adjusted Rand Index von nur 0,17:
 Die Wiese hat mehrere flache Teiltäler, und ξ hält jedes davon für einen Cluster. Die Klammern unter dem Diagramm
 zeigen alle verschachtelten Täler, die ξ findet. Mit Mindestanzahl 10 und ξ = 0,02 oder mit 9 und ξ = 0,19 findet es
 alle drei Gruppen (0,94 und 0,95). Das Diagramm enthält die Antwort, aber um sie abzulesen, braucht es zwei gut
@@ -79,7 +81,7 @@ Auch **HDBSCAN** baut die Cluster für alle ε zugleich auf, als Baum, entscheid
 behält: die, die am längsten stabil bleiben. Eine dichte Gruppe kann bei kleinem Radius stabil sein, eine dünne bei
 großem.
 
-Wechsle zu **Algorithmus** und wähle **HDBSCAN (jedes ε)**. Deine Mindestanzahl hat jetzt zwei Aufgaben: Sie ist die
+Wechsle, immer noch in **Unterschiedliche Dichte**, zu **Algorithmus** und wähle **HDBSCAN (jedes ε)**. Deine Mindestanzahl hat jetzt zwei Aufgaben: Sie ist die
 Mindestanzahl an Punkten und zugleich die kleinste Gruppe, die als Cluster zählt. HDBSCAN arbeitet in vier Schritten.
 
 1. **Kerndistanz.** Für jeden Punkt der Abstand zu seinem minPts-ten nächsten Punkt: die k-Distanz von oben. Ein Punkt
@@ -94,23 +96,28 @@ Mindestanzahl an Punkten und zugleich die kleinste Gruppe, die als Cluster zähl
    ein Cluster und wird schmaler, wenn Punkte herausfallen.
 4. **Auswahl.** Der letzte Schritt wählt die Cluster. Die **Stabilität** eines Clusters zählt zusammen, wie lange jeder
    seiner Punkte bleibt, gemessen in 1/ε. Von unten nach oben bleibt ein Cluster, wenn er stabiler ist als seine
-   Teilcluster zusammen. Hier schlägt die Wiese ihre Bruchstücke, und Spielplatz und Café zusammen verlieren gegen die
+   Teilcluster zusammen. In **Unterschiedliche Dichte** schlägt die Wiese ihre Bruchstücke, und Spielplatz und Café zusammen verlieren gegen die
    beiden einzeln.
 
-Bei Mindestanzahl 5 findet HDBSCAN alle drei Gruppen, mit 9 Rauschpunkten und einem Adjusted Rand Index von 0,98. Das
+In **Unterschiedliche Dichte** findet HDBSCAN bei Mindestanzahl 5 alle drei Gruppen, mit 9 Rauschpunkten und einem Adjusted Rand Index von 0,98. Das
 sind dieselben Labels, die `HDBSCAN(min_cluster_size=5)` aus scikit-learn im Python-Code liefert. Die gestrichelte Linie
 im Baum ist dein ε. Grob gesagt schneidet DBSCAN den ganzen Baum auf dieser einen Höhe, HDBSCAN jeden Ast auf seiner
 eigenen. Anders als ξ bei OPTICS braucht die Stabilitätsregel keine weitere Zahl.
 
 <TryThis>
 
+In **Zwei Wege**:
+
 - Finde den Bereich von ε, in dem beide Wege vollständig herauskommen und jeder verirrte Punkt Rauschen ist. Wie breit ist er, und wie hoch ist der Adjusted Rand Index darin?
 - Wähle ε erst sehr klein, dann sehr groß. Was passiert in beiden Extremen mit der Clusterzahl und dem Rauschen?
 - Wechsle zu **Algorithmus** und lies ε am Knie des k-Distanz-Diagramms ab. Stell es dann dort ein und prüf die Karte.
 - Erhöhe die Mindestanzahl, während ε gleich bleibt. Welche Punkte werden zuerst vom Kern- zum Randpunkt oder zu Rauschen, und warum gerade diese?
 - Vergleiche mit dem Balken von K-Means. Warum kann keine Wahl der Mittelpunkte einem gekrümmten Weg folgen?
-- Finde in **Unterschiedliche Dichte** das ε, bei dem die Wiese zum ersten Mal als ein Cluster zusammenhält. Was ist bis dahin mit Spielplatz und Café passiert?
-- Ändere dort die Mindestanzahl und beobachte das Diagramm der Übereinstimmung. Findet irgendeine Kombination aus ε und Mindestanzahl alle drei Gruppen?
+
+In **Unterschiedliche Dichte**:
+
+- Finde das ε, bei dem die Wiese zum ersten Mal als ein Cluster zusammenhält. Was ist bis dahin mit Spielplatz und Café passiert?
+- Ändere die Mindestanzahl und beobachte das Diagramm der Übereinstimmung. Findet irgendeine Kombination aus ε und Mindestanzahl alle drei Gruppen?
 - Wechsle zu **OPTICS** und spiel den Weg ab. Wo im Diagramm wechselt er vom Spielplatz zum Café und wo zur Wiese? Woran siehst du jeden Wechsel auf der Karte?
 - Wähle **Schnitt bei deinem ε** und verschieb den ε-Regler. Vergleiche mit DBSCAN beim selben ε: Was bleibt gleich, was ist anders?
 - Wähle **Steilheit ξ** und such ein ξ und eine Mindestanzahl, die alle drei Gruppen finden. Wie breit ist der Bereich, der funktioniert?
