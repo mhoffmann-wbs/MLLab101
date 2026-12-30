@@ -1,7 +1,10 @@
 import { kFold, type Split } from './evaluation.ts';
 import { type DistanceFn, neighbors } from './knn.ts';
-import { column, dot, type Matrix } from './linalg.ts';
-import { fitLinear, mseLinear, type LinearModel } from './linear.ts';
+import { column, dot, solve, type Matrix } from './linalg.ts';
+import { fitLinear, mseLinear, predictRow, standardize, type LinearModel } from './linear.ts';
+import { logLossLogistic, predictProba, type LogisticModel } from './logistic.ts';
+import { sigmoid } from './metrics.ts';
+import { growTreeSklearn, treePredict, treeProba, type TreeNode } from './tree.ts';
 
 /**
  * Feature engineering: scaling, encoding, polynomial and interaction columns, and feature
@@ -519,4 +522,280 @@ export function featureHash(
 		}
 		return out;
 	});
+}
+
+// --- Building new features -----------------------------------------------------------------
+
+/** The four ways to combine two columns into a new one. */
+export type Op = 'add' | 'sub' | 'mul' | 'div';
+export const OPS: readonly Op[] = ['add', 'sub', 'mul', 'div'];
+export const OP_SYMBOL: Record<Op, string> = { add: '+', sub: '−', mul: '·', div: '/' };
+/** The same operators as Python source. */
+export const OP_PY: Record<Op, string> = { add: '+', sub: '-', mul: '*', div: '/' };
+
+/** A constructed column: column `a`, combined with column `b` by `op`. */
+export interface Construct {
+	a: number;
+	op: Op;
+	b: number;
+}
+
+export function applyOp(x: number, op: Op, y: number): number {
+	switch (op) {
+		case 'add':
+			return x + y;
+		case 'sub':
+			return x - y;
+		case 'mul':
+			return x * y;
+		case 'div':
+			return x / y;
+	}
+}
+
+export const constructColumn = (X: Matrix, c: Construct): number[] =>
+	X.map((row) => applyOp(row[c.a], c.op, row[c.b]));
+
+export const constructName = (c: Construct, names: readonly string[]) =>
+	`${names[c.a]} ${OP_SYMBOL[c.op]} ${names[c.b]}`;
+
+export const sameConstruct = (c: Construct, d: Construct) =>
+	c.a === d.a && c.op === d.op && c.b === d.b;
+
+/**
+ * The model's columns: the raw columns (if `keepRaw`) followed by one column per construct, in
+ * the order given. This is `np.column_stack([X, a - b, ...])` in the snippets.
+ */
+export function withConstructs(
+	X: Matrix,
+	constructs: readonly Construct[],
+	keepRaw = true
+): Matrix {
+	return X.map((row) => [
+		...(keepRaw ? row : []),
+		...constructs.map((c) => applyOp(row[c.a], c.op, row[c.b]))
+	]);
+}
+
+/**
+ * Every construct from two different columns: for each pair a < b the sum, the difference, the
+ * product and both ratios. b − a is left out: it carries the same information as a − b for
+ * both a tree (mirrored thresholds) and a linear model (a flipped sign).
+ */
+export function constructCandidates(p: number): Construct[] {
+	const out: Construct[] = [];
+	for (let a = 0; a < p; a++)
+		for (let b = a + 1; b < p; b++)
+			out.push(
+				{ a, op: 'add', b },
+				{ a, op: 'sub', b },
+				{ a, op: 'mul', b },
+				{ a, op: 'div', b },
+				{ a: b, op: 'div', b: a }
+			);
+	return out;
+}
+
+/**
+ * sklearn's penalised logistic regression (C · Σ log loss + ½‖w‖², intercept free) by Newton's
+ * method with step halving, so that it also converges on folds that are almost separable,
+ * where plain Newton steps overshoot. If the Hessian is numerically singular, a tiny ridge keeps
+ * the step finite. The objective is strictly convex, so the optimum is sklearn's.
+ */
+export function fitLogisticDamped(X: Matrix, y: ArrayLike<number>, C: number): LogisticModel {
+	const n = X.length;
+	const p = X[0]?.length ?? 0;
+	const lambda = 1 / C;
+	const objective = (th: number[]) => {
+		const m = { intercept: th[0], weights: th.slice(1) };
+		return logLossLogistic(m, X, y) * n + 0.5 * lambda * dot(m.weights, m.weights);
+	};
+	let theta = new Array<number>(p + 1).fill(0);
+	let f = objective(theta);
+	for (let it = 0; it < 200; it++) {
+		const g = new Array<number>(p + 1).fill(0);
+		const H = Array.from({ length: p + 1 }, () => new Array<number>(p + 1).fill(0));
+		for (let i = 0; i < n; i++) {
+			const row = [1, ...X[i]];
+			const q = sigmoid(dot(theta, row));
+			const r = q - y[i];
+			const wq = q * (1 - q);
+			for (let a = 0; a <= p; a++) {
+				g[a] += r * row[a];
+				for (let b = 0; b <= p; b++) H[a][b] += wq * row[a] * row[b];
+			}
+		}
+		for (let a = 1; a <= p; a++) {
+			g[a] += lambda * theta[a];
+			H[a][a] += lambda;
+		}
+		if (Math.max(...g.map(Math.abs)) <= 1e-11 * n) break;
+		let step: number[];
+		try {
+			step = solve(H, g);
+		} catch {
+			const ridge = 1e-9 * (1 + Math.max(...H.map((r, a) => r[a])));
+			step = solve(
+				H.map((r, a) => r.map((v, b) => (a === b ? v + ridge : v))),
+				g
+			);
+		}
+		let t = 1;
+		let next = theta.map((v, a) => v - step[a]);
+		let fn = objective(next);
+		while (!(fn <= f) && t > 1e-12) {
+			t /= 2;
+			next = theta.map((v, a) => v - t * step[a]);
+			fn = objective(next);
+		}
+		if (!(fn <= f)) break;
+		const moved = f - fn;
+		theta = next;
+		f = fn;
+		if (moved === 0) break;
+	}
+	return { intercept: theta[0], weights: theta.slice(1) };
+}
+
+export type Task = 'classification' | 'regression';
+
+/**
+ * C of the logistic model: weak enough a penalty that it changes nothing visible, strong enough
+ * that columns built from each other (exactly collinear) still have a unique fit. sklearn ≥ 1.10
+ * calls it alpha = 1 / C.
+ */
+export const LOGISTIC_C = 1e4;
+
+/**
+ * The two models of the module: a CART tree with a depth limit (`DecisionTreeClassifier` /
+ * `DecisionTreeRegressor(max_depth, random_state=0)`, grown in sklearn's split order), or the
+ * linear model of the task (`make_pipeline(StandardScaler(), LogisticRegression(C=LOGISTIC_C))`,
+ * or `LinearRegression()`).
+ */
+export type BuildModel = { kind: 'tree'; maxDepth: number } | { kind: 'linear' };
+
+export interface FittedBuild {
+	/** Class label (classification) or value (regression). */
+	predict: (row: ArrayLike<number>) => number;
+	/** Probability of class 1 (classification only). */
+	proba?: (row: ArrayLike<number>) => number;
+	tree?: TreeNode;
+	linear?: LinearModel;
+}
+
+const meanOfY = (y: ArrayLike<number>) => Array.from(y).reduce((s, v) => s + v, 0) / y.length;
+
+export function fitBuildModel(
+	model: BuildModel,
+	task: Task,
+	X: Matrix,
+	y: ArrayLike<number>
+): FittedBuild {
+	const p = X[0]?.length ?? 0;
+	if (model.kind === 'tree') {
+		// sklearn's trees cast X to float32, for fitting and for predicting
+		const f32 = (r: ArrayLike<number>) => Array.from(r, Math.fround);
+		const tree = growTreeSklearn(X.map(f32), y, {
+			criterion: task === 'classification' ? 'gini' : 'squared_error',
+			maxDepth: model.maxDepth
+		});
+		return task === 'classification'
+			? {
+					tree,
+					predict: (r) => treePredict(tree, f32(r)),
+					proba: (r) => treeProba(tree, f32(r))[1]
+				}
+			: { tree, predict: (r) => treePredict(tree, f32(r), true) };
+	}
+	if (task === 'classification') {
+		// make_pipeline(StandardScaler(), LogisticRegression(C=LOGISTIC_C)) on standardised columns
+		const { Z, mean, sd } = standardize(X);
+		const m = fitLogisticDamped(Z, y, LOGISTIC_C);
+		const z = (r: ArrayLike<number>) => Array.from(r, (v, j) => (v - mean[j]) / sd[j]);
+		return {
+			linear: m,
+			predict: (r) => (predictProba(m, z(r)) > 0.5 ? 1 : 0),
+			proba: (r) => predictProba(m, z(r))
+		};
+	}
+	const m: LinearModel = p ? fitLinear(X, y) : { weights: [], intercept: meanOfY(y) };
+	return { linear: m, predict: (r) => predictRow(m, r) };
+}
+
+/** Accuracy (classification) or RMSE (regression) of a fitted model on some rows. */
+export function buildScore(f: FittedBuild, task: Task, X: Matrix, y: ArrayLike<number>): number {
+	let s = 0;
+	for (let i = 0; i < X.length; i++) {
+		const v = f.predict(X[i]);
+		s += task === 'classification' ? (v === y[i] ? 1 : 0) : (v - y[i]) ** 2;
+	}
+	return task === 'classification' ? s / X.length : Math.sqrt(s / X.length);
+}
+
+export const higherIsBetter = (task: Task) => task === 'classification';
+
+/**
+ * Mean score over `KFold(k)` without shuffling: sklearn's `cross_val_score(model, X, y,
+ * cv=KFold(k), scoring='accuracy' | 'neg_root_mean_squared_error')` (RMSE with a positive sign).
+ */
+export function buildCv(model: BuildModel, task: Task, X: Matrix, y: ArrayLike<number>, k = 5) {
+	const splits = kFold(X.length, k);
+	let s = 0;
+	for (const { train, test } of splits) {
+		const f = fitBuildModel(
+			model,
+			task,
+			train.map((i) => X[i]),
+			train.map((i) => y[i])
+		);
+		s += buildScore(
+			f,
+			task,
+			test.map((i) => X[i]),
+			test.map((i) => y[i])
+		);
+	}
+	return s / splits.length;
+}
+
+/**
+ * Whether score `a` is better than `b` by more than float noise (relative 1e-9): columns built
+ * from others can leave a linear fit unchanged up to the last digits.
+ */
+export const beats = (task: Task, a: number, b: number) => {
+	const tol = 1e-9 * Math.max(1, Math.abs(b));
+	return higherIsBetter(task) ? a > b + tol : a < b - tol;
+};
+
+export interface ConstructTrial {
+	construct: Construct;
+	/** CV score of the raw columns plus this construct. */
+	cv: number;
+}
+
+/**
+ * The algorithm's search: add each candidate construct to the raw columns, one at a time, and
+ * score it by cross-validation on the training rows. Returns the raw-only score and every trial
+ * in candidate order; `best` is the index of the best trial (the first one on exact ties, like
+ * Python's max/min), and `improves` says whether it beats the raw columns at all (`beats`).
+ */
+export function searchConstructs(
+	model: BuildModel,
+	task: Task,
+	X: Matrix,
+	y: ArrayLike<number>,
+	k = 5
+): { raw: number; trials: ConstructTrial[]; best: number; improves: boolean } {
+	const raw = buildCv(model, task, X, y, k);
+	const p = X[0]?.length ?? 0;
+	const trials = constructCandidates(p).map((construct) => ({
+		construct,
+		cv: buildCv(model, task, withConstructs(X, [construct]), y, k)
+	}));
+	const hi = higherIsBetter(task);
+	let best = 0;
+	trials.forEach((t, i) => {
+		if (hi ? t.cv > trials[best].cv : t.cv < trials[best].cv) best = i;
+	});
+	return { raw, trials, best, improves: trials.length > 0 && beats(task, trials[best].cv, raw) };
 }

@@ -40,8 +40,26 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 2. **Distance measures ★.** _You:_ pick the 5 nearest flats to a query under Euclidean, Manhattan, Chebyshev, Minkowski (p) or cosine distance; the reach shape (circle, diamond, square, superellipse, wedge) runs through your farthest pick, scoreboard = total distance. _Algorithm:_ the shape grows until it holds 5 flats; LOO RMSE of 5-NN per measure.
 3. **Encoding categories ★.** Three sections: ordinal (_You:_ choose the order of codes 0–3; algorithm tries all 24 orders), one-hot (_You:_ drag one line per district; least squares + dummy trap), target encoding (_You:_ smoothing m and in-sample vs. 5-fold; `TargetEncoder` defaults, test R²).
 4. **Polynomial & interaction features ★.** _You:_ add x², x·z columns by hand so a straight-line model can fit a curve.
-5. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
-6. **Data leakage ★.** _You:_ include a "future" feature and see the too-good score collapse on new data.
+5. **Building new features ★** (Phase 21). _You:_ build columns like A − B, A / B or A · B from the raw inputs (keep or
+   drop the raw columns) and watch a tree and a linear model refit; the regions are drawn in the raw (A, B) plane, so
+   a split on A − B shows as a diagonal. _Algorithm:_ tries every pair and operator, ranked by 5-fold CV on the
+   training rows; noise pairs that look good by luck. Examples: loan repayment (income − costs, a tree needs it, the
+   logistic model gets it for free), delivery time (distance / speed, the linear model needs it), carpet prices
+   (length · width), hotel bills (check-out − check-in, dates).
+6. **Feature selection ★.** _You:_ toggle features on and off; watch train vs. validation score (one feature is pure noise).
+7. **Data leakage ★.** _You:_ include a "future" feature and see the too-good score collapse on new data.
+
+Backlog (more modules for the chapter):
+
+- **Missing values & imputation ★.** _You:_ fill the gaps with the mean, the median, a group median or the nearest
+  neighbours, with or without a "was missing" indicator; missingness that carries signal; imputing before the split
+  as a leakage trap (`SimpleImputer`, `KNNImputer`, `IterativeImputer`, `add_indicator`).
+- **Binning & transforms ★.** _You:_ drag bin edges, then `KBinsDiscretizer` (uniform, quantile, k-means); a log
+  target for skewed prices.
+- **Text features ★.** _You:_ build a bag-of-words table for a few short messages, then `CountVectorizer` and
+  `TfidfVectorizer`; leads into Naive Bayes.
+- **Pipelines & ColumnTransformer ★.** _You:_ put the steps in order; the wrong order leaks or breaks. Ties scaling,
+  encoding, imputation and leakage together.
 
 ### 2 Regression (`regression`)
 
@@ -989,6 +1007,36 @@ shipped together.
       the full table); two PythonPanels (checked in `.venv`)
 - [x] Content EN/DE, key formulas (best constant, R², expected accuracy, balanced accuracy = ½), glossary _Baseline_,
       _Balanced accuracy_; learning path "Your first model" (before the threshold module)
+
+### Phase 21 – Building new features ✅ (2026-12-30)
+
+Asked for on 2026-12-30: features made from domain knowledge (A + B, A − B, A · B, A / B) instead of the raw inputs.
+Its own module `features/feature-construction` (order 35, between polynomial features and feature selection). Ships
+with all four examples at once (the one-example-first rule was dropped on 2026-12-30).
+
+- [x] Engine (`lib/ml/features.ts`): constructed columns (`Construct`, `constructColumn`, `withConstructs`,
+      `constructCandidates`: per pair +, −, ·, a/b, b/a), `fitBuildModel` (tree, or `LinearRegression` /
+      `make_pipeline(StandardScaler(), LogisticRegression(C=1e4))` by damped Newton, `fitLogisticDamped`),
+      `buildScore`, `buildCv` (`KFold(5)`), `searchConstructs` (first best on exact ties, `beats` with a relative
+      1e-9 tolerance for "better than the raw columns"). Fixtures `construct` (CV of every candidate for trees of depth
+      1/2/3/5 and the linear models, trees on duplicated columns node by node)
+- [x] `growTreeSklearn` (`lib/ml/tree.ts`): sklearn's best splitter including its tie order: `our_rand_r` seeded with
+      `RandomState(0).randint(0, 2³¹−1)` = 209652396, Fisher–Yates feature draws with the constant-feature
+      bookkeeping, proxy scores (Gini −n·G, squared error s²/n) compared strictly, X in float32. Columns built from
+      each other tie often (check-in vs. check-out, a/b vs. b/a); with whole-number targets the sums are exact and the
+      ties reproduce. All 868 app configurations (4 examples × depth 1–6 + linear × raw / 15 candidates with and
+      without raw) match sklearn 1.10, CV and test; Pyodide's sklearn 1.8 agrees
+- [x] Data (`data/features.ts`): `loanApplicants` (income, costs in €, age; repaid if income − costs + noise > 400 €;
+      65 of 120 repaid), `courierTrips` (minutes = 60·d/v + 4·stops + 3, whole minutes; stops 1–7 so ratios stay
+      finite), `carpets` (price = 20 + 40·l·w), `hotelStays` (January/February, bill = 89·nights + 25·guests)
+- [x] Story numbers (80 train / 40 test): loans, tree depth 2: test 0.800 → 0.950 with income − costs (CV 0.650 →
+      0.925, 4 leaves); logistic 0.925 with or without it, nothing beats the raw CV 0.950. Courier, linear: RMSE 6.6 →
+      1.26 with distance / speed. Carpets, linear: 70.3 → 12.8 with length · width (12.7 without the raw columns).
+      Hotel, tree depth 2: 412 → 100 with check-out − check-in (depth 4: 36); linear 16.7 either way, weights ±89
+- [x] `Simulation.svelte` (example switch, column builder with up to two columns and keep/drop raw, tree with depth
+      1–4 or the linear model, raw-plane chart with `DecisionRegion` or `PredictionMap` bands and iso-lines, true rule,
+      new-column chart with the tree's splits, Algorithm: stepper over the 15 candidates with CV bars and test rings)
+- [x] Content EN/DE, formulas, glossary _feature construction_, learning path (after polynomial features), `related`
 
 ## Additional examples (backlog)
 

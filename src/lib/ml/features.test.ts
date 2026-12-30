@@ -10,7 +10,13 @@ import {
 	listings,
 	newLoans,
 	pastLoans,
-	placedFlats
+	placedFlats,
+	loanApplicants,
+	courierTrips,
+	carpets,
+	hotelStays,
+	CONSTRUCT_TRAIN_SIZE,
+	type ConstructData
 } from '#lib/data/features.ts';
 import { adjustedRandIndex, fitKMeans } from './kmeans.ts';
 import {
@@ -35,9 +41,20 @@ import {
 	targetEncodeCrossFit,
 	polynomialFeatures,
 	featureHash,
-	murmurhash3_32
+	murmurhash3_32,
+	buildCv,
+	buildScore,
+	constructCandidates,
+	fitBuildModel,
+	searchConstructs,
+	withConstructs,
+	type BuildModel,
+	type Construct,
+	type Op,
+	type Task
 } from './features.ts';
 import { fitLinear, mseLinear, predictRow } from './linear.ts';
+import { growTreeSklearn, leafCount, nodesOf } from './tree.ts';
 import { expectClose, fx } from './testing.ts';
 
 const F = fx.features;
@@ -322,5 +339,158 @@ describe('feature hashing', () => {
 			expect(featureHash(H.rows as Record<string, string>[], c.nFeatures, c.alternateSign)).toEqual(
 				c.X
 			);
+	});
+});
+
+describe('building new features', () => {
+	const C = fx.construct;
+	const modelOf = (c: { kind: string; maxDepth: number | null }): BuildModel =>
+		c.kind === 'tree' ? { kind: 'tree', maxDepth: c.maxDepth! } : { kind: 'linear' };
+
+	it('lists the candidates in the order of the fixture', () => {
+		const cands = constructCandidates(3);
+		expect(cands).toHaveLength(15);
+		cands.forEach((c, i) =>
+			expect(c).toEqual({
+				a: C.cases[0].trials[i].a,
+				op: C.cases[0].trials[i].op as Op,
+				b: C.cases[0].trials[i].b
+			})
+		);
+	});
+
+	it('scores every construct by KFold(5) like cross_val_score', () => {
+		for (const c of C.cases) {
+			const task = c.task as Task;
+			const y = task === 'classification' ? C.yClass : C.yReg;
+			const model = modelOf(c);
+			const s = searchConstructs(model, task, C.X, y);
+			expectClose(s.raw, c.raw, 1e-9, 1e-9);
+			s.trials.forEach((t, i) => expectClose(t.cv, c.trials[i].cv, 1e-9, 1e-9));
+		}
+	});
+
+	it('fits on training rows and scores the test rows like sklearn', () => {
+		for (const c of C.cases) {
+			const task = c.task as Task;
+			const y = task === 'classification' ? C.yClass : C.yReg;
+			const X = withConstructs(C.X, [
+				{ a: 0, op: task === 'classification' ? 'sub' : 'mul', b: 1 }
+			]);
+			const f = fitBuildModel(modelOf(c), task, X.slice(0, 40), y.slice(0, 40));
+			expectClose(buildScore(f, task, X.slice(40), y.slice(40)), c.test, 1e-9, 1e-9);
+		}
+	});
+
+	it('grows trees on dependent columns node by node like sklearn, ties included', () => {
+		const T = C.tied;
+		const X = T.X.map((r: number[]) => r.map(Math.fround));
+		for (const t of T.trees) {
+			const tree = growTreeSklearn(X, t.classification ? C.yClass : C.yReg, {
+				criterion: t.classification ? 'gini' : 'squared_error',
+				maxDepth: t.maxDepth as number
+			});
+			const nodes = nodesOf(tree);
+			expect(nodes).toHaveLength(t.n.length);
+			nodes.forEach((node, k) => {
+				expect(node.n).toBe(t.n[k]);
+				expectClose(node.impurity, t.impurity[k], 1e-9, 1e-12);
+				if (t.feature[k] < 0) expect(node.left).toBeUndefined();
+				else {
+					expect(node.feature).toBe(t.feature[k]);
+					expectClose(node.threshold!, t.threshold[k], 1e-12, 1e-12);
+				}
+			});
+		}
+	});
+
+	it('drops the raw columns on request', () => {
+		const X = [[1, 2, 3]];
+		expect(withConstructs(X, [{ a: 1, op: 'div', b: 0 }], false)).toEqual([[2]]);
+		expect(withConstructs(X, [{ a: 0, op: 'add', b: 2 }])).toEqual([[1, 2, 3, 4]]);
+		expect(buildCv).toBeTypeOf('function');
+	});
+});
+
+describe('building new features: the module’s story numbers', () => {
+	// All checked against scikit-learn with the module's Python snippet (DecisionTree*(max_depth,
+	// random_state=0), make_pipeline(StandardScaler(), LogisticRegression(alpha=1e-4)),
+	// LinearRegression, cross_val_score(cv=KFold(5)) on the 80 training rows).
+	const N = CONSTRUCT_TRAIN_SIZE;
+	const story = (d: ConstructData, task: Task, model: BuildModel, cols: Construct[] = []) => {
+		const f = fitBuildModel(model, task, withConstructs(d.X.slice(0, N), cols), d.y.slice(0, N));
+		return { f, test: buildScore(f, task, withConstructs(d.X.slice(N), cols), d.y.slice(N)) };
+	};
+	const tree = (maxDepth: number): BuildModel => ({ kind: 'tree', maxDepth });
+	const linear: BuildModel = { kind: 'linear' };
+
+	it('loans: the tree needs income − costs, logistic regression does not', () => {
+		const d = loanApplicants();
+		expect(d.y.filter((v) => v === 1)).toHaveLength(65);
+		expect(story(d, 'classification', tree(2)).test).toBeCloseTo(0.8, 12);
+		const diff = story(d, 'classification', tree(2), [{ a: 0, op: 'sub', b: 1 }]);
+		expect(diff.test).toBeCloseTo(0.95, 12);
+		expect(leafCount(diff.f.tree!)).toBe(4);
+		const s = searchConstructs(tree(2), 'classification', d.X.slice(0, N), d.y.slice(0, N));
+		expect(s.raw).toBeCloseTo(0.65, 12);
+		expect(s.trials[s.best].construct).toEqual({ a: 0, op: 'sub', b: 1 });
+		expect(s.trials[s.best].cv).toBeCloseTo(0.925, 12);
+		// logistic regression: 0.925 on the test rows with or without the difference
+		expect(story(d, 'classification', linear).test).toBeCloseTo(0.925, 12);
+		expect(story(d, 'classification', linear, [{ a: 0, op: 'sub', b: 1 }]).test).toBeCloseTo(
+			0.925,
+			12
+		);
+		const sl = searchConstructs(linear, 'classification', d.X.slice(0, N), d.y.slice(0, N));
+		expect(sl.raw).toBeCloseTo(0.95, 12);
+		expect(sl.improves).toBe(false);
+	});
+
+	it('courier: distance / speed brings the linear model to the noise level', () => {
+		const d = courierTrips();
+		expectClose(story(d, 'regression', linear).test, 6.625, 1e-3);
+		expectClose(story(d, 'regression', linear, [{ a: 0, op: 'div', b: 1 }]).test, 1.263, 1e-3);
+		const s = searchConstructs(linear, 'regression', d.X.slice(0, N), d.y.slice(0, N));
+		expect(s.trials[s.best].construct).toEqual({ a: 0, op: 'div', b: 1 });
+		expectClose(s.trials[s.best].cv, 1.431, 1e-3);
+	});
+
+	it('carpets: length · width, with or without the raw columns', () => {
+		const d = carpets();
+		expectClose(story(d, 'regression', linear).test, 70.303, 1e-4);
+		expectClose(story(d, 'regression', linear, [{ a: 0, op: 'mul', b: 1 }]).test, 12.833, 1e-3);
+		const only = fitBuildModel(
+			linear,
+			'regression',
+			withConstructs(d.X.slice(0, N), [{ a: 0, op: 'mul', b: 1 }], false),
+			d.y.slice(0, N)
+		);
+		expectClose(
+			buildScore(
+				only,
+				'regression',
+				withConstructs(d.X.slice(N), [{ a: 0, op: 'mul', b: 1 }], false),
+				d.y.slice(N)
+			),
+			12.748,
+			1e-3
+		);
+	});
+
+	it('hotel: the tree is lost on two dates, the linear model gets the nights for free', () => {
+		const d = hotelStays();
+		expectClose(story(d, 'regression', tree(2)).test, 412.127, 1e-5);
+		expectClose(story(d, 'regression', tree(2), [{ a: 0, op: 'sub', b: 1 }]).test, 99.706, 1e-4);
+		expectClose(story(d, 'regression', tree(4), [{ a: 0, op: 'sub', b: 1 }]).test, 36.12, 1e-3);
+		const raw = story(d, 'regression', linear);
+		const nights = story(d, 'regression', linear, [{ a: 0, op: 'sub', b: 1 }]);
+		expectClose(raw.test, 16.68, 1e-3);
+		expectClose(nights.test, raw.test, 1e-9);
+		const [wOut, wIn] = raw.f.linear!.weights;
+		expect(wOut).toBeGreaterThan(80);
+		expectClose(wIn, -wOut, 0.05);
+		expect(searchConstructs(linear, 'regression', d.X.slice(0, N), d.y.slice(0, N)).improves).toBe(
+			false
+		);
 	});
 });

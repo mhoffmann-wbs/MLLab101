@@ -39,6 +39,7 @@ export const learningPaths: LearningPath[] = [
 			'features/distance-measures',
 			'features/encoding',
 			'features/polynomial-features',
+			'features/feature-construction',
 			'features/feature-selection',
 			'features/data-leakage'
 		]

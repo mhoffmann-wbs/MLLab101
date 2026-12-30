@@ -342,3 +342,173 @@ export function treeGeometry(tree: TreeNode, bounds: Box) {
 	walk(tree, bounds);
 	return { segments, leaves };
 }
+
+// --- sklearn's split order ------------------------------------------------------------------
+
+const RAND_R_MAX = 2147483647;
+/** `np.random.RandomState(0).randint(0, RAND_R_MAX)`: the splitter's state for random_state=0. */
+export const SKLEARN_SPLITTER_SEED_0 = 209652396;
+const FEATURE_THRESHOLD = 1e-7;
+
+/** sklearn's `our_rand_r` (xorshift on a uint32 state). */
+function ourRandR(state: { s: number }): number {
+	let s = state.s >>> 0;
+	if (s === 0) s = 1;
+	s = (s ^ (s << 13)) >>> 0;
+	s = (s ^ (s >>> 17)) >>> 0;
+	s = (s ^ (s << 5)) >>> 0;
+	state.s = s;
+	return s % (RAND_R_MAX + 1);
+}
+
+/**
+ * A CART tree grown exactly as sklearn's `DecisionTreeClassifier` / `DecisionTreeRegressor(
+ * random_state=0)` with the best splitter grows it, ties included. At every node sklearn visits
+ * the features in a random order (a Fisher–Yates draw from its own generator, which also keeps
+ * track of features found constant in ancestors) and keeps a split only if its proxy score is
+ * strictly better than the best so far. When two features give equally good splits, which is
+ * common when columns are built from each other, the visiting order decides.
+ *
+ * X must already be float32 values (`Math.fround`), as sklearn casts them. The scores are
+ * sklearn's: Gini −n_l·G_l − n_r·G_r, squared error s_l²/n_l + s_r²/n_r. For regression, exact
+ * ties are only reproduced when the sums do not depend on the order of the targets (whole
+ * numbers, for example).
+ */
+export function growTreeSklearn(
+	X: Matrix,
+	y: ArrayLike<number>,
+	{
+		criterion = 'gini',
+		nClasses = 2,
+		maxDepth = Infinity,
+		seed = SKLEARN_SPLITTER_SEED_0
+	}: {
+		criterion?: 'gini' | 'squared_error';
+		nClasses?: number;
+		maxDepth?: number;
+		seed?: number;
+	} = {}
+): TreeNode {
+	const p = X[0]?.length ?? 0;
+	const reg = criterion === 'squared_error';
+	const state = { s: seed };
+	const features = Array.from({ length: p }, (_, j) => j);
+	const constantFeatures = new Array<number>(p).fill(0);
+	const swap = (i: number, j: number) => {
+		const t = features[i];
+		features[i] = features[j];
+		features[j] = t;
+	};
+
+	const gini = (counts: number[], n: number) => {
+		let sq = 0;
+		for (const c of counts) sq += c * c;
+		return 1 - sq / (n * n);
+	};
+	const mseImpurity = (sum: number, sq: number, n: number) => sq / n - (sum / n) ** 2;
+
+	function stats(idx: number[]): NodeStats {
+		const n = idx.length;
+		if (reg) {
+			let s = 0;
+			let sq = 0;
+			for (const i of idx) {
+				s += y[i];
+				sq += y[i] * y[i];
+			}
+			return { n, value: [s / n], impurity: mseImpurity(s, sq, n) };
+		}
+		const counts = new Array<number>(nClasses).fill(0);
+		for (const i of idx) counts[y[i]]++;
+		return { n, value: counts, impurity: gini(counts, n) };
+	}
+
+	/** sklearn's node_split_best; returns null when no split is possible. */
+	function nodeSplit(idx: number[], nKnown: number) {
+		const n = idx.length;
+		let fi = p;
+		let nVisited = 0;
+		let nFound = 0;
+		let nDrawn = 0;
+		let nTotal = nKnown;
+		let best: { feature: number; threshold: number } | null = null;
+		let bestProxy = -Infinity;
+		let totalSum = 0;
+		const totalCounts = new Array<number>(nClasses).fill(0);
+		for (const i of idx) {
+			if (reg) totalSum += y[i];
+			else totalCounts[y[i]]++;
+		}
+		while (fi > nTotal && (nVisited < p || nVisited <= nFound + nDrawn)) {
+			nVisited++;
+			let fj = nDrawn + (ourRandR(state) % (fi - nFound - nDrawn));
+			if (fj < nKnown) {
+				swap(nDrawn, fj);
+				nDrawn++;
+				continue;
+			}
+			fj += nFound;
+			const f = features[fj];
+			const order = idx.slice().sort((a, b) => X[a][f] - X[b][f]);
+			const vals = order.map((i) => X[i][f]);
+			if (vals[n - 1] <= vals[0] + FEATURE_THRESHOLD) {
+				swap(fj, nTotal);
+				nFound++;
+				nTotal++;
+				continue;
+			}
+			fi--;
+			swap(fi, fj);
+			// Scan the split positions; the left side holds order[0 … pos − 1]
+			let sumLeft = 0;
+			const countsLeft = new Array<number>(nClasses).fill(0);
+			let pos = 0;
+			while (pos < n) {
+				const prev = pos;
+				pos++;
+				while (pos < n && vals[pos] <= vals[pos - 1] + FEATURE_THRESHOLD) pos++;
+				for (let k = prev; k < pos; k++) {
+					if (reg) sumLeft += y[order[k]];
+					else countsLeft[y[order[k]]]++;
+				}
+				if (pos >= n) continue;
+				const nl = pos;
+				const nr = n - pos;
+				let proxy: number;
+				if (reg) {
+					const sumRight = totalSum - sumLeft;
+					proxy = (sumLeft * sumLeft) / nl + (sumRight * sumRight) / nr;
+				} else {
+					const countsRight = totalCounts.map((c, k) => c - countsLeft[k]);
+					proxy = -nr * gini(countsRight, nr) - nl * gini(countsLeft, nl);
+				}
+				if (proxy > bestProxy) {
+					bestProxy = proxy;
+					best = { feature: f, threshold: vals[pos - 1] / 2 + vals[pos] / 2 };
+				}
+			}
+		}
+		// Constant features found here stay known to the children; the known ones keep their order
+		for (let k = 0; k < nKnown; k++) features[k] = constantFeatures[k];
+		for (let k = nKnown; k < nKnown + nFound; k++) constantFeatures[k] = features[k];
+		return { best, nConstant: nTotal };
+	}
+
+	const grow = (idx: number[], depth: number, nConstant: number): TreeNode => {
+		const node: TreeNode = { ...stats(idx), depth };
+		if (depth >= maxDepth || idx.length < 2 || node.impurity <= EPS) return node;
+		const { best, nConstant: nc } = nodeSplit(idx, nConstant);
+		if (!best) return node;
+		const [l, r] = partition(X, idx, best.feature, best.threshold);
+		node.feature = best.feature;
+		node.threshold = best.threshold;
+		node.left = grow(l, depth + 1, nc);
+		node.right = grow(r, depth + 1, nc);
+		return node;
+	};
+	return grow(
+		Array.from({ length: X.length }, (_, i) => i),
+		0,
+		0
+	);
+}

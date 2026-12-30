@@ -27,8 +27,9 @@ Content rules:
 - Every `## ` section starts with a divider: a `---` line, with a blank line before and after it (without the blank line
   before, markdown reads the text above as a heading).
 
-Always ship a module with **one** example first. Note further example ideas in the "Additional examples" backlog in
-PLAN.md, and add them later as a switch inside the same module:
+Ship a module with as many examples as it takes to show the full range of scenarios (different models, failure cases,
+data shapes). Ideas that come up later go to the "Additional examples" backlog in PLAN.md. Examples are a switch inside
+the same module:
 
 - The switch is a `SegmentedControl` labelled `t(lang, 'fit.example')` at the top of the simulation panel, with the
   scenario text beside it; switching clears any fit path. `regression/linear-regression` shows the pattern.

@@ -246,6 +246,16 @@ export const terms: GlossaryTerm[] = [
 		see: ['interaction-feature', 'overfitting']
 	},
 	{
+		id: 'feature-construction',
+		term: { en: 'Feature construction', de: 'Feature Construction (neue Features bauen)' },
+		definition: {
+			en: 'Building a new column from existing ones with domain knowledge, for example income − costs, distance / speed or length · width. A tree needs such combinations spelled out; a linear model already has sums and differences of its columns, but not products or ratios.',
+			de: 'Eine neue Spalte aus vorhandenen bauen, mit Fachwissen, zum Beispiel Einkommen − Kosten, Strecke / Tempo oder Länge · Breite. Ein Baum braucht solche Kombinationen ausgeschrieben; ein lineares Modell hat Summen und Differenzen seiner Spalten schon, aber keine Produkte oder Verhältnisse.'
+		},
+		modules: ['features/feature-construction'],
+		see: ['interaction-feature', 'polynomial-features', 'feature-selection']
+	},
+	{
 		id: 'feature-selection',
 		term: { en: 'Feature selection', de: 'Feature-Auswahl (Feature Selection)' },
 		definition: {

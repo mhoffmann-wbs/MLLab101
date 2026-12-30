@@ -536,3 +536,98 @@ export function newLoans(seed = 78, n = 60): Loan[] {
 }
 
 export const atCheckout = (l: Loan): Loan => ({ ...l, reminders: 0 });
+
+// --- Building new features ----------------------------------------------------------------
+
+/**
+ * Four datasets whose target depends on a combination of two columns, plus a third column.
+ * Each has 120 rows in random order; the first `CONSTRUCT_TRAIN_SIZE` train, the rest test.
+ * `X` holds the three columns in the order of the example's column names.
+ */
+export interface ConstructData {
+	X: number[][];
+	y: number[];
+}
+
+export const CONSTRUCT_ROWS = 120;
+export const CONSTRUCT_TRAIN_SIZE = 80;
+
+/**
+ * Loan applicants: net monthly income and monthly fixed costs (both in €, to 10 €), age in
+ * years. Repaid (1) when what is left, income − costs, plus noise (sd 150 €) exceeds 400 €,
+ * whatever the income. Age plays no part. Costs are 45–125 % of the income.
+ */
+export function loanApplicants(seed = 7, n = CONSTRUCT_ROWS): ConstructData {
+	const rng = createRng(seed);
+	const X: number[][] = [];
+	const y: number[] = [];
+	for (let i = 0; i < n; i++) {
+		const income = Math.round(150 + rng.next() * 450) * 10;
+		const costs = Math.round((income * (0.45 + rng.next() * 0.8)) / 10) * 10;
+		const age = 21 + Math.floor(rng.next() * 48);
+		X.push([income, costs, age]);
+		y.push(income - costs + rng.normal(0, 150) > 400 ? 1 : 0);
+	}
+	return { X, y };
+}
+export const loanTruth = (income: number, costs: number) => (income - costs > 400 ? 1 : 0);
+
+/**
+ * Courier trips: distance (km, to 0.1), average speed (km/h, whole), stops on the way (1–7).
+ * Minutes = 60 · distance / speed + 4 per stop + 3 + noise (sd 1.5), whole minutes.
+ */
+export function courierTrips(seed = 12, n = CONSTRUCT_ROWS): ConstructData {
+	const rng = createRng(seed);
+	const X: number[][] = [];
+	const y: number[] = [];
+	for (let i = 0; i < n; i++) {
+		const distance = round(1 + rng.next() * 24, 1);
+		const speed = 12 + Math.floor(rng.next() * 49);
+		const stops = 1 + Math.floor(rng.next() * 7);
+		X.push([distance, speed, stops]);
+		y.push(Math.round(courierTruth(distance, speed, stops) + rng.normal(0, 1.5)));
+	}
+	return { X, y };
+}
+export const courierTruth = (distance: number, speed: number, stops: number) =>
+	(60 * distance) / speed + 4 * stops + 3;
+
+/**
+ * Carpets: length and width (m, to 0.1), pile height (mm, whole). Price = 20 + 40 € per m² of
+ * area + noise (sd 12), whole €. The pile height plays no part.
+ */
+export function carpets(seed = 5, n = CONSTRUCT_ROWS): ConstructData {
+	const rng = createRng(seed);
+	const X: number[][] = [];
+	const y: number[] = [];
+	for (let i = 0; i < n; i++) {
+		const length = round(0.6 + rng.next() * 5.4, 1);
+		const width = round(0.6 + rng.next() * 3.4, 1);
+		const pile = 5 + Math.floor(rng.next() * 26);
+		X.push([length, width, pile]);
+		y.push(Math.round(carpetTruth(length, width) + rng.normal(0, 12)));
+	}
+	return { X, y };
+}
+export const carpetTruth = (length: number, width: number) => 20 + 40 * length * width;
+
+/**
+ * Hotel stays in January and February: check-out and check-in as day of the year (check-out
+ * first, so that the difference of the first two columns is the number of nights), guests. Bill = 89 € per
+ * night + 25 € per guest (one-off) + noise (sd 15), whole €. Stays last 1–14 nights.
+ */
+export function hotelStays(seed = 3, n = CONSTRUCT_ROWS): ConstructData {
+	const rng = createRng(seed);
+	const X: number[][] = [];
+	const y: number[] = [];
+	for (let i = 0; i < n; i++) {
+		const checkIn = 1 + Math.floor(rng.next() * 60);
+		const nights = 1 + Math.floor(rng.next() * 14);
+		const guests = 1 + Math.floor(rng.next() * 4);
+		X.push([checkIn + nights, checkIn, guests]);
+		y.push(Math.round(hotelTruth(checkIn + nights, checkIn, guests) + rng.normal(0, 15)));
+	}
+	return { X, y };
+}
+export const hotelTruth = (checkOut: number, checkIn: number, guests: number) =>
+	89 * (checkOut - checkIn) + 25 * guests;

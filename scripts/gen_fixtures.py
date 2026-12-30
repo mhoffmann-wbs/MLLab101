@@ -1803,5 +1803,61 @@ fixtures["dummy"] = {"regression": _breg, "split": _bsplit, "classification": _b
                          "draw": {"y": _yb.tolist(), "pred": _pb.tolist(), "balancedAccuracy": float(_bacc(_yb, _pb)),
                                   "f1": float(_f1(_yb, _pb)), "accuracy": float(_acc(_yb, _pb))}}
 
+
+# --- Building new features: constructed columns scored by KFold(5) CV ---------------------------
+from sklearn.model_selection import KFold as _KF, cross_val_score as _cvs
+from sklearn.tree import DecisionTreeClassifier as _DTC, DecisionTreeRegressor as _DTR
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+_cr = np.random.default_rng(91)
+_cX = np.column_stack([np.round(1 + 4 * _cr.random(60), 1), np.round(1 + 4 * _cr.random(60), 1),
+                       _cr.integers(1, 10, 60).astype(float)])
+_cyc = (_cX[:, 0] - _cX[:, 1] + _cr.normal(0, 0.4, 60) > 0).astype(int)
+# whole-number targets: sums then do not depend on the order, so exact ties between features are exact
+_cyr = np.round(3 * _cX[:, 0] * _cX[:, 1] + _cr.normal(0, 2, 60))
+_OPS = {"add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide}
+_cands = []
+for _a in range(3):
+    for _b in range(_a + 1, 3):
+        _cands += [(_a, "add", _b), (_a, "sub", _b), (_a, "mul", _b), (_a, "div", _b), (_b, "div", _a)]
+
+
+def _cv_score(model, X, y, clf):
+    sc = _cvs(model, X, y, cv=_KF(5), scoring="accuracy" if clf else "neg_root_mean_squared_error")
+    return float(sc.mean() if clf else -sc.mean())
+
+
+_construct = {"X": _cX.tolist(), "yClass": _cyc.tolist(), "yReg": _cyr.tolist(), "cases": []}
+for _task, _y in (("classification", _cyc), ("regression", _cyr)):
+    _clf = _task == "classification"
+    for _kind, _depth in (("tree", 1), ("tree", 2), ("tree", 3), ("tree", 5), ("linear", None)):
+        if _kind == "tree":
+            _mk = lambda: (_DTC if _clf else _DTR)(max_depth=_depth, random_state=0)
+        else:
+            # the app's weak penalty (LOGISTIC_C = 1e4, i.e. alpha = 1e-4) on standardised columns
+            _mk = lambda: (make_pipeline(StandardScaler(), LogisticRegression(alpha=1e-4, tol=1e-10, max_iter=10_000))
+                           if _clf else LinearRegression())
+        _trials = []
+        for _a, _op, _b in _cands:
+            _Xa = np.column_stack([_cX, _OPS[_op](_cX[:, _a], _cX[:, _b])])
+            _trials.append({"a": _a, "op": _op, "b": _b, "cv": _cv_score(_mk(), _Xa, _y, _clf)})
+        # a fit on the first 40 rows with the true construct, scored on the last 20
+        _Xc = np.column_stack([_cX, _OPS["sub" if _clf else "mul"](_cX[:, 0], _cX[:, 1])])
+        _m = _mk().fit(_Xc[:40], _y[:40])
+        _pt = _m.predict(_Xc[40:])
+        _test = float(np.mean(_pt == _y[40:])) if _clf else float(np.sqrt(np.mean((_pt - _y[40:]) ** 2)))
+        _construct["cases"].append({"task": _task, "kind": _kind, "maxDepth": _depth,
+                                    "raw": _cv_score(_mk(), _cX, _y, _clf), "trials": _trials, "test": _test})
+# Trees on columns built from each other: many equally good splits, decided by sklearn's feature order
+_tied = np.column_stack([_cX, _cX[:, 0], _cX[:, 0] + _cX[:, 1], np.round(_cX[:, 0] / _cX[:, 1], 3)])
+_construct["tied"] = {"X": _tied.tolist(), "trees": []}
+for _clf, _y in ((True, _cyc), (False, _cyr)):
+    for _depth in (2, 4, None):
+        _m = (_DTC if _clf else _DTR)(max_depth=_depth, random_state=0).fit(_tied, _y)
+        _construct["tied"]["trees"].append({"classification": _clf, "maxDepth": "Infinity" if _depth is None else _depth,
+                                            **tree_arrays(_m)})
+fixtures["construct"] = _construct
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")
