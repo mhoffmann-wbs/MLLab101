@@ -81,6 +81,8 @@ und scheren sie nur, so kannst du Einstellungen direkt vergleichen.
 - **ρ = 0, σ₂ = 0,5**: PC1 bleibt bei 0°, also bei x₁ selbst, und erhält 1/(1 + 0,25) = 80 %. Ohne Korrelation dreht
   die PCA gar nicht; sie sortiert die Merkmale nur nach ihrer Streuung.
 - **ρ = 0,5, σ₂ = 0,5**: beides zugleich. PC1 kippt nur bis 16,8° und erhält 86 %.
+- **ρ = ±1**: Alle Punkte liegen auf einer Linie. PC1 liegt auf ihr und erhält 100 %, PC2 nichts, ganz gleich, wie
+  groß σ₂ ist. Die beiden Merkmale sind in Wahrheit eines, und PCA ersetzt sie ohne Verlust durch eine einzige Zahl.
 
 Die PCA lohnt sich also, wenn Merkmale gemeinsam schwanken (|ρ| groß) oder ihre Streuungen stark verschieden sind. Gilt
 beides nicht, hat sie nichts, womit sie arbeiten kann.

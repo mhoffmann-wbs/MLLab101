@@ -503,8 +503,8 @@
 			<Slider
 				label={L.rho}
 				bind:value={() => rho, setRho}
-				min={-0.95}
-				max={0.95}
+				min={-1}
+				max={1}
 				step={0.05}
 				format={(v) => fmt(lang, v, 2)}
 			/>

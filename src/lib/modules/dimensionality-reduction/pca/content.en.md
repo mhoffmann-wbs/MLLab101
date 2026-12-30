@@ -77,6 +77,8 @@ compare settings directly.
 - **ρ = 0, σ₂ = 0.5**: PC1 stays at 0°, which is x₁ itself, and keeps 1/(1 + 0.25) = 80 %. Without correlation, PCA
   does not rotate at all; it only sorts the features by spread.
 - **ρ = 0.5, σ₂ = 0.5**: both effects at once. PC1 tilts only to 16.8° and keeps 86 %.
+- **ρ = ±1**: every point lies on one line. PC1 lies along it and keeps 100 %, PC2 keeps nothing, whatever σ₂ is.
+  The two features are really one, and PCA replaces them by a single number without losing anything.
 
 So PCA pays off when features move together (|ρ| large) or when their spreads differ a lot. When neither is true, it
 has nothing to work with.

@@ -81,7 +81,9 @@ describe('unsupervised datasets', () => {
 			[0, 1],
 			[0.8, 1],
 			[-0.6, 0.5],
-			[0.95, 0.1]
+			[0.95, 0.1],
+			[1, 1],
+			[-1, 0.5]
 		]) {
 			const X = M(correlatedCloud(rho, sd2));
 			const n = X.length;
