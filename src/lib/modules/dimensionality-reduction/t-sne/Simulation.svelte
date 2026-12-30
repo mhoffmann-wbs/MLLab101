@@ -350,11 +350,22 @@
 	});
 
 	const shownY = $derived(step ? step.Y : yourY);
-	const half = $derived.by(() => {
-		if (!step) return size;
-		let m = 0;
-		for (const v of step.Y) m = Math.max(m, Math.abs(v));
-		return Math.max(m * 1.12, 1e-6);
+	/**
+	 * The square on view. Your map: centred on 0 with your map size. A run's map: centred on its own
+	 * bounding box, because sklearn's per-coordinate gains let the whole map drift (the forces sum
+	 * to zero, the scaled steps do not), and a shift changes no distance and no KL.
+	 */
+	const view = $derived.by(() => {
+		if (!step) return { cx: 0, cy: 0, half: size };
+		let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+		for (let i = 0; i < step.Y.length; i += 2) {
+			x0 = Math.min(x0, step.Y[i]);
+			x1 = Math.max(x1, step.Y[i]);
+			y0 = Math.min(y0, step.Y[i + 1]);
+			y1 = Math.max(y1, step.Y[i + 1]);
+		}
+		const half = Math.max((Math.max(x1 - x0, y1 - y0) / 2) * 1.15, 1e-6);
+		return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, half };
 	});
 
 	// The selected digit: its neighbours in pixel space and on the map
@@ -636,8 +647,12 @@
 						margin={MARGIN}
 					>
 						{#snippet children({ innerWidth, innerHeight })}
-							{@const x = scaleLinear().domain([-half, half]).range([0, innerWidth])}
-							{@const y = scaleLinear().domain([-half, half]).range([innerHeight, 0])}
+							{@const x = scaleLinear()
+								.domain([view.cx - view.half, view.cx + view.half])
+								.range([0, innerWidth])}
+							{@const y = scaleLinear()
+								.domain([view.cy - view.half, view.cy + view.half])
+								.range([innerHeight, 0])}
 							{@const px = (i: number) => x(shownY[2 * i])}
 							{@const py = (i: number) => y(shownY[2 * i + 1])}
 							<AxisY scale={y} {innerWidth} ticks={5} grid format={tick} />
