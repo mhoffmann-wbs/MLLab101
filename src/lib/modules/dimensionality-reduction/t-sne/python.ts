@@ -1,4 +1,5 @@
-import { loadDigitsPython } from '#lib/python/digits.ts';
+import { DATA_BASE_URL, loadDigitsPython } from '#lib/python/digits.ts';
+import { SHAPE_CSV, type ShapeId } from '#lib/data/clusters.ts';
 import { HAND_CLASSES, HAND_INDICES, type Example } from './setup.ts';
 
 export interface HandParams {
@@ -156,27 +157,38 @@ for ax, (name, Z) in zip(axes, maps.items()):
 plt.show()
 `;
 
+export type HidesShape = ShapeId | 'roll' | 'knot';
+
 interface HidesParams {
-	shape: 'sizes' | 'distances' | 'noise' | 'roll';
+	shape: HidesShape;
 	perplexity: number;
 	data: { X: number[][]; group: number[] };
-	/** Swiss roll: the position along the roll of every point. */
+	/** Swiss roll and knot: the position along the curve of every point. */
 	t?: number[];
 }
 
-const HIDES_MEASURE: Record<'sizes' | 'distances' | 'noise', string> = {
-	sizes: `def measure(P):
-    """Spread of the wide group divided by the spread of the tight group."""
-    spread = [np.linalg.norm(P[group == g] - P[group == g].mean(0), axis=1).mean() for g in (0, 1)]
-    return spread[1] / spread[0]`,
-	distances: `def measure(P):
+const SPREAD = `spread = [np.linalg.norm(P[group == g] - P[group == g].mean(0), axis=1).mean() for g in (0, 1)]`;
+const GAP = `def measure(P):
     """Gap between the centres of groups 1 and 2, divided by the gap between groups 0 and 1."""
     c = [P[group == g].mean(0) for g in (0, 1, 2)]
-    return np.linalg.norm(c[1] - c[2]) / np.linalg.norm(c[0] - c[1])`,
-	noise: `def measure(P):
+    return np.linalg.norm(c[1] - c[2]) / np.linalg.norm(c[0] - c[1])`;
+const SILHOUETTE = `def measure(P):
     """Best silhouette of K-Means over k = 2…8: higher means clumpier."""
     return max(silhouette_score(P, KMeans(k, n_init=10, random_state=0).fit_predict(P))
-               for k in range(2, 9))`
+               for k in range(2, 9))`;
+const HIDES_MEASURE: Record<ShapeId, string> = {
+	sizes: `def measure(P):
+    """Spread of the wide group divided by the spread of the tight group."""
+    ${SPREAD}
+    return spread[1] / spread[0]`,
+	distances: GAP,
+	distances200: GAP,
+	noise: SILHOUETTE,
+	noise100: SILHOUETTE,
+	nested: `def measure(P):
+    """Spread of the outer group divided by the spread of the inner group (in all dimensions)."""
+    ${SPREAD}
+    return spread[0] / spread[1]`
 };
 
 const pythonRoll = (X: number[][], t: number[], perplexity: number) => `import numpy as np
@@ -204,7 +216,7 @@ maps = {
     # exact gradients, start from PCA; runs are chaotic, so the numbers are close to the app's.
     # Try perplexity 5 and 100 too.
     "t-SNE ${perplexity}": TSNE(perplexity=${perplexity}, method="exact", init="pca",
-                       random_state=0).fit_transform(X),
+                       random_state=0, max_iter=5000).fit_transform(X),
 }
 for name, M in maps.items():
     print(f"{name:12s} keeps {neighbours_kept(sheet, M):.0%} of the sheet neighbours")
@@ -220,44 +232,106 @@ plt.show()
 export const pythonHides = ({ shape, perplexity, data, t }: HidesParams) =>
 	shape === 'roll'
 		? pythonRoll(data.X, t ?? [], perplexity)
-		: pythonOthers(shape, perplexity, data);
+		: shape === 'knot'
+			? pythonKnot(data.X, perplexity)
+			: pythonOthers(shape, perplexity, data);
 
-const pythonOthers = (
-	shape: 'sizes' | 'distances' | 'noise',
-	perplexity: number,
-	data: HidesParams['data']
-) => `import numpy as np
+const loadShape = (file: string) => `def load_shape(name):
+    """The app's points: one row per point, its group first, then its coordinates."""
+    url = "${DATA_BASE_URL}" + name
+    try:
+        from pyodide.http import open_url  # in the browser (Pyodide)
+        text = open_url(url).read()
+    except ImportError:  # in a normal Python install
+        from urllib.request import urlopen
+        text = urlopen(url).read().decode()
+    table = np.loadtxt(io.StringIO(text), delimiter=",")
+    return table[:, 1:], table[:, 0].astype(int)
+
+X, group = load_shape("${file}")`;
+
+const pythonOthers = (shape: ShapeId, perplexity: number, data: HidesParams['data']) => {
+	const file = (SHAPE_CSV as Record<string, string>)[shape];
+	const dims = data.X[0]?.length ?? 2;
+	const silhouette = shape === 'noise' || shape === 'noise100';
+	const input =
+		shape === 'noise100'
+			? `print("input, first two coordinates:", round(measure(X[:, :2]), 2))`
+			: `print("input${dims > 2 ? ` (all ${dims} dimensions)` : ''}:", round(measure(X), 2))`;
+	const loop =
+		shape === 'distances200'
+			? `# 600 points: each exact run takes a few seconds. Try 5, 30 and 100.
+for perplexity in (${perplexity},):`
+			: `for perplexity in (2, 5, 30, 50, 100):`;
+	return `${file ? 'import io\n' : ''}import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE${
-	shape === 'noise'
-		? `
+		silhouette
+			? `
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score`
-		: ''
-}
+			: ''
+	}
 
-# The ${data.X.length} input points shown above and the group of each
+${
+	file
+		? `# The ${data.X.length} input points shown above (${dims} coordinates each) and the group of each
+${loadShape(file)}`
+		: `# The ${data.X.length} input points shown above and the group of each
 X = np.array(${JSON.stringify(data.X)})
-group = np.array(${JSON.stringify(data.group)})
+group = np.array(${JSON.stringify(data.group)})`
+}
 
 ${HIDES_MEASURE[shape]}
 
-print("input:", round(measure(X), 2))
+${input}
 maps = {}
-for perplexity in (5, 30, 100):
-    # Like the app: exact gradients, start from PCA. Every run is chaotic, so the numbers come out
+${loop}
+    # Like the app: exact gradients, start from PCA, at most 5000 iterations. Every run is chaotic, so the numbers come out
     # close to the app's, not identical.
     maps[perplexity] = TSNE(perplexity=perplexity, method="exact", init="pca",
-                            random_state=0).fit_transform(X)
+                            random_state=0, max_iter=5000).fit_transform(X)
     print(f"t-SNE map, perplexity {perplexity:3d}:", round(measure(maps[perplexity]), 2))
 
 fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
 axes[0].scatter(X[:, 0], X[:, 1], c=group, cmap="tab10", vmax=9, s=15)
 axes[0].set_aspect("equal")
-axes[0].set_title("input")
+axes[0].set_title("${dims > 2 ? 'input, first two coordinates' : 'input'}")
 M = maps[${perplexity}]
 axes[1].scatter(M[:, 0], M[:, 1], c=group, cmap="tab10", vmax=9, s=15)
 axes[1].set_aspect("equal")
 axes[1].set_title("t-SNE, perplexity ${perplexity}")
+plt.show()
+`;
+};
+
+const pythonKnot = (X: number[][], perplexity: number) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.manifold import TSNE
+
+# The trefoil knot shown above: 200 points in 3-D, in order along the knot (the last one is
+# next to the first)
+X = np.array(${JSON.stringify(X)})
+
+def breaks(Y, factor=6):
+    """Steps from one point to the next that the map stretches more than 6 times the median."""
+    stretch = (np.linalg.norm(Y - np.roll(Y, -1, axis=0), axis=1)
+               / np.linalg.norm(X - np.roll(X, -1, axis=0), axis=1))
+    return int((stretch > factor * np.median(stretch)).sum())
+
+# Five runs from random starts. The app's random starts are not the same numbers as
+# scikit-learn's, so the maps differ, but not how much they differ from each other.
+maps = [TSNE(perplexity=${perplexity}, method="exact", init="random", random_state=seed,
+             max_iter=5000).fit_transform(X)
+        for seed in range(5)]
+print("breaks in the loop, perplexity ${perplexity}:", [breaks(M) for M in maps])
+
+fig, axes = plt.subplots(1, 5, figsize=(16, 3.4))
+t = np.arange(len(X))
+for seed, (ax, M) in enumerate(zip(axes, maps)):
+    ax.plot(*np.vstack([M, M[:1]]).T, color="lightgrey", lw=0.6)
+    ax.scatter(M[:, 0], M[:, 1], c=t, cmap="twilight", s=8)
+    ax.set_aspect("equal")
+    ax.set_title(f"random_state={seed}")
 plt.show()
 `;

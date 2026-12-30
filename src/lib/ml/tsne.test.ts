@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { swissRoll, tsneShapes } from '#lib/data/clusters.ts';
+import { readFileSync } from 'node:fs';
+import { SHAPE_CSV, shapeCsv, swissRoll, trefoil, tsneShapes } from '#lib/data/clusters.ts';
+import { createRng } from './rng.ts';
+import { fitKMeans, silhouette } from './kmeans.ts';
 import { fitPca, pcaTransform } from './pca.ts';
 import { expectClose, fx } from './testing.ts';
 import {
 	affinities,
+	loopBreaks,
+	randomStart,
 	bestMapScale,
 	nearestNeighbourAgreement,
 	flatMap,
@@ -172,14 +177,15 @@ describe('t-SNE pieces', () => {
 
 describe('what the map hides', () => {
 	// sklearn TSNE(method="exact", init="pca") on the same points gives close values: sizes 0.93 at
-	// perplexity 30 (input 7.97); distances 1.31 at 30 and 3.51 at 100 (input 3.98)
+	// perplexity 30 (input 7.97); distances 2.11 at 30 and 3.51 at 100 (input 3.98), all with max_iter 5000
 	const run = (X: number[][], perplexity: number) => {
 		const pm = pcaTransform(fitPca(X), X, 2);
 		const m = pm.reduce((s, r) => s + r[0], 0) / pm.length;
 		const sd = Math.sqrt(pm.reduce((s, r) => s + (r[0] - m) ** 2, 0) / pm.length);
 		const r = new TsneRunner(
 			affinities(X, perplexity),
-			flatMap(pm.map(([a, b]) => [(a / sd) * 1e-4, (b / sd) * 1e-4]))
+			flatMap(pm.map(([a, b]) => [(a / sd) * 1e-4, (b / sd) * 1e-4])),
+			{ maxIter: 5000 }
 		);
 		while (r.step());
 		return unflatMap(r.Y);
@@ -207,7 +213,8 @@ describe('what the map hides', () => {
 			return Math.hypot(b[0] - c[0], b[1] - c[1]) / Math.hypot(a[0] - b[0], a[1] - b[1]);
 		};
 		expect(gap(X)).toBeCloseTo(3.98, 2);
-		expect(gap(run(X, 30))).toBeLessThan(1.6);
+		expect(gap(run(X, 5))).toBeLessThan(1.3);
+		expect(gap(run(X, 30))).toBeLessThan(2.6);
 		expect(gap(run(X, 100))).toBeGreaterThan(3);
 	});
 
@@ -216,6 +223,78 @@ describe('what the map hides', () => {
 		const X = swissRoll.X as number[][];
 		expect(neighboursKept(swissRoll.sheet, pcaTransform(fitPca(X), X, 2), 10)).toBeCloseTo(0.49, 2);
 		expect(neighboursKept(swissRoll.sheet, run(X, 30), 10)).toBeGreaterThan(0.8);
+	});
+
+	it('spaces groups of 200 evenly even at perplexity 100', () => {
+		// sklearn: 0.99 / 1.0 / 1.01 at 5 / 30 / 100 (input 4.0)
+		const { X, group } = tsneShapes.distances200;
+		const gap = (P: number[][]) => {
+			const [a, b, c] = [0, 1, 2].map((g) => centre(P, members(group, g)));
+			return Math.hypot(b[0] - c[0], b[1] - c[1]) / Math.hypot(a[0] - b[0], a[1] - b[1]);
+		};
+		expect(gap(X)).toBeCloseTo(4.0, 1);
+		expect(gap(run(X, 100))).toBeLessThan(1.3);
+	}, 30_000);
+
+	it('clumps 2-D noise at perplexity 5, but not 100-D noise', () => {
+		// best K-Means silhouette; sklearn 0.54 (2-D) and 0.37 (100-D)
+		const sil = (P: number[][]) => {
+			let best = -1;
+			for (let k = 2; k <= 8; k++)
+				best = Math.max(best, silhouette(P, fitKMeans(P, k, { seed: 0, nInit: 10 }).labels));
+			return best;
+		};
+		expect(sil(run(tsneShapes.noise.X, 5))).toBeGreaterThan(0.5);
+		expect(sil(run(tsneShapes.noise100.X, 5))).toBeLessThan(0.45);
+	});
+
+	it('blows up a group inside a group and draws a ring around it at perplexity 50', () => {
+		// spread outer ÷ inner: input 49.6, sklearn 2.4 at 30 and 3.4 at 50
+		const { X, group } = tsneShapes.nested;
+		const dist = (a: number[], b: number[]) =>
+			Math.sqrt(a.reduce((s, v, d) => s + (v - b[d]) ** 2, 0));
+		const outer = members(group, 0);
+		const inner = members(group, 1);
+		const mean = (P: number[][], idx: number[]) =>
+			P[0].map((_, d) => idx.reduce((s, i) => s + P[i][d], 0) / idx.length);
+		const spread = (P: number[][], idx: number[]) => {
+			const c = mean(P, idx);
+			return idx.reduce((s, i) => s + dist(P[i], c), 0) / idx.length;
+		};
+		expect(spread(X, outer) / spread(X, inner)).toBeCloseTo(49.6, 1);
+		const Y = run(X, 50);
+		expect(spread(Y, outer) / spread(Y, inner)).toBeLessThan(5);
+		const c = mean(Y, inner);
+		expect(Math.min(...outer.map((i) => dist(Y[i], c)))).toBeGreaterThan(
+			Math.max(...inner.map((i) => dist(Y[i], c)))
+		);
+	});
+
+	it('tears the knot at perplexity 2, differently from run to run, and keeps it closed at 100', () => {
+		// sklearn (random starts, max_iter 5000): 1, 0, 0, 0, 1 breaks at 2; 0 in every run at 30 and 100
+		const X = trefoil.X as number[][];
+		const fromRandom = (perplexity: number, seed: number) => {
+			const rng = createRng(seed);
+			const r = new TsneRunner(
+				affinities(X, perplexity),
+				randomStart(X.length, () => rng.normal()),
+				{ maxIter: 5000 }
+			);
+			while (r.step());
+			return unflatMap(r.Y);
+		};
+		const low = [1, 2, 3, 4, 5].map((s) => loopBreaks(X, fromRandom(2, s)));
+		expect(Math.max(...low)).toBeGreaterThan(0);
+		expect(new Set(low).size).toBeGreaterThan(1);
+		expect(loopBreaks(X, X)).toBe(0);
+		expect(loopBreaks(X, fromRandom(100, 1))).toBe(0);
+	});
+
+	it('serves the high-dimensional shapes to Python as the same numbers', () => {
+		for (const [key, file] of Object.entries(SHAPE_CSV))
+			expect(readFileSync(`static/data/${file}`, 'utf8')).toBe(
+				shapeCsv(tsneShapes[key as keyof typeof SHAPE_CSV])
+			);
 	});
 
 	it('says why a run stopped: all iterations, or no progress', () => {

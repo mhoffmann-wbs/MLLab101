@@ -507,3 +507,22 @@ export function neighboursKept(
 	}
 	return kept / (A.length * k);
 }
+
+/**
+ * Breaks in a closed curve on a map. `X` holds the curve's points in order (the last one next to
+ * the first), `Y` their map positions. Each step from one point to the next is stretched by
+ * |ΔY| / |ΔX|; a step stretched more than `factor` times the median stretch counts as a break.
+ * 0 means the map draws one closed loop.
+ */
+export function loopBreaks(
+	X: readonly (readonly number[])[],
+	Y: readonly (readonly number[])[],
+	factor = 6
+): number {
+	const dist = (a: readonly number[], b: readonly number[]) =>
+		Math.sqrt(a.reduce((s, v, d) => s + (v - b[d]) ** 2, 0));
+	const n = X.length;
+	const stretch = X.map((x, i) => dist(Y[i], Y[(i + 1) % n]) / dist(x, X[(i + 1) % n]));
+	const median = [...stretch].sort((a, b) => a - b)[n >> 1];
+	return stretch.filter((s) => s > factor * median).length;
+}

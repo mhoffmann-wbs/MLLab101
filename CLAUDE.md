@@ -45,6 +45,7 @@ BASE_PATH=/MLLab101 npm run build && BASE_PATH=/MLLab101 npx vite preview   # bu
 .venv/bin/python scripts/gen_fixtures.py   # regenerate scikit-learn/statsmodels reference values (setup: python3 -m venv .venv && .venv/bin/pip install numpy scipy scikit-learn statsmodels pandas umap-learn)
 .venv/bin/python scripts/gen_digits.py     # regenerate the bundled 14×14 MNIST digits subset (digits.json + static/data/digits14.csv)
 .venv/bin/python scripts/gen_fixtures_torch.py   # PyTorch/Keras reference values for the deep-learning chapter (needs torch + tensorflow in .venv; not run in CI)
+node scripts/gen_tsne_shapes.ts         # rewrite static/data/tsne-*.csv (the high-dimensional t-SNE shapes the snippets download)
 ```
 
 CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` it then deploys `build/` to Pages.

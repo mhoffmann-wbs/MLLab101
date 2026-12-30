@@ -1,19 +1,23 @@
 <!--
-	What a t-SNE map hides: three small 2-D inputs (group sizes, distances between groups, pure
-	noise), each next to its t-SNE map, and a Swiss roll (3-D) whose PCA is shown instead. A
-	perplexity switch and one number that compares the input (or PCA) with the map.
+	What a t-SNE map hides: small inputs (group sizes, distances between groups, pure noise, a group
+	inside a group), each next to its t-SNE map, a Swiss roll (3-D) whose PCA is shown instead, and a
+	trefoil knot. High-dimensional inputs show their first two coordinates. A perplexity switch,
+	pause, random starts and one number that compares the input (or PCA) with the map.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { scaleLinear } from 'd3';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
-	import { swissRoll, tsneShapes } from '#lib/data/clusters.ts';
+	import { createRng } from '#lib/ml/rng.ts';
+	import { swissRoll, trefoil, tsneShapes, type ShapeId } from '#lib/data/clusters.ts';
 	import { fitPca, pcaTransform } from '#lib/ml/pca.ts';
 	import { fitKMeans, silhouette } from '#lib/ml/kmeans.ts';
 	import {
 		affinities,
 		flatMap,
+		loopBreaks,
 		neighboursKept,
+		randomStart,
 		TsneRunner,
 		unflatMap,
 		type Affinities
@@ -24,10 +28,12 @@
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
 	import { pythonHides } from './python.ts';
 
-	type Shape = 'sizes' | 'distances' | 'noise' | 'roll';
+	type Shape = 'sizes' | 'distances' | 'noise' | 'nested' | 'roll' | 'knot';
 	const ROLL_K = 10;
-	const PERPLEXITIES = [5, 30, 100];
-	const PER_FRAME = 10;
+	const PERPLEXITIES = [2, 5, 30, 50, 100];
+	/** Iterations per run at most (sklearn `max_iter`); most runs stop earlier, once the KL stops improving. */
+	const MAX_ITER = 5000;
+	const PER_FRAME = 20;
 	const groupColor = (g: number) => ['var(--series-1)', 'var(--series-4)', 'var(--series-5)'][g];
 
 	const text = {
@@ -36,6 +42,41 @@
 			exDistances: 'Distances',
 			exNoise: 'Pure noise',
 			exRoll: 'Swiss roll',
+			exNested: 'Group in a group',
+			exKnot: 'Knot',
+			count: 'Points per group',
+			dims: 'Dimensions',
+			scDistances200:
+				'Three groups of 200: the same layout with five times as many points. Does a large perplexity still bring the far gap back?',
+			scNoise100:
+				'120 points from one round Gaussian cloud in 100 dimensions, again without any groups. The left plot shows their first two coordinates.',
+			scNested:
+				'Two groups of 75 points in 50 dimensions around the same centre: a wide one, and one 50 times tighter inside it. The left plot shows their first two coordinates.',
+			scKnot:
+				'200 points along a trefoil knot in 3-D, a closed loop that winds around itself, coloured along the loop. Does the map keep the loop closed, and does every run draw the same?',
+			inputTitleHigh: 'The input: its first two of {d} coordinates',
+			inputChartHigh:
+				'Scatter plot of the first two of the {d} coordinates of the input points, coloured by their group.',
+			inputTitleKnot: 'The knot seen from above (x and y)',
+			inputChartKnot:
+				'Scatter plot of the trefoil knot seen from above, coloured along the loop from blue to orange and back.',
+			mapChartKnot: 'Scatter plot of the t-SNE map of the knot, coloured along the loop.',
+			mNested: 'Spread of the outer group ÷ spread of the inner group (in all dimensions)',
+			mKnot: 'Breaks in the loop: neighbours on the knot that the map pulls far apart',
+			inFirst2: 'input, first two coordinates',
+			readDistances200:
+				'With 200 points per group even perplexity 100 sees only half of its own group, so the map spaces the groups evenly at every setting. The perplexity a map needs grows with the size of the groups; when the groups differ in size, there may be no single good value.',
+			readNoise100:
+				'In 100 dimensions almost all points lie about equally far from the centre and from each other, so there are no chance clumps to blow up: the map is an even cloud even at perplexity 5. Only at 2 does it clump a little.',
+			readNested:
+				'At a low perplexity the two groups mix. From 30 on the tight group sits in the middle, but blown up to a third or half the size of the wide one instead of a fiftieth; at 50 the wide group turns into a ring around it, a ring the input never had. At 100 the inner group shrinks to a dot.',
+			readKnot:
+				'At perplexity 2 each point sees little more than its two neighbours along the knot, and the loop tears, in different places and a different number of times in every run. From 30 on, every run draws the same closed loop. Press Random start a few times at each perplexity.',
+			random: 'Random start',
+			pause: 'Pause',
+			resume: 'Continue',
+			readyRandom: 'Iteration 0: the map starts from random tiny coordinates (start {s}).',
+			paused: 'Paused at iteration {i} of {n}{phase}.',
 			scRoll:
 				'300 points on a flat sheet that is rolled up in 3-D, coloured from the inner to the outer end. PCA can only look at the roll from one direction. Does t-SNE unroll it?',
 			inputTitleRoll: 'PCA of the 3-D roll (its best flat view)',
@@ -61,7 +102,7 @@
 			inputChart: 'Scatter plot of the input points, coloured by their group, drawn to scale.',
 			mapChart: 'Scatter plot of the t-SNE map of the same points, coloured by their group.',
 			ready: 'Iteration 0: the map starts from the PCA of the input, shrunk to tiny coordinates.',
-			running: 'Iteration {i} of 1000{phase}',
+			running: 'Iteration {i} of {n}{phase}',
 			early: ' (early exaggeration)',
 			done: 'Done after {i} iterations.',
 			mSizes: 'Spread of the wide group ÷ spread of the tight group',
@@ -73,7 +114,7 @@
 			readSizes:
 				'Every point gets about the same number of neighbours, so the wide group is stretched and the tight group is blown up until both look alike.',
 			readDistances:
-				'Once two groups are apart, t-SNE barely cares how far. Only a perplexity close to the size of the data brings some of the large gap back.',
+				'Once two groups are apart, t-SNE barely cares how far. A larger perplexity brings part of the large gap back, but only one close to the size of the data brings back most of it.',
 			readNoise:
 				'At a low perplexity each point only looks at a handful of neighbours, and chance clumps in the noise turn into islands that look like clusters.',
 			pythonLabel: 'Python code: what the t-SNE map hides'
@@ -83,6 +124,42 @@
 			exDistances: 'Abstände',
 			exNoise: 'Reines Rauschen',
 			exRoll: 'Biskuitrolle',
+			exNested: 'Gruppe in Gruppe',
+			exKnot: 'Knoten',
+			count: 'Punkte je Gruppe',
+			dims: 'Dimensionen',
+			scDistances200:
+				'Drei Gruppen mit je 200 Punkten: dieselbe Anordnung mit fünfmal so vielen Punkten. Bringt eine große Perplexität den großen Abstand noch zurück?',
+			scNoise100:
+				'120 Punkte aus einer runden Gauß-Wolke in 100 Dimensionen, wieder ganz ohne Gruppen. Links siehst du ihre ersten beiden Koordinaten.',
+			scNested:
+				'Zwei Gruppen mit je 75 Punkten in 50 Dimensionen um dieselbe Mitte: eine weite und eine 50-mal dichtere darin. Links siehst du ihre ersten beiden Koordinaten.',
+			scKnot:
+				'200 Punkte entlang eines Kleeblattknotens in 3-D, einer geschlossenen Schleife, die sich um sich selbst windet, entlang der Schleife eingefärbt. Bleibt die Schleife auf der Karte geschlossen, und zeichnet jeder Lauf dasselbe?',
+			inputTitleHigh: 'Die Eingabe: ihre ersten beiden von {d} Koordinaten',
+			inputChartHigh:
+				'Streudiagramm der ersten beiden der {d} Koordinaten der Eingabepunkte, eingefärbt nach ihrer Gruppe.',
+			inputTitleKnot: 'Der Knoten von oben (x und y)',
+			inputChartKnot:
+				'Streudiagramm des Kleeblattknotens von oben, entlang der Schleife von blau nach orange und zurück eingefärbt.',
+			mapChartKnot: 'Streudiagramm der t-SNE-Karte des Knotens, entlang der Schleife eingefärbt.',
+			mNested: 'Streuung der äußeren Gruppe ÷ Streuung der inneren Gruppe (in allen Dimensionen)',
+			mKnot: 'Brüche in der Schleife: Nachbarn auf dem Knoten, die die Karte weit auseinanderzieht',
+			inFirst2: 'Eingabe, erste beide Koordinaten',
+			readDistances200:
+				'Mit 200 Punkten je Gruppe sieht selbst Perplexität 100 nur die Hälfte der eigenen Gruppe, also verteilt die Karte die Gruppen bei jeder Einstellung gleichmäßig. Die Perplexität, die eine Karte braucht, wächst mit der Größe der Gruppen; sind die Gruppen verschieden groß, gibt es vielleicht keinen einzelnen guten Wert.',
+			readNoise100:
+				'In 100 Dimensionen liegen fast alle Punkte etwa gleich weit von der Mitte und voneinander entfernt, also gibt es keine zufälligen Klumpen, die sich aufblähen ließen: Die Karte ist selbst bei Perplexität 5 eine gleichmäßige Wolke. Erst bei 2 klumpt sie ein wenig.',
+			readNested:
+				'Bei kleiner Perplexität mischen sich die beiden Gruppen. Ab 30 sitzt die dichte Gruppe in der Mitte, aber auf ein Drittel bis die Hälfte der weiten aufgebläht statt auf ein Fünfzigstel; bei 50 wird die weite Gruppe zu einem Ring um sie, einem Ring, den die Eingabe nie hatte. Bei 100 schrumpft die innere Gruppe zu einem Punkt.',
+			readKnot:
+				'Bei Perplexität 2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang des Knotens, und die Schleife reißt, in jedem Lauf an anderen Stellen und unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Drück bei jeder Perplexität ein paarmal auf Zufälliger Start.',
+			random: 'Zufälliger Start',
+			pause: 'Pause',
+			resume: 'Weiter',
+			readyRandom:
+				'Iteration 0: Die Karte startet bei zufälligen winzigen Koordinaten (Start {s}).',
+			paused: 'Angehalten bei Iteration {i} von {n}{phase}.',
 			scRoll:
 				'300 Punkte auf einer flachen Fläche, die in 3-D aufgerollt ist, eingefärbt vom inneren zum äußeren Ende. PCA kann die Rolle nur aus einer Richtung ansehen. Rollt t-SNE sie auf?',
 			inputTitleRoll: 'PCA der 3-D-Rolle (ihre beste flache Ansicht)',
@@ -110,7 +187,7 @@
 			mapChart: 'Streudiagramm der t-SNE-Karte derselben Punkte, eingefärbt nach ihrer Gruppe.',
 			ready:
 				'Iteration 0: Die Karte startet bei der PCA der Eingabe, auf winzige Koordinaten geschrumpft.',
-			running: 'Iteration {i} von 1000{phase}',
+			running: 'Iteration {i} von {n}{phase}',
 			early: ' (Early Exaggeration)',
 			done: 'Fertig nach {i} Iterationen.',
 			mSizes: 'Streuung der weiten Gruppe ÷ Streuung der dichten Gruppe',
@@ -122,7 +199,7 @@
 			readSizes:
 				'Jeder Punkt bekommt etwa gleich viele Nachbarn, also wird die weite Gruppe gestaucht und die dichte aufgebläht, bis beide gleich aussehen.',
 			readDistances:
-				'Sobald zwei Gruppen getrennt sind, ist es t-SNE fast egal, wie weit. Erst eine Perplexität nahe der Datengröße bringt etwas vom großen Abstand zurück.',
+				'Sobald zwei Gruppen getrennt sind, ist es t-SNE fast egal, wie weit. Eine größere Perplexität bringt einen Teil des großen Abstands zurück, aber erst eine nahe der Datengröße das meiste davon.',
 			readNoise:
 				'Bei kleiner Perplexität schaut jeder Punkt nur auf eine Handvoll Nachbarn, und zufällige Klumpen im Rauschen werden zu Inseln, die wie Cluster aussehen.',
 			pythonLabel: 'Python-Code: was die t-SNE-Karte verschweigt'
@@ -135,57 +212,85 @@
 
 	let shape = $state<Shape>('sizes');
 	let perplexity = $state(30);
+	/** Distances: points per group (40 or 200). Pure noise: dimensions (2 or 100). */
+	let count = $state(40);
+	let dims = $state(2);
+	/** Which entry of `tsneShapes` the current example and variant use. */
+	const key = $derived<ShapeId | 'roll' | 'knot'>(
+		shape === 'distances' && count === 200
+			? 'distances200'
+			: shape === 'noise' && dims === 100
+				? 'noise100'
+				: shape
+	);
 	/** The roll's best flat view and its colours, computed once. */
 	const rollPca = pcaTransform(fitPca(swissRoll.X), swissRoll.X, 2);
 	const [T_MIN, T_MAX] = [Math.min(...swissRoll.t), Math.max(...swissRoll.t)];
-	const rollColors = swissRoll.t.map(
-		(t) =>
-			`color-mix(in oklab, var(--series-2) ${Math.round((100 * (t - T_MIN)) / (T_MAX - T_MIN))}%, var(--series-1))`
-	);
+	const mix = (share: number) =>
+		`color-mix(in oklab, var(--series-2) ${Math.round(100 * share)}%, var(--series-1))`;
+	const rollColors = swissRoll.t.map((t) => mix((t - T_MIN) / (T_MAX - T_MIN)));
+	/** The knot from above, coloured blue → orange → blue along the loop. */
+	const knotView = trefoil.X.map(([x, y]) => [x, y]);
+	const knotColors = trefoil.t.map((t) => mix((1 - Math.cos(t)) / 2));
 	/** What t-SNE gets (X), what the left plot shows (view) and the colour of every point. */
 	const data = $derived.by(() => {
-		if (shape === 'roll')
+		if (key === 'roll')
 			return {
 				X: swissRoll.X as number[][],
 				view: rollPca,
 				colors: rollColors,
 				group: [] as number[]
 			};
-		const d = tsneShapes[shape];
+		if (key === 'knot')
+			return {
+				X: trefoil.X as number[][],
+				view: knotView,
+				colors: knotColors,
+				group: [] as number[]
+			};
+		const d = tsneShapes[key];
 		return {
-			X: d.X as number[][],
-			view: d.X as number[][],
+			X: d.X,
+			view: d.X[0].length > 2 ? d.X.map((r) => r.slice(0, 2)) : d.X,
 			colors: d.group.map(groupColor),
 			group: d.group
 		};
 	});
+	const highDims = $derived(data.X[0].length > 2 && shape !== 'roll' && shape !== 'knot');
 
 	let map = $state.raw<[number, number][]>([]);
 	let iter = $state(0);
 	let exaggerated = $state(true);
 	let done = $state(false);
 	let running = $state(false);
+	/** 0: the run starts from PCA; otherwise the number of the random start. */
+	let start = $state(0);
+	let starts = 0;
 	let run: TsneRunner | null = null;
 	let frame = 0;
 	const affCache: Record<string, Affinities> = {};
 
-	/** The number that compares input and map for the current shape. */
+	/** The number that compares input and map for the current shape (any number of dimensions). */
 	function measure(P: readonly (readonly number[])[], group: number[]): number {
+		const dist = (a: readonly number[], b: readonly number[]) =>
+			Math.sqrt(a.reduce((s, v, d) => s + (v - b[d]) ** 2, 0));
 		const members = (g: number) => group.flatMap((v, i) => (v === g ? [i] : []));
 		const centre = (g: number) => {
 			const idx = members(g);
-			return [0, 1].map((d) => idx.reduce((s, i) => s + P[i][d], 0) / idx.length);
+			return P[0].map((_, d) => idx.reduce((s, i) => s + P[i][d], 0) / idx.length);
 		};
 		const spread = (g: number) => {
 			const c = centre(g);
 			const idx = members(g);
-			return idx.reduce((s, i) => s + Math.hypot(P[i][0] - c[0], P[i][1] - c[1]), 0) / idx.length;
+			return idx.reduce((s, i) => s + dist(P[i], c), 0) / idx.length;
 		};
 		if (shape === 'roll') return neighboursKept(swissRoll.sheet, P, ROLL_K);
+		if (shape === 'knot') return loopBreaks(trefoil.X, P);
 		if (shape === 'sizes') return spread(1) / spread(0);
+		if (shape === 'nested') return spread(0) / spread(1);
 		if (shape === 'distances') {
 			const [a, b, c] = [0, 1, 2].map(centre);
-			return Math.hypot(b[0] - c[0], b[1] - c[1]) / Math.hypot(a[0] - b[0], a[1] - b[1]);
+			return dist(b, c) / dist(a, b);
 		}
 		let best = -1;
 		for (let k = 2; k <= 8; k++) {
@@ -194,7 +299,10 @@
 		}
 		return best;
 	}
-	const inputValue = $derived(measure(data.view, data.group));
+	/** The silhouette is a 2-D number, so noise in 100-D is judged on the coordinates shown. */
+	const inputValue = $derived(
+		measure(shape === 'noise' || shape === 'roll' ? data.view : data.X, data.group)
+	);
 	let mapValue = $state(NaN);
 
 	/** scikit-learn's default start: the PCA map, scaled so that PC1 has standard deviation 1e-4. */
@@ -205,13 +313,16 @@
 		return flatMap(pm.map(([a, b]) => [(a / sd) * 1e-4, (b / sd) * 1e-4]));
 	}
 
-	function prepare() {
+	function prepare(random = false) {
 		cancelAnimationFrame(frame);
 		running = false;
 		const X = data.X;
+		start = random ? ++starts : 0;
+		const rng = createRng(start);
 		run = new TsneRunner(
-			(affCache[`${shape}${perplexity}`] ??= affinities(X, perplexity)),
-			startMap(X)
+			(affCache[`${key}${perplexity}`] ??= affinities(X, perplexity)),
+			random ? randomStart(X.length, () => rng.normal()) : startMap(X),
+			{ maxIter: MAX_ITER }
 		);
 		mapValue = NaN;
 		show();
@@ -242,23 +353,45 @@
 		};
 		frame = requestAnimationFrame(tick);
 	}
+	function pause() {
+		cancelAnimationFrame(frame);
+		running = false;
+	}
+	function randomRun() {
+		prepare(true);
+		play();
+	}
 
 	onMount(() => {
 		prepare();
 		return () => cancelAnimationFrame(frame);
 	});
 
+	/** A new setting starts a new run, from PCA (or from a new random start, if the last one was). */
+	function restart() {
+		const random = start > 0;
+		prepare(random);
+		play();
+	}
 	function setShape(s: Shape) {
 		if (s === shape) return;
 		shape = s;
-		prepare();
-		play();
+		restart();
 	}
 	function setPerplexity(p: number) {
 		if (p === perplexity) return;
 		perplexity = p;
-		prepare();
-		play();
+		restart();
+	}
+	function setCount(n: number) {
+		if (n === count) return;
+		count = n;
+		restart();
+	}
+	function setDims(n: number) {
+		if (n === dims) return;
+		dims = n;
+		restart();
 	}
 
 	/** A square domain around the points, so that both axes use the same scale. */
@@ -279,17 +412,70 @@
 		{ value: 'sizes' as const, label: L.exSizes },
 		{ value: 'distances' as const, label: L.exDistances },
 		{ value: 'noise' as const, label: L.exNoise },
-		{ value: 'roll' as const, label: L.exRoll }
+		{ value: 'nested' as const, label: L.exNested },
+		{ value: 'roll' as const, label: L.exRoll },
+		{ value: 'knot' as const, label: L.exKnot }
 	]);
 	const perplexityOptions = PERPLEXITIES.map((p) => ({ value: p, label: String(p) }));
+	const countOptions = [40, 200].map((n) => ({ value: n, label: String(n) }));
+	const dimsOptions = [2, 100].map((n) => ({ value: n, label: String(n) }));
 	const scenario = $derived(
-		{ sizes: L.scSizes, distances: L.scDistances, noise: L.scNoise, roll: L.scRoll }[shape]
+		{
+			sizes: L.scSizes,
+			distances: L.scDistances,
+			distances200: L.scDistances200,
+			noise: L.scNoise,
+			noise100: L.scNoise100,
+			nested: L.scNested,
+			roll: L.scRoll,
+			knot: L.scKnot
+		}[key]
 	);
 	const metric = $derived(
-		{ sizes: L.mSizes, distances: L.mDistances, noise: L.mNoise, roll: L.mRoll }[shape]
+		{
+			sizes: L.mSizes,
+			distances: L.mDistances,
+			noise: L.mNoise,
+			nested: L.mNested,
+			roll: L.mRoll,
+			knot: L.mKnot
+		}[shape]
 	);
 	const reading = $derived(
-		{ sizes: L.readSizes, distances: L.readDistances, noise: L.readNoise, roll: L.readRoll }[shape]
+		{
+			sizes: L.readSizes,
+			distances: L.readDistances,
+			distances200: L.readDistances200,
+			noise: L.readNoise,
+			noise100: L.readNoise100,
+			nested: L.readNested,
+			roll: L.readRoll,
+			knot: L.readKnot
+		}[key]
+	);
+	const inputLabel = $derived(
+		shape === 'roll' ? L.inPca : key === 'noise100' ? L.inFirst2 : L.inInput
+	);
+	const inputTitle = $derived(
+		shape === 'roll'
+			? L.inputTitleRoll
+			: shape === 'knot'
+				? L.inputTitleKnot
+				: highDims
+					? fill(L.inputTitleHigh, { d: data.X[0].length })
+					: L.inputTitle
+	);
+	const inputChart = $derived(
+		shape === 'roll'
+			? L.inputChartRoll
+			: shape === 'knot'
+				? L.inputChartKnot
+				: highDims
+					? fill(L.inputChartHigh, { d: data.X[0].length })
+					: L.inputChart
+	);
+	const mapChart = $derived(
+		shape === 'roll' ? L.mapChartRoll : shape === 'knot' ? L.mapChartKnot : L.mapChart
 	);
 	const show2 = (v: number) =>
 		!Number.isFinite(v)
@@ -298,13 +484,20 @@
 				? fmt(lang, v, 2)
 				: shape === 'roll'
 					? `${fmt(lang, v * 100, 0)} %`
-					: `${fmt(lang, v, 1)}×`;
+					: shape === 'knot'
+						? String(v)
+						: `${fmt(lang, v, 1)}×`;
+	const phase = $derived(exaggerated ? L.early : '');
 	const status = $derived(
 		done
 			? fill(L.done, { i: iter })
 			: iter === 0
-				? L.ready
-				: fill(L.running, { i: iter, phase: exaggerated ? L.early : '' })
+				? start > 0
+					? fill(L.readyRandom, { s: start })
+					: L.ready
+				: running
+					? fill(L.running, { i: iter, n: MAX_ITER, phase })
+					: fill(L.paused, { i: iter, n: MAX_ITER, phase })
 	);
 	let boxWidth = $state(0);
 	const plotHeight = $derived(Math.round(Math.min(Math.max(boxWidth * 0.95, 240), 340)));
@@ -331,14 +524,36 @@
 				bind:value={() => perplexity, setPerplexity}
 			/>
 		</div>
+		{#if shape === 'distances'}
+			<div class="field">
+				<span class="label">{L.count}</span>
+				<SegmentedControl
+					label={L.count}
+					options={countOptions}
+					bind:value={() => count, setCount}
+				/>
+			</div>
+		{:else if shape === 'noise'}
+			<div class="field">
+				<span class="label">{L.dims}</span>
+				<SegmentedControl label={L.dims} options={dimsOptions} bind:value={() => dims, setDims} />
+			</div>
+		{/if}
 		<div class="buttons">
-			<Button variant="primary" onclick={play} disabled={running}>{L.run}</Button>
+			{#if running}
+				<Button variant="primary" onclick={pause}>{L.pause}</Button>
+			{:else}
+				<Button variant="primary" onclick={play}>
+					{iter > 0 && !done ? L.resume : L.run}
+				</Button>
+			{/if}
+			<Button onclick={randomRun}>{L.random}</Button>
 		</div>
 	</div>
 	<p class="phase" role="status">{status}</p>
 
 	<div class="maps">
-		{#each [{ title: shape === 'roll' ? L.inputTitleRoll : L.inputTitle, label: shape === 'roll' ? L.inputChartRoll : L.inputChart, P: data.view, dom: inDomain }, { title: L.mapTitle, label: shape === 'roll' ? L.mapChartRoll : L.mapChart, P: map, dom: mapDomain }] as view, v (v)}
+		{#each [{ title: inputTitle, label: inputChart, P: data.view, dom: inDomain }, { title: L.mapTitle, label: mapChart, P: map, dom: mapDomain }] as view, v (v)}
 			<figure bind:clientWidth={boxWidth}>
 				<figcaption>{view.title}</figcaption>
 				<Chart
@@ -373,7 +588,7 @@
 	<div class="readout">
 		<p class="label">{metric}</p>
 		<div class="vals tabular">
-			<span>{shape === 'roll' ? L.inPca : L.inInput}: <strong>{show2(inputValue)}</strong></span>
+			<span>{inputLabel}: <strong>{show2(inputValue)}</strong></span>
 			<span>{L.onMap}: <strong>{show2(mapValue)}</strong></span>
 		</div>
 		<p class="note">{reading}</p>
@@ -381,7 +596,7 @@
 </div>
 
 <PythonPanel
-	code={pythonHides({ shape, perplexity, data, t: swissRoll.t })}
+	code={pythonHides({ shape: key, perplexity, data, t: swissRoll.t })}
 	label={L.pythonLabel}
 />
 

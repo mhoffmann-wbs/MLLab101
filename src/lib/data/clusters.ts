@@ -403,38 +403,56 @@ export const oneCloud: ScoreLayout = layout(
 );
 
 /**
- * t-SNE, "what the map hides": three 2-D inputs of 120 points each (arbitrary units), with the
- * group of every point. `sizes`: a tight group (sd 1) and a spread-out one (sd 10).
- * `distances`: two groups 8 apart and a third 40 from the first. `noise`: one Gaussian cloud.
+ * t-SNE, "what the map hides": small inputs (arbitrary units), with the group of every point.
+ * `sizes`: a tight group (sd 1) and a spread-out one (sd 10). `distances`: two groups 8 apart and
+ * a third 40 from the first, 40 points each; `distances200` the same with 200 each. `noise`: one
+ * Gaussian cloud in 2-D, `noise100` one in 100-D (120 points each). `nested`: two groups of 75
+ * around the same centre in 50-D, the inner one 50 times tighter (sd 10 and 0.2).
  */
 export interface ShapeSet {
-	X: [number, number][];
+	X: number[][];
 	group: number[];
 }
-function shapeBlobs(seed: number, specs: [number, number, number, number][]): ShapeSet {
+function shapeBlobs(seed: number, specs: [number[], number, number][]): ShapeSet {
 	const rng = createRng(seed);
-	const X: [number, number][] = [];
+	const X: number[][] = [];
 	const group: number[] = [];
-	specs.forEach(([cx, cy, sd, n], g) => {
+	specs.forEach(([centre, sd, n], g) => {
 		for (let i = 0; i < n; i++) {
-			X.push([round(rng.normal(cx, sd)), round(rng.normal(cy, sd))]);
+			X.push(centre.map((c) => round(rng.normal(c, sd))));
 			group.push(g);
 		}
 	});
 	return { X, group };
 }
-export const tsneShapes: Record<'sizes' | 'distances' | 'noise', ShapeSet> = {
+const threeGroups = (n: number): [number[], number, number][] => [
+	[[0, 0], 1, n],
+	[[8, 0], 1, n],
+	[[40, 0], 1, n]
+];
+export type ShapeId = 'sizes' | 'distances' | 'distances200' | 'noise' | 'noise100' | 'nested';
+export const tsneShapes: Record<ShapeId, ShapeSet> = {
 	sizes: shapeBlobs(3, [
-		[0, 0, 1, 60],
-		[40, 0, 10, 60]
+		[[0, 0], 1, 60],
+		[[40, 0], 10, 60]
 	]),
-	distances: shapeBlobs(4, [
-		[0, 0, 1, 40],
-		[8, 0, 1, 40],
-		[40, 0, 1, 40]
-	]),
-	noise: shapeBlobs(6, [[0, 0, 1, 120]])
+	distances: shapeBlobs(4, threeGroups(40)),
+	distances200: shapeBlobs(4, threeGroups(200)),
+	noise: shapeBlobs(6, [[[0, 0], 1, 120]]),
+	noise100: shapeBlobs(6, [[Array(100).fill(0), 1, 120]]),
+	nested: shapeBlobs(9, [
+		[Array(50).fill(0), 10, 75],
+		[Array(50).fill(0), 0.2, 75]
+	])
 };
+
+/**
+ * The high-dimensional shapes as CSV (group, then the coordinates; no header), served under
+ * `static/data/` for the Python snippets. `scripts/gen_tsne_shapes.ts` writes the files.
+ */
+export const SHAPE_CSV = { noise100: 'tsne-noise100.csv', nested: 'tsne-nested.csv' } as const;
+export const shapeCsv = (s: ShapeSet) =>
+	s.X.map((row, i) => [s.group[i], ...row].join(',')).join('\n') + '\n';
 
 /**
  * Judging clusters, external scores: 36 points (km) from three known groups of 12, the first two
@@ -473,3 +491,23 @@ export const swissRoll: { X: [number, number, number][]; sheet: [number, number]
 		}
 		return { X, sheet, t: ts };
 	})();
+
+/**
+ * t-SNE, sixth example: a trefoil knot in 3-D, 200 points evenly spaced in t ∈ [0, 2π)
+ * (x = sin t + 2 sin 2t, y = cos t − 2 cos 2t, z = −sin 3t). Neighbouring indices are neighbours
+ * on the knot, and the last point is next to the first.
+ */
+export const trefoil: { X: [number, number, number][]; t: number[] } = (() => {
+	const X: [number, number, number][] = [];
+	const t: number[] = [];
+	for (let i = 0; i < 200; i++) {
+		const a = (2 * Math.PI * i) / 200;
+		X.push([
+			round(Math.sin(a) + 2 * Math.sin(2 * a)),
+			round(Math.cos(a) - 2 * Math.cos(2 * a)),
+			round(-Math.sin(3 * a))
+		]);
+		t.push(round(a, 3));
+	}
+	return { X, t };
+})();

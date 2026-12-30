@@ -131,9 +131,11 @@ sind keine Merkmale: scikit-learns TSNE hat kein `transform` für neue Daten, we
 
 ## Was die Karte verschweigt
 
-Die Ziffern haben 196 Dimensionen, darum kannst du die Karte nicht mit dem Original vergleichen. Unten hat die Eingabe
-nur zwei, und du siehst beide nebeneinander. Die ersten drei Beispiele prüfen je eine der Warnungen oben, und eine Zahl vergleicht die Eingabe mit
-der Karte. Das vierte zeigt, was t-SNE besser kann als PCA. Die Farben zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
+Die Ziffern haben 196 Dimensionen, darum kannst du die Karte nicht mit dem Original vergleichen. Die Eingaben unten sind
+so einfach, dass du weißt, was in ihnen steckt, und du siehst sie neben der Karte. Die ersten drei Beispiele prüfen je
+eine der Warnungen oben, das vierte fügt eine über Formen hinzu, und eine Zahl vergleicht die Eingabe mit der Karte. Die
+Biskuitrolle zeigt, was t-SNE besser kann als PCA, und der Knoten, dass zwei Läufe sich widersprechen können. Die Farben
+zeigen die Gruppen, aus denen die Punkte gezogen wurden; t-SNE sieht sie nie.
 
 <MapHides />
 
@@ -141,29 +143,58 @@ der Karte. Das vierte zeigt, was t-SNE besser kann als PCA. Die Farben zeigen di
   Perplexität 30 beide etwa gleich groß heraus (Verhältnis etwa 1,0); selbst bei 100 ist das Verhältnis nur etwa 1,6.
   Jeder Punkt sucht ungefähr so viele Nachbarn, wie die Perplexität sagt, und findet sie in jedem Abstand.
 - **Abstände.** Der große Abstand ist 4-mal so groß wie der kleine. Bei Perplexität 5 verteilt die Karte die drei
-  Gruppen gleichmäßig (Verhältnis etwa 1,0), bei 30 sind es etwa 1,3. Erst bei 100, nahe an den 120 Punkten, sieht jeder
-  Punkt weit genug, um den Abstand größtenteils zurückzuholen (etwa 3,5).
+  Gruppen gleichmäßig (Verhältnis etwa 1,0), bei 30 und 50 ist das Verhältnis etwa 2,1, die Hälfte des wahren. Erst bei 100, nahe an den 120 Punkten, sieht jeder
+  Punkt weit genug, um den Abstand größtenteils zurückzuholen (etwa 3,5). Wechsle auf **200** Punkte je Gruppe: Jetzt
+  ist selbst 100 nur eine halbe Gruppe, und die Karte verteilt die Gruppen bei jeder Perplexität gleichmäßig (etwa 1,0).
+  Die Perplexität, die eine Karte braucht, wächst mit der Größe ihrer Gruppen, und sind die Gruppen verschieden groß,
+  passt vielleicht kein einzelner Wert zu allen.
 - **Reines Rauschen.** Eine runde Wolke hat keine Gruppen, und K-Means erreicht auf ihr eine beste Silhouette von etwa
   0,35. Auf der Karte erreicht es bei Perplexität 5 etwa 0,6: Zufällige Klumpen sind zu Inseln geworden, die wie
-  Cluster aussehen. Bei 100 ist die Karte wieder eine einzige, leicht klumpige Wolke.
+  Cluster aussehen. Bei 100 ist die Karte wieder eine einzige, leicht klumpige Wolke. Wechsle auf **100** Dimensionen;
+  das linke Diagramm zeigt die ersten beiden davon. In 100 Dimensionen liegen fast alle Punkte etwa gleich weit
+  auseinander, also gibt es keine zufälligen Klumpen, die sich aufblähen ließen: Bei 5 ist die Karte eine gleichmäßige
+  Wolke (etwa 0,36, nicht klumpiger als die Eingabe), und erst bei 2 klumpt sie ein wenig.
+- **Gruppe in Gruppe.** Zwei Gruppen um dieselbe Mitte in 50 Dimensionen, die innere 50-mal dichter: In der Eingabe ist
+  die äußere Gruppe etwa 50-mal so stark gestreut. Auf der Karte sitzt bei 30 die dichte Gruppe in der Mitte, aber mit
+  einem Drittel bis der Hälfte der Größe der weiten (Verhältnis etwa 2,4). Bei 50 wird die weite Gruppe zu einem Ring um
+  sie. Die Eingabe hat keinen Ring: Ein Ring auf einer Karte kann eine Wolke um einen dichteren Kern sein. Bei 100 fällt
+  die innere Gruppe zu einem Punkt zusammen.
 - **Biskuitrolle.** Eine flache Fläche, in 3-D aufgerollt. Diese Eingabe lässt sich nicht direkt zeichnen, darum zeigt
   das linke Diagramm ihre PCA, die beste flache Ansicht, die eine lineare Projektion liefern kann. Sie schaut entlang
   der Achse der Rolle: Die Spirale ist sichtbar, aber die Höhe fehlt, also landen Punkte vom unteren und oberen Rand der
   Fläche aufeinander: Von den 10 nächsten Nachbarn jedes Punkts auf der ausgerollten Fläche sind nur 49 % auch auf der
   PCA-Karte seine nächsten. Die t-SNE-Karte bei Perplexität 30 behält etwa 85 %. Sie folgt der Fläche, auch wenn sie sie
   in Streifen reißen kann; was sie bewahrt, sind die Nachbarschaften, nicht die Gesamtform.
+- **Knoten.** Ein Kleeblattknoten ist eine geschlossene Schleife in 3-D, die sich um sich selbst windet. Bei Perplexität
+  2 sieht jeder Punkt kaum mehr als seine beiden Nachbarn entlang der Schleife, und die Karte reißt sie auf (die Zahl
+  zählt die Risse). Drück ein paarmal auf **Zufälliger Start**: Jeder Lauf reißt sie an anderen Stellen und
+  unterschiedlich oft. Ab 30 zeichnet jeder Lauf dieselbe geschlossene Schleife. Wenn Läufe sich widersprechen, trau keinem einzelnen davon.
+
+Jede Karte oben braucht ihre Iterationen. Jeder Lauf hier darf bis zu 5000 dauern (`max_iter=5000`, das Fünffache
+des Standardwerts von scikit-learn) und endet früher, sobald die KL nicht mehr besser wird; bei kleiner Perplexität
+brauchen viele Läufe alle 5000. Drück während der ersten 250, der Early Exaggeration, auf **Pause**: Die
+Gruppen sind noch zusammengedrückt, und die Karte sieht der fertigen kaum ähnlich. scikit-learn läuft immer mindestens
+250 Iterationen (`max_iter` darf nicht kleiner sein), aber auch ein Lauf, der bald danach endet, kann noch gestaucht
+aussehen. Wenn eine Karte seltsam aussieht, lass sie länger laufen, bevor du sie liest.
 
 Der Python-Code lässt scikit-learn auf denselben Punkten laufen. Seine Zahlen liegen nah an denen der App, sind aber
 nicht identisch: Mit der Standard-Schrittweite ist jeder t-SNE-Lauf chaotisch, und winzige Rundungsunterschiede wachsen
-über 1000 Iterationen.
+über Tausende Iterationen.
 
 <TryThis>
 
 - Vergleiche in **Gruppengrößen** die beiden Diagramme bei Perplexität 30. Was würdest du über die beiden Gruppen vermuten, wenn du nur die Karte hättest?
 - Wechsle auf Perplexität 100. Wie viel vom Größenunterschied kommt zurück?
 - Lass in **Abstände** Perplexität 5, 30 und 100 laufen. Bei welcher könntest du an der Karte ablesen, welche Gruppe die ferne ist?
+- Wechsle in **Abstände** auf 200 Punkte je Gruppe und lass Perplexität 100 laufen. Erkennst du noch, welche Gruppe die ferne ist?
 - Lass in **Reines Rauschen** Perplexität 5 laufen. Wie viele „Cluster“ siehst du? Dann 100. Was würdest du aus jeder Karte schließen?
+- Wechsle in **Reines Rauschen** auf 100 Dimensionen und lass Perplexität 2 und 5 laufen. Sieht das Rauschen noch nach Clustern aus?
+- Lass in **Gruppe in Gruppe** Perplexität 5, 30 und 50 laufen. Wenn du nur die Karte bei 50 hättest, wie sähe die weite
+  Gruppe deiner Vermutung nach aus?
 - Folge in **Biskuitrolle** den Farben von Blau nach Orange in beiden Diagrammen. Wo legt PCA die beiden Enden der Rolle hin, und wo t-SNE?
+- Stell in **Knoten** die Perplexität auf 2 und drück fünfmal auf **Zufälliger Start**. Wie viele verschiedene Karten
+  bekommst du? Mach dasselbe bei 30.
+- Drück in irgendeinem Beispiel bei etwa Iteration 100 auf **Pause**, dann bei 300. Wie weit ist jede von der fertigen Karte entfernt?
 
 </TryThis>
 

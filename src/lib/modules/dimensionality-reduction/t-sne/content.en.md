@@ -118,9 +118,11 @@ there is no `transform` for new data in scikit-learn's TSNE, because a new point
 
 ## What the map hides
 
-The digits have 196 dimensions, so you cannot check the map against the original. Below the input has only two, and
-you can see both side by side. The first three examples each test one of the warnings above, and one number compares the input with
-the map. The fourth shows what t-SNE does better than PCA. The colours show the groups the points were drawn from; t-SNE never sees them.
+The digits have 196 dimensions, so you cannot check the map against the original. The inputs below are simple enough
+that you know what they hold, and you can see them next to the map. The first three examples each test one of the
+warnings above, the fourth adds one about shapes, and one number compares the input with the map. The Swiss roll shows
+what t-SNE does better than PCA, and the knot that two runs can disagree. The colours show the groups the points were
+drawn from; t-SNE never sees them.
 
 <MapHides />
 
@@ -128,28 +130,54 @@ the map. The fourth shows what t-SNE does better than PCA. The colours show the 
   come out about the same size (ratio about 1.0); even at 100 the ratio is only about 1.6. Every point looks for about
   as many neighbours as the perplexity says, and finds them at whatever distance they are.
 - **Distances.** The far gap is 4 times the near gap. At perplexity 5 the map spaces the three groups evenly (ratio
-  about 1.0), at 30 it is about 1.3. Only at 100, close to the 120 points, does each point see far enough to bring most
-  of the gap back (about 3.5).
+  about 1.0), at 30 and 50 the ratio is about 2.1, half the true one. Only at 100, close to the 120 points, does each
+  point see far enough to bring most of the gap back (about 3.5). Switch to **200** points per group: now even 100 is only half a group, and the map
+  spaces the groups evenly at every perplexity (about 1.0). The perplexity a map needs grows with the size of its
+  groups, and when the groups differ in size, no single value may suit them all.
 - **Pure noise.** One round cloud has no groups, and K-Means on it reaches a best silhouette of about 0.35. On the map
   at perplexity 5 it reaches about 0.6: chance clumps have become islands that look like clusters. At 100 the map is
-  back to a single, slightly clumpy cloud.
+  back to a single, slightly clumpy cloud. Switch to **100** dimensions, and the left plot shows the first two of
+  them. In 100 dimensions almost all points lie about equally far apart, so there are no chance clumps to blow up: at 5
+  the map is an even cloud (about 0.36, no clumpier than the input), and only at 2 does it clump a little.
+- **Group in a group.** Two groups around the same centre in 50 dimensions, the inner one 50 times tighter: in the
+  input the outer group is about 50 times as spread out. On the map at 30 the tight group sits in the middle, but at
+  between a third and half the size of the wide one (ratio about 2.4). At 50 the wide group turns into a ring around it.
+  The input has no ring: a ring on a map can be a cloud around a denser core. At 100 the inner group collapses to a dot.
 - **Swiss roll.** A flat sheet rolled up in 3-D. This input cannot be drawn directly, so the left plot shows its PCA,
   the best flat view a linear projection can give. It looks along the axis of the roll: the spiral is visible, but the
   height is gone, so points from the bottom and the top of the sheet land on top of each other: of each point's 10
   nearest neighbours on the unrolled sheet, only 49 % are also its nearest on the PCA map. The t-SNE map at perplexity
   30 keeps about 85 %. It follows the sheet, though it may tear it into strips; what it keeps are the neighbourhoods,
   not the overall shape.
+- **Knot.** A trefoil knot is a closed loop in 3-D that winds around itself. At perplexity 2 each point sees little
+  more than its two neighbours along the loop, and the map tears it (the number counts the tears). Press
+  **Random start** a few times: every run tears it in different places and a different number of times. From 30 on,
+  every run draws the same closed loop. When runs disagree, do not trust any single one of them.
+
+Every map above needs its iterations. Each run here may take up to 5000 (`max_iter=5000`, five times scikit-learn's
+default), and stops earlier once the KL no longer improves; at a low perplexity many runs use all 5000. Press
+**Pause** during the first 250, the early exaggeration: the groups are still
+squeezed together, and the map looks nothing like the finished one. scikit-learn always runs at least 250 iterations
+(`max_iter` cannot be lower), but a run stopped soon after that can still look pinched. If a map looks odd, run it
+longer before you read it.
 
 The Python snippet runs scikit-learn on the same points. Its numbers are close to the app's but not identical: with the
-default step size every t-SNE run is chaotic, and tiny rounding differences grow over 1000 iterations.
+default step size every t-SNE run is chaotic, and tiny rounding differences grow over thousands of iterations.
 
 <TryThis>
 
 - In **Group sizes**, compare the two plots at perplexity 30. If you only had the map, what would you guess about the two groups?
 - Switch to perplexity 100. How much of the size difference comes back?
 - In **Distances**, run perplexity 5, 30 and 100. At which one could you tell from the map which group is the far one?
+- In **Distances**, switch to 200 points per group and run perplexity 100. Can you still tell which group is the far one?
 - In **Pure noise**, run perplexity 5. How many "clusters" do you see? Then run 100. What would you conclude from each map?
+- Still in **Pure noise**, switch to 100 dimensions and run perplexity 2 and 5. Does the noise still look clustered?
+- In **Group in a group**, run perplexity 5, 30 and 50. If you only had the map at 50, what would you guess the wide
+  group looks like?
 - In **Swiss roll**, follow the colours from blue to orange on both plots. Where does PCA put the two ends of the roll, and where does t-SNE?
+- In **Knot**, set the perplexity to 2 and press **Random start** five times. How many different maps do you get? Do
+  the same at 30.
+- In any example, press **Pause** at about iteration 100, then at 300. How far is each from the finished map?
 
 </TryThis>
 

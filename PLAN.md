@@ -800,6 +800,19 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
         the left plot shows its PCA (looks along the axis, height lost). Score `neighboursKept` (`tsne.ts`): share of
         the 10 nearest sheet neighbours kept, PCA 49 %, t-SNE ≈ 85 % at 30 (76 % at 5, 72 % at 100); sklearn gives the
         same 49 % / 85 %. Colours fade series-1 → series-2 along the roll
+  - [x] Examples after Wattenberg et al., "How to Use t-SNE Effectively" (Distill 2016), added 2026-12-30, own data
+        and text. Perplexity 2/5/30/50/100, `max_iter` 5000 (app and snippets; most runs stop earlier by sklearn's
+        rules), Pause/Continue and **Random start**. _Distances_: switch 40/200 points per group (`distances200`):
+        at 200 the gap ratio is ≈ 1.0 at every perplexity (sklearn 1.0–1.02). _Pure noise_: switch 2/100 dimensions
+        (`noise100`, left plot = first two coordinates): at 5 the 2-D cloud clumps (silhouette 0.57), the 100-D one
+        not (0.36; sklearn 0.55 / 0.37). New _Group in a group_ (`nested`, 2 × 75 in 50-D, sd 10 and 0.2): spread
+        ratio 49.6 in the input, 2.4 at 30, 3.4 at 50 with a ring around the inner group, ~260 at 100 (inner group a
+        dot); sklearn the same. New _Knot_ (`trefoil`, 200 points; colour blue → orange → blue along the loop),
+        score `loopBreaks` (`tsne.ts`, steps stretched > 6× the median): at 2 runs tear differently (app 1–6, sklearn
+        0–1), at 30 and 100 every run 0. Distances at 30 is 2.1 with 5000 iterations (1.3 at 1000; sklearn 2.11).
+        The 100-D and 50-D inputs are served as `static/data/tsne-*.csv` for the snippets, written by
+        `scripts/gen_tsne_shapes.ts` (run with node; a test checks they match). Skipped from the article: the elongated 50-D
+        Gaussian and the two parallel lines (subtle effect)
 - [x] Glossary (t-SNE, perplexity, KL divergence), learning path "Find structure without labels"
 - [x] Section _UMAP for comparison_ (added 2026-12-29): engine `umap.ts`, the classic algorithm of umap-learn
       (`compatibility_layout=True`) with exact neighbours: `nearestNeighbours`, `smoothKnnDist` (ρ, σ by bisection),
