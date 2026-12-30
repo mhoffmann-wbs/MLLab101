@@ -920,6 +920,10 @@ module.
       houses); Scoreboard of the spread left vs bisecting K-Means at the same number of groups; Algorithm mode steps the
       7 splits (line = perpendicular bisector of the two centres); own PythonPanel (`pythonTopDown`)
 - [x] Content EN/DE, formula (split drop = Ward's merge cost), takeaway sentence, glossary _divisive clustering_
+- [x] Algorithm mode: _Groups_ control (1–8, seeks the playback) and Ward linkage cut into as many groups next to it
+      (Scoreboard: Ward grey, bisecting orange); snippet adds Ward. Text: top-down fails at three groups, the number
+      that matters here, but beats Ward at two (250.00 vs 268.95) and four (65.40 vs 69.40); the spread does not single
+      out three (best 1–4 groups: 462.18 → 250.00 → 138.83 → 63.62)
 
 ## Additional examples (backlog)
 
@@ -930,6 +934,9 @@ module.
 
 - _Linear regression:_ a log-target example (prices).
 - _Ridge & Lasso:_ Elastic Net (a third penalty in the five-feature example).
+
+- _Hierarchical clustering, top down:_ an example where top-down wins, e.g. two dense groups joined by a thin bridge of
+  points that leads bottom-up linkages astray early, while the first split sees the whole picture.
 
 - _Logistic regression:_ a 1-D view of the sigmoid against the signed distance.
 - _K-nearest neighbours:_ distance-weighted votes.

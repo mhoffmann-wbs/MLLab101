@@ -79,7 +79,8 @@ Im Modus **Du** teilst du selbst: Zieh eine Schnittlinie in eine Gruppe und drü
 Gruppe, in die sie reicht, entlang ihrer Verlängerung, sodass die beiden Hälften auf ihren beiden Seiten liegen. Die
 Anzeige vergleicht die Streuung, die in deinen Gruppen bleibt, mit der Streuung, die Bisecting K-Means nach ebenso vielen Teilungen übrig
 lässt. Im Baum ist jede noch nicht geteilte Gruppe ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an
-Häusern. Im Modus **Algorithmus** teilt Bisecting K-Means immer den höchsten Block.
+Häusern. Im Modus **Algorithmus** teilt Bisecting K-Means immer den höchsten Block. Wenn es durchgelaufen ist, wähle die
+Zahl der Gruppen und vergleiche mit dem Ward-Linkage, dessen Baum in ebenso viele Gruppen geschnitten wird.
 
 <TopDown />
 
@@ -96,7 +97,16 @@ Siedlungen, mit 138,83 km² Streuung. Das ist weniger, als Bisecting K-Means bei
 genau auf die kleinste Streuung zielt. Jede seiner Teilungen ist die beste Teilung einer Gruppe, aber die beste erste
 Teilung ist nicht der beste Anfang für drei Gruppen. Beide Richtungen sind gierig: Von unten wird nie eine Verschmelzung
 zurückgenommen, von oben nie eine Teilung. Gewöhnliches K-Means, das alle drei Zentren auf einmal setzt, findet die
-138,83 km².
+138,83 km², und das Ward-Linkage auch.
+
+Drei Gruppen sind die Zahl, auf die es auf dieser Karte ankommt, und genau dort scheitert das Teilen von oben, schon bei
+seiner ersten Entscheidung. Ein Teil des Grundes ist die Streuung selbst: Sie bestraft lange Gruppen. Nach der Streuung
+sind drei Gruppen hier nichts Besonderes (462,18 → 250,00 → 138,83 → 63,62 km² für die beste Lösung mit einer bis vier
+Gruppen). Du siehst drei Siedlungen, weil ein Dorf entlang eines Flusses als ein Ort erscheint. Trotzdem ist das Teilen
+von oben deshalb nicht allgemein schlechter. Bei zwei Gruppen findet Bisecting K-Means die beste Teilung, die es gibt
+(250,00 km², Ward 268,95), und bei vier lässt es weniger Streuung übrig als Ward (65,40 gegenüber 69,40 km²). Beide
+Richtungen treffen gierige Entscheidungen, die sie nie überdenken. Welche dafür bezahlt, hängt davon ab, wo ihr Fehler
+liegt, und hier liegt er beim Teilen von oben ganz oben.
 
 Von oben zu teilen hat eigene Stärken: Schon die erste Entscheidung sieht alle Daten, und du kannst nach ein paar
 Teilungen aufhören, ohne den Rest des Baums zu bauen. Von unten beginnt es mit den nächsten Paaren, sieht nur deren
@@ -112,6 +122,7 @@ dieselben Teilungen.
 - Finde die drei Siedlungen mit zwei Teilungen. Wie viel weniger Streuung lässt du übrig als Bisecting K-Means?
 - Mach die erste Teilung jetzt so wie Bisecting K-Means, mitten durch den Fluss. Erreichst du mit späteren Teilungen trotzdem noch die drei Siedlungen?
 - Achte im Modus **Algorithmus** darauf, welcher Block als Nächstes geteilt wird. Ist es immer die Gruppe mit den meisten Häusern?
+- Wähle im Modus **Algorithmus** 2, 3 und 4 Gruppen und vergleiche Bisecting K-Means mit Ward. Wo gewinnt das Teilen von oben, und wo verliert es?
 
 </TryThis>
 

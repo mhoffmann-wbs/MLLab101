@@ -110,6 +110,7 @@ export interface TopDownParams {
 
 export const pythonTopDown = ({ points, groups, k, mine }: TopDownParams) => `import numpy as np
 import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import linkage, fcluster
 from sklearn.cluster import BisectingKMeans, KMeans
 from sklearn.metrics import adjusted_rand_score
 
@@ -142,18 +143,23 @@ top_down = BisectingKMeans(n_clusters=k, n_init=50, random_state=0,
 print(f"bisecting k-means: {k} groups, spread {top_down.inertia_:7.2f}, "
       f"ARI {adjusted_rand_score(settlement, top_down.labels_):.2f}")
 
+# Bottom up: Ward linkage, its tree cut into the same number of groups
+ward = fcluster(linkage(X, method="ward"), t=k, criterion="maxclust")
+print(f"Ward linkage:      {k} groups, spread {spread(X, ward):7.2f}, "
+      f"ARI {adjusted_rand_score(settlement, ward):.2f}")
+
 # Plain k-means places all k centres at once and can still move every house
 flat = KMeans(n_clusters=k, n_init=20, random_state=0).fit(X)
 print(f"k-means:           {k} groups, spread {flat.inertia_:7.2f}, "
       f"ARI {adjusted_rand_score(settlement, flat.labels_):.2f}")
 
-panels = [("bisecting k-means", top_down.labels_), ("k-means", flat.labels_)]${
+panels = [("bisecting k-means", top_down.labels_), ("Ward", ward), ("k-means", flat.labels_)]${
 	mine
 		? `
 panels.insert(0, ("you", mine))`
 		: ''
 }
-fig, axes = plt.subplots(1, len(panels), figsize=(5 * len(panels), 4))
+fig, axes = plt.subplots(1, len(panels), figsize=(4.5 * len(panels), 4))
 for ax, (title, labels) in zip(axes, panels):
     ax.scatter(X[:, 0], X[:, 1], c=labels, cmap="tab10")
     ax.set_title(f"{title}: spread {spread(X, labels):.2f}")

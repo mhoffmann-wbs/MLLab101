@@ -17,6 +17,7 @@
 		rootTree,
 		segmentReaches,
 		splitByLine,
+		spread,
 		totalSpread,
 		treeLabels,
 		withoutLastSplit,
@@ -24,6 +25,7 @@
 		type DivisiveTree
 	} from '#lib/ml/bisecting.ts';
 	import { adjustedRandIndex } from '#lib/ml/kmeans.ts';
+	import { cutTree, linkage } from '#lib/ml/hierarchical.ts';
 	import { settlementHouses, settlementOf, SETTLEMENT_BOUNDS } from '#lib/data/clusters.ts';
 	import Chart from '#lib/viz/Chart.svelte';
 	import AxisX from '#lib/viz/AxisX.svelte';
@@ -63,6 +65,11 @@
 				'Your line reaches into {c} groups: shorten it or move it so that it reaches into just one.',
 			full: 'Eight groups: that is enough here. Undo a split to try another one.',
 			state: '{g}, spread {t} km², agreement with the three settlements (adjusted Rand index) {a}.',
+			groups: 'Groups',
+			metricAlg: 'Spread left inside the groups (km², lower is better)',
+			ward: 'Ward linkage (bottom up)',
+			topDown: 'Bisecting K-Means (top down)',
+			wardState: 'Ward linkage cut into {g}: spread {t} km², agreement {a}.',
 			map: 'Map of the 40 houses, coloured by group, with your split line through two draggable handles.',
 			mapAlg: 'Map of the 40 houses, coloured by group, with the line of the latest split.',
 			tree: 'Tree of the splits: every group not split yet is a block whose height is its spread and whose width is its number of houses; a split joins two blocks at the height of the group it split.',
@@ -97,6 +104,11 @@
 			full: 'Acht Gruppen: Das reicht hier. Nimm eine Teilung zurück, um eine andere zu versuchen.',
 			state:
 				'{g}, Streuung {t} km², Übereinstimmung mit den drei Siedlungen (adjustierter Rand-Index) {a}.',
+			groups: 'Gruppen',
+			metricAlg: 'Streuung, die in den Gruppen bleibt (km², weniger ist besser)',
+			ward: 'Ward-Linkage (von unten)',
+			topDown: 'Bisecting K-Means (von oben)',
+			wardState: 'Ward-Linkage, in {g} geschnitten: Streuung {t} km², Übereinstimmung {a}.',
 			map: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit deiner Teilungslinie durch zwei verschiebbare Griffe.',
 			mapAlg: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit der Linie der letzten Teilung.',
 			tree: 'Baum der Teilungen: Jede noch nicht geteilte Gruppe ist ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an Häusern; eine Teilung verbindet zwei Blöcke auf der Höhe der Gruppe, die sie geteilt hat.',
@@ -119,6 +131,7 @@
 	const MAX_SPLITS = 7;
 	const ALG = bisectingKMeans(X, MAX_SPLITS);
 	const ROOT_SPREAD = ALG.nodes[0].spread;
+	const WARD = linkage(X, 'ward');
 	const START_HANDLES: Point[] = [
 		{ x: 2, y: 8.5 },
 		{ x: 8, y: 0.8 }
@@ -152,6 +165,24 @@
 	const k = $derived(leaves.length);
 	const total = $derived(totalSpread(tree));
 	const ari = $derived(adjustedRandIndex(settlementOf, treeLabels(tree, n)));
+	const groupsText = $derived(k === 1 ? L.one : fill(L.many, { k }));
+
+	/** Ward's tree cut into as many groups as bisecting K-Means has now (Algorithm mode). */
+	const ward = $derived.by(() => {
+		if (mode !== 'model' || k < 2) return null;
+		const labels = cutTree(WARD, n, k);
+		const groups = Array.from({ length: k }, (_, c) =>
+			labels.flatMap((l, i) => (l === c ? [i] : []))
+		);
+		return {
+			spread: groups.reduce((sum, g) => sum + spread(X, g), 0),
+			ari: adjustedRandIndex(settlementOf, labels)
+		};
+	});
+	const groupOptions = Array.from({ length: MAX_SPLITS + 1 }, (_, i) => ({
+		value: i + 1,
+		label: String(i + 1)
+	}));
 
 	// You mode: the groups your cutting line reaches into, and how it would split them
 	const P = $derived([handles[0].x, handles[0].y] as const);
@@ -325,6 +356,16 @@
 		<span class="label">{t(lang, 'fit.mode')}</span>
 		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 	</div>
+	{#if mode === 'model' && stepper.length}
+		<div class="field">
+			<span class="label">{L.groups}</span>
+			<SegmentedControl
+				label={L.groups}
+				options={groupOptions}
+				bind:value={() => step + 1, (v) => stepper.seek(v - 1)}
+			/>
+		</div>
+	{/if}
 </div>
 
 <div class="buttons">
@@ -453,10 +494,25 @@
 			format={num}
 		/>
 		<p class="note">{previewText}</p>
+	{:else if ward}
+		<Scoreboard
+			metric={L.metricAlg}
+			yours={ward.spread}
+			yoursLabel={L.ward}
+			yoursColor="var(--ink-2)"
+			best={total}
+			bestLabel={L.topDown}
+			matchedText=""
+			showGap={false}
+			format={num}
+		/>
 	{/if}
-	<p class="note">
-		{fill(L.state, { g: k === 1 ? L.one : fill(L.many, { k }), t: num(total), a: num(ari) })}
-	</p>
+	<p class="note">{fill(L.state, { g: groupsText, t: num(total), a: num(ari) })}</p>
+	{#if ward}
+		<p class="note">
+			{fill(L.wardState, { g: groupsText, t: num(ward.spread), a: num(ward.ari) })}
+		</p>
+	{/if}
 </div>
 
 <PythonPanel {code} label={L.pythonLabel} />

@@ -75,7 +75,8 @@ In **You**, you do the splitting: drag a cutting line into a group and press Spl
 into, along its extension, so the two halves lie on either side of it. The scoreboard compares the spread left in your
 groups with the spread bisecting K-Means has left after the same number of splits. In the tree, every
 group not split yet is a block, as tall as its spread and as wide as its number of houses. In **Algorithm**, bisecting
-K-Means always splits the tallest block.
+K-Means always splits the tallest block. Once it has run, choose the number of groups and compare it with Ward linkage,
+its tree cut into as many groups.
 
 <TopDown />
 
@@ -91,7 +92,15 @@ You can do better. Cut off the river first, then split the south into town and h
 settlements, with 138.83 km² left. That is less than bisecting K-Means has at three groups, although the smallest
 spread is exactly what it aims for. Each of its splits is the best split of one group, but the best first split is not
 the best start for three groups. Both directions are greedy: bottom-up never undoes a merge, top-down never undoes a
-split. Plain K-Means, which places all three centres at once, finds the 138.83 km².
+split. Plain K-Means, which places all three centres at once, finds the 138.83 km², and so does Ward linkage.
+
+Three groups is the number that matters on this map, and that is exactly where top-down fails, at its very first
+decision. Part of the reason is the spread itself: it punishes long groups. Measured by spread, three groups are not
+special here (462.18 → 250.00 → 138.83 → 63.62 km² for the best one to four groups). You see three settlements because
+a village strung along a river reads as one place. Still, this does not make top-down the worse method in general. At
+two groups bisecting K-Means finds the best split there is (250.00 km², Ward 268.95), and at four it leaves less spread
+than Ward (65.40 against 69.40 km²). Both directions make greedy decisions they never revisit. Which one pays depends on
+where its mistake falls, and here top-down's falls at the top.
 
 Top-down has its own strengths: the very first decision sees all the data, and you can stop after a few splits without
 building the rest of the tree. Bottom-up starts with the closest pairs, sees only their neighbourhood, and needs all
@@ -106,6 +115,7 @@ either side of a straight line. With 50 starts per split (`n_init=50`), scikit-l
 - Find the three settlements with two splits. How much less spread do you leave than bisecting K-Means?
 - Now make the first split the way bisecting K-Means does, through the middle of the river. Can you still reach the three settlements with later splits?
 - In **Algorithm**, watch which block is split next. Is it always the group with the most houses?
+- In **Algorithm**, choose 2, 3 and 4 groups and compare bisecting K-Means with Ward. Where does top-down win, and where does it lose?
 
 </TryThis>
 
