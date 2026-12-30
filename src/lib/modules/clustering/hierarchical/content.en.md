@@ -1,5 +1,6 @@
 <script>
 	import Simulation from './Simulation.svelte';
+	import TopDown from './TopDown.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -62,6 +63,53 @@ you choose.
 
 ---
 
+## Top down: splitting instead of merging
+
+So far the tree grew from the bottom: single houses were merged into ever larger groups (**agglomerative** clustering).
+You can also grow it from the top. Start with all 40 houses in one group and split a group in two, again and again:
+this is **divisive** clustering. Its best-known form is **bisecting K-Means**. It always splits the group with the
+largest spread, and it splits with 2-means, so that the two halves keep as little spread as possible. The spread of a
+group is the sum of the squared distances of its houses to its centre, the same quantity that Ward linkage keeps small.
+
+In **You**, you do the splitting: select a group, place the line and press Split. The scoreboard compares the spread
+left in your groups with the spread bisecting K-Means has left after the same number of splits. In the tree, every
+group not split yet is a block, as tall as its spread and as wide as its number of houses. In **Algorithm**, bisecting
+K-Means always splits the tallest block.
+
+<TopDown />
+
+The first split is the surprise. The obvious cut separates the river village from the south, but it only lowers the
+spread from 462.18 to 268.95 km², because the 8.5 km long river keeps 101.27 km² for itself. Cutting the map into a
+west and an east half lowers it to 250.00 km², so bisecting K-Means cuts the river in two. That split stays: a tree
+grown from the top can never put the two halves together again. The next two splits take the western half of the river
+off the town and the eastern half off the hamlet. At three groups, bisecting K-Means has 151.45 km² left and agrees
+with the settlements at only 0.66. At four, it has the two halves of the river, the town and the hamlet (agreement
+0.86).
+
+You can do better. Cut off the river first, then split the south into town and hamlet: these are exactly the three
+settlements, with 138.83 km² left. That is less than bisecting K-Means has at three groups, although the smallest
+spread is exactly what it aims for. Each of its splits is the best split of one group, but the best first split is not
+the best start for three groups. Both directions are greedy: bottom-up never undoes a merge, top-down never undoes a
+split. Plain K-Means, which places all three centres at once, finds the 138.83 km².
+
+Top-down has its own strengths: the very first decision sees all the data, and you can stop after a few splits without
+building the rest of the tree. Bottom-up starts with the closest pairs, sees only their neighbourhood, and needs all
+39 merges before the top of the tree is known.
+
+scikit-learn's `BisectingKMeans` splits each group with K-Means from random starts. The app tries every straight line
+through the group instead, which finds the best split exactly: the two halves of the best 2-means split always lie on
+either side of a straight line. With 50 starts per split (`n_init=50`), scikit-learn finds the same splits here.
+
+<TryThis>
+
+- Find the three settlements with two splits. How much less spread do you leave than bisecting K-Means?
+- Now make the first split the way bisecting K-Means does, through the middle of the river. Can you still reach the three settlements with later splits?
+- In **Algorithm**, watch which block is split next. Is it always the group with the most houses?
+
+</TryThis>
+
+---
+
 ## The linkage rules
 
 For two groups of points A and B, with d(a, b) the distance between two points, the three simplest rules are:
@@ -80,6 +128,16 @@ of every point to its group's centre) the least:
 Here ā and b̄ are the centres of A and B. The height of a merge in the dendrogram is the distance at which it happened,
 so a tall link means that two far-apart groups had to be joined.
 
+Bisecting K-Means splits a group G into the halves A and B for which the spread drops the most. The drop is the same
+expression as Ward's merge cost:
+
+<Formula tex={String.raw`\operatorname{SSE}(G)-\operatorname{SSE}(A)-\operatorname{SSE}(B)=\frac{|A|\,|B|}{|A|+|B|}\,\lVert \bar a-\bar b\rVert^2`} />
+
+Ward merges the pair for which it is smallest, and bisecting K-Means splits where it is largest. In the top-down tree,
+the height of a split is the spread of the group it split.
+
 **Takeaway:** hierarchical clustering builds the whole family of clusterings at once, from twelve groups down to one,
 and you pick the one you want by cutting the tree. The linkage decides what "close" means for groups: single linkage
-chains, complete and Ward linkage form compact groups, and average linkage lies in between.
+chains, complete and Ward linkage form compact groups, and average linkage lies in between. The tree can also grow
+from the top, by splitting (divisive clustering, such as bisecting K-Means); that is just as greedy, in the other
+direction.

@@ -75,9 +75,21 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
    _Algorithm:_ K-Means at the same k (1–10) and the k each score prefers.
 3. **DBSCAN.** _You:_ resize the ε circle and set min-samples; core/border/noise colouring; k-distance plot.
 4. **Hierarchical clustering.** _You:_ merge the two closest clusters by clicking; then drag the dendrogram cut.
+   Section _Top down_ (Phase 18): split groups with a line; bisecting K-Means.
 5. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
 6. **Clustering playground.** Pick a shape (blobs, smiley, moons, rings, packed circles, density bars, stretched,
    uniform, your own drawing), add noise, compare six models side by side, then open one and fit it yourself.
+
+Backlog (more modules for the chapter):
+
+- **BIRCH ★** (noted 2026-12-30, after the top-down section of _Hierarchical clustering_). Its own module, not part of
+  the hierarchical one: the CF tree is a compressed index of the data, not a dendrogram, and the point is scale (one
+  pass, bounded memory). _You:_ points stream in one by one; absorb each into the nearest subcluster or open a new one
+  under a threshold radius; a counter shows the compression (e.g. 2,000 points → 31 summaries of (N, LS, SS)).
+  _Algorithm:_ the CF tree grows and splits nodes, then the global step (`AgglomerativeClustering` on the subcluster
+  centres, sklearn's default). Lessons: order dependence (shuffle the stream), threshold = memory vs. accuracy, round
+  summaries miss chains. sklearn `Birch` has no randomness, so a port can match exactly (careful with the node split:
+  farthest pair as seeds). Could be paired with mini-batch K-Means as "clustering large data".
 
 ### 6 Dimensionality reduction (`dimensionality-reduction`)
 
@@ -885,6 +897,28 @@ over to 3-D), not a third option of the existing example switch.
 - [x] Verify: check, lint, test; screenshots EN dark, DE light at `W=500`, Algorithm mode with the edge-on view; drag
       test on `rect.handle` (aria-valuetext 29°/20° → 63°/32°); a11y audit 0 in both themes
 - [x] Glossary: _principal component_ gets "p features → p components, eigenvectors of the p × p covariance matrix"
+
+### Phase 18 – Top-down (divisive) clustering ✅ (2026-12-30)
+
+Asked for on 2026-12-30. **Decided: a short section** _Top down: splitting instead of merging_ in the hierarchical
+module (after the TryThis of "Forty houses, four linkages"), with **bisecting K-Means** (sklearn `BisectingKMeans`)
+instead of DIANA (no sklearn/scipy reference, exact split exponential). BIRCH went to the chapter backlog as its own
+module.
+
+- [x] Engine (`lib/ml/bisecting.ts`): `spread`, `centre`, `splitByLine`, `bisect` (exact best 2-means split in 2-D: every
+      line through two points, turned or shifted a little either way), `DivisiveTree` (node 0 = all; split s adds nodes
+      2s + 1, 2s + 2), `withSplit`/`withoutLastSplit`, `leafGroups`, `totalSpread`, `treeLabels`, `bisectingKMeans`
+      (biggest_inertia), `firstSplits`. Fixtures: `bisecting` (three data sets, k = 2…6, `n_init=50`, five seeds must
+      agree; `n_init=10` finds a worse first split on the settlements in about 1 of 6 runs). Settlement inertias for
+      2–8 clusters hard-coded in the test
+- [x] Data story (settlements): first split west | east (462.18 → 250.00 km²) beats river | south (268.95), so the
+      river is cut in two for good; 3 groups 151.45 (ARI 0.66), 4 groups 65.40 (0.86). By hand river, then town |
+      hamlet = the settlements with 138.83 < 151.45 (K-Means finds 138.83)
+- [x] Component `hierarchical/TopDown.svelte`: map with your line (two handles), click a group on the map or a block in
+      the tree to select it, preview colours, Split / Undo (up to 8 groups); tree of blocks (height = spread, width =
+      houses); Scoreboard of the spread left vs bisecting K-Means at the same number of groups; Algorithm mode steps the
+      7 splits (line = perpendicular bisector of the two centres); own PythonPanel (`pythonTopDown`)
+- [x] Content EN/DE, formula (split drop = Ward's merge cost), takeaway sentence, glossary _divisive clustering_
 
 ## Additional examples (backlog)
 

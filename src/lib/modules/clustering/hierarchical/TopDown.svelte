@@ -1,0 +1,593 @@
+<!--
+	Section "Top down" of the hierarchical-clustering module: divisive clustering of the 40 houses
+	in three settlements. In You mode you pick a group and split it with a line you drag (two
+	handles); in Algorithm mode bisecting K-Means splits the group with the largest spread by its
+	best 2-means split, step by step. The tree on the right draws every group not split yet as a
+	block whose height is its spread, so the algorithm always splits the tallest block.
+-->
+<script lang="ts">
+	import { scaleLinear, polygonHull } from 'd3';
+	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
+	import {
+		bisect,
+		bisectingKMeans,
+		centre,
+		firstSplits,
+		leafGroups,
+		rootTree,
+		splitByLine,
+		totalSpread,
+		treeLabels,
+		withoutLastSplit,
+		withSplit,
+		type DivisiveTree
+	} from '#lib/ml/bisecting.ts';
+	import { adjustedRandIndex } from '#lib/ml/kmeans.ts';
+	import { settlementHouses, settlementOf, SETTLEMENT_BOUNDS } from '#lib/data/clusters.ts';
+	import Chart from '#lib/viz/Chart.svelte';
+	import AxisX from '#lib/viz/AxisX.svelte';
+	import AxisY from '#lib/viz/AxisY.svelte';
+	import DraggablePoints, { type Point } from '#lib/viz/DraggablePoints.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import Scoreboard from '#lib/ui/Scoreboard.svelte';
+	import PlayControls from '#lib/ui/PlayControls.svelte';
+	import { Stepper } from '#lib/ui/stepper.svelte.ts';
+	import PythonPanel from '#lib/python/PythonPanel.svelte';
+	import { pythonTopDown } from './python.ts';
+
+	const text = {
+		en: {
+			hint: 'Click a group on the map or in the tree to select it, drag the two round handles (or move them with the arrow keys) until the line cuts the group where you want, then press Split. Up to eight groups.',
+			split: 'Split the group',
+			undo: 'Undo',
+			run: 'Split top-down',
+			again: 'Run again',
+			algStart:
+				'Press the button: bisecting K-Means starts with all 40 houses in one group and splits one group per step.',
+			algStep0: 'One group: all 40 houses, spread {v} km².',
+			algStep:
+				'Split {s}: the group with the largest spread ({m} houses, {v} km²) is cut along its best line. The spread drops by {d} km² to {t} km² in total.',
+			metric: 'Spread left inside the groups (km², lower is better)',
+			bestLabel: 'Bisecting K-Means, {k} groups',
+			one: '1 group',
+			many: '{k} groups',
+			matched: 'You matched bisecting K-Means.',
+			beat: 'You beat bisecting K-Means: it cannot take back its first split.',
+			preview:
+				'Your line splits the selected group ({m} houses, spread {v} km²) into {a} and {b} houses and lowers its spread by {d} km². The best line for this group lowers it by {best} km².',
+			previewNone:
+				'Your line does not cut the selected group ({m} houses): move it until houses lie on both sides.',
+			single: 'The selected group is a single house and cannot be split. Select another group.',
+			full: 'Eight groups: that is enough here. Undo a split to try another one.',
+			state: '{g}, spread {t} km², agreement with the three settlements (adjusted Rand index) {a}.',
+			map: 'Map of the 40 houses, coloured by group, with your split line through two draggable handles.',
+			mapAlg: 'Map of the 40 houses, coloured by group, with the line of the latest split.',
+			tree: 'Tree of the splits: every group not split yet is a block whose height is its spread and whose width is its number of houses; a split joins two blocks at the height of the group it split.',
+			leaf: 'Group of {m} houses, spread {v} km²',
+			handle: 'Line handle at {x}, {y} km',
+			km: 'km',
+			spread: 'Spread (km²)',
+			pythonLabel: 'Python code: top-down clustering'
+		},
+		de: {
+			hint: 'Klick auf eine Gruppe auf der Karte oder im Baum, um sie auszuwählen, zieh die beiden runden Griffe (oder bewege sie mit den Pfeiltasten), bis die Linie die Gruppe schneidet, wo du willst, und drück dann auf Teilen. Bis zu acht Gruppen.',
+			split: 'Gruppe teilen',
+			undo: 'Rückgängig',
+			run: 'Von oben teilen',
+			again: 'Neu abspielen',
+			algStart:
+				'Drück den Knopf: Bisecting K-Means beginnt mit allen 40 Häusern in einer Gruppe und teilt pro Schritt eine Gruppe.',
+			algStep0: 'Eine Gruppe: alle 40 Häuser, Streuung {v} km².',
+			algStep:
+				'Teilung {s}: Die Gruppe mit der größten Streuung ({m} Häuser, {v} km²) wird entlang ihrer besten Linie geteilt. Die Streuung sinkt um {d} km² auf insgesamt {t} km².',
+			metric: 'Streuung, die in den Gruppen bleibt (km², weniger ist besser)',
+			bestLabel: 'Bisecting K-Means, {k} Gruppen',
+			one: '1 Gruppe',
+			many: '{k} Gruppen',
+			matched: 'Du hast Bisecting K-Means eingeholt.',
+			beat: 'Du schlägst Bisecting K-Means: Es kann seine erste Teilung nicht zurücknehmen.',
+			preview:
+				'Deine Linie teilt die ausgewählte Gruppe ({m} Häuser, Streuung {v} km²) in {a} und {b} Häuser und senkt ihre Streuung um {d} km². Die beste Linie für diese Gruppe senkt sie um {best} km².',
+			previewNone:
+				'Deine Linie schneidet die ausgewählte Gruppe ({m} Häuser) nicht: Verschieb sie, bis auf beiden Seiten Häuser liegen.',
+			single:
+				'Die ausgewählte Gruppe ist ein einzelnes Haus und lässt sich nicht teilen. Wähle eine andere Gruppe.',
+			full: 'Acht Gruppen: Das reicht hier. Nimm eine Teilung zurück, um eine andere zu versuchen.',
+			state:
+				'{g}, Streuung {t} km², Übereinstimmung mit den drei Siedlungen (adjustierter Rand-Index) {a}.',
+			map: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit deiner Teilungslinie durch zwei verschiebbare Griffe.',
+			mapAlg: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit der Linie der letzten Teilung.',
+			tree: 'Baum der Teilungen: Jede noch nicht geteilte Gruppe ist ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an Häusern; eine Teilung verbindet zwei Blöcke auf der Höhe der Gruppe, die sie geteilt hat.',
+			leaf: 'Gruppe aus {m} Häusern, Streuung {v} km²',
+			handle: 'Griff der Linie bei {x}, {y} km',
+			km: 'km',
+			spread: 'Streuung (km²)',
+			pythonLabel: 'Python-Code: Clustering von oben'
+		}
+	};
+
+	const lang = $derived(currentLang());
+	const L = $derived(text[lang]);
+	const fill = (s: string, vars: Record<string, string | number>) =>
+		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
+
+	const houses = settlementHouses;
+	const n = houses.length;
+	const X = houses.map((h) => [h.x, h.y]);
+	const PALETTE = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--series-${i})`);
+	const MAX_SPLITS = 7;
+	const ALG = bisectingKMeans(X, MAX_SPLITS);
+	const ROOT_SPREAD = ALG.nodes[0].spread;
+	const START_HANDLES: Point[] = [
+		{ x: 2, y: 8.5 },
+		{ x: 8, y: 0.8 }
+	];
+
+	let mode = $state<'manual' | 'model'>('manual');
+	let yours = $state<DivisiveTree>(rootTree(X));
+	let selected = $state(0);
+	let handles = $state<Point[]>(START_HANDLES.map((p) => ({ ...p })));
+	const stepper = new Stepper({ interval: 1100 });
+
+	$effect(() => () => stepper.pause());
+
+	/** Palette index per node: a split's left half keeps its group's colour, the right half gets the next one. */
+	function colourIds(tree: DivisiveTree): number[] {
+		const ids = [0];
+		tree.splits.forEach((id, s) => {
+			ids.push(ids[id], s + 1);
+		});
+		return ids;
+	}
+
+	const step = $derived(stepper.length ? stepper.index : 0);
+	const tree = $derived(mode === 'manual' ? yours : firstSplits(ALG, step));
+	const colours = $derived(colourIds(tree));
+	const leaves = $derived(leafGroups(tree));
+	const leafOf = $derived.by(() => {
+		const out = new Array<number>(n);
+		for (const id of leaves) for (const i of tree.nodes[id].members) out[i] = id;
+		return out;
+	});
+	const k = $derived(leaves.length);
+	const total = $derived(totalSpread(tree));
+	const ari = $derived(adjustedRandIndex(settlementOf, treeLabels(tree, n)));
+
+	// You mode: the selected group and how your line would split it
+	const group = $derived(yours.nodes[selected]);
+	const preview = $derived(
+		splitByLine(X, group.members, [handles[0].x, handles[0].y], [handles[1].x, handles[1].y])
+	);
+	const previewLeft = $derived(new Set(preview.left));
+	const canSplit = $derived(
+		preview.left.length > 0 && preview.right.length > 0 && yours.splits.length < MAX_SPLITS
+	);
+	const best = $derived(group.members.length > 1 ? bisect(X, group.members) : null);
+	const algSpread = $derived(totalSpread(firstSplits(ALG, Math.min(k - 1, MAX_SPLITS))));
+
+	function largestLeaf(t: DivisiveTree) {
+		return leafGroups(t).reduce((a, b) => (t.nodes[b].spread > t.nodes[a].spread ? b : a));
+	}
+	function splitNow() {
+		if (!canSplit) return;
+		yours = withSplit(X, yours, selected, preview);
+		selected = largestLeaf(yours);
+	}
+	function undo() {
+		const last = yours.splits.at(-1);
+		if (last === undefined) return;
+		yours = withoutLastSplit(yours);
+		selected = last;
+	}
+	function reset() {
+		stepper.pause();
+		stepper.load(0, { play: false });
+		yours = rootTree(X);
+		selected = 0;
+		handles = START_HANDLES.map((p) => ({ ...p }));
+	}
+	function select(id: number) {
+		if (mode === 'manual' && tree.nodes[id].members.length > 1) selected = id;
+	}
+
+	// Algorithm mode: the latest split and its line (perpendicular bisector of the two centres)
+	const lastSplit = $derived.by(() => {
+		if (mode !== 'model' || step === 0) return null;
+		const id = ALG.splits[step - 1];
+		const nd = ALG.nodes[id];
+		const [l, r] = nd.children!;
+		return {
+			id,
+			node: nd,
+			drop: nd.spread - ALG.nodes[l].spread - ALG.nodes[r].spread,
+			a: centre(X, ALG.nodes[l].members),
+			b: centre(X, ALG.nodes[r].members)
+		};
+	});
+
+	type Box = [[number, number], [number, number]];
+	/** The part of the line through p in direction d that lies inside the box (Liang–Barsky). */
+	function clip(p: number[], d: number[], box: Box): [number[], number[]] | null {
+		let lo = -Infinity;
+		let hi = Infinity;
+		for (let j = 0; j < 2; j++) {
+			if (Math.abs(d[j]) < 1e-12) {
+				if (p[j] < box[j][0] || p[j] > box[j][1]) return null;
+				continue;
+			}
+			const t0 = (box[j][0] - p[j]) / d[j];
+			const t1 = (box[j][1] - p[j]) / d[j];
+			lo = Math.max(lo, Math.min(t0, t1));
+			hi = Math.min(hi, Math.max(t0, t1));
+		}
+		if (lo > hi) return null;
+		return [
+			[p[0] + lo * d[0], p[1] + lo * d[1]],
+			[p[0] + hi * d[0], p[1] + hi * d[1]]
+		];
+	}
+	const BOUNDS = SETTLEMENT_BOUNDS as Box;
+	const yourLine = $derived(
+		clip(
+			[handles[0].x, handles[0].y],
+			[handles[1].x - handles[0].x, handles[1].y - handles[0].y],
+			BOUNDS
+		)
+	);
+	const algLine = $derived.by(() => {
+		if (!lastSplit) return null;
+		const { a, b, node } = lastSplit;
+		const xs = node.members.map((i) => X[i][0]);
+		const ys = node.members.map((i) => X[i][1]);
+		const pad = 0.5;
+		const box: Box = [
+			[Math.min(...xs) - pad, Math.max(...xs) + pad],
+			[Math.min(...ys) - pad, Math.max(...ys) + pad]
+		];
+		return clip([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [a[1] - b[1], b[0] - a[0]], box);
+	});
+
+	/** Tree layout in house units: each leaf gets a slot as wide as its number of houses. */
+	const layout = $derived.by(() => {
+		const xs = new Array<number>(tree.nodes.length);
+		const slots: [number, number][] = [];
+		let at = 0;
+		const place = (id: number): number => {
+			const c = tree.nodes[id].children;
+			if (c) return (xs[id] = (place(c[0]) + place(c[1])) / 2);
+			const m = tree.nodes[id].members.length;
+			slots[id] = [at, at + m];
+			at += m;
+			return (xs[id] = at - m / 2);
+		};
+		place(0);
+		return { xs, slots };
+	});
+
+	function blob(members: number[], x: (v: number) => number, y: (v: number) => number): string {
+		const pts = members.map((i) => [x(houses[i].x), y(houses[i].y)] as [number, number]);
+		const hull = polygonHull(pts) ?? pts;
+		return 'M' + hull.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join('L') + 'Z';
+	}
+
+	let width = $state(0);
+	const mapHeight = $derived(Math.round(Math.min(Math.max(width * 0.42, 260), 400)));
+	const modeOptions = $derived([
+		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
+		{ value: 'model' as const, label: t(lang, 'fit.model') }
+	]);
+	const num = (v: number) => fmt(lang, v, 2);
+	const colourOf = (id: number) => PALETTE[colours[id] % PALETTE.length];
+	const nextColour = $derived(PALETTE[(yours.splits.length + 1) % PALETTE.length]);
+	/** Colour of house i: its group's, or in You mode the colour of its side of your line. */
+	function houseColour(i: number) {
+		const id = leafOf[i];
+		if (mode === 'manual' && id === selected && canSplit && !previewLeft.has(i)) return nextColour;
+		return colourOf(id);
+	}
+
+	const message = $derived.by(() => {
+		if (mode === 'manual') return L.hint;
+		if (!stepper.length) return L.algStart;
+		if (!lastSplit) return fill(L.algStep0, { v: num(ROOT_SPREAD) });
+		return fill(L.algStep, {
+			s: step,
+			m: lastSplit.node.members.length,
+			v: num(lastSplit.node.spread),
+			d: num(lastSplit.drop),
+			t: num(total)
+		});
+	});
+	const previewText = $derived.by(() => {
+		if (yours.splits.length >= MAX_SPLITS) return L.full;
+		if (!best) return L.single;
+		if (!canSplit) return fill(L.previewNone, { m: group.members.length });
+		return fill(L.preview, {
+			m: group.members.length,
+			v: num(group.spread),
+			a: preview.left.length,
+			b: preview.right.length,
+			d: num(preview.drop),
+			best: num(best.drop)
+		});
+	});
+
+	const code = $derived(
+		pythonTopDown({
+			points: X,
+			groups: settlementOf,
+			k,
+			mine: mode === 'manual' && k > 1 ? treeLabels(yours, n) : undefined
+		})
+	);
+</script>
+
+<div class="controls">
+	<div class="field">
+		<span class="label">{t(lang, 'fit.mode')}</span>
+		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	</div>
+</div>
+
+<div class="buttons">
+	{#if mode === 'manual'}
+		<Button variant="primary" onclick={splitNow} disabled={!canSplit}>{L.split}</Button>
+		<Button onclick={undo} disabled={!yours.splits.length}>{L.undo}</Button>
+	{:else}
+		<Button variant="primary" onclick={() => stepper.load(MAX_SPLITS + 1)}>
+			{stepper.length ? L.again : L.run}
+		</Button>
+	{/if}
+	<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
+</div>
+{#if mode === 'model'}<PlayControls {stepper} />{/if}
+
+<p class="msg">{message}</p>
+
+<div class="main" bind:clientWidth={width}>
+	<div class="plot">
+		<Chart label={mode === 'manual' ? L.map : L.mapAlg} height={mapHeight}>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear().domain(BOUNDS[0]).range([0, innerWidth])}
+				{@const y = scaleLinear().domain(BOUNDS[1]).range([innerHeight, 0])}
+				<AxisY scale={y} {innerWidth} label={L.km} grid ticks={4} />
+				<AxisX scale={x} {innerHeight} label={L.km} ticks={5} />
+				{#each leaves as id (id)}
+					{@const members = tree.nodes[id].members}
+					{#if members.length > 1}
+						<path
+							class="blob"
+							class:sel={mode === 'manual' && id === selected}
+							d={blob(members, x, y)}
+							style:--c={colourOf(id)}
+						/>
+					{/if}
+				{/each}
+				{#each houses as h, i (i)}
+					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+					<circle
+						class="pt"
+						class:pick={mode === 'manual'}
+						cx={x(h.x)}
+						cy={y(h.y)}
+						r={5}
+						fill={houseColour(i)}
+						onclick={() => select(leafOf[i])}
+					/>
+				{/each}
+				{#if mode === 'manual'}
+					{#if yourLine}
+						<line
+							class="cut yours"
+							x1={x(yourLine[0][0])}
+							y1={y(yourLine[0][1])}
+							x2={x(yourLine[1][0])}
+							y2={y(yourLine[1][1])}
+						/>
+					{/if}
+					<DraggablePoints
+						bind:points={handles}
+						xScale={x}
+						yScale={y}
+						{innerWidth}
+						{innerHeight}
+						radius={8}
+						color="var(--series-3)"
+						describe={(p) => fill(L.handle, { x: fmt(lang, p.x, 1), y: fmt(lang, p.y, 1) })}
+					/>
+				{:else if algLine}
+					<line
+						class="cut alg"
+						x1={x(algLine[0][0])}
+						y1={y(algLine[0][1])}
+						x2={x(algLine[1][0])}
+						y2={y(algLine[1][1])}
+					/>
+				{/if}
+			{/snippet}
+		</Chart>
+	</div>
+	<div class="plot">
+		<Chart label={L.tree} height={mapHeight} margin={{ top: 12, right: 16, bottom: 20, left: 56 }}>
+			{#snippet children({ innerWidth, innerHeight })}
+				{@const x = scaleLinear().domain([0, n]).range([0, innerWidth])}
+				{@const y = scaleLinear()
+					.domain([0, ROOT_SPREAD * 1.04])
+					.range([innerHeight, 0])
+					.nice()}
+				<AxisY scale={y} {innerWidth} label={L.spread} grid ticks={5} />
+				{#each tree.nodes as nd, id (id)}
+					{#if nd.children}
+						{@const [l, r] = nd.children}
+						<path
+							class="link"
+							class:hl={lastSplit?.id === id}
+							d={`M${x(layout.xs[l])},${y(tree.nodes[l].spread)}V${y(nd.spread)}H${x(layout.xs[r])}V${y(tree.nodes[r].spread)}`}
+						/>
+					{/if}
+				{/each}
+				{#each leaves as id (id)}
+					{@const nd = tree.nodes[id]}
+					{@const [s0, s1] = layout.slots[id]}
+					{@const x0 = x(s0) + 1.5}
+					{@const w = Math.max(1, x(s1) - x(s0) - 3)}
+					{@const top = Math.min(y(nd.spread), innerHeight - 2)}
+					{@const pickable = mode === 'manual' && nd.members.length > 1}
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<rect
+						class="leaf"
+						class:sel={mode === 'manual' && id === selected}
+						class:pick={pickable}
+						x={x0}
+						y={top}
+						width={w}
+						height={innerHeight - top}
+						style:--c={colourOf(id)}
+						role={pickable ? 'button' : undefined}
+						tabindex={pickable ? 0 : undefined}
+						aria-label={fill(L.leaf, { m: nd.members.length, v: num(nd.spread) })}
+						onclick={() => select(id)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								select(id);
+							}
+						}}
+					/>
+					{#if w > 16 && innerHeight - top > 16}
+						<text class="count" x={x0 + w / 2} y={innerHeight - 5} text-anchor="middle"
+							>{nd.members.length}</text
+						>
+					{/if}
+				{/each}
+			{/snippet}
+		</Chart>
+	</div>
+</div>
+
+<div class="readout">
+	{#if mode === 'manual'}
+		<Scoreboard
+			metric={L.metric}
+			yours={total}
+			best={k > 1 ? algSpread : null}
+			bestLabel={fill(L.bestLabel, { k })}
+			matchedText={total < algSpread * 0.995 ? L.beat : L.matched}
+			format={num}
+		/>
+		<p class="note">{previewText}</p>
+	{/if}
+	<p class="note">
+		{fill(L.state, { g: k === 1 ? L.one : fill(L.many, { k }), t: num(total), a: num(ari) })}
+	</p>
+</div>
+
+<PythonPanel {code} label={L.pythonLabel} />
+
+<style>
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 2rem;
+	}
+	.field {
+		display: grid;
+		gap: 0.25rem;
+		justify-items: start;
+	}
+	.label {
+		font-size: 0.9rem;
+		color: var(--ink-2);
+	}
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.msg {
+		margin: 0;
+		min-height: 2.6em;
+		font-size: 0.95rem;
+	}
+	.main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 1rem 1.5rem;
+		align-items: start;
+	}
+	.plot {
+		min-width: 0;
+	}
+	.readout {
+		background: var(--surface-2);
+		border-radius: 8px;
+		padding: 0.8rem 1rem;
+		display: grid;
+		gap: 0.5rem;
+	}
+	.note {
+		font-size: 0.85rem;
+		color: var(--ink-2);
+		margin: 0;
+	}
+	.blob {
+		fill: color-mix(in srgb, var(--c) 18%, transparent);
+		stroke: color-mix(in srgb, var(--c) 28%, transparent);
+		stroke-width: 15px;
+		stroke-linejoin: round;
+	}
+	.blob.sel {
+		fill: color-mix(in srgb, var(--c) 30%, transparent);
+		stroke: color-mix(in srgb, var(--ink) 22%, transparent);
+	}
+	.pt {
+		stroke: var(--surface);
+		stroke-width: 1;
+	}
+	.pick {
+		cursor: pointer;
+	}
+	.cut {
+		stroke-width: 2;
+		stroke-dasharray: 6 4;
+		pointer-events: none;
+	}
+	.cut.yours {
+		stroke: var(--series-3);
+	}
+	.cut.alg {
+		stroke: var(--series-2);
+	}
+	.link {
+		fill: none;
+		stroke: var(--ink-2);
+		stroke-width: 1.5;
+	}
+	.link.hl {
+		stroke: var(--series-2);
+		stroke-width: 3;
+	}
+	.leaf {
+		fill: color-mix(in srgb, var(--c) 35%, transparent);
+		stroke: var(--c);
+		stroke-width: 1.5;
+	}
+	.leaf.sel {
+		stroke: var(--ink);
+		stroke-width: 3;
+	}
+	.leaf:focus-visible {
+		outline: 2px solid var(--ink);
+	}
+	.count {
+		font-size: 11px;
+		fill: var(--ink);
+		pointer-events: none;
+	}
+	@media (max-width: 720px) {
+		.main {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

@@ -1675,5 +1675,26 @@ for _cat in (False, True):
                            "staged": {str(t): _st[t - 1].tolist() for t in (1, 2, 5, 20, 50)}})
 fixtures["hgb"] = {"X": _hX.tolist(), "y": _hy.tolist(), "Xt": _hXt.tolist(), "cases": _hgb_cases}
 
+# Bisecting k-means (divisive clustering): labels and inertia for 2…6 clusters. Enough restarts
+# that every split is the best 2-means split; checked by requiring several seeds to agree.
+from sklearn.cluster import BisectingKMeans
+
+_brng = np.random.default_rng(31)
+_bsets = [
+    Xh,
+    np.vstack([np.round(_brng.normal(c, s, (m, 2)), 2)
+               for c, s, m in [((0, 0), 0.8, 15), ((5, 1), 1.2, 20), ((2, 6), 0.6, 10)]]),
+    np.round(_brng.uniform(0, 10, (30, 2)), 2),
+]
+_bis = []
+for _X in _bsets:
+    _case = {"X": _X.tolist(), "k": {}}
+    for _k in range(2, 7):
+        _runs = [BisectingKMeans(n_clusters=_k, n_init=50, random_state=rs).fit(_X) for rs in range(5)]
+        assert len({round(r.inertia_, 9) for r in _runs}) == 1, ("bisecting seeds disagree", _k)
+        _case["k"][str(_k)] = {"labels": _runs[0].labels_.tolist(), "inertia": float(_runs[0].inertia_)}
+    _bis.append(_case)
+fixtures["bisecting"] = _bis
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

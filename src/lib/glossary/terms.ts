@@ -1103,7 +1103,7 @@ export const terms: GlossaryTerm[] = [
 			de: 'Beginne mit jedem Punkt als eigenem Cluster und verschmilz immer die beiden nächsten. Die gesamte Verschmelzungsgeschichte bleibt erhalten, sodass du die Anzahl der Gruppen erst danach wählen kannst.'
 		},
 		modules: ['clustering/hierarchical'],
-		see: ['linkage', 'dendrogram']
+		see: ['linkage', 'dendrogram', 'divisive-clustering']
 	},
 	{
 		id: 'linkage',
@@ -1124,6 +1124,16 @@ export const terms: GlossaryTerm[] = [
 		},
 		modules: ['clustering/hierarchical'],
 		see: ['hierarchical-clustering', 'linkage']
+	},
+	{
+		id: 'divisive-clustering',
+		term: { en: 'Divisive clustering', de: 'Divisives Clustering' },
+		definition: {
+			en: 'Hierarchical clustering from the top: start with all points in one group and keep splitting a group in two. Bisecting K-Means always splits the group with the largest spread by 2-means; like merging, it never takes a split back.',
+			de: 'Hierarchisches Clustering von oben: Beginne mit allen Punkten in einer Gruppe und teile immer wieder eine Gruppe in zwei. Bisecting K-Means teilt immer die Gruppe mit der größten Streuung per 2-Means; wie beim Verschmelzen wird keine Teilung zurückgenommen.'
+		},
+		modules: ['clustering/hierarchical'],
+		see: ['hierarchical-clustering', 'k-means', 'dendrogram']
 	},
 	{
 		id: 'gaussian-mixture',

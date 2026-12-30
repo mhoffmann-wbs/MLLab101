@@ -1,5 +1,6 @@
 <script>
 	import Simulation from './Simulation.svelte';
+	import TopDown from './TopDown.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -65,6 +66,56 @@ dir die Formen in deinen Daten an, bevor du wählst.
 
 ---
 
+## Von oben: teilen statt verschmelzen
+
+Bisher wuchs der Baum von unten: Einzelne Häuser wurden zu immer größeren Gruppen verschmolzen (**agglomeratives**
+Clustering). Du kannst ihn auch von oben wachsen lassen. Beginne mit allen 40 Häusern in einer Gruppe und teile immer
+wieder eine Gruppe in zwei: Das ist **divisives** Clustering. Seine bekannteste Form ist **Bisecting K-Means**. Es
+teilt immer die Gruppe mit der größten Streuung, und zwar mit 2-Means, sodass in den beiden Hälften so wenig Streuung
+wie möglich bleibt. Die Streuung einer Gruppe ist die Summe der quadrierten Abstände ihrer Häuser zu ihrem Zentrum,
+dieselbe Größe, die das Ward-Linkage klein hält.
+
+Im Modus **Du** teilst du selbst: Wähle eine Gruppe, leg die Linie und drück auf Teilen. Die Anzeige vergleicht die
+Streuung, die in deinen Gruppen bleibt, mit der Streuung, die Bisecting K-Means nach ebenso vielen Teilungen übrig
+lässt. Im Baum ist jede noch nicht geteilte Gruppe ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an
+Häusern. Im Modus **Algorithmus** teilt Bisecting K-Means immer den höchsten Block.
+
+<TopDown />
+
+Die erste Teilung ist die Überraschung. Der naheliegende Schnitt trennt das Flussdorf vom Süden, senkt die Streuung aber
+nur von 462,18 auf 268,95 km², weil der 8,5 km lange Fluss allein 101,27 km² behält. Teilst du die Karte in eine West-
+und eine Osthälfte, sinkt sie auf 250,00 km², also schneidet Bisecting K-Means den Fluss in zwei. Diese Teilung bleibt:
+Ein Baum, der von oben wächst, kann die beiden Hälften nie wieder zusammenfügen. Die nächsten zwei Teilungen trennen die
+westliche Hälfte des Flusses von der Stadt und die östliche vom Weiler. Bei drei Gruppen bleiben Bisecting K-Means
+151,45 km², und es stimmt nur zu 0,66 mit den Siedlungen überein. Bei vier hat es die beiden Hälften des Flusses, die
+Stadt und den Weiler (Übereinstimmung 0,86).
+
+Du kannst es besser. Trenn zuerst den Fluss ab und teile dann den Süden in Stadt und Weiler: Das sind genau die drei
+Siedlungen, mit 138,83 km² Streuung. Das ist weniger, als Bisecting K-Means bei drei Gruppen übrig lässt, obwohl es
+genau auf die kleinste Streuung zielt. Jede seiner Teilungen ist die beste Teilung einer Gruppe, aber die beste erste
+Teilung ist nicht der beste Anfang für drei Gruppen. Beide Richtungen sind gierig: Von unten wird nie eine Verschmelzung
+zurückgenommen, von oben nie eine Teilung. Gewöhnliches K-Means, das alle drei Zentren auf einmal setzt, findet die
+138,83 km².
+
+Von oben zu teilen hat eigene Stärken: Schon die erste Entscheidung sieht alle Daten, und du kannst nach ein paar
+Teilungen aufhören, ohne den Rest des Baums zu bauen. Von unten beginnt es mit den nächsten Paaren, sieht nur deren
+Nachbarschaft und braucht alle 39 Verschmelzungen, bevor die Spitze des Baums feststeht.
+
+`BisectingKMeans` in scikit-learn teilt jede Gruppe mit K-Means aus zufälligen Starts. Die App probiert stattdessen jede
+gerade Linie durch die Gruppe aus und findet so die beste Teilung exakt: Die beiden Hälften der besten 2-Means-Teilung
+liegen immer auf beiden Seiten einer geraden Linie. Mit 50 Starts pro Teilung (`n_init=50`) findet scikit-learn hier
+dieselben Teilungen.
+
+<TryThis>
+
+- Finde die drei Siedlungen mit zwei Teilungen. Wie viel weniger Streuung lässt du übrig als Bisecting K-Means?
+- Mach die erste Teilung jetzt so wie Bisecting K-Means, mitten durch den Fluss. Erreichst du mit späteren Teilungen trotzdem noch die drei Siedlungen?
+- Achte im Modus **Algorithmus** darauf, welcher Block als Nächstes geteilt wird. Ist es immer die Gruppe mit den meisten Häusern?
+
+</TryThis>
+
+---
+
 ## Die Linkage-Regeln
 
 Für zwei Punktgruppen A und B, mit d(a, b) als Abstand zweier Punkte, sind die drei einfachsten Regeln:
@@ -83,7 +134,16 @@ quadrierten Abstand jedes Punkts zum Zentrum seiner Gruppe) am wenigsten erhöht
 Dabei sind ā und b̄ die Zentren von A und B. Die Höhe einer Verschmelzung im Dendrogramm ist der Abstand, bei dem sie
 stattfand: Ein hoher Ast bedeutet, dass zwei weit entfernte Gruppen verbunden werden mussten.
 
+Bisecting K-Means teilt eine Gruppe G in die Hälften A und B, bei denen die Streuung am stärksten sinkt. Der Rückgang
+ist derselbe Ausdruck wie die Verschmelzungskosten beim Ward-Linkage:
+
+<Formula tex={String.raw`\operatorname{SSE}(G)-\operatorname{SSE}(A)-\operatorname{SSE}(B)=\frac{|A|\,|B|}{|A|+|B|}\,\lVert \bar a-\bar b\rVert^2`} />
+
+Ward verschmilzt das Paar, bei dem er am kleinsten ist, Bisecting K-Means teilt dort, wo er am größten ist. Im Baum von
+oben ist die Höhe einer Teilung die Streuung der Gruppe, die sie geteilt hat.
+
 **Fazit:** Hierarchisches Clustering baut auf einen Schlag die ganze Familie der Clusterings auf, von zwölf Gruppen bis
 zu einer, und du wählst das passende, indem du den Baum schneidest. Das Linkage legt fest, was für Gruppen „nah“
 bedeutet: Single-Linkage bildet Ketten, Complete- und Ward-Linkage bilden kompakte Gruppen, Average-Linkage liegt
-dazwischen.
+dazwischen. Der Baum kann auch von oben wachsen, durch Teilen (divisives Clustering wie Bisecting K-Means); das ist
+genauso gierig, nur in der anderen Richtung.
