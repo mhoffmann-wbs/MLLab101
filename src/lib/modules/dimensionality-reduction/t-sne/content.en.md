@@ -15,7 +15,7 @@ neighbours on the map**. Unlike PCA, it does not keep directions or large distan
 
 Below are 24 colour swatches, scattered at random: reds, yellows, greens and blues in a few shades each, and one purple.
 In the **You** mode, you are the algorithm. Drag the swatches until similar colours sit side by side. Click a swatch to
-see its neighbours: blue lines go to the swatches that are close to it in RGB, thicker for closer ones. The panel on the
+see its neighbours: grey lines go to the swatches that are close to it in RGB, thicker for closer ones. The panel on the
 right lists its five closest swatches **in RGB** and its five closest swatches **on your map**. Your job is to make the
 two lists agree for every swatch. The panel also shows the selected swatch's three RGB values.
 

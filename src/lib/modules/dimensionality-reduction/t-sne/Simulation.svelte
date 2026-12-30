@@ -368,7 +368,7 @@
 		{ value: 'on' as const, label: L.on }
 	]);
 	const legendItems = $derived([
-		{ label: colours ? L.legPullColours : L.legPull, color: 'var(--series-1)' },
+		{ label: colours ? L.legPullColours : L.legPull, color: 'var(--muted)' },
 		...(showForces === 'on' ? [{ label: L.legForce, color: 'var(--series-2)' }] : [])
 	]);
 	const tick = (v: number) => v.toLocaleString(lang, { maximumSignificantDigits: 3 });
@@ -705,8 +705,8 @@
 		color: var(--ink-2);
 	}
 	.pull {
-		stroke: var(--series-1);
-		stroke-opacity: 0.55;
+		stroke: var(--muted);
+		stroke-opacity: 0.7;
 		stroke-linecap: round;
 		pointer-events: none;
 	}

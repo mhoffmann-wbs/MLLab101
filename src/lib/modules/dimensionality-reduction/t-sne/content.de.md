@@ -16,7 +16,7 @@ t-SNE weder Richtungen noch große Abstände, nur, wer wem nahe ist.
 
 Unten siehst du 24 Farbfelder, zufällig verstreut: Rot-, Gelb-, Grün- und Blautöne in je ein paar Abstufungen und ein
 Lila. Im Modus **Du** bist du der Algorithmus. Zieh die Farbfelder, bis ähnliche Farben nebeneinander liegen. Klick ein
-Farbfeld an, um seine Nachbarn zu sehen: Blaue Linien führen zu den Farbfeldern, die ihm in RGB nahe sind, dicker für
+Farbfeld an, um seine Nachbarn zu sehen: Graue Linien führen zu den Farbfeldern, die ihm in RGB nahe sind, dicker für
 nähere. Die Leiste rechts zeigt seine fünf nächsten Farbfelder **in RGB** und seine fünf nächsten Farbfelder **auf
 deiner Karte**. Deine Aufgabe: Bring die beiden Listen für jedes Farbfeld in Übereinstimmung. Die Leiste zeigt auch die drei
 RGB-Werte des gewählten Farbfelds.
