@@ -36,6 +36,15 @@ Blende jetzt das **lineare Modell** ein. Sein MSE ist 22.418, weniger als ein F�
 dieses Verhältnis gibt **R²** an: 1 − 22.418 / 122.151 = 0,816. R² ist keine absolute Note. Es sagt dir, wie viel vom
 quadrierten Fehler der Baseline das Modell beseitigt.
 
+Stell jetzt das Beispiel auf **Lieferzeiten**: 40 Lieferungen mit ihrer Entfernung und ihrer Dauer. Die meisten kommen
+nach 15 bis 45 Minuten an, aber ein paar sind im Stau stecken geblieben, bis zu 102 Minuten. Solche Zielwerte sind
+**schief**: Sie haben auf einer Seite einen langen Ausläufer. Die beiden langen Lieferungen ziehen den Mittelwert der
+30 Trainingszeilen auf 36,8 Minuten hoch, während der Median bei 31 bleibt. Diesmal muss die Baseline auch auf neuen
+Daten bestehen: Sie lernt ihre Konstante aus den 30 Trainingszeilen (gefüllte Punkte) und wird dann auf 10 Testzeilen
+bewertet, die sie nie gesehen hat (hohle Punkte). Stell **Bewertet auf** auf die Testzeilen. Der Trainingsmittelwert
+verfehlt sie typischerweise um 12 Minuten, und sein R² fällt auf −0,501. Der Trainingsmedian mit 31 Minuten erreicht
+dort R² = −0,019 und schlägt den Mittelwert sogar beim MSE, mit 105,4 gegen 155,3.
+
 <TryThis>
 
 - Finde die beste Konstante für den MSE von Hand. Vergleich sie dann mit der durchschnittlichen Miete. Warum stimmen beide überein?
@@ -44,6 +53,10 @@ quadrierten Fehler der Baseline das Modell beseitigt.
 - Stell die Konstante auf 900 €. R² ist −0,557. Was bedeutet ein negatives R², und kann ein echtes Modell auch dort landen?
 - Geh im Modus **Algorithmus** Schritt für Schritt durch die ersten fünf Wohnungen. Warum springt die Gerade anfangs stark und bewegt sich am Ende kaum noch?
 - Blende das lineare Modell ein und vergleich seine Quadrate mit denen der Baseline. Welche Wohnungen erklärt die Fläche gut, welche nicht?
+- Finde bei den **Lieferzeiten** die beste Konstante für den MSE und dann für den MAE. Wie weit liegen sie auseinander, und welche zwei Lieferungen sorgen für den Abstand?
+- Stell auf die Testzeilen um und zieh deine Konstante, bis sie die Baseline schlägt. Warum ist das kein fairer Sieg?
+- Welche Konstante erreicht auf den Testzeilen genau R² = 0, und warum hätte kein Modell sie vorher kennen können?
+- Blende auf den Testzeilen das lineare Modell ein. Sein R² ist 0,208, niedriger als die 0,333 auf den Trainingszeilen. Ist es trotzdem mehr wert als die Baseline?
 
 </TryThis>
 
@@ -61,7 +74,8 @@ Euro, und der Fehler jeder Wohnung darunter wächst um denselben Betrag. Der MAE
 oberhalb als unterhalb liegen. Am tiefsten ist er, wo beide Seiten im Gleichgewicht sind: beim Median, oder bei
 geradem n irgendwo zwischen den beiden mittleren Werten. Quadrierte Fehler lassen eine weit entfernte Miete am
 Mittelwert ziehen, bei schiefen Zielwerten laufen die beiden Konstanten deshalb auseinander. Die Mieten hier sind
-ungefähr symmetrisch, also stimmen sie fast überein.
+ungefähr symmetrisch, also stimmen sie fast überein. Die Lieferzeiten haben einen langen Ausläufer, ihr Mittelwert und
+ihr Median liegen 5,8 Minuten auseinander.
 
 R² vergleicht jedes Modell mit der Mittelwert-Baseline:
 
@@ -69,7 +83,9 @@ R² vergleicht jedes Modell mit der Mittelwert-Baseline:
 
 Der Mittelwert erreicht genau 0, jede andere Konstante weniger. Auf den Trainingsdaten kann die Methode der kleinsten
 Quadrate immer auf den Mittelwert zurückfallen, ihr R² ist dort also mindestens 0. Auf neuen Daten kann ein Modell
-schlechter abschneiden als der Mittelwert der Trainingsmieten, und dann ist R² negativ.
+schlechter abschneiden als der Mittelwert der Trainingsmieten, und dann ist R² negativ. Auf Testzeilen vergleicht R²
+mit dem Testmittelwert, den kein Modell vorher kennen kann. Darum kommt dort sogar die Baseline unter 0, so wie der
+Trainingsmittelwert der Lieferzeiten mit −0,501.
 
 ---
 

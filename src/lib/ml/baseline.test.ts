@@ -47,6 +47,23 @@ describe('regression baselines (DummyRegressor)', () => {
 		}
 	});
 
+	it('fitted on a training split, scored on a test split (R² against the test mean)', () => {
+		const s = F.split;
+		const train = s.y.slice(0, s.nTrain);
+		const test = s.y.slice(s.nTrain);
+		const mean = bestConstant(train, 'mse');
+		const median = bestConstant(train, 'mae');
+		expectClose(mean, s.mean, 1e-12);
+		expectClose(median, s.median, 1e-12);
+		expectClose(r2Of(test, new Array(test.length).fill(mean)), s.r2MeanTest, 1e-10);
+		expectClose(r2Of(test, new Array(test.length).fill(median)), s.r2MedianTest, 1e-10);
+		expectClose(constantMse(mean, test), s.mseMeanTest, 1e-12);
+		expectClose(constantMae(median, test), s.maeMedianTest, 1e-12);
+		expectClose(r2Of(test, s.linPredTest), s.r2LinearTest, 1e-10);
+		// a constant from other rows never reaches 0 on the test rows
+		expect(r2Of(test, new Array(test.length).fill(mean))).toBeLessThan(0);
+	});
+
 	it('the running constant ends at the fitted one', () => {
 		const y = F.regression[0].y;
 		const path = meanBaseline.path(y);

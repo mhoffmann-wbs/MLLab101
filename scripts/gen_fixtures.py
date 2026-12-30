@@ -1759,6 +1759,26 @@ for _n in (30, 17):
         "linPred": _lin.predict(_X).tolist(),
     })
 
+# fitted on a training split, scored on a test split: R² compares with the test mean
+_srng = np.random.default_rng(3012)
+_xs = np.round(_srng.uniform(0.5, 8, 40), 1)
+_ys = np.round(14 + 2.5 * _xs + _srng.exponential(12, 40), 0)
+_tr, _te = slice(0, 30), slice(30, 40)
+_Xs = _xs.reshape(-1, 1)
+_smean = DummyRegressor(strategy="mean").fit(_Xs[_tr], _ys[_tr])
+_smed = DummyRegressor(strategy="median").fit(_Xs[_tr], _ys[_tr])
+_slin = LinearRegression().fit(_Xs[_tr], _ys[_tr])
+_bsplit = {
+    "x": _xs.tolist(), "y": _ys.tolist(), "nTrain": 30,
+    "mean": float(_smean.constant_[0][0]), "median": float(_smed.constant_[0][0]),
+    "r2MeanTest": float(r2_score(_ys[_te], _smean.predict(_Xs[_te]))),
+    "r2MedianTest": float(r2_score(_ys[_te], _smed.predict(_Xs[_te]))),
+    "mseMeanTest": float(mean_squared_error(_ys[_te], _smean.predict(_Xs[_te]))),
+    "maeMedianTest": float(_mae(_ys[_te], _smed.predict(_Xs[_te]))),
+    "r2LinearTest": float(r2_score(_ys[_te], _slin.predict(_Xs[_te]))),
+    "linPredTest": _slin.predict(_Xs[_te]).tolist(),
+}
+
 _bclf = []
 for _npos, _nneg in [(20, 80), (7, 13), (12, 8)]:
     _y = np.r_[np.ones(_npos, int), np.zeros(_nneg, int)]
@@ -1779,7 +1799,7 @@ for _npos, _nneg in [(20, 80), (7, 13), (12, 8)]:
 # a random draw: sklearn's balanced accuracy on arbitrary predictions
 _yb = _brng.integers(0, 2, 40)
 _pb = _brng.integers(0, 2, 40)
-fixtures["dummy"] = {"regression": _breg, "classification": _bclf,
+fixtures["dummy"] = {"regression": _breg, "split": _bsplit, "classification": _bclf,
                          "draw": {"y": _yb.tolist(), "pred": _pb.tolist(), "balancedAccuracy": float(_bacc(_yb, _pb)),
                                   "f1": float(_f1(_yb, _pb)), "accuracy": float(_acc(_yb, _pb))}}
 

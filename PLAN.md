@@ -603,6 +603,12 @@ move here.
       between −0.80 and −0.01 (middle half −0.49 to −0.20), the average at −0.35; under 30 k€ −0.44, from 45 k€ −0.22.
       The sketch starts at 0 with its first handle pinned there. Python variant (`centered=True`) matches. ICE glossary
       entry mentions c-ICE
+- [x] _Baselines:_ "Delivery times" (`deliveries.ts`: 40 deliveries, time = 14 + 2.5 · distance + Exp(mean 12),
+      rows 0–29 training, 30–39 test). A "Scored on" switch (training / test rows); the baseline and the linear model
+      always learn from the training rows, the scoreboard compares yours with the fitted baseline, test rows are
+      hollow. Training mean 36.8 min, median 31 (75 and 102 min pull the mean); on the test rows (mean 29.6, median 27)
+      the mean scores MSE 155.3, R² −0.501, the median MSE 105.4, MAE 8.20, R² −0.019; linear model R² 0.333 train,
+      0.208 test. Fixture case `dummy.split` (R² on a test split against the test mean). Python variant matches
 
 ### Phase 11 – Explainability & fairness ✅ (2026-12-25)
 
@@ -998,7 +1004,6 @@ shipped together.
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
 
-- _Baselines:_ a skewed target (delivery times) where mean and median part ways; baselines fitted on a training split and scored on a test split (R² below 0 on new data).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 

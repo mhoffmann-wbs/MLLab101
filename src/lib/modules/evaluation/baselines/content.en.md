@@ -35,6 +35,14 @@ Now show the **linear model**. Its MSE is 22,418, less than a fifth of the basel
 **R²** reports: 1 − 22,418 / 122,151 = 0.816. R² is not an absolute grade. It tells you how much of the baseline's
 squared error the model removes.
 
+Now switch the example to **Delivery times**: 40 deliveries with their distance and how long they took. Most arrive
+within 15 to 45 minutes, but a few got stuck in traffic, up to 102 minutes. Such a target is **skewed**: a long tail
+on one side. The two long deliveries pull the mean of the 30 training rows up to 36.8 minutes, while the median stays
+at 31. This time the baseline also has to work on new data: it learns its constant from the 30 training rows (filled
+dots) and is then scored on 10 test rows it has never seen (hollow dots). Switch **Scored on** to the test rows. The
+training mean misses them by a typical 12 minutes, and its R² drops to −0.501. The training median, at 31 minutes,
+scores R² = −0.019 there and beats the mean even on the MSE, 105.4 against 155.3.
+
 <TryThis>
 
 - Find the best constant for the MSE by hand. Then compare it with the average rent. Why do they agree?
@@ -43,6 +51,10 @@ squared error the model removes.
 - Set the constant to 900 €. R² is −0.557. What does a negative R² mean, and can a real model end up there too?
 - In **Algorithm** mode, step through the first five apartments. Why does the line jump a lot at first and hardly move at the end?
 - Show the linear model and compare its squares with those of the baseline. Which apartments does the size explain well, and which not?
+- In **Delivery times**, find the best constant for the MSE and then for the MAE. How far apart are they, and which two deliveries cause the gap?
+- Switch to the test rows and drag your constant until it beats the baseline. Why is that not a fair win?
+- Which constant would score exactly R² = 0 on the test rows, and why could no model have known it in advance?
+- Show the linear model on the test rows. Its R² is 0.208, lower than the 0.333 on the training rows. Is it still worth more than the baseline?
 
 </TryThis>
 
@@ -59,7 +71,7 @@ raising c by one euro shrinks the error of every apartment above c by one euro a
 apartment below by the same amount. So the MAE falls as long as more apartments lie above than below. It is lowest
 where the two sides balance: at the median, or anywhere between the two middle values when n is even. Squared errors let one far-off rent pull
 the mean, so with skewed targets the two constants move apart. Rents here are roughly symmetric, so they almost
-agree.
+agree. The delivery times have a long tail, and their mean and median lie 5.8 minutes apart.
 
 R² compares any model with the mean baseline:
 
@@ -67,7 +79,8 @@ R² compares any model with the mean baseline:
 
 The mean scores exactly 0 and every other constant scores below. On the training data, least squares can always fall
 back to the mean, so its R² is at least 0. On new data a model can do worse than the mean of the training rents, and
-then R² is negative.
+then R² is negative. On test rows, R² compares with the test mean, which no model can know in advance. So even the
+baseline scores below 0 there, as the training mean of the delivery times does with −0.501.
 
 ---
 

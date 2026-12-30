@@ -78,6 +78,100 @@ ax2.legend()
 plt.show()
 `;
 
+export interface DeliveryParams {
+	distances: number[];
+	times: number[];
+	/** The first nTrain rows are the training rows, the rest the test rows. */
+	nTrain: number;
+	/** Your constant delivery time. */
+	constant: number;
+	metric: 'mse' | 'mae';
+	linear: boolean;
+	/** The rows the scores are shown for. */
+	split: 'train' | 'test';
+}
+
+export const pythonDeliveries = ({
+	distances,
+	times,
+	nTrain,
+	constant,
+	metric,
+	linear,
+	split
+}: DeliveryParams) => {
+	const lossFn = metric === 'mse' ? 'mean_squared_error' : 'mean_absolute_error';
+	const strategy = metric === 'mse' ? 'mean' : 'median';
+	const rows = split === 'train' ? 'train' : 'test';
+	return `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+# The 40 deliveries shown above: distance (km) and delivery time (min).
+# The first ${nTrain} are the training rows, the last ${distances.length - nTrain} the test rows.
+distance = np.array([${distances.join(', ')}])
+time = np.array([${times.join(', ')}])
+X = distance.reshape(-1, 1)
+X_train, X_test = X[:${nTrain}], X[${nTrain}:]
+y_train, y_test = time[:${nTrain}], time[${nTrain}:]
+
+def scores(name, model_or_value):
+    for rows, Xr, yr in [("train", X_train, y_train), ("test", X_test, y_test)]:
+        pred = (np.full(len(yr), model_or_value) if np.isscalar(model_or_value)
+                else model_or_value.predict(Xr))
+        print(f"{name:>14} on {rows:>5}: MSE = {mean_squared_error(yr, pred):6.1f}, "
+              f"MAE = {mean_absolute_error(yr, pred):5.2f}, R² = {r2_score(yr, pred):6.3f}")
+
+# A skewed target: a few long deliveries pull the mean above the median
+print(f"training rows: mean {y_train.mean():.1f} min, median {np.median(y_train):.1f} min")
+print(f"test rows:     mean {y_test.mean():.1f} min, median {np.median(y_test):.1f} min")
+
+# The baselines learn their constant from the training rows only
+mean_model = DummyRegressor(strategy="mean").fit(X_train, y_train)
+median_model = DummyRegressor(strategy="median").fit(X_train, y_train)
+scores("your constant", ${constant.toFixed(1)})
+scores("mean", mean_model)
+scores("median", median_model)
+# On the test rows, r2_score compares with the mean of y_test, which no model knows in
+# advance: any constant learned from other rows scores below 0 there.
+${
+	linear
+		? `
+linear = LinearRegression().fit(X_train, y_train)
+scores("linear model", linear)
+`
+		: ''
+}
+# ${metric === 'mse' ? 'MSE' : 'MAE'} on the ${rows} rows for every constant
+y_rows = y_${rows}
+cs = np.linspace(0, 110, 221)
+loss = [${lossFn}(y_rows, np.full(len(y_rows), c)) for c in cs]
+fitted = ${strategy}_model.predict(X_test[:1])[0]
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+ax1.scatter(distance[:${nTrain}], y_train, label="training rows")
+ax1.scatter(distance[${nTrain}:], y_test, facecolors="none", edgecolors="tab:blue", label="test rows")
+ax1.axhline(${constant}, color="g", label="your constant")
+ax1.axhline(fitted, color="tab:orange", label="${strategy} of the training rows")${
+		linear
+			? `
+ax1.plot([0, 8.5], linear.predict([[0], [8.5]]), "--", color="tab:purple", label="linear model")`
+			: ''
+	}
+ax1.set(xlabel="distance (km)", ylabel="delivery time (min)")
+ax1.legend()
+ax2.plot(cs, loss, color="gray")
+ax2.scatter([${constant}], [${lossFn}(y_rows, np.full(len(y_rows), ${constant.toFixed(1)}))], color="g", zorder=3, label="your constant")
+ax2.axvline(fitted, color="tab:orange", linestyle=":", label="baseline (training rows)")
+ax2.axvline(np.${strategy}(y_rows), color="gray", linestyle=":", label="best constant for these rows")
+ax2.set(xlabel="constant (min)", ylabel="${metric === 'mse' ? 'MSE' : 'MAE'} on the ${rows} rows")
+ax2.legend()
+plt.show()
+`;
+};
+
 export interface ClassificationParams {
 	labels: number[];
 	scores: number[];
