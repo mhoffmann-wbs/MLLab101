@@ -1053,7 +1053,27 @@ export const terms: GlossaryTerm[] = [
 			de: 'Eine hierarchische Variante von DBSCAN: Sie baut die Cluster für alle Radien zugleich als Baum auf und behält die, die über den größten Bereich von Radien stabil bleiben. So werden dichte und dünne Gruppen gefunden, und kein ε muss gewählt werden.'
 		},
 		modules: ['clustering/dbscan'],
-		see: ['dbscan', 'hierarchical-clustering']
+		see: ['dbscan', 'mutual-reachability', 'condensed-tree', 'hierarchical-clustering']
+	},
+	{
+		id: 'mutual-reachability',
+		term: { en: 'Mutual reachability distance', de: 'Gegenseitige Erreichbarkeitsdistanz' },
+		definition: {
+			en: 'The distance HDBSCAN uses: the largest of the two points’ core distances (distance to their minPts-th nearest neighbour) and the distance between them. Two points count as close only if both sit in a crowd, so isolated points are pushed away from everything.',
+			de: 'Der Abstand, mit dem HDBSCAN rechnet: der größte Wert aus den Kerndistanzen der beiden Punkte (Abstand zum minPts-ten nächsten Nachbarn) und ihrem Abstand zueinander. Zwei Punkte gelten nur als nah, wenn beide in einer dichten Gruppe sitzen; vereinzelte Punkte rücken so von allem weg.'
+		},
+		modules: ['clustering/dbscan'],
+		see: ['hdbscan', 'core-point']
+	},
+	{
+		id: 'condensed-tree',
+		term: { en: 'Condensed tree', de: 'Verdichteter Baum (Condensed Tree)' },
+		definition: {
+			en: 'HDBSCAN’s summary of the clusters for every ε: a split only counts if both parts have the minimum cluster size, smaller parts just lose points. Each cluster’s stability (how long its points stay, measured in 1/ε) decides which clusters are kept.',
+			de: 'Die Zusammenfassung der Cluster für jedes ε bei HDBSCAN: Eine Teilung zählt nur, wenn beide Teile die Mindestgröße haben, kleinere Teile verlieren nur Punkte. Die Stabilität jedes Clusters (wie lange seine Punkte bleiben, gemessen in 1/ε) entscheidet, welche Cluster behalten werden.'
+		},
+		modules: ['clustering/dbscan'],
+		see: ['hdbscan', 'dendrogram']
 	},
 	{
 		id: 'core-point',

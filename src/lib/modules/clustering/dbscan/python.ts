@@ -8,11 +8,21 @@ export interface Params {
 	minSamples: number;
 	/** Second example: groups of different density (0 playground, 1 café, 2 meadow, 3 stray). */
 	densities?: boolean;
+	/** Algorithm mode shows HDBSCAN: the plot shows its clusters. */
+	hdbscan?: boolean;
 }
 
-export const python = ({ x, y, groups, eps, minSamples, densities }: Params) => `import numpy as np
+export const python = ({
+	x,
+	y,
+	groups,
+	eps,
+	minSamples,
+	densities,
+	hdbscan
+}: Params) => `import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.cluster import ${densities ? 'DBSCAN, HDBSCAN' : 'DBSCAN, KMeans'}
+from sklearn.cluster import ${densities ? 'DBSCAN, HDBSCAN' : 'DBSCAN, HDBSCAN, KMeans'}
 from sklearn.metrics import adjusted_rand_score
 from sklearn.neighbors import NearestNeighbors
 
@@ -42,11 +52,6 @@ scores = [adjusted_rand_score(true_groups, DBSCAN(eps=e, min_samples=min_samples
 best = int(np.argmax(scores))
 print(f"best single eps: {grid[best]}  adjusted Rand index {scores[best]:.2f}")
 
-# HDBSCAN builds the clusters for all eps at once and keeps the most stable ones,
-# so each group may have its own density
-hdb = HDBSCAN(min_cluster_size=5).fit(X)
-print(f"HDBSCAN: {len(set(hdb.labels_) - {-1})} clusters, {(hdb.labels_ == -1).sum()} noise points,"
-      f" adjusted Rand index {adjusted_rand_score(true_groups, hdb.labels_):.2f}")
 `
 		: `# K-Means has to cut the plane into k = 2 compact pieces
 km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(X)
@@ -54,6 +59,12 @@ print(f"adjusted Rand index  DBSCAN: {adjusted_rand_score(true_groups, labels):.
       f"   K-Means: {adjusted_rand_score(true_groups, km.labels_):.2f}")
 `
 }
+# HDBSCAN builds the clusters for every eps at once and keeps the most stable ones,
+# so each group may have its own density (min_samples defaults to min_cluster_size)
+hdb = HDBSCAN(min_cluster_size=min_samples, copy=True).fit(X)
+print(f"HDBSCAN: {len(set(hdb.labels_) - {-1})} clusters, {(hdb.labels_ == -1).sum()} noise points,"
+      f" adjusted Rand index {adjusted_rand_score(true_groups, hdb.labels_):.2f}")
+${hdbscan ? 'labels = hdb.labels_  # plot the HDBSCAN result\n' : ''}
 # k-distance plot: distance to the min_samples-th nearest fix (the fix itself counts as the first)
 dist, _ = NearestNeighbors(n_neighbors=min_samples).fit(X).kneighbors(X)
 k_dist = np.sort(dist[:, -1])
@@ -63,7 +74,7 @@ noise = labels == -1
 left.scatter(X[~noise, 0], X[~noise, 1], c=labels[~noise], cmap="tab10", s=18)
 left.scatter(X[noise, 0], X[noise, 1], c="gray", marker="x", s=25)
 left.set_aspect("equal")
-left.set_title("DBSCAN (noise = gray crosses)")
+left.set_title("${hdbscan ? 'HDBSCAN' : 'DBSCAN'} (noise = gray crosses)")
 right.plot(k_dist)
 right.axhline(eps, linestyle="--", color="gray", label="eps")
 right.set_xlabel("points, sorted")

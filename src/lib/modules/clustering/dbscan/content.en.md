@@ -44,10 +44,30 @@ the meadow holds together (most of it from 0.25 km, all of it from 0.37 km, adju
 the meadow falls apart into fragments. The small chart shows the agreement for
 every ε: no setting reaches all three groups.
 
+## HDBSCAN: every ε at once
+
 The way out is to stop choosing one ε. **HDBSCAN** builds the clusters for every ε at once, as a tree, and keeps the
-clusters that stay stable over the widest range of radii. A dense group may be stable at a small radius, a sparse one
-at a large radius. scikit-learn's `HDBSCAN(min_cluster_size=5)` finds all three groups here, with 9 noise points and an
-adjusted Rand index of 0.98 (see the Python code). OPTICS follows the same idea.
+clusters that stay stable the longest. A dense group may be stable at a small radius, a sparse one at a large radius.
+
+Switch to **Algorithm** and choose **HDBSCAN (every ε)**. Your minimum now has two jobs: it is the minimum number of
+samples, and it is also the smallest group that counts as a cluster. HDBSCAN works in four steps.
+
+1. **Core distance.** For every fix, the distance to its minPts-th nearest fix: the k-distance from above. A fix in a
+   crowd has a small one.
+2. **Mutual reachability.** Two fixes count as close only if both sit in a crowd. Their distance becomes the largest of
+   the two core distances and the distance between them, which pushes isolated fixes away from everything.
+3. **Every ε at once.** Press play, and ε shrinks from large to small. The grey lines are the edges of the minimum
+   spanning tree over these distances that are no longer than ε. Fixes linked by them form a group. When a group falls
+   into two parts of at least minPts fixes each, the cluster splits. A smaller part just falls out, as noise. The
+   **condensed tree** on the right records all of it: each bar is a cluster, and it narrows as fixes fall out.
+4. **Selection.** The last step picks the clusters. A cluster's **stability** adds up how long each of its fixes stays,
+   measured in 1/ε. From the bottom up, a cluster is kept if it is more stable than its sub-clusters together.
+   Here the meadow beats its fragments, and playground and café together lose to the two of them apart.
+
+At min. samples 5, HDBSCAN finds all three groups, with 9 noise points and an adjusted Rand index of 0.98. These are the
+same labels that scikit-learn's `HDBSCAN(min_cluster_size=5)` gives in the Python code. The dashed line in the tree is
+your ε. Roughly speaking, DBSCAN cuts the whole tree at that one height, while HDBSCAN cuts each branch at its own.
+OPTICS follows a related idea.
 
 <TryThis>
 
@@ -58,6 +78,8 @@ adjusted Rand index of 0.98 (see the Python code). OPTICS follows the same idea.
 - Compare with the K-Means bar. Why can no choice of centres follow a curved path?
 - In **Different densities**, find the ε where the meadow first holds together as one cluster. What has happened to playground and café by then?
 - Still there, change the minimum number of samples and watch the agreement chart. Does any combination of ε and minimum find all three groups?
+- Switch to **HDBSCAN** and step through the sweep. At which ε does the meadow split off from the rest, and at which ε does it fall apart?
+- With HDBSCAN on, lower the minimum to 3 and then to 2. Why does it suddenly find many small clusters, and what happens to the tree?
 
 </TryThis>
 
@@ -77,6 +99,18 @@ density-reachable from one core point; a **border point** is in a cluster but is
 point reaches is **noise**. Because the chain of steps runs only through core points, a cluster can wind along a
 curve.
 
+For HDBSCAN, the **core distance** core(p) is the distance from p to its minPts-th nearest point, itself counted. The
+**mutual reachability distance** of two points is
+
+<Formula tex={String.raw`d_{\text{mreach}}(p, q) = \max\{\operatorname{core}(p),\ \operatorname{core}(q),\ \lVert p - q \rVert\}`} />
+
+With λ = 1/ε, a cluster C that splits off at λ<sub>birth</sub> has the **stability**
+
+<Formula tex={String.raw`S(C) = \sum_{p \in C} \bigl(\lambda_p - \lambda_{\text{birth}}(C)\bigr)`} />
+
+where λ<sub>p</sub> is the level at which p leaves C, either by falling out or as part of a sub-cluster.
+
 **Takeaway:** DBSCAN defines clusters by density instead of by centres. You trade the question "how many clusters?"
 for "how close is close (ε) and how many make a crowd (minPts)?". In return you get arbitrary shapes and an honest
-noise label. Its weak spot is clusters of very different density, where a single ε cannot fit them all.
+noise label. Its weak spot is clusters of very different density, where a single ε cannot fit them all. HDBSCAN fixes
+that by building the clusters for every ε and keeping the most stable ones, each at its own ε.

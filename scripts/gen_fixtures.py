@@ -457,6 +457,34 @@ fixtures["dbscan"] = {
     "kDistance": {str(k): NearestNeighbors(n_neighbors=k).fit(Xd).kneighbors(Xd)[0][:, -1].tolist() for k in [2, 4]},
 }
 
+# HDBSCAN (excess of mass): labels and the condensed tree's cluster rows (parent, child, lambda, size),
+# with condensed ids counted from 0 (sklearn: id - n). Moons with noise have tied distances; the
+# second set mixes a dense and a sparse blob.
+from sklearn.cluster import HDBSCAN
+from sklearn.cluster._hdbscan._tree import _condense_tree
+
+hrng = np.random.default_rng(71)
+Xmix = np.round(np.vstack([hrng.normal([1, 1], 0.15, (20, 2)), hrng.normal([3, 2], 0.6, (25, 2)),
+                           hrng.uniform(-1, 5, (6, 2))]), 2)
+hdb_sets = []
+for Xs, params in [(Xd, [(5, None), (8, None), (4, 2)]), (Xmix, [(5, None), (3, None), (10, None), (6, 3)])]:
+    cases = []
+    for mcs, ms in params:
+        h = HDBSCAN(min_cluster_size=mcs, min_samples=ms).fit(Xs)
+        ct = _condense_tree(h._single_linkage_tree_, mcs)
+        n = len(Xs)
+        rows = [[int(r["parent"]) - n, int(r["child"]) - n, float(r["value"]), int(r["cluster_size"])]
+                for r in ct if r["cluster_size"] > 1]
+        cases.append({"minClusterSize": mcs, "minSamples": ms or mcs, "labels": h.labels_.tolist(),
+                      "clusterRows": rows})
+    hdb_sets.append({"X": Xs.tolist(), "cases": cases})
+fixtures["hdbscan"] = hdb_sets
+# numpy's unstable default argsort, which orders equal MST edges in sklearn
+arng = np.random.default_rng(72)
+fixtures["argsort"] = [{"v": v.tolist(), "order": np.argsort(v).tolist()}
+                       for v in [arng.integers(0, 4, 15).astype(float), arng.integers(0, 6, 40).astype(float),
+                                 arng.integers(0, 20, 257).astype(float), np.zeros(33), np.arange(50.0)[::-1].copy()]]
+
 # Hierarchical clustering (scipy linkage; unrounded points avoid tied distances)
 Xh = urng.uniform(0, 10, (14, 2))
 hier = {"X": Xh.tolist(), "methods": {}}

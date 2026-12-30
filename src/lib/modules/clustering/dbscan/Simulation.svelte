@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { currentLang, fmt, t } from '#lib/i18n/index.ts';
 	import { dbscan, dbscanEvents, epsNeighborhoods, kDistances } from '#lib/ml/dbscan.ts';
+	import { hdbscan, levelAt } from '#lib/ml/hdbscan.ts';
 	import { adjustedRandIndex, fitKMeans } from '#lib/ml/kmeans.ts';
 	import {
 		DENSITY_BOUNDS,
@@ -24,6 +25,7 @@
 	import PlayControls from '#lib/ui/PlayControls.svelte';
 	import { Stepper } from '#lib/ui/stepper.svelte.ts';
 	import PythonPanel from '#lib/python/PythonPanel.svelte';
+	import CondensedTree from './CondensedTree.svelte';
 	import { python } from './python.ts';
 
 	type Example = 'paths' | 'densities';
@@ -97,7 +99,33 @@
 				'Line chart of the adjusted Rand index of DBSCAN against ε at your minimum number of samples, with your ε marked.',
 			sweepY: 'adj. Rand index',
 			sweepNote:
-				'The best any single ε reaches here is {best}, at ε = {eps}. Small ε keeps playground and café apart but calls the meadow noise; large ε holds the meadow together but merges the two.'
+				'The best any single ε reaches here is {best}, at ε = {eps}. Small ε keeps playground and café apart but calls the meadow noise; large ε holds the meadow together but merges the two.',
+			algo: 'Algorithm',
+			algoDbscan: 'DBSCAN (your ε)',
+			algoHdbscan: 'HDBSCAN (every ε)',
+			minClusterSize: 'Min. cluster size (= min. samples)',
+			chartH:
+				'Map of GPS fixes. HDBSCAN lowers ε step by step: grey lines are spanning-tree edges no longer than ε, colours are the clusters at that ε, crosses are fixes that have fallen out.',
+			legIn: 'in a cluster',
+			legRoot: 'not split yet',
+			legOut: 'fallen out (noise)',
+			legEdge: 'tree edge ≤ ε',
+			hStart:
+				'Press play: HDBSCAN starts at a large ε, where all fixes form one cluster, and lowers it.',
+			hLevel: 'ε = {eps} km. Clusters of at least {m} fixes: {c}. Fallen out: {n}.',
+			hSplit: 'A cluster has split into two parts of at least {m} fixes each.',
+			hSelect:
+				'Selection: HDBSCAN keeps the most stable clusters, each at its own ε. Result: {c} clusters, {n} noise points.',
+			hdbLabel: 'HDBSCAN',
+			tree: 'Condensed tree',
+			treeChart:
+				'Condensed tree of HDBSCAN. Every cluster is a bar that starts where it splits off its parent and narrows as fixes fall out; ε shrinks downward. The clusters HDBSCAN keeps are filled.',
+			treeAxis: 'ε (km), log scale',
+			treeYourEps: 'your ε',
+			treeNote:
+				'Each bar is a cluster: it narrows as fixes fall out and ends where it splits or empties. The dashed line is your ε; DBSCAN with that ε cuts the tree there.',
+			treeNoteFinal:
+				'Stability: every fix adds how long it stays in the cluster, measured in 1/ε, so staying while ε gets small counts most. From the bottom up, a cluster is kept if it is more stable than its sub-clusters together, otherwise they replace it. The numbers are the stabilities of the kept clusters.'
 		},
 		de: {
 			eps: 'Radius ε (km)',
@@ -159,7 +187,33 @@
 				'Liniendiagramm des Adjusted Rand Index von DBSCAN gegen ε bei deiner Mindestanzahl, mit deinem ε markiert.',
 			sweepY: 'Adj. Rand Index',
 			sweepNote:
-				'Das Beste, was ein einzelnes ε hier erreicht, ist {best}, bei ε = {eps}. Kleines ε hält Spielplatz und Café getrennt, erklärt die Wiese aber zu Rauschen; großes ε hält die Wiese zusammen, verschmilzt aber die beiden.'
+				'Das Beste, was ein einzelnes ε hier erreicht, ist {best}, bei ε = {eps}. Kleines ε hält Spielplatz und Café getrennt, erklärt die Wiese aber zu Rauschen; großes ε hält die Wiese zusammen, verschmilzt aber die beiden.',
+			algo: 'Algorithmus',
+			algoDbscan: 'DBSCAN (dein ε)',
+			algoHdbscan: 'HDBSCAN (jedes ε)',
+			minClusterSize: 'Mindestgröße Cluster (= Mindestanzahl)',
+			chartH:
+				'Karte von GPS-Punkten. HDBSCAN verkleinert ε Schritt für Schritt: Graue Linien sind Spannbaum-Kanten, die nicht länger als ε sind, Farben die Cluster bei diesem ε, Kreuze herausgefallene Punkte.',
+			legIn: 'in einem Cluster',
+			legRoot: 'noch nicht geteilt',
+			legOut: 'herausgefallen (Rauschen)',
+			legEdge: 'Baumkante ≤ ε',
+			hStart:
+				'Drück auf Start: HDBSCAN beginnt bei großem ε, wo alle Punkte ein Cluster bilden, und verkleinert es.',
+			hLevel: 'ε = {eps} km. Cluster mit mindestens {m} Punkten: {c}. Herausgefallen: {n}.',
+			hSplit: 'Ein Cluster ist in zwei Teile mit je mindestens {m} Punkten zerfallen.',
+			hSelect:
+				'Auswahl: HDBSCAN behält die stabilsten Cluster, jedes bei seinem eigenen ε. Ergebnis: {c} Cluster, {n} Rauschpunkte.',
+			hdbLabel: 'HDBSCAN',
+			tree: 'Verdichteter Baum',
+			treeChart:
+				'Verdichteter Baum von HDBSCAN. Jedes Cluster ist ein Balken, der beginnt, wo es sich vom Elterncluster abspaltet, und schmaler wird, wenn Punkte herausfallen; ε wird nach unten kleiner. Die Cluster, die HDBSCAN behält, sind gefüllt.',
+			treeAxis: 'ε (km), logarithmisch',
+			treeYourEps: 'dein ε',
+			treeNote:
+				'Jeder Balken ist ein Cluster: Er wird schmaler, wenn Punkte herausfallen, und endet, wo er sich teilt oder leer ist. Die gestrichelte Linie ist dein ε; DBSCAN mit diesem ε schneidet den Baum dort.',
+			treeNoteFinal:
+				'Stabilität: Jeder Punkt trägt bei, wie lange er im Cluster bleibt, gemessen in 1/ε; Bleiben bei kleinem ε zählt also am meisten. Von unten nach oben bleibt ein Cluster, wenn es stabiler ist als seine Teilcluster zusammen, sonst ersetzen sie es. Die Zahlen sind die Stabilitäten der behaltenen Cluster.'
 		}
 	};
 
@@ -187,6 +241,8 @@
 	const order = $derived(X.map((_, i) => i).sort((a, b) => X[a][0] - X[b][0] || X[a][1] - X[b][1]));
 
 	let mode = $state<'manual' | 'model'>('manual');
+	/** Which algorithm Algorithm mode shows; kept when the example changes. */
+	let algo = $state<'dbscan' | 'hdbscan'>('dbscan');
 	let eps = $state(EXAMPLES.paths.eps);
 	let minSamples = $state(EXAMPLES.paths.min);
 
@@ -233,13 +289,76 @@
 		if (mode !== 'model') untrack(() => stepper.pause());
 	});
 	const step = $derived(stepper.index);
-	const current = $derived(mode === 'model' && step > 0 ? events[step - 1] : null);
+	const hd = $derived(mode === 'model' && algo === 'hdbscan');
+	const current = $derived(mode === 'model' && !hd && step > 0 ? events[step - 1] : null);
 
+	// ---- HDBSCAN: min. cluster size = min. samples = your minimum ----
+	const hdb = $derived(hdbscan(X, minSamples));
+	const LEVELS = 60;
+	/** Bottom of the tree chart: where nearly all fixes have fallen out (ignores the few densest). */
+	const lambdaMax = $derived.by(() => {
+		const out = hdb.leaves.map((l) => l.lambda).sort((a, b) => a - b);
+		return out[Math.floor(0.95 * (out.length - 1))] * 1.05;
+	});
+	/** Levels of the sweep: λ = 1/ε, log-spaced from just above the first split to the bottom. */
+	const lambdas = $derived.by(() => {
+		const lo = Math.min((hdb.clusters[0].death || lambdaMax) * 0.7, lambdaMax / 2);
+		return Array.from({ length: LEVELS }, (_, i) => lo * (lambdaMax / lo) ** (i / (LEVELS - 1)));
+	});
+	const hstepper = new Stepper({ interval: 220 });
+	$effect(() => () => hstepper.pause());
+	$effect(() => {
+		const n = lambdas.length + 1;
+		untrack(() => hstepper.load(n, { play: false }));
+	});
+	$effect(() => {
+		if (!hd) untrack(() => hstepper.pause());
+	});
+	const hFinal = $derived(hstepper.index >= LEVELS);
+	const hLambda = $derived(hFinal ? null : lambdas[hstepper.index]);
+	/** Condensed cluster per fix at the current level (−1 = fallen out); at the end, the kept one. */
+	const hIds = $derived(
+		hLambda === null ? hdb.labels.map((l) => (l < 0 ? -1 : hdb.selected[l])) : levelAt(hdb, hLambda)
+	);
+	/** Colour index per condensed cluster: kept ones in label order, then the others. */
+	const hColour = $derived.by(() => {
+		const order = [
+			...hdb.selected,
+			...hdb.clusters.filter((c) => c.id > 0 && !c.selected).map((c) => c.id)
+		];
+		const index: number[] = [];
+		order.forEach((id, i) => (index[id] = i));
+		return index;
+	});
+	const countClusters = (ids: number[]) => new Set(ids.filter((i) => i >= 0)).size;
+	const hEdges = $derived(hLambda === null ? [] : hdb.mst.filter((e) => e.d * hLambda <= 1));
+	const hCaption = $derived.by(() => {
+		const out = hIds.filter((i) => i < 0).length;
+		const c = countClusters(hIds);
+		if (hLambda === null) return fill(L.hSelect, { c, n: out });
+		const level = fill(L.hLevel, { eps: fmtEps(1 / hLambda), m: minSamples, c, n: out });
+		const i = hstepper.index;
+		if (i === 0) return `${L.hStart} ${level}`;
+		const split = c > countClusters(levelAt(hdb, lambdas[i - 1]));
+		return split ? `${fill(L.hSplit, { m: minSamples })} ${level}` : level;
+	});
+	const fmtEps = (v: number) => fmt(lang, v, v < 0.1 ? 3 : 2);
+
+	/** Label of fixes still in the undivided root cluster (HDBSCAN). */
+	const ROOT = -2;
 	interface View {
 		label: number | null;
 		kind: 'core' | 'border' | 'noise' | null;
 	}
 	const view = $derived.by<View[]>(() => {
+		if (hd)
+			return hIds.map((id) =>
+				id < 0
+					? { label: -1, kind: 'noise' }
+					: id === 0
+						? { label: ROOT, kind: 'core' }
+						: { label: hColour[id], kind: 'core' }
+			);
 		if (mode === 'manual')
 			return result.labels.map((label, i) => ({ label, kind: result.kinds[i] }));
 		const v: View[] = X.map(() => ({ label: null, kind: null }));
@@ -251,11 +370,11 @@
 	});
 	const viewLabels = $derived(view.map((v) => v.label ?? -1));
 	const yourAri = $derived(adjustedRandIndex(viewLabels, groups));
-	const nClusters = $derived(new Set(viewLabels.filter((l) => l >= 0)).size);
+	const nClusters = $derived(new Set(viewLabels.filter((l) => l >= 0 || l === ROOT)).size);
 	const nNoise = $derived(view.filter((v) => v.kind === 'noise').length);
 	const labelled = $derived(view.filter((v) => v.label !== null).length);
 
-	const circleAt = $derived(mode === 'manual' ? selected : (current?.index ?? null));
+	const circleAt = $derived(mode === 'manual' ? selected : hd ? null : (current?.index ?? null));
 	const selNeighbours = $derived(selected === null ? 0 : hood[selected].length);
 	const selKind = $derived(selected === null ? null : result.kinds[selected]);
 
@@ -286,6 +405,10 @@
 	const chartHeight = $derived(Math.round((Math.max(boxWidth, 280) - 68) / ASPECT + 60));
 
 	const clusterColor = (c: number) => `var(--series-${(c % 8) + 1})`;
+	const algoOptions = $derived([
+		{ value: 'dbscan' as const, label: L.algoDbscan },
+		{ value: 'hdbscan' as const, label: L.algoHdbscan }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -353,6 +476,8 @@
 	{@const v = view[i]}
 	{#if v.label === null}
 		<circle class="open" {cx} {cy} r="4" />
+	{:else if v.label === ROOT}
+		<circle class="rootpt" {cx} {cy} r="3.6" />
 	{:else if v.kind === 'noise'}
 		{@render cross(cx, cy)}
 	{:else}
@@ -374,9 +499,17 @@
 			{example === 'densities' ? L.scenarioDensities : L.scenarioPaths}
 		</p>
 	</div>
-	<div class="field">
-		<span class="label">{t(lang, 'fit.mode')}</span>
-		<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+	<div class="top">
+		<div class="field">
+			<span class="label">{t(lang, 'fit.mode')}</span>
+			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
+		</div>
+		{#if mode === 'model'}
+			<div class="field">
+				<span class="label">{L.algo}</span>
+				<SegmentedControl label={L.algo} options={algoOptions} bind:value={algo} />
+			</div>
+		{/if}
 	</div>
 
 	<div class="controls">
@@ -389,7 +522,7 @@
 			format={(v) => fmt(lang, v, 2)}
 		/>
 		<Slider
-			label={L.minSamples}
+			label={hd ? L.minClusterSize : L.minSamples}
 			bind:value={minSamples}
 			min={2}
 			max={10}
@@ -400,11 +533,11 @@
 			<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
 		</div>
 	</div>
-	{#if mode === 'model'}<PlayControls {stepper} />{/if}
+	{#if mode === 'model'}<PlayControls stepper={hd ? hstepper : stepper} />{/if}
 
 	<div class="main">
 		<div class="plot" bind:clientWidth={boxWidth}>
-			<Chart label={mode === 'model' ? L.chartSteps : L.chart} height={chartHeight}>
+			<Chart label={hd ? L.chartH : mode === 'model' ? L.chartSteps : L.chart} height={chartHeight}>
 				{#snippet children({ innerWidth, innerHeight })}
 					{@const unit = Math.min(innerWidth / (XD[1] - XD[0]), innerHeight / (YD[1] - YD[0]))}
 					{@const x = scaleLinear()
@@ -415,6 +548,15 @@
 						.range([unit * (YD[1] - YD[0]), 0])}
 					<AxisY scale={y} {innerWidth} label={L.yAxis} grid ticks={5} format={fmtKm} />
 					<AxisX scale={x} {innerHeight} label={L.xAxis} ticks={6} format={fmtKm} />
+					{#each hEdges as e, k (k)}
+						<line
+							class="edge"
+							x1={x(X[e.a][0])}
+							y1={y(X[e.a][1])}
+							x2={x(X[e.b][0])}
+							y2={y(X[e.b][1])}
+						/>
+					{/each}
 					{#if circleAt !== null}
 						<circle class="reach" cx={x(X[circleAt][0])} cy={y(X[circleAt][1])} r={eps * unit} />
 					{/if}
@@ -451,27 +593,52 @@
 				{/snippet}
 			</Chart>
 			<ul class="legend">
-				<li>
-					<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
-						><circle class="pt" r="5" style="--c: var(--series-1)" /></svg
-					>{L.legCore}
-				</li>
-				<li>
-					<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
-						><circle class="pt hollow" r="5" style="--c: var(--series-1)" /></svg
-					>{L.legBorder}
-				</li>
-				<li>
-					<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true">
-						{@render cross(0, 0)}
-					</svg>{L.legNoise}
-				</li>
-				{#if mode === 'model'}
+				{#if hd}
 					<li>
 						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
-							><circle class="open" r="4" /></svg
-						>{L.legOpen}
+							><circle class="pt" r="5" style="--c: var(--series-1)" /></svg
+						>{L.legIn}
 					</li>
+					{#if !hFinal}
+						<li>
+							<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+								><circle class="rootpt" r="3.6" /></svg
+							>{L.legRoot}
+						</li>
+						<li>
+							<svg width="18" height="14" viewBox="-9 -7 18 14" aria-hidden="true"
+								><line class="edge" x1="-8" x2="8" y1="0" y2="0" /></svg
+							>{L.legEdge}
+						</li>
+					{/if}
+					<li>
+						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true">
+							{@render cross(0, 0)}
+						</svg>{L.legOut}
+					</li>
+				{:else}
+					<li>
+						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+							><circle class="pt" r="5" style="--c: var(--series-1)" /></svg
+						>{L.legCore}
+					</li>
+					<li>
+						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+							><circle class="pt hollow" r="5" style="--c: var(--series-1)" /></svg
+						>{L.legBorder}
+					</li>
+					<li>
+						<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true">
+							{@render cross(0, 0)}
+						</svg>{L.legNoise}
+					</li>
+					{#if mode === 'model'}
+						<li>
+							<svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"
+								><circle class="open" r="4" /></svg
+							>{L.legOpen}
+						</li>
+					{/if}
 				{/if}
 				<li class="note">{L.legNote}</li>
 			</ul>
@@ -492,6 +659,8 @@
 								: fill(L.pickedNoise, { m: minSamples })}
 					{/if}
 				</p>
+			{:else if hd}
+				<p class="hint" role="status"><strong>{hCaption}</strong></p>
 			{:else}
 				<p class="hint" role="status">
 					<strong>{caption}</strong>
@@ -505,7 +674,11 @@
 			<Scoreboard
 				metric={example === 'densities' ? L.metricGroups : L.metric}
 				yours={yourAri}
-				yoursLabel={mode === 'model' ? t(lang, 'fit.current') : undefined}
+				yoursLabel={hd && hFinal
+					? L.hdbLabel
+					: mode === 'model'
+						? t(lang, 'fit.current')
+						: undefined}
 				yoursColor={mode === 'model' ? 'var(--series-2)' : undefined}
 				best={example === 'densities' ? sweepBest.ari : kmAri}
 				bestLabel={example === 'densities' ? fill(L.bestEps, { m: minSamples }) : L.kmeans}
@@ -523,12 +696,31 @@
 					<dt>{L.noise}</dt>
 					<dd>{nNoise}</dd>
 				</div>
-				<div>
-					<dt>{L.cores}</dt>
-					<dd>{nCore}</dd>
-				</div>
+				{#if !hd}
+					<div>
+						<dt>{L.cores}</dt>
+						<dd>{nCore}</dd>
+					</div>
+				{/if}
 			</dl>
-			{#if example === 'densities'}
+			{#if hd}
+				<p class="label">{L.tree}</p>
+				<CondensedTree
+					result={hdb}
+					lambda={hLambda}
+					lambdaMin={lambdas[0] * 0.85}
+					{lambdaMax}
+					final={hFinal}
+					colorOf={(id) => (id === 0 ? 'var(--ink-2)' : clusterColor(hColour[id] ?? 0))}
+					{eps}
+					label={L.treeChart}
+					axisLabel={L.treeAxis}
+					yourEps={L.treeYourEps}
+					formatEps={(v) => fmt(lang, v, v < 0.1 ? 3 : v < 1 ? 2 : 0)}
+					formatStability={(v) => fmt(lang, v, 0)}
+				/>
+				<p class="note">{hFinal ? L.treeNoteFinal : L.treeNote}</p>
+			{:else if example === 'densities'}
 				<p class="label">{fill(L.sweep, { m: minSamples })}</p>
 				<Chart
 					label={L.sweepChart}
@@ -562,26 +754,32 @@
 					{fill(L.sweepNote, { best: fmt(lang, sweepBest.ari, 2), eps: fmtKm(sweepBest.eps) })}
 				</p>
 			{/if}
-			<p class="label">{L.kdist}</p>
-			<Chart label={L.kdistChart} height={170} margin={{ top: 8, right: 10, bottom: 34, left: 44 }}>
-				{#snippet children({ innerWidth, innerHeight })}
-					{@const top = Math.max(0.6, Math.ceil(Math.max(...kdSorted) * 10) / 10)}
-					{@const sx = scaleLinear()
-						.domain([0, N - 1])
-						.range([0, innerWidth])}
-					{@const sy = scaleLinear().domain([0, top]).range([innerHeight, 0]).clamp(true)}
-					<AxisY scale={sy} {innerWidth} ticks={4} label={L.kdistY} format={fmtKm} />
-					<AxisX scale={sx} {innerHeight} ticks={4} label={L.kdistX} />
-					<Line
-						points={kdSorted.map((v, i) => ({ x: i, y: v }))}
-						xScale={sx}
-						yScale={sy}
-						color="var(--series-1)"
-					/>
-					<RuleY value={eps} yScale={sy} {innerWidth} label="ε" color="var(--series-2)" dashed />
-				{/snippet}
-			</Chart>
-			<p class="note">{fill(L.kdistNote, { n: nCore, total: N })}</p>
+			{#if !hd}
+				<p class="label">{L.kdist}</p>
+				<Chart
+					label={L.kdistChart}
+					height={170}
+					margin={{ top: 8, right: 10, bottom: 34, left: 44 }}
+				>
+					{#snippet children({ innerWidth, innerHeight })}
+						{@const top = Math.max(0.6, Math.ceil(Math.max(...kdSorted) * 10) / 10)}
+						{@const sx = scaleLinear()
+							.domain([0, N - 1])
+							.range([0, innerWidth])}
+						{@const sy = scaleLinear().domain([0, top]).range([innerHeight, 0]).clamp(true)}
+						<AxisY scale={sy} {innerWidth} ticks={4} label={L.kdistY} format={fmtKm} />
+						<AxisX scale={sx} {innerHeight} ticks={4} label={L.kdistX} />
+						<Line
+							points={kdSorted.map((v, i) => ({ x: i, y: v }))}
+							xScale={sx}
+							yScale={sy}
+							color="var(--series-1)"
+						/>
+						<RuleY value={eps} yScale={sy} {innerWidth} label="ε" color="var(--series-2)" dashed />
+					{/snippet}
+				</Chart>
+				<p class="note">{fill(L.kdistNote, { n: nCore, total: N })}</p>
+			{/if}
 		</div>
 	</div>
 </div>
@@ -593,7 +791,8 @@
 		groups,
 		eps,
 		minSamples,
-		densities: example === 'densities'
+		densities: example === 'densities',
+		hdbscan: hd
 	})}
 />
 
@@ -688,6 +887,15 @@
 		stroke: var(--ink-2);
 		stroke-width: 1.6;
 		stroke-linecap: round;
+	}
+	.rootpt {
+		fill: var(--ink-2);
+		opacity: 0.75;
+	}
+	.edge {
+		stroke: var(--ink-2);
+		stroke-width: 1.2;
+		opacity: 0.55;
 	}
 	.open {
 		fill: var(--surface);

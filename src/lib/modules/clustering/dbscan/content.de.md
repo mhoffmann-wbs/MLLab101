@@ -47,10 +47,34 @@ die beiden verschmelzen zu einem Cluster, lange bevor die Wiese zusammenhält (g
 Adjusted Rand Index 0,72). Dazwischen zerfällt die Wiese in Bruchstücke.
 Das kleine Diagramm zeigt die Übereinstimmung für jedes ε: Keine Einstellung erreicht alle drei Gruppen.
 
+## HDBSCAN: jedes ε zugleich
+
 Der Ausweg ist, nicht mehr ein einziges ε zu wählen. **HDBSCAN** baut die Cluster für alle ε zugleich auf, als Baum,
-und behält die Cluster, die über den größten Bereich von Radien stabil bleiben. Eine dichte Gruppe kann bei kleinem
-Radius stabil sein, eine dünne bei großem. `HDBSCAN(min_cluster_size=5)` aus scikit-learn findet hier alle drei Gruppen,
-mit 9 Rauschpunkten und einem Adjusted Rand Index von 0,98 (siehe Python-Code). OPTICS folgt derselben Idee.
+und behält die Cluster, die am längsten stabil bleiben. Eine dichte Gruppe kann bei kleinem Radius stabil sein, eine
+dünne bei großem.
+
+Wechsle zu **Algorithmus** und wähle **HDBSCAN (jedes ε)**. Deine Mindestanzahl hat jetzt zwei Aufgaben: Sie ist die
+Mindestanzahl an Punkten und zugleich die kleinste Gruppe, die als Cluster zählt. HDBSCAN arbeitet in vier Schritten.
+
+1. **Kerndistanz.** Für jeden Punkt der Abstand zu seinem minPts-ten nächsten Punkt: die k-Distanz von oben. Ein Punkt
+   in einer dichten Gruppe hat eine kleine.
+2. **Gegenseitige Erreichbarkeit.** Zwei Punkte gelten nur als nah, wenn beide in einer dichten Gruppe sitzen. Ihr
+   Abstand wird der größte Wert aus den beiden Kerndistanzen und ihrem Abstand zueinander. Vereinzelte Punkte rücken
+   so von allem weg.
+3. **Jedes ε zugleich.** Drück auf Start, und ε wird von groß nach klein kleiner. Die grauen Linien sind die Kanten
+   des minimalen Spannbaums über diese Abstände, die nicht länger als ε sind. Punkte, die durch sie verbunden sind,
+   bilden eine Gruppe. Zerfällt eine Gruppe in zwei Teile mit je mindestens minPts Punkten, teilt sich der Cluster. Ein
+   kleinerer Teil fällt einfach heraus, als Rauschen. Der **verdichtete Baum** rechts hält alles fest: Jeder Balken ist
+   ein Cluster und wird schmaler, wenn Punkte herausfallen.
+4. **Auswahl.** Der letzte Schritt wählt die Cluster. Die **Stabilität** eines Clusters zählt zusammen, wie lange jeder
+   seiner Punkte bleibt, gemessen in 1/ε. Von unten nach oben bleibt ein Cluster, wenn er stabiler ist als seine
+   Teilcluster zusammen. Hier schlägt die Wiese ihre Bruchstücke, und Spielplatz und Café zusammen verlieren gegen die
+   beiden einzeln.
+
+Bei Mindestanzahl 5 findet HDBSCAN alle drei Gruppen, mit 9 Rauschpunkten und einem Adjusted Rand Index von 0,98. Das
+sind dieselben Labels, die `HDBSCAN(min_cluster_size=5)` aus scikit-learn im Python-Code liefert. Die gestrichelte Linie
+im Baum ist dein ε. Grob gesagt schneidet DBSCAN den ganzen Baum auf dieser einen Höhe, HDBSCAN jeden Ast auf seiner
+eigenen. OPTICS folgt einer verwandten Idee.
 
 <TryThis>
 
@@ -61,6 +85,8 @@ mit 9 Rauschpunkten und einem Adjusted Rand Index von 0,98 (siehe Python-Code). 
 - Vergleiche mit dem Balken von K-Means. Warum kann keine Wahl der Mittelpunkte einem gekrümmten Weg folgen?
 - Finde in **Unterschiedliche Dichte** das ε, bei dem die Wiese zum ersten Mal als ein Cluster zusammenhält. Was ist bis dahin mit Spielplatz und Café passiert?
 - Ändere dort die Mindestanzahl und beobachte das Diagramm der Übereinstimmung. Findet irgendeine Kombination aus ε und Mindestanzahl alle drei Gruppen?
+- Wechsle zu **HDBSCAN** und geh den Durchlauf Schritt für Schritt durch. Bei welchem ε spaltet sich die Wiese vom Rest ab, und bei welchem zerfällt sie?
+- Senke mit HDBSCAN die Mindestanzahl auf 3 und dann auf 2. Warum findet es plötzlich viele kleine Cluster, und was passiert mit dem Baum?
 
 </TryThis>
 
@@ -80,7 +106,19 @@ Punkten, die von einem Kernpunkt aus dichte-erreichbar sind. Ein **Randpunkt** g
 Kernpunkt, und ein Punkt, den kein Kernpunkt erreicht, ist **Rauschen**. Weil die Kette nur über Kernpunkte läuft, kann
 sich ein Cluster an einer Kurve entlangwinden.
 
+Für HDBSCAN ist die **Kerndistanz** core(p) der Abstand von p zu seinem minPts-ten nächsten Punkt, p selbst mitgezählt.
+Die **gegenseitige Erreichbarkeitsdistanz** zweier Punkte ist
+
+<Formula tex={String.raw`d_{\text{mreach}}(p, q) = \max\{\operatorname{core}(p),\ \operatorname{core}(q),\ \lVert p - q \rVert\}`} />
+
+Mit λ = 1/ε hat ein Cluster C, der sich bei λ<sub>birth</sub> abspaltet, die **Stabilität**
+
+<Formula tex={String.raw`S(C) = \sum_{p \in C} \bigl(\lambda_p - \lambda_{\text{birth}}(C)\bigr)`} />
+
+Dabei ist λ<sub>p</sub> die Stufe, bei der p den Cluster C verlässt, entweder durch Herausfallen oder als Teil eines
+Teilclusters.
+
 **Fazit:** DBSCAN definiert Cluster über Dichte statt über Mittelpunkte. Du tauschst die Frage „Wie viele Cluster?“
 gegen „Wie nah ist nah (ε) und wie viele sind eine Gruppe (minPts)?“. Dafür bekommst du beliebige Formen und eine
 ehrliche Rauschmarkierung. Die Schwäche sind Cluster sehr unterschiedlicher Dichte, denen ein einziges ε nicht allen
-gerecht wird.
+gerecht wird. HDBSCAN behebt das: Es baut die Cluster für jedes ε und behält die stabilsten, jedes bei seinem eigenen ε.

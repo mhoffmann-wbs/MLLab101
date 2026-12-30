@@ -421,8 +421,16 @@ move here.
       320 m apart, a meadow of 40 fixes with sd 350 m, 8 strays). Scoreboard against the best single ε at your
       minimum, plus an agreement-over-ε chart. Best over all ε and minimums: ARI 0.85 (ε 0.06–0.11, the meadow is
       all noise); the pair merges from ε 0.17, the meadow is whole only from 0.37 (0.72). sklearn's
-      `HDBSCAN(min_cluster_size=5)` finds all three (ARI 0.98, 9 noise), shown in the text and the Python variant, not
-      reimplemented in TS. Glossary term "HDBSCAN"
+      `HDBSCAN(min_cluster_size=5)` finds all three (ARI 0.98, 9 noise). Glossary term "HDBSCAN"
+- [x] _DBSCAN:_ HDBSCAN in Algorithm mode (switch DBSCAN / HDBSCAN, kept across examples; min. samples doubles as
+      min_cluster_size). New engine `hdbscan.ts` in sklearn's steps (core distance, Prim MST on mutual reachability,
+      single linkage, condensed tree, stability, excess of mass); MST edges are ordered with a port of numpy's unstable
+      default argsort (`numpyArgsort`), so tied edge lengths resolve as in sklearn: labels match sklearn 1.10 and
+      Pyodide's sklearn 1.8 exactly for every minimum 2–10 on both examples. The sweep lowers ε over 60 log-spaced
+      levels (map: clusters at that level, MST edges ≤ ε, fallen-out fixes as crosses) beside the growing condensed
+      tree (`CondensedTree.svelte`, log ε axis, your ε dashed); the last step selects and labels the kept clusters
+      with their stability. Section "HDBSCAN: every ε at once", formulas for mutual reachability and stability.
+      Glossary terms "Mutual reachability distance", "Condensed tree"
 - [x] _Hierarchical clustering:_ "Three settlements" (`settlementHouses`: a river village of 14 houses on an 8.5 km
       arc, a town of 16, a hamlet of 8, two lone farms). In You the algorithm builds the tree for your linkage and you
       drag the cut (scoreboard: adjusted Rand index against the best linkage and cut, 1). Algorithm grows all four trees
