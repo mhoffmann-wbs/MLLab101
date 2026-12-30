@@ -128,7 +128,12 @@
 			pcaMap = pcaTransform(pca, rows, 2);
 			pixelAgree = nearestNeighbourAgreement(rows, labels);
 			pcaAgree = nearestNeighbourAgreement(pcaMap, labels);
-			prepare();
+			// The affinities in a task of their own, after a paint: two short pauses instead of one long one.
+			requestAnimationFrame(() =>
+				setTimeout(() => {
+					if (alive && !run) prepare();
+				}, 0)
+			);
 		});
 		return () => {
 			alive = false;

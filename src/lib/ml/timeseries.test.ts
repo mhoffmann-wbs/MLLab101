@@ -20,7 +20,7 @@ import {
 	isInvertible,
 	type ArimaModel
 } from './arima.ts';
-import { etsForecast, etsHeuristicInitSm, etsRun, fitEts } from './ets.ts';
+import { etsForecast, etsHeuristicInitSm, etsRun, etsSse, fitEts } from './ets.ts';
 import {
 	buildDirectFeatures,
 	buildFeatures,
@@ -119,6 +119,27 @@ describe('exponential smoothing', () => {
 			expect(Math.abs(fit.alpha - c.optimized.alpha)).toBeLessThan(0.02);
 		});
 	}
+});
+
+describe('exponential smoothing: SSE without the state arrays', () => {
+	it('etsSse equals etsRun(...).sse exactly, with and without trend and season', () => {
+		const y = Array.from(
+			{ length: 40 },
+			(_, t) => 50 + 0.7 * t + 8 * Math.sin((2 * Math.PI * t) / 4) + ((t * 7) % 5)
+		);
+		const seasonal = [6, 1, -6, -1];
+		const cases = [
+			{ params: { alpha: 0.3 }, init: { level: 50 } },
+			{ params: { alpha: 0.4, beta: 0.2 }, init: { level: 50, trend: 0.5 } },
+			{ params: { alpha: 0.2, beta: 0.1, gamma: 0.3 }, init: { level: 50, trend: 0.5, seasonal } },
+			{
+				params: { alpha: 0.2, beta: 0.1, gamma: 0.3 },
+				init: { level: 50, trend: 0.5, seasonal: [1.1, 1, 0.9, 1], seasonType: 'mul' as const }
+			}
+		];
+		for (const c of cases)
+			expect(etsSse(y, c.params, c.init)).toBe(etsRun(y, c.params, c.init).sse);
+	});
 });
 
 describe("exponential smoothing: statsmodels' heuristic start states", () => {

@@ -455,22 +455,33 @@ export function nearestNeighbourAgreement(
 	points: readonly (readonly number[])[],
 	labels: readonly number[]
 ): number {
-	let same = 0;
-	points.forEach((a, i) => {
-		let best = Infinity;
-		let label = -1;
-		points.forEach((b, j) => {
-			if (j === i) return;
+	// Each pair once. Every point still meets its candidates in ascending order (j < i from the
+	// outer loop, then j > i), so ties go to the first nearest point, as in a plain double loop.
+	const n = points.length;
+	const best = new Float64Array(n).fill(Infinity);
+	const nearest = new Int32Array(n).fill(-1);
+	for (let i = 0; i < n; i++) {
+		const a = points[i];
+		for (let j = i + 1; j < n; j++) {
+			const b = points[j];
 			let d = 0;
-			for (let k = 0; k < a.length; k++) d += (a[k] - b[k]) ** 2;
-			if (d < best) {
-				best = d;
-				label = labels[j];
+			for (let k = 0; k < a.length; k++) {
+				const v = a[k] - b[k];
+				d += v * v;
 			}
-		});
-		if (label === labels[i]) same++;
-	});
-	return same / points.length;
+			if (d < best[i]) {
+				best[i] = d;
+				nearest[i] = j;
+			}
+			if (d < best[j]) {
+				best[j] = d;
+				nearest[j] = i;
+			}
+		}
+	}
+	let same = 0;
+	for (let i = 0; i < n; i++) if (nearest[i] >= 0 && labels[nearest[i]] === labels[i]) same++;
+	return same / n;
 }
 
 /** q_{j|i} on the map: how much point i "sees" each other point, w_ij / Σ_k w_ik (0 for i itself). */

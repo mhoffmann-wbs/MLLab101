@@ -173,6 +173,25 @@ describe('t-SNE pieces', () => {
 		// 0↔1 (a, a) agree, 10↔11 (b, a) disagree, 5.4's nearest is 1 (label a) but it is b
 		expect(nearestNeighbourAgreement(pts, [0, 0, 1, 0, 1])).toBeCloseTo(2 / 5);
 	});
+	it('nearest-neighbour agreement breaks ties like a plain double loop (first nearest wins)', () => {
+		const rng = createRng(3);
+		const pts = Array.from({ length: 80 }, () => [
+			Math.floor(rng.next() * 4),
+			Math.floor(rng.next() * 4)
+		]);
+		const labels = pts.map(() => Math.floor(rng.next() * 3));
+		let same = 0;
+		pts.forEach((a, i) => {
+			let best = Infinity;
+			let label = -1;
+			pts.forEach((b, j) => {
+				const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+				if (j !== i && d < best) [best, label] = [d, labels[j]];
+			});
+			if (label === labels[i]) same++;
+		});
+		expect(nearestNeighbourAgreement(pts, labels)).toBe(same / pts.length);
+	});
 });
 
 describe('what the map hides', () => {

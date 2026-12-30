@@ -22,10 +22,21 @@ export function currentLang(): Lang {
 
 /** Locale-aware number formatting (decimal comma in German) with a typographic minus sign. */
 export function fmt(lang: Lang, value: number, digits = 2): string {
-	return value
-		.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US', {
+	return formatter(lang, digits).format(value).replace('-', '−');
+}
+
+// toLocaleString(locale, options) builds a new Intl.NumberFormat on every call, which is slow on
+// pages that format thousands of numbers; one cached formatter per language and digit count.
+const formatters = new Map<string, Intl.NumberFormat>();
+function formatter(lang: Lang, digits: number): Intl.NumberFormat {
+	const key = `${lang}|${digits}`;
+	let f = formatters.get(key);
+	if (!f) {
+		f = new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-US', {
 			minimumFractionDigits: digits,
 			maximumFractionDigits: digits
-		})
-		.replace('-', '−');
+		});
+		formatters.set(key, f);
+	}
+	return f;
 }

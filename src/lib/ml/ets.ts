@@ -132,6 +132,35 @@ export function etsHeuristicInit(
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
+ * The SSE of `etsRun` without building the state arrays: the same arithmetic in the same order, so
+ * the result is identical. `fitEts` calls it thousands of times.
+ */
+export function etsSse(y: ArrayLike<number>, params: EtsParams, init: EtsInit): number {
+	const { alpha } = params;
+	const hasTrend = params.beta !== undefined;
+	const beta = params.beta ?? 0;
+	const seasonalInit = params.gamma !== undefined ? (init.seasonal ?? []) : [];
+	const m = seasonalInit.length;
+	const gamma = params.gamma ?? 0;
+	const mul = m > 0 && init.seasonType === 'mul';
+	let l = init.level;
+	let b = hasTrend ? (init.trend ?? 0) : 0;
+	const s = seasonalInit.slice();
+	let sse = 0;
+	for (let t = 0; t < y.length; t++) {
+		const st = m ? s[t % m] : 0;
+		const yhat = mul ? (l + b) * st : l + b + st;
+		sse += (y[t] - yhat) ** 2;
+		const lNew = alpha * (mul ? y[t] / st : y[t] - st) + (1 - alpha) * (l + b);
+		const bNew = hasTrend ? beta * (lNew - l) + (1 - beta) * b : 0;
+		if (m) s[t % m] = gamma * (mul ? y[t] / (l + b) : y[t] - l - b) + (1 - gamma) * st;
+		l = lNew;
+		b = bNew;
+	}
+	return sse;
+}
+
+/**
  * Smoothing parameters (in [0, 1]) that minimise the in-sample SSE for the given start states,
  * by Nelder–Mead from a few starts. `which` says which parameters the model has.
  */
@@ -148,7 +177,7 @@ export function fitEts(
 	// Outside [0, 1] the objective grows with the distance, so the simplex walks back in.
 	const objective = (x: number[]) => {
 		const out = x.reduce((s, v) => s + Math.max(0, -v, v - 1), 0);
-		return etsRun(y, pack(x), init).sse * (1 + out);
+		return etsSse(y, pack(x), init) * (1 + out);
 	};
 	const dims = 1 + (which.trend ? 1 : 0) + (which.seasonal ? 1 : 0);
 	// Every combination of 0.1, 0.5 and 0.9 as a start: the SSE can have several valleys (e.g. α = 1

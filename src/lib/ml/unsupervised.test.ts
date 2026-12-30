@@ -67,7 +67,14 @@ import {
 	withNoise,
 	withinSS
 } from './clusterScores.ts';
-import { fitPca, pcaTransform, projectedVariance, reconstructionMse } from './pca.ts';
+import {
+	fitPca,
+	pcaTransform,
+	projectedVariance,
+	reconstructionMse,
+	symmetricEigen
+} from './pca.ts';
+import { createRng } from './rng.ts';
 import { expectClose, fx } from './testing.ts';
 
 const closeAll = (a: number[], b: number[], rel = 1e-9, abs = 1e-12) => {
@@ -384,6 +391,46 @@ describe('Gaussian mixture', () => {
 		const e = covEllipse(cov);
 		expect(e.rx).toBeGreaterThanOrEqual(e.ry);
 		ellipseCov(e.rx, e.ry, e.angle).forEach((row, a) => closeAll(row, cov[a], 1e-12));
+	});
+});
+
+describe('symmetric eigen-decomposition', () => {
+	function check(A: number[][]) {
+		const n = A.length;
+		const { values, vectors } = symmetricEigen(A);
+		const scale = Math.max(1, ...A.flat().map(Math.abs));
+		for (let i = 1; i < n; i++) expect(values[i]).toBeLessThanOrEqual(values[i - 1]);
+		vectors.forEach((v, a) => {
+			A.forEach((row, i) => {
+				const av = row.reduce((s, x, j) => s + x * v[j], 0);
+				expect(Math.abs(av - values[a] * v[i])).toBeLessThan(1e-10 * scale);
+			});
+			vectors.forEach((w, b) => {
+				const dot = v.reduce((s, x, j) => s + x * w[j], 0);
+				expect(Math.abs(dot - +(a === b))).toBeLessThan(1e-10);
+			});
+		});
+	}
+	it('random symmetric matrices: A v = λ v, orthonormal vectors, values descending', () => {
+		const rng = createRng(5);
+		for (const n of [1, 2, 3, 7, 20]) {
+			const B = Array.from({ length: n }, () => Array.from({ length: n }, () => rng.normal()));
+			check(B.map((r, i) => r.map((_, j) => B[i][j] + B[j][i])));
+		}
+	});
+	it('a covariance with repeated and zero eigenvalues (constant columns)', () => {
+		const rng = createRng(6);
+		const X = Array.from({ length: 30 }, () => {
+			const z = rng.normal();
+			return [z, z, 0, rng.normal(), 3, -z];
+		});
+		const mean = X[0].map((_, j) => X.reduce((s, r) => s + r[j], 0) / X.length);
+		const C = mean.map((_, a) =>
+			mean.map((_, b) => X.reduce((s, r) => s + (r[a] - mean[a]) * (r[b] - mean[b]), 0) / 29)
+		);
+		check(C);
+		const { values } = symmetricEigen(C);
+		expect(values.filter((v) => Math.abs(v) < 1e-12).length).toBe(4);
 	});
 });
 
