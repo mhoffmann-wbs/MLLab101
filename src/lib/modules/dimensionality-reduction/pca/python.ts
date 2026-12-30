@@ -194,3 +194,73 @@ for i, ax in enumerate(axes):
     ax.axis("off")
 plt.show()
 `;
+
+export interface Cloud3dParams {
+	/** [x1, x2, x3], one row per point. */
+	points: number[][];
+	/** Standard deviations along the ellipsoid's axes, as generated. */
+	sds: [number, number, number];
+	/** Your first axis: turn (azimuth) and tilt (elevation), degrees. */
+	turn: number;
+	tilt: number;
+	/** Your second axis: angle within the plane at right angles to the first, degrees (0 = level). */
+	angle: number;
+}
+
+export const python3d = ({ points, sds, turn, tilt, angle }: Cloud3dParams) => `import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+
+# The cloud shown above: 60 points in an ellipsoid with standard deviations ${sds.join(', ')}, turned in space
+X = np.array([
+${points.map((p) => `    [${p[0]}, ${p[1]}, ${p[2]}],`).join('\n')}
+])
+
+# Your first axis from turn and tilt, your second at right angles to it
+turn, tilt, angle = np.radians([${turn}, ${tilt}, ${angle}])
+w1 = np.array([np.cos(tilt) * np.cos(turn), np.cos(tilt) * np.sin(turn), np.sin(tilt)])
+level = np.array([-np.sin(turn), np.cos(turn), 0])
+uphill = np.array([-np.sin(tilt) * np.cos(turn), -np.sin(tilt) * np.sin(turn), np.cos(tilt)])
+w2 = np.cos(angle) * level + np.sin(angle) * uphill
+
+total_var = X.var(axis=0, ddof=1).sum()
+for name, w in [("your axis 1", w1), ("your axis 2", w2), ("lost (normal)", np.cross(w1, w2))]:
+    var = np.var(X @ w, ddof=1)
+    print(f"{name:14} variance {var:.2f}, share {var / total_var:.1%}")
+
+# The algorithm: eigenvectors of the 3 x 3 covariance matrix, longest axis first
+pca = PCA(n_components=3).fit(X)
+print("components:\\n", pca.components_.round(3))
+print("explained variance ratio:", pca.explained_variance_ratio_.round(4))
+print(f"PCA's plane keeps {pca.explained_variance_ratio_[:2].sum():.1%}")
+
+mean = pca.mean_
+fig = plt.figure(figsize=(12, 4))
+ax = fig.add_subplot(1, 3, 1, projection="3d")
+ax.scatter(*X.T, s=12)
+for comp, var, name in zip(pca.components_, pca.explained_variance_, ["PC1", "PC2", "PC3"]):
+    tip = mean + 2 * np.sqrt(var) * comp
+    ax.plot(*np.array([mean, tip]).T, color="tab:orange", lw=2)
+    ax.text(*tip, name)
+for w, name in [(w1, "1"), (w2, "2")]:
+    tip = mean + 2 * np.sqrt(np.var(X @ w, ddof=1)) * w
+    ax.plot(*np.array([mean, tip]).T, color="tab:green", lw=2, ls="--")
+    ax.text(*tip, name)
+ax.set_xlabel("x1")
+ax.set_ylabel("x2")
+ax.set_zlabel("x3")
+ax.set_box_aspect((1, 1, 1))
+
+# Flattened: your plane next to PCA's plane, on the same scale
+Z_yours = (X - mean) @ np.column_stack([w1, w2])
+Z_pca = pca.transform(X)[:, :2]
+lim = 1.1 * np.linalg.norm(X - mean, axis=1).max()
+for k, (Z, title) in enumerate([(Z_yours, "your plane"), (Z_pca, "PCA's plane")]):
+    a = fig.add_subplot(1, 3, 2 + k)
+    a.scatter(Z[:, 0], Z[:, 1], s=12)
+    a.set_xlim(-lim, lim)
+    a.set_ylim(-lim, lim)
+    a.set_aspect("equal")
+    a.set_title(title)
+plt.show()
+`;

@@ -1235,8 +1235,8 @@ export const terms: GlossaryTerm[] = [
 		id: 'principal-component',
 		term: { en: 'Principal component', de: 'Hauptkomponente (Principal Component)' },
 		definition: {
-			en: 'One of the new axes found by PCA. The first points in the direction of greatest variance, each next one is perpendicular to the earlier ones.',
-			de: 'Eine der neuen Achsen, die PCA findet. Die erste zeigt in die Richtung der größten Varianz, jede weitere steht senkrecht auf den früheren.'
+			en: 'One of the new axes found by PCA. The first points in the direction of greatest variance, each next one is perpendicular to the earlier ones. With p features there are p of them: the eigenvectors of the p × p covariance matrix.',
+			de: 'Eine der neuen Achsen, die PCA findet. Die erste zeigt in die Richtung der größten Varianz, jede weitere steht senkrecht auf den früheren. Bei p Merkmalen gibt es p davon: die Eigenvektoren der p × p-Kovarianzmatrix.'
 		},
 		modules: ['dimensionality-reduction/pca'],
 		see: ['pca', 'explained-variance']

@@ -53,3 +53,17 @@ export function project3d(
 	const sp = Math.sin(view.pitch);
 	return { x: x1, y: Z * cp + y1 * sp, depth: y1 * cp - Z * sp };
 }
+
+/**
+ * The view that looks straight along `d` (any length), so that `d` points at the viewer and the plane at right
+ * angles to it lies flat on the screen. Looks from above (pitch ≥ 0) when `d` has an up part, since d and −d give
+ * the same picture mirrored.
+ */
+export function viewAlong(d: readonly number[], up: 0 | 1 | 2 = 2): View3D {
+	const [a, b] = up === 0 ? [1, 2] : up === 1 ? [2, 0] : [0, 1];
+	const n = Math.hypot(d[0], d[1], d[2]) || 1;
+	let [X, Y, Z] = [d[a] / n, d[b] / n, d[up] / n];
+	if (Z < 0) [X, Y, Z] = [-X, -Y, -Z];
+	const h = Math.hypot(X, Y);
+	return { yaw: h < 1e-12 ? 0 : Math.atan2(-X, -Y), pitch: Math.asin(Math.min(1, Z)), up };
+}

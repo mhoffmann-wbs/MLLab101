@@ -216,3 +216,51 @@ export function projectedVariance(X: Matrix, angle: number): number {
 	const mu = proj.reduce((a, v) => a + v, 0) / proj.length;
 	return proj.reduce((a, v) => a + (v - mu) ** 2, 0) / (proj.length - 1);
 }
+
+/** Variance (n − 1) of the points projected onto the unit vector `w`, in any dimension. */
+export function varianceAlong(X: Matrix, w: readonly number[]): number {
+	const proj = X.map((r) => r.reduce((s, v, j) => s + v * w[j], 0));
+	const mu = proj.reduce((a, v) => a + v, 0) / proj.length;
+	return proj.reduce((a, v) => a + (v - mu) ** 2, 0) / (proj.length - 1);
+}
+
+/**
+ * Unit vector in 3-D from two angles (radians): `azimuth` turns it around the x₃ axis, starting at x₁; `elevation`
+ * tilts it up towards x₃ (−π/2 … π/2).
+ */
+export function direction(azimuth: number, elevation: number): number[] {
+	const ce = Math.cos(elevation);
+	return [ce * Math.cos(azimuth), ce * Math.sin(azimuth), Math.sin(elevation)];
+}
+
+/**
+ * The unit vector at `angle` (radians) within the plane at right angles to `direction(azimuth, elevation)`. Angle 0
+ * is level (no x₃ part), π/2 points uphill. The basis turns smoothly with the first direction, so the second axis
+ * never jumps while you aim the first, and it stays defined straight up or down.
+ */
+export function perpendicular(azimuth: number, elevation: number, angle: number): number[] {
+	const level = [-Math.sin(azimuth), Math.cos(azimuth), 0];
+	const se = Math.sin(elevation);
+	const uphill = [-se * Math.cos(azimuth), -se * Math.sin(azimuth), Math.cos(elevation)];
+	const c = Math.cos(angle);
+	const s = Math.sin(angle);
+	return [0, 1, 2].map((j) => c * level[j] + s * uphill[j]);
+}
+
+/** Variance kept by the plane spanned by two orthonormal vectors: the sum of the variances along them. */
+export function planeVariance(X: Matrix, w1: readonly number[], w2: readonly number[]): number {
+	return varianceAlong(X, w1) + varianceAlong(X, w2);
+}
+
+/** Cross product of two 3-D vectors. */
+export function cross(a: readonly number[], b: readonly number[]): number[] {
+	return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+/** Azimuth and elevation (radians) of a unit 3-D vector, the inverse of `direction`. */
+export function anglesOf(w: readonly number[]): { azimuth: number; elevation: number } {
+	return {
+		azimuth: Math.atan2(w[1], w[0]),
+		elevation: Math.asin(Math.max(-1, Math.min(1, w[2])))
+	};
+}

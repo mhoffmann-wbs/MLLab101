@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frame3d, project3d } from './project3d.ts';
+import { frame3d, project3d, viewAlong } from './project3d.ts';
 
 describe('project3d', () => {
 	const c = [0, 0, 0];
@@ -26,5 +26,21 @@ describe('project3d', () => {
 		]);
 		expect(f.centre).toEqual([1, 2, 3]);
 		expect(f.radius).toBeCloseTo(Math.hypot(1, 2, 3));
+	});
+
+	it('viewAlong points a direction at the viewer, from above', () => {
+		for (const d of [
+			[1, 2, 3],
+			[0.3, -0.8, -0.2],
+			[0, 0, 1],
+			[-1, 0, 0]
+		]) {
+			const view = viewAlong(d);
+			expect(view.pitch).toBeGreaterThanOrEqual(0);
+			const q = project3d(d, c, view);
+			expect(q.x).toBeCloseTo(0, 10);
+			expect(q.y).toBeCloseTo(0, 10);
+			expect(Math.abs(q.depth)).toBeCloseTo(Math.hypot(d[0], d[1], d[2]), 10);
+		}
 	});
 });

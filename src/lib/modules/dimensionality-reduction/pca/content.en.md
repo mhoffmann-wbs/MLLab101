@@ -2,6 +2,7 @@
 	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import Reconstruction from './Reconstruction.svelte';
+	import Pca3D from './Pca3D.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -102,6 +103,54 @@ nor differ in spread, PCA has nothing to work with.
 
 ---
 
+## PCA in 3-D
+
+With three features, the cloud is no longer an ellipse but an **ellipsoid**, shaped like a rugby ball that may also be
+squashed. An ellipsoid has three axes at right angles to each other, and PCA finds them, longest first. The first two
+span a **plane**: flattening the cloud onto that plane keeps as much variance as any plane can, and what is lost is only
+the spread along the third axis.
+
+The 60 points below are in one unit, so again nothing needs to be standardised. Drag the 3-D view to turn it, or focus
+it and use the arrow keys; turning the view does not change the data or your axes, only where you look from. In the
+**You** mode you build your plane in two steps:
+
+1. Aim your **first axis** with **Turn** (around the vertical x₃ axis) and **Tilt** (up or down). Look for the
+   direction in which the cloud is longest. The readout shows the variance along it.
+2. Turn your **second axis** within the plane at right angles to the first. It can only move in a circle there, so one
+   slider is enough. Together the two axes span your plane, drawn as a translucent patch.
+
+The dotted lines join each point to its foot on your plane: they are what flattening throws away. The right-hand plot
+shows the flattened points, on the same scale as the cloud. The three variances, along axis 1, along axis 2 and at
+right angles to both, always add up to the total, wherever you aim.
+
+<Pca3D />
+
+In the **Algorithm** mode, PCA shows its three axes one after the other: PC1, then PC2 with its plane, then PC3. On the
+ellipsoid they keep 78.3 %, 19.6 % and 2.2 % of the variance (the standard deviations along the three axes are 3, 1.5
+and 0.5, so the variances are 9, 2.25 and 0.25). The plane of PC1 and PC2 keeps 97.8 %.
+
+The cloud **Almost flat** is the same, but with a standard deviation of only 0.1 along the shortest axis. PC3 keeps
+0.1 % of the variance, and PCA's plane 99.9 %. Look along the plane: the cloud becomes a thin line. Three features
+describe points that really lie on a two-dimensional surface, and two coordinates are enough to describe them. This is
+what PCA is used for in practice, with hundreds of features instead of three: the data often fills only a few
+directions, and PCA finds them.
+
+<TryThis>
+
+- Before you touch the sliders, turn the 3-D view until the cloud looks as long as possible. Then aim your first axis
+  along that direction. How close do you get to PC1's 78.3 %?
+- Once axis 1 is set, why is axis 2 so much easier to find than axis 1? How many sliders does each step have?
+- Keep axis 1 fixed and sweep the angle of axis 2 through 180°. The variance you lose and the variance along axis 2
+  change together. Why must their sum stay the same?
+- Set a good plane, then press **Look at the plane face-on** and **Look along the plane**. What does each view show you
+  about the variance kept and the variance lost?
+- Switch to **Almost flat** and run the algorithm. How much does PC3 add? What does that say about how many numbers
+  you need per point?
+
+</TryThis>
+
+---
+
 ## Compressing digits
 
 Now the same idea in 196 dimensions. Each handwritten digit is a 14×14 image, so a list of 196 pixel values. PCA finds 196
@@ -130,7 +179,14 @@ The first component is the unit direction with the largest variance of the proje
 <Formula tex={String.raw`w_1 = \arg\max_{\lVert w\rVert = 1} \operatorname{Var}(Xw) = \arg\max_{\lVert w\rVert = 1} w^{\top}\Sigma\, w`} />
 
 All components are the eigenvectors of Σ, ordered by their eigenvalues λ₁ ≥ λ₂ ≥ …, and an eigenvalue is the variance
-along its component. The share of variance of component j is
+along its component:
+
+<Formula tex={String.raw`\Sigma\, w_j = \lambda_j\, w_j, \qquad \lVert w_j \rVert = 1`} />
+
+With p features, Σ is a p × p matrix (3 × 3 for the ellipsoid, 196 × 196 for the digits), so there are p components,
+all at right angles to each other.
+
+The share of variance of component j is
 
 <Formula tex={String.raw`\text{explained variance ratio}_j = \frac{\lambda_j}{\sum_{m} \lambda_m}`} />
 

@@ -10,7 +10,10 @@ import {
 	placeOf,
 	streetOf,
 	streetStops,
-	townVillageStops
+	townVillageStops,
+	ellipsoid3d,
+	ELLIPSOID_SDS,
+	FLAT_SDS
 } from '#lib/data/clusters.ts';
 import { dbscan, dbscanEvents, kDistances } from './dbscan.ts';
 import { standardize } from './linear.ts';
@@ -68,11 +71,17 @@ import {
 	withinSS
 } from './clusterScores.ts';
 import {
+	anglesOf,
+	cross,
+	direction,
 	fitPca,
 	pcaTransform,
+	perpendicular,
+	planeVariance,
 	projectedVariance,
 	reconstructionMse,
-	symmetricEigen
+	symmetricEigen,
+	varianceAlong
 } from './pca.ts';
 import { createRng } from './rng.ts';
 import { expectClose, fx } from './testing.ts';
@@ -459,6 +468,83 @@ describe('PCA', () => {
 		expectClose(projectedVariance(X, best), m.explainedVariance[0], 1e-10);
 		for (const d of [-0.3, 0.1, 1])
 			expect(projectedVariance(X, best + d)).toBeLessThan(m.explainedVariance[0]);
+	});
+});
+
+describe('PCA in 3-D', () => {
+	// sklearn PCA(n_components=3) on ellipsoid3d(ELLIPSOID_SDS) and ellipsoid3d(FLAT_SDS)
+	const cases: [string, number[][], number[][], number[], number[]][] = [
+		[
+			'ellipsoid',
+			ellipsoid3d(ELLIPSOID_SDS),
+			[
+				[0.6276263606, 0.52633442, 0.5736351017],
+				[0.7681552994, -0.5384794537, -0.3463774155],
+				[-0.1265803601, -0.65803644, 0.7422704737]
+			],
+			[9.000736772, 2.249563976, 0.2502449582],
+			[0.7826356246, 0.1956049768, 0.0217593986]
+		],
+		[
+			'almost flat',
+			ellipsoid3d(FLAT_SDS),
+			[
+				[0.6275250055, 0.5266003759, 0.5735018845],
+				[0.7682214382, -0.5386142023, -0.3460210441],
+				[-0.1266814482, -0.6577133001, 0.7425395784]
+			],
+			[9.0002113124, 2.2489439794, 0.0100614031],
+			[0.799363895, 0.1997424901, 0.0008936148]
+		]
+	];
+	for (const [name, X, comps, variance, ratio] of cases)
+		it(`components and variances of the ${name} match sklearn`, () => {
+			expect(X.length).toBe(60);
+			const m = fitPca(X);
+			m.components.forEach((v, k) => closeAll(v, comps[k], 1e-8, 1e-9));
+			closeAll(m.explainedVariance, variance, 1e-8);
+			closeAll(m.explainedVarianceRatio, ratio, 1e-7);
+		});
+
+	it('direction and perpendicular give an orthonormal pair for any angles', () => {
+		for (const [az, el, a] of [
+			[0, 0, 0],
+			[1.2, 0.7, 2],
+			[-2, -1.4, 0.3],
+			[0.5, Math.PI / 2, 1]
+		]) {
+			const w1 = direction(az, el);
+			const w2 = perpendicular(az, el, a);
+			expectClose(Math.hypot(...w1), 1, 1e-12);
+			expectClose(Math.hypot(...w2), 1, 1e-12);
+			expect(Math.abs(w1.reduce((s, v, j) => s + v * w2[j], 0))).toBeLessThan(1e-12);
+		}
+		// angle 0 is level, and anglesOf undoes direction
+		expect(perpendicular(1, 0.5, 0)[2]).toBe(0);
+		const back = anglesOf(direction(2.5, -0.6));
+		expectClose(back.azimuth, 2.5, 1e-12);
+		expectClose(back.elevation, -0.6, 1e-12);
+	});
+
+	it("the variance along PC1 and PCA's plane are the largest; the three axes add up to the total", () => {
+		const X = ellipsoid3d(ELLIPSOID_SDS);
+		const m = fitPca(X);
+		const [p1, p2, p3] = m.components;
+		expectClose(varianceAlong(X, p1), m.explainedVariance[0], 1e-10);
+		expectClose(planeVariance(X, p1, p2), m.explainedVariance[0] + m.explainedVariance[1], 1e-10);
+		const total = m.explainedVariance.reduce((a, b) => a + b, 0);
+		const { azimuth, elevation } = anglesOf(p1);
+		for (const d of [0.05, 0.4, 1.3]) {
+			const w1 = direction(azimuth + d, elevation - d / 2);
+			expect(varianceAlong(X, w1)).toBeLessThan(m.explainedVariance[0]);
+			for (const a of [0, 1, 2.5]) {
+				const w2 = perpendicular(azimuth + d, elevation - d / 2, a);
+				const keep = planeVariance(X, w1, w2);
+				expect(keep).toBeLessThan(m.explainedVariance[0] + m.explainedVariance[1]);
+				expectClose(keep + varianceAlong(X, cross(w1, w2)), total, 1e-10);
+			}
+		}
+		expectClose(Math.abs(cross(p1, p2).reduce((s, v, j) => s + v * p3[j], 0)), 1, 1e-10);
 	});
 });
 

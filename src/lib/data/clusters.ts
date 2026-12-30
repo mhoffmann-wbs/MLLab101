@@ -511,3 +511,75 @@ export const trefoil: { X: [number, number, number][]; t: number[] } = (() => {
 	}
 	return { X, t };
 })();
+
+/**
+ * 60 standard-normal triples, whitened: sample mean 0 and sample covariance (n − 1) the identity, exactly.
+ * `ellipsoid3d` stretches and turns these same points, so both 3-D PCA clouds show the same 60 points.
+ */
+const WHITE3: number[][] = (() => {
+	const rng = createRng(63);
+	const n = 60;
+	const raw = Array.from({ length: n }, () => [rng.normal(), rng.normal(), rng.normal()]);
+	const m = [0, 1, 2].map((j) => raw.reduce((a, r) => a + r[j], 0) / n);
+	const c = raw.map((r) => r.map((v, j) => v - m[j]));
+	const S = [0, 1, 2].map((i) =>
+		[0, 1, 2].map((j) => c.reduce((a, r) => a + r[i] * r[j], 0) / (n - 1))
+	);
+	// Cholesky factor L of S, then solve L·z = c for each row (forward substitution).
+	const L = [0, 1, 2].map(() => [0, 0, 0]);
+	for (let i = 0; i < 3; i++)
+		for (let j = 0; j <= i; j++) {
+			let s = S[i][j];
+			for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+			L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j];
+		}
+	return c.map((r) => {
+		const z = [0, 0, 0];
+		for (let i = 0; i < 3; i++) {
+			let s = r[i];
+			for (let k = 0; k < i; k++) s -= L[i][k] * z[k];
+			z[i] = s / L[i][i];
+		}
+		return z;
+	});
+})();
+
+/**
+ * A fixed rotation (turn 40° about x₃, tilt 35° about x₂, roll 25° about x₁), so that none of the ellipsoid's axes
+ * lines up with x₁, x₂ or x₃. Its columns are the true axes, longest first.
+ */
+export const ELLIPSOID_AXES: number[][] = (() => {
+	const r = (d: number) => (d * Math.PI) / 180;
+	const [a, b, g] = [r(40), r(35), r(25)];
+	const Rz = [
+		[Math.cos(a), -Math.sin(a), 0],
+		[Math.sin(a), Math.cos(a), 0],
+		[0, 0, 1]
+	];
+	const Ry = [
+		[Math.cos(b), 0, -Math.sin(b)],
+		[0, 1, 0],
+		[Math.sin(b), 0, Math.cos(b)]
+	];
+	const Rx = [
+		[1, 0, 0],
+		[0, Math.cos(g), -Math.sin(g)],
+		[0, Math.sin(g), Math.cos(g)]
+	];
+	const mul = (A: number[][], B: number[][]) =>
+		A.map((row) => [0, 1, 2].map((j) => row.reduce((s, v, k) => s + v * B[k][j], 0)));
+	return mul(mul(Rz, Ry), Rx);
+})();
+
+/**
+ * PCA in 3-D: 60 points in an ellipsoid with standard deviations `sds` along its three axes (before rounding to two
+ * decimals), turned by `ELLIPSOID_AXES`. The default (3, 1.5, 0.5) keeps about 78 / 20 / 2 % of the variance on its
+ * axes; (3, 1.5, 0.1) is almost flat.
+ */
+export function ellipsoid3d(sds: [number, number, number] = [3, 1.5, 0.5]): number[][] {
+	return WHITE3.map((z) =>
+		[0, 1, 2].map((i) => round(ELLIPSOID_AXES[i].reduce((s, v, k) => s + v * sds[k] * z[k], 0)))
+	);
+}
+export const ELLIPSOID_SDS: [number, number, number] = [3, 1.5, 0.5];
+export const FLAT_SDS: [number, number, number] = [3, 1.5, 0.1];

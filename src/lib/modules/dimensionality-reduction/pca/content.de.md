@@ -2,6 +2,7 @@
 	import MnistCredit from '#lib/ui/MnistCredit.svelte';
 	import Simulation from './Simulation.svelte';
 	import Reconstruction from './Reconstruction.svelte';
+	import Pca3D from './Pca3D.svelte';
 	import TryThis from '#lib/ui/TryThis.svelte';
 	import Formula from '#lib/ui/Formula.svelte';
 </script>
@@ -106,6 +107,55 @@ Merkmale weder gemeinsam noch verschieden stark, hat die PCA nichts, womit sie a
 
 ---
 
+## PCA in 3-D
+
+Mit drei Merkmalen ist die Wolke keine Ellipse mehr, sondern ein **Ellipsoid**, geformt wie ein Rugbyball, der auch
+noch plattgedrückt sein kann. Ein Ellipsoid hat drei Achsen im rechten Winkel zueinander, und die PCA findet sie, die
+längste zuerst. Die ersten beiden spannen eine **Ebene** auf: Flacht man die Wolke auf diese Ebene ab, bleibt so viel
+Varianz erhalten, wie es mit einer Ebene überhaupt geht, und verloren geht nur die Streuung entlang der dritten Achse.
+
+Die 60 Punkte unten haben eine gemeinsame Einheit, also muss wieder nichts standardisiert werden. Zieh die 3-D-Ansicht,
+um sie zu drehen, oder fokussiere sie und nutze die Pfeiltasten; das Drehen der Ansicht ändert weder die Daten noch
+deine Achsen, nur deinen Blickwinkel. Im Modus **Du** baust du deine Ebene in zwei Schritten:
+
+1. Richte deine **erste Achse** mit **Drehen** (um die senkrechte Achse x₃) und **Neigen** (nach oben oder unten) aus.
+   Such die Richtung, in der die Wolke am längsten ist. Die Anzeige nennt die Varianz entlang dieser Achse.
+2. Dreh deine **zweite Achse** in der Ebene im rechten Winkel zur ersten. Dort kann sie sich nur im Kreis bewegen, also
+   reicht ein Regler. Zusammen spannen die beiden Achsen deine Ebene auf, als durchscheinende Fläche gezeichnet.
+
+Die gepunkteten Linien verbinden jeden Punkt mit seinem Lotfußpunkt auf deiner Ebene: Sie sind das, was beim Abflachen
+verloren geht. Das rechte Diagramm zeigt die abgeflachten Punkte im selben Maßstab wie die Wolke. Die drei Varianzen,
+entlang Achse 1, entlang Achse 2 und im rechten Winkel zu beiden, ergeben zusammen immer die Gesamtvarianz, egal wohin
+du zielst.
+
+<Pca3D />
+
+Im Modus **Algorithmus** zeigt die PCA ihre drei Achsen nacheinander: PC1, dann PC2 mit ihrer Ebene, dann PC3. Beim
+Ellipsoid erhalten sie 78,3 %, 19,6 % und 2,2 % der Varianz (die Standardabweichungen entlang der drei Achsen sind 3,
+1,5 und 0,5, die Varianzen also 9, 2,25 und 0,25). Die Ebene aus PC1 und PC2 erhält 97,8 %.
+
+Die Wolke **Fast flach** ist dieselbe, aber mit einer Standardabweichung von nur 0,1 entlang der kürzesten Achse. PC3
+erhält 0,1 % der Varianz, die Ebene der PCA 99,9 %. Schau entlang der Ebene: Die Wolke wird zu einer dünnen Linie. Drei
+Merkmale beschreiben Punkte, die eigentlich auf einer zweidimensionalen Fläche liegen, und zwei Koordinaten reichen,
+um sie zu beschreiben. Genau dafür setzt man die PCA in der Praxis ein, mit Hunderten von Merkmalen statt drei: Oft
+füllen die Daten nur wenige Richtungen aus, und die PCA findet sie.
+
+<TryThis>
+
+- Bevor du die Regler anfasst, dreh die 3-D-Ansicht, bis die Wolke so lang wie möglich aussieht. Richte dann deine
+  erste Achse in diese Richtung aus. Wie nah kommst du an die 78,3 % von PC1?
+- Warum ist Achse 2 viel leichter zu finden als Achse 1, sobald Achse 1 steht? Wie viele Regler hat jeder Schritt?
+- Lass Achse 1 stehen und fahr mit dem Winkel von Achse 2 durch 180°. Die verlorene Varianz und die Varianz entlang
+  Achse 2 ändern sich gemeinsam. Warum muss ihre Summe gleich bleiben?
+- Stell eine gute Ebene ein und drück dann **Von vorn auf die Ebene schauen** und **Entlang der Ebene schauen**. Was
+  zeigt dir jede Ansicht über die erhaltene und die verlorene Varianz?
+- Wechsle zu **Fast flach** und lass den Algorithmus laufen. Wie viel trägt PC3 bei? Was sagt das darüber, wie viele
+  Zahlen du pro Punkt brauchst?
+
+</TryThis>
+
+---
+
 ## Ziffern komprimieren
 
 Jetzt dieselbe Idee in 196 Dimensionen. Jede handgeschriebene Ziffer ist ein 14×14-Bild, also eine Liste von 196
@@ -135,7 +185,14 @@ ein Eigenvektor von Σ:
 <Formula tex={String.raw`w_1 = \arg\max_{\lVert w\rVert = 1} \operatorname{Var}(Xw) = \arg\max_{\lVert w\rVert = 1} w^{\top}\Sigma\, w`} />
 
 Alle Komponenten sind die Eigenvektoren von Σ, geordnet nach ihren Eigenwerten λ₁ ≥ λ₂ ≥ …, und ein Eigenwert ist die
-Varianz entlang seiner Komponente. Der Varianzanteil der Komponente j ist
+Varianz entlang seiner Komponente:
+
+<Formula tex={String.raw`\Sigma\, w_j = \lambda_j\, w_j, \qquad \lVert w_j \rVert = 1`} />
+
+Bei p Merkmalen ist Σ eine p × p-Matrix (3 × 3 beim Ellipsoid, 196 × 196 bei den Ziffern), es gibt also p Komponenten,
+alle im rechten Winkel zueinander.
+
+Der Varianzanteil der Komponente j ist
 
 <Formula tex={String.raw`\text{erklärter Varianzanteil}_j = \frac{\lambda_j}{\sum_{m} \lambda_m}`} />
 
