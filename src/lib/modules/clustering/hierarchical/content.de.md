@@ -75,8 +75,9 @@ teilt immer die Gruppe mit der größten Streuung, und zwar mit 2-Means, sodass 
 wie möglich bleibt. Die Streuung einer Gruppe ist die Summe der quadrierten Abstände ihrer Häuser zu ihrem Zentrum,
 dieselbe Größe, die das Ward-Linkage klein hält.
 
-Im Modus **Du** teilst du selbst: Wähle eine Gruppe, leg die Linie und drück auf Teilen. Die Anzeige vergleicht die
-Streuung, die in deinen Gruppen bleibt, mit der Streuung, die Bisecting K-Means nach ebenso vielen Teilungen übrig
+Im Modus **Du** teilst du selbst: Zieh eine Schnittlinie in eine Gruppe und drück auf Teilen. Die Linie teilt die
+Gruppe, in die sie reicht, entlang ihrer Verlängerung, sodass die beiden Hälften auf ihren beiden Seiten liegen. Die
+Anzeige vergleicht die Streuung, die in deinen Gruppen bleibt, mit der Streuung, die Bisecting K-Means nach ebenso vielen Teilungen übrig
 lässt. Im Baum ist jede noch nicht geteilte Gruppe ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an
 Häusern. Im Modus **Algorithmus** teilt Bisecting K-Means immer den höchsten Block.
 

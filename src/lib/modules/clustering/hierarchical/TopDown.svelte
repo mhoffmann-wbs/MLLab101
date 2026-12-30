@@ -1,7 +1,7 @@
 <!--
 	Section "Top down" of the hierarchical-clustering module: divisive clustering of the 40 houses
-	in three settlements. In You mode you pick a group and split it with a line you drag (two
-	handles); in Algorithm mode bisecting K-Means splits the group with the largest spread by its
+	in three settlements. In You mode you drag a cutting line (two handles) into a group: the
+	group it reaches into is split by the line's extension; in Algorithm mode bisecting K-Means splits the group with the largest spread by its
 	best 2-means split, step by step. The tree on the right draws every group not split yet as a
 	block whose height is its spread, so the algorithm always splits the tallest block.
 -->
@@ -15,6 +15,7 @@
 		firstSplits,
 		leafGroups,
 		rootTree,
+		segmentReaches,
 		splitByLine,
 		totalSpread,
 		treeLabels,
@@ -38,7 +39,7 @@
 
 	const text = {
 		en: {
-			hint: 'Click a group on the map or in the tree to select it, drag the two round handles (or move them with the arrow keys) until the line cuts the group where you want, then press Split. Up to eight groups.',
+			hint: 'Drag the two round handles (or move them with the arrow keys) so that your cutting line reaches into the group you want to split, then press Split. The line splits that group along its extension. Up to eight groups.',
 			split: 'Split the group',
 			undo: 'Undo',
 			run: 'Split top-down',
@@ -55,23 +56,23 @@
 			matched: 'You matched bisecting K-Means.',
 			beat: 'You beat bisecting K-Means: it cannot take back its first split.',
 			preview:
-				'Your line splits the selected group ({m} houses, spread {v} km²) into {a} and {b} houses and lowers its spread by {d} km². The best line for this group lowers it by {best} km².',
-			previewNone:
-				'Your line does not cut the selected group ({m} houses): move it until houses lie on both sides.',
-			single: 'The selected group is a single house and cannot be split. Select another group.',
+				'Your line splits a group of {m} houses (spread {v} km²) into {a} and {b} houses and lowers its spread by {d} km². The best line for this group lowers it by {best} km².',
+			noGroup:
+				'Your line does not reach into any group: move it across the group you want to split.',
+			twoGroups:
+				'Your line reaches into {c} groups: shorten it or move it so that it reaches into just one.',
 			full: 'Eight groups: that is enough here. Undo a split to try another one.',
 			state: '{g}, spread {t} km², agreement with the three settlements (adjusted Rand index) {a}.',
 			map: 'Map of the 40 houses, coloured by group, with your split line through two draggable handles.',
 			mapAlg: 'Map of the 40 houses, coloured by group, with the line of the latest split.',
 			tree: 'Tree of the splits: every group not split yet is a block whose height is its spread and whose width is its number of houses; a split joins two blocks at the height of the group it split.',
-			leaf: 'Group of {m} houses, spread {v} km²',
 			handle: 'Line handle at {x}, {y} km',
 			km: 'km',
 			spread: 'Spread (km²)',
 			pythonLabel: 'Python code: top-down clustering'
 		},
 		de: {
-			hint: 'Klick auf eine Gruppe auf der Karte oder im Baum, um sie auszuwählen, zieh die beiden runden Griffe (oder bewege sie mit den Pfeiltasten), bis die Linie die Gruppe schneidet, wo du willst, und drück dann auf Teilen. Bis zu acht Gruppen.',
+			hint: 'Zieh die beiden runden Griffe (oder bewege sie mit den Pfeiltasten) so, dass deine Schnittlinie in die Gruppe reicht, die du teilen willst, und drück dann auf Teilen. Die Linie teilt diese Gruppe entlang ihrer Verlängerung. Bis zu acht Gruppen.',
 			split: 'Gruppe teilen',
 			undo: 'Rückgängig',
 			run: 'Von oben teilen',
@@ -88,18 +89,17 @@
 			matched: 'Du hast Bisecting K-Means eingeholt.',
 			beat: 'Du schlägst Bisecting K-Means: Es kann seine erste Teilung nicht zurücknehmen.',
 			preview:
-				'Deine Linie teilt die ausgewählte Gruppe ({m} Häuser, Streuung {v} km²) in {a} und {b} Häuser und senkt ihre Streuung um {d} km². Die beste Linie für diese Gruppe senkt sie um {best} km².',
-			previewNone:
-				'Deine Linie schneidet die ausgewählte Gruppe ({m} Häuser) nicht: Verschieb sie, bis auf beiden Seiten Häuser liegen.',
-			single:
-				'Die ausgewählte Gruppe ist ein einzelnes Haus und lässt sich nicht teilen. Wähle eine andere Gruppe.',
+				'Deine Linie teilt eine Gruppe aus {m} Häusern (Streuung {v} km²) in {a} und {b} Häuser und senkt ihre Streuung um {d} km². Die beste Linie für diese Gruppe senkt sie um {best} km².',
+			noGroup:
+				'Deine Linie reicht in keine Gruppe: Schieb sie über die Gruppe, die du teilen willst.',
+			twoGroups:
+				'Deine Linie reicht in {c} Gruppen: Kürze oder verschieb sie, bis sie nur in eine reicht.',
 			full: 'Acht Gruppen: Das reicht hier. Nimm eine Teilung zurück, um eine andere zu versuchen.',
 			state:
 				'{g}, Streuung {t} km², Übereinstimmung mit den drei Siedlungen (adjustierter Rand-Index) {a}.',
 			map: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit deiner Teilungslinie durch zwei verschiebbare Griffe.',
 			mapAlg: 'Karte der 40 Häuser, nach Gruppen eingefärbt, mit der Linie der letzten Teilung.',
 			tree: 'Baum der Teilungen: Jede noch nicht geteilte Gruppe ist ein Block, so hoch wie ihre Streuung und so breit wie ihre Zahl an Häusern; eine Teilung verbindet zwei Blöcke auf der Höhe der Gruppe, die sie geteilt hat.',
-			leaf: 'Gruppe aus {m} Häusern, Streuung {v} km²',
 			handle: 'Griff der Linie bei {x}, {y} km',
 			km: 'km',
 			spread: 'Streuung (km²)',
@@ -126,7 +126,6 @@
 
 	let mode = $state<'manual' | 'model'>('manual');
 	let yours = $state<DivisiveTree>(rootTree(X));
-	let selected = $state(0);
 	let handles = $state<Point[]>(START_HANDLES.map((p) => ({ ...p })));
 	const stepper = new Stepper({ interval: 1100 });
 
@@ -154,41 +153,33 @@
 	const total = $derived(totalSpread(tree));
 	const ari = $derived(adjustedRandIndex(settlementOf, treeLabels(tree, n)));
 
-	// You mode: the selected group and how your line would split it
-	const group = $derived(yours.nodes[selected]);
-	const preview = $derived(
-		splitByLine(X, group.members, [handles[0].x, handles[0].y], [handles[1].x, handles[1].y])
+	// You mode: the groups your cutting line reaches into, and how it would split them
+	const P = $derived([handles[0].x, handles[0].y] as const);
+	const Q = $derived([handles[1].x, handles[1].y] as const);
+	const reached = $derived(
+		leafGroups(yours)
+			.filter((id) => segmentReaches(X, yours.nodes[id].members, P, Q))
+			.map((id) => ({ id, cut: splitByLine(X, yours.nodes[id].members, P, Q) }))
+			.filter(({ cut }) => cut.left.length > 0 && cut.right.length > 0)
 	);
-	const previewLeft = $derived(new Set(preview.left));
-	const canSplit = $derived(
-		preview.left.length > 0 && preview.right.length > 0 && yours.splits.length < MAX_SPLITS
-	);
-	const best = $derived(group.members.length > 1 ? bisect(X, group.members) : null);
+	/** The group your line splits: the only one it reaches into. */
+	const target = $derived(reached.length === 1 ? reached[0] : null);
+	const targetRight = $derived(new Set(target?.cut.right ?? []));
+	const canSplit = $derived(target !== null && yours.splits.length < MAX_SPLITS);
+	const best = $derived(target ? bisect(X, yours.nodes[target.id].members) : null);
 	const algSpread = $derived(totalSpread(firstSplits(ALG, Math.min(k - 1, MAX_SPLITS))));
 
-	function largestLeaf(t: DivisiveTree) {
-		return leafGroups(t).reduce((a, b) => (t.nodes[b].spread > t.nodes[a].spread ? b : a));
-	}
 	function splitNow() {
-		if (!canSplit) return;
-		yours = withSplit(X, yours, selected, preview);
-		selected = largestLeaf(yours);
+		if (canSplit && target) yours = withSplit(X, yours, target.id, target.cut);
 	}
 	function undo() {
-		const last = yours.splits.at(-1);
-		if (last === undefined) return;
 		yours = withoutLastSplit(yours);
-		selected = last;
 	}
 	function reset() {
 		stepper.pause();
 		stepper.load(0, { play: false });
 		yours = rootTree(X);
-		selected = 0;
 		handles = START_HANDLES.map((p) => ({ ...p }));
-	}
-	function select(id: number) {
-		if (mode === 'manual' && tree.nodes[id].members.length > 1) selected = id;
 	}
 
 	// Algorithm mode: the latest split and its line (perpendicular bisector of the two centres)
@@ -228,24 +219,29 @@
 		];
 	}
 	const BOUNDS = SETTLEMENT_BOUNDS as Box;
-	const yourLine = $derived(
-		clip(
-			[handles[0].x, handles[0].y],
-			[handles[1].x - handles[0].x, handles[1].y - handles[0].y],
-			BOUNDS
-		)
+	/** The box around a group's houses, with a margin. */
+	function boxOf(members: number[], pad = 0.5): Box {
+		const xs = members.map((i) => X[i][0]);
+		const ys = members.map((i) => X[i][1]);
+		return [
+			[Math.min(...xs) - pad, Math.max(...xs) + pad],
+			[Math.min(...ys) - pad, Math.max(...ys) + pad]
+		];
+	}
+	/** Your line's extension across the group it splits, where the cut actually runs. */
+	const yourExtension = $derived(
+		target
+			? clip([P[0], P[1]], [Q[0] - P[0], Q[1] - P[1]], boxOf(yours.nodes[target.id].members))
+			: null
 	);
 	const algLine = $derived.by(() => {
 		if (!lastSplit) return null;
 		const { a, b, node } = lastSplit;
-		const xs = node.members.map((i) => X[i][0]);
-		const ys = node.members.map((i) => X[i][1]);
-		const pad = 0.5;
-		const box: Box = [
-			[Math.min(...xs) - pad, Math.max(...xs) + pad],
-			[Math.min(...ys) - pad, Math.max(...ys) + pad]
-		];
-		return clip([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [a[1] - b[1], b[0] - a[0]], box);
+		return clip(
+			[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+			[a[1] - b[1], b[0] - a[0]],
+			boxOf(node.members)
+		);
 	});
 
 	/** Tree layout in house units: each leaf gets a slot as wide as its number of houses. */
@@ -283,7 +279,7 @@
 	/** Colour of house i: its group's, or in You mode the colour of its side of your line. */
 	function houseColour(i: number) {
 		const id = leafOf[i];
-		if (mode === 'manual' && id === selected && canSplit && !previewLeft.has(i)) return nextColour;
+		if (mode === 'manual' && canSplit && targetRight.has(i)) return nextColour;
 		return colourOf(id);
 	}
 
@@ -301,14 +297,15 @@
 	});
 	const previewText = $derived.by(() => {
 		if (yours.splits.length >= MAX_SPLITS) return L.full;
-		if (!best) return L.single;
-		if (!canSplit) return fill(L.previewNone, { m: group.members.length });
+		if (!target || !best)
+			return reached.length ? fill(L.twoGroups, { c: reached.length }) : L.noGroup;
+		const group = yours.nodes[target.id];
 		return fill(L.preview, {
 			m: group.members.length,
 			v: num(group.spread),
-			a: preview.left.length,
-			b: preview.right.length,
-			d: num(preview.drop),
+			a: target.cut.left.length,
+			b: target.cut.right.length,
+			d: num(target.cut.drop),
 			best: num(best.drop)
 		});
 	});
@@ -358,34 +355,26 @@
 					{#if members.length > 1}
 						<path
 							class="blob"
-							class:sel={mode === 'manual' && id === selected}
+							class:sel={mode === 'manual' && id === target?.id}
 							d={blob(members, x, y)}
 							style:--c={colourOf(id)}
 						/>
 					{/if}
 				{/each}
 				{#each houses as h, i (i)}
-					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-					<circle
-						class="pt"
-						class:pick={mode === 'manual'}
-						cx={x(h.x)}
-						cy={y(h.y)}
-						r={5}
-						fill={houseColour(i)}
-						onclick={() => select(leafOf[i])}
-					/>
+					<circle class="pt" cx={x(h.x)} cy={y(h.y)} r={5} fill={houseColour(i)} />
 				{/each}
 				{#if mode === 'manual'}
-					{#if yourLine}
+					{#if yourExtension}
 						<line
-							class="cut yours"
-							x1={x(yourLine[0][0])}
-							y1={y(yourLine[0][1])}
-							x2={x(yourLine[1][0])}
-							y2={y(yourLine[1][1])}
+							class="cut extension"
+							x1={x(yourExtension[0][0])}
+							y1={y(yourExtension[0][1])}
+							x2={x(yourExtension[1][0])}
+							y2={y(yourExtension[1][1])}
 						/>
 					{/if}
+					<line class="cut yours" x1={x(P[0])} y1={y(P[1])} x2={x(Q[0])} y2={y(Q[1])} />
 					<DraggablePoints
 						bind:points={handles}
 						xScale={x}
@@ -433,27 +422,14 @@
 					{@const x0 = x(s0) + 1.5}
 					{@const w = Math.max(1, x(s1) - x(s0) - 3)}
 					{@const top = Math.min(y(nd.spread), innerHeight - 2)}
-					{@const pickable = mode === 'manual' && nd.members.length > 1}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<rect
 						class="leaf"
-						class:sel={mode === 'manual' && id === selected}
-						class:pick={pickable}
+						class:sel={mode === 'manual' && id === target?.id}
 						x={x0}
 						y={top}
 						width={w}
 						height={innerHeight - top}
 						style:--c={colourOf(id)}
-						role={pickable ? 'button' : undefined}
-						tabindex={pickable ? 0 : undefined}
-						aria-label={fill(L.leaf, { m: nd.members.length, v: num(nd.spread) })}
-						onclick={() => select(id)}
-						onkeydown={(e) => {
-							if (e.key === 'Enter' || e.key === ' ') {
-								e.preventDefault();
-								select(id);
-							}
-						}}
 					/>
 					{#if w > 16 && innerHeight - top > 16}
 						<text class="count" x={x0 + w / 2} y={innerHeight - 5} text-anchor="middle"
@@ -545,9 +521,6 @@
 		stroke: var(--surface);
 		stroke-width: 1;
 	}
-	.pick {
-		cursor: pointer;
-	}
 	.cut {
 		stroke-width: 2;
 		stroke-dasharray: 6 4;
@@ -555,6 +528,12 @@
 	}
 	.cut.yours {
 		stroke: var(--series-3);
+		stroke-width: 3;
+		stroke-dasharray: none;
+	}
+	.cut.extension {
+		stroke: var(--series-3);
+		opacity: 0.6;
 	}
 	.cut.alg {
 		stroke: var(--series-2);
@@ -576,9 +555,6 @@
 	.leaf.sel {
 		stroke: var(--ink);
 		stroke-width: 3;
-	}
-	.leaf:focus-visible {
-		outline: 2px solid var(--ink);
 	}
 	.count {
 		font-size: 11px;

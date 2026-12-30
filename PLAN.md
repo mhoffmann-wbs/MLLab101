@@ -914,8 +914,9 @@ module.
 - [x] Data story (settlements): first split west | east (462.18 → 250.00 km²) beats river | south (268.95), so the
       river is cut in two for good; 3 groups 151.45 (ARI 0.66), 4 groups 65.40 (0.86). By hand river, then town |
       hamlet = the settlements with 138.83 < 151.45 (K-Means finds 138.83)
-- [x] Component `hierarchical/TopDown.svelte`: map with your line (two handles), click a group on the map or a block in
-      the tree to select it, preview colours, Split / Undo (up to 8 groups); tree of blocks (height = spread, width =
+- [x] Component `hierarchical/TopDown.svelte`: map with a finite cutting line (two handles): it splits the one group whose
+      convex hull it reaches into (`segmentReaches`; hulls of line-split groups never overlap), along its extension
+      (drawn faintly inside the group); two groups reached → "shorten it"; preview colours, Split / Undo (up to 8 groups); tree of blocks (height = spread, width =
       houses); Scoreboard of the spread left vs bisecting K-Means at the same number of groups; Algorithm mode steps the
       7 splits (line = perpendicular bisector of the two centres); own PythonPanel (`pythonTopDown`)
 - [x] Content EN/DE, formula (split drop = Ward's merge cost), takeaway sentence, glossary _divisive clustering_

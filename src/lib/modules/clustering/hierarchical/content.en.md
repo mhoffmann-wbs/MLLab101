@@ -71,8 +71,9 @@ this is **divisive** clustering. Its best-known form is **bisecting K-Means**. I
 largest spread, and it splits with 2-means, so that the two halves keep as little spread as possible. The spread of a
 group is the sum of the squared distances of its houses to its centre, the same quantity that Ward linkage keeps small.
 
-In **You**, you do the splitting: select a group, place the line and press Split. The scoreboard compares the spread
-left in your groups with the spread bisecting K-Means has left after the same number of splits. In the tree, every
+In **You**, you do the splitting: drag a cutting line into a group and press Split. The line splits the group it reaches
+into, along its extension, so the two halves lie on either side of it. The scoreboard compares the spread left in your
+groups with the spread bisecting K-Means has left after the same number of splits. In the tree, every
 group not split yet is a block, as tall as its spread and as wide as its number of houses. In **Algorithm**, bisecting
 K-Means always splits the tallest block.
 

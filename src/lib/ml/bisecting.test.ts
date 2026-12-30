@@ -4,9 +4,11 @@ import {
 	bisect,
 	bisectingKMeans,
 	centre,
+	convexHull,
 	firstSplits,
 	leafGroups,
 	rootTree,
+	segmentReaches,
 	splitByLine,
 	spread,
 	totalSpread,
@@ -79,6 +81,50 @@ describe('bisecting k-means', () => {
 			if (nd.children)
 				for (const c of nd.children) expect(tree.nodes[c].spread).toBeLessThanOrEqual(nd.spread);
 		});
+	});
+	it('a segment reaches into a group when it meets its convex hull', () => {
+		const sq = [
+			[0, 0],
+			[2, 0],
+			[2, 2],
+			[0, 2],
+			[1, 1]
+		];
+		expect(convexHull(sq.map(([a, b]) => [a, b] as const))).toEqual([
+			[0, 0],
+			[2, 0],
+			[2, 2],
+			[0, 2]
+		]);
+		const all = [0, 1, 2, 3, 4];
+		expect(segmentReaches(sq, all, [0.5, 0.5], [1, 1.5])).toBe(true); // inside
+		expect(segmentReaches(sq, all, [-1, 1], [3, 1])).toBe(true); // straight through
+		expect(segmentReaches(sq, all, [-1, 1], [-0.1, 1])).toBe(false); // stops short
+		expect(segmentReaches(sq, all, [-1, -1], [3, -0.5])).toBe(false); // passes by
+		expect(segmentReaches(sq, [0, 2], [0, 2], [2, 0])).toBe(true); // two points: crossing
+		expect(segmentReaches(sq, [0, 2], [1, 0], [2, 0])).toBe(false);
+		expect(segmentReaches(sq, [4], [0, 0], [2, 2])).toBe(false); // a single house
+	});
+	it('after a split, a segment along the gap reaches into neither half', () => {
+		const t1 = withSplit(
+			X,
+			rootTree(X),
+			0,
+			splitByLine(
+				X,
+				X.map((_, i) => i),
+				[0, 5.5],
+				[10, 5.5]
+			)
+		);
+		const [river, south] = [t1.nodes[1].members, t1.nodes[2].members];
+		expect(segmentReaches(X, river, [1, 5.5], [9, 5.5])).toBe(false);
+		expect(segmentReaches(X, south, [1, 5.5], [9, 5.5])).toBe(false);
+		// a long vertical segment reaches into both, a short one into the south only
+		expect(segmentReaches(X, river, [5, 0.2], [5, 8.5])).toBe(true);
+		expect(segmentReaches(X, south, [5, 0.2], [5, 8.5])).toBe(true);
+		expect(segmentReaches(X, river, [5, 0.2], [5, 5])).toBe(false);
+		expect(segmentReaches(X, south, [5, 0.2], [5, 5])).toBe(true);
 	});
 	it('splits by hand can be undone', () => {
 		const t0 = rootTree(X);
