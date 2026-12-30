@@ -29,7 +29,7 @@
 		/** Index of the hovered strip or axis (-1 = none). */
 		active: number;
 		/** Hover or keyboard focus on a strip: project onto its axis; null when the pointer leaves. */
-		onfocus: (k: 0 | 1 | null) => void;
+		onfocus: (k: number | null) => void;
 	} = $props();
 </script>
 
@@ -40,7 +40,7 @@
 			class:active={active === k}
 			role="group"
 			aria-label={s.title}
-			onpointerenter={() => onfocus(k as 0 | 1)}
+			onpointerenter={() => onfocus(k)}
 			onpointerleave={() => onfocus(null)}
 		>
 			<div class="head">

@@ -664,7 +664,7 @@
 				radius={stripRadius}
 				note={spreadNote}
 				active={hoverAxis ?? -1}
-				onfocus={(k) => (hoverAxis = k)}
+				onfocus={(k) => (hoverAxis = k as 0 | 1 | null)}
 			/>
 		</div>
 

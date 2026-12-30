@@ -115,13 +115,15 @@ it and use the arrow keys; turning the view does not change the data or your axe
 **You** mode you build your plane in two steps:
 
 1. Aim your **first axis** with **Turn** (around the vertical x₃ axis) and **Tilt** (up or down). Look for the
-   direction in which the cloud is longest. The readout shows the variance along it.
+   direction in which the cloud is longest: the first strip under the plots widens.
 2. Turn your **second axis** within the plane at right angles to the first. It can only move in a circle there, so one
    slider is enough. Together the two axes span your plane, drawn as a translucent patch.
 
 The dotted lines join each point to its foot on your plane: they are what flattening throws away. The right-hand plot
-shows the flattened points, on the same scale as the cloud. The three variances, along axis 1, along axis 2 and at
-right angles to both, always add up to the total, wherever you aim.
+shows the flattened points, on the same scale as the cloud. The three strips below show the projections onto your
+axis 1, your axis 2 and the direction at right angles to both, as in the 2-D case. The last one is what you lose.
+Wherever you aim, the three variances add up to the total; aiming only moves spread between the strips. Hover over a
+strip to see its axis in the 3-D view.
 
 <Pca3D />
 

@@ -875,7 +875,8 @@ over to 3-D), not a third option of the existing example switch.
 - [x] Component `pca/Pca3D.svelte`: fixed frame for both clouds; your axes (series-3, axis 2 dashed) as double-ended
       arrows ±2 sd, the plane as a patch ±2 sd, dotted drops to the plane; Algorithm mode steps PC1 → PC2 + plane →
       PC3 (Stepper, 900 ms), then the 3-D and flattened views show PCA's plane; Scoreboard of the plane's share;
-      facts for your axis 1, axis 2, lost and total; bars of the explained variance ratios; buttons "Look at the plane
+      three Spread strips (your axis 1, axis 2, the normal = lost; PC1–PC3 once PCA's plane shows; hover draws the
+      strip's axis in 3-D), as in the 2-D sections; bars of the explained variance ratios; buttons "Look at the plane
       face-on", "Look along the plane", "Reset view". Arrow labels hide when the arrow points at the viewer
 - [x] Python (`python3d`): 60 rows, your axes from turn/tilt/angle, `PCA(n_components=3)`, a 3-D matplotlib scatter
       with PC and your arrows, and your plane next to PCA's plane; checked in `.venv`

@@ -13,6 +13,7 @@
 	import Chart from '#lib/viz/Chart.svelte';
 	import Scatter3D from '#lib/viz/Scatter3D.svelte';
 	import Legend from '#lib/viz/Legend.svelte';
+	import Spread, { type Strip } from './Spread.svelte';
 	import { viewAlong, type Projected, type View3D } from '#lib/viz/project3d.ts';
 	import Slider from '#lib/ui/Slider.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -67,10 +68,14 @@
 			legPca: 'principal components',
 			legDrop: 'distance to the plane (lost)',
 			metric: 'Variance kept by the plane',
-			along1: 'Along your axis 1',
-			along2: 'Along your axis 2',
-			lost: 'Lost (at right angles to your plane)',
-			total: 'Total variance',
+			along: 'Along {a}',
+			yourAxis: 'your axis {k}',
+			lost: 'Lost: at right angles to your plane',
+			lostPca: 'Lost: along PC3',
+			stripLabel:
+				'Strip plot of the 60 coordinates along {a}, centred on the mean, with a band of one standard deviation on either side; variance {v}.',
+			spreadNote:
+				'Each band covers one standard deviation either side of the mean. However you aim, the three variances add up to the total: {a} + {b} + {c} = {t}. Hover over a strip to see its axis in the 3-D view.',
 			bars: 'Explained variance of each component',
 			pcNote:
 				'PC1 is the longest axis. PC2 is the longest axis at right angles to PC1, and PC3 is what is left: the one direction at right angles to both.',
@@ -113,10 +118,14 @@
 			legPca: 'Hauptkomponenten',
 			legDrop: 'Abstand zur Ebene (verloren)',
 			metric: 'Von der Ebene erhaltene Varianz',
-			along1: 'Entlang deiner Achse 1',
-			along2: 'Entlang deiner Achse 2',
-			lost: 'Verloren (im rechten Winkel zu deiner Ebene)',
-			total: 'Gesamtvarianz',
+			along: 'Entlang {a}',
+			yourAxis: 'deiner Achse {k}',
+			lost: 'Verloren: im rechten Winkel zu deiner Ebene',
+			lostPca: 'Verloren: entlang PC3',
+			stripLabel:
+				'Streifendiagramm der 60 Koordinaten entlang {a}, um den Mittelwert zentriert, mit einem Band von einer Standardabweichung auf jeder Seite; Varianz {v}.',
+			spreadNote:
+				'Jedes Band reicht eine Standardabweichung zu beiden Seiten des Mittelwerts. Egal wohin du zielst, die drei Varianzen ergeben zusammen die Gesamtvarianz: {a} + {b} + {c} = {t}. Fahr mit der Maus über einen Streifen, um seine Achse in der 3-D-Ansicht zu sehen.',
 			bars: 'Erklärte Varianz jeder Komponente',
 			pcNote:
 				'PC1 ist die längste Achse. PC2 ist die längste Achse im rechten Winkel zu PC1, und PC3 ist, was übrig bleibt: die eine Richtung im rechten Winkel zu beiden.',
@@ -128,6 +137,9 @@
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k]));
 	const rad = (deg: number) => (deg * Math.PI) / 180;
+	const pct = (v: number) => `${fmt(lang, v * 100, 1)} %`;
+	const num = (v: number) => fmt(lang, v, 2);
+	const deg = (v: number) => `${fmt(lang, v, 0)}°`;
 
 	function analyse(X: number[][]) {
 		const pca = fitPca(X);
@@ -160,7 +172,6 @@
 	const w2 = $derived(perpendicular(rad(turn), rad(tilt), rad(angle)));
 	const v1 = $derived(varianceAlong(X, w1));
 	const v2 = $derived(varianceAlong(X, w2));
-	const vLost = $derived(varianceAlong(X, cross(w1, w2)));
 	const yourShare = $derived((v1 + v2) / D.total);
 	const pcaShare = $derived(pca.explainedVarianceRatio[0] + pca.explainedVarianceRatio[1]);
 
@@ -231,6 +242,40 @@
 		})
 	);
 
+	/** The three axes the strips measure: yours and the normal of your plane, or PC1–PC3 once PCA's plane is shown. */
+	const axes3 = $derived<Vec[]>(pcaPlane ? pca.components : [w1, w2, cross(w1, w2)]);
+	/** Strip under the pointer (0–2), whose axis is drawn highlighted in the 3-D view. */
+	let hoverStrip = $state<number | null>(null);
+	const stripColor = (k: number) =>
+		k === 2 ? 'var(--muted)' : pcaPlane ? 'var(--series-2)' : 'var(--series-3)';
+	const axisName = (k: number) => (pcaPlane ? `PC${k + 1}` : fill(L.yourAxis, { k: k + 1 }));
+	const stripRadius = $derived(1.05 * Math.max(...X.map((p) => Math.hypot(...centred(p)))));
+	const strips = $derived.by<Strip[]>(() =>
+		axes3.map((v, k) => {
+			const variance = varianceAlong(X, v);
+			const title = k === 2 ? (pcaPlane ? L.lostPca : L.lost) : fill(L.along, { a: axisName(k) });
+			return {
+				title,
+				value: `${num(variance)} · ${pct(variance / D.total)}`,
+				coords: X.map((p) => dot(centred(p), v)),
+				variance,
+				color: stripColor(k),
+				label: fill(L.stripLabel, {
+					a: k === 2 && !pcaPlane ? L.lost : axisName(k),
+					v: num(variance)
+				})
+			};
+		})
+	);
+	const spreadNote = $derived(
+		fill(L.spreadNote, {
+			a: num(strips[0].variance),
+			b: num(strips[1].variance),
+			c: num(strips[2].variance),
+			t: num(D.total)
+		})
+	);
+
 	interface Arrow {
 		v: Vec;
 		len: number;
@@ -238,6 +283,7 @@
 		color: string;
 		dashed?: boolean;
 		faded?: boolean;
+		hot?: boolean;
 	}
 	const arrows = $derived.by<Arrow[]>(() => {
 		const out: Arrow[] = [
@@ -264,6 +310,18 @@
 				label: `PC${c + 1}`,
 				color: 'var(--series-2)'
 			});
+		if (hoverStrip !== null) {
+			for (const a of out) a.faded = true;
+			const k = hoverStrip;
+			out.push({
+				v: axes3[k],
+				len: 2 * Math.sqrt(strips[k].variance),
+				label: pcaPlane ? `PC${k + 1}` : k === 2 ? '⊥' : String(k + 1),
+				color: stripColor(k),
+				dashed: !pcaPlane && k === 1,
+				hot: true
+			});
+		}
 		return out;
 	});
 
@@ -273,10 +331,6 @@
 		const f = (da: number) => `${b.x - s * Math.cos(ang + da)},${b.y - s * Math.sin(ang + da)}`;
 		return `M${f(0.45)}L${b.x},${b.y}L${f(-0.45)}`;
 	}
-
-	const pct = (v: number) => `${fmt(lang, v * 100, 1)} %`;
-	const num = (v: number) => fmt(lang, v, 2);
-	const deg = (v: number) => `${fmt(lang, v, 0)}°`;
 
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
@@ -373,11 +427,11 @@
 								{@const b = project(q)}
 								<line class="drop" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
 							{/each}
-							{#each arrows as ar (ar.label)}
+							{#each arrows as ar, i (i)}
 								{@const o = project(at([-ar.len, ar.v]))}
 								{@const e = project(at([ar.len, ar.v]))}
 								{@const lab = project(at([ar.len * 1.15, ar.v]))}
-								<g class="arrow" class:faded={ar.faded} style:--c={ar.color}>
+								<g class="arrow" class:faded={ar.faded} class:hot={ar.hot} style:--c={ar.color}>
 									<line
 										x1={o.x}
 										y1={o.y}
@@ -455,6 +509,13 @@
 	</div>
 	<p class="hint">{L.hint}</p>
 	<Legend items={legendItems} />
+	<Spread
+		{strips}
+		radius={stripRadius}
+		note={spreadNote}
+		active={hoverStrip ?? -1}
+		onfocus={(k) => (hoverStrip = k)}
+	/>
 
 	<div class="readout">
 		<Scoreboard
@@ -465,16 +526,6 @@
 			higherIsBetter
 			format={pct}
 		/>
-		<dl class="facts tabular">
-			<dt>{L.along1}</dt>
-			<dd>{num(v1)} · {pct(v1 / D.total)}</dd>
-			<dt>{L.along2}</dt>
-			<dd>{num(v2)} · {pct(v2 / D.total)}</dd>
-			<dt>{L.lost}</dt>
-			<dd>{num(vLost)} · {pct(vLost / D.total)}</dd>
-			<dt>{L.total}</dt>
-			<dd>{num(D.total)}</dd>
-		</dl>
 		{#if shownPcs > 0}
 			<div class="bars">
 				<p class="note">{L.bars}</p>
@@ -592,6 +643,10 @@
 	.arrow.faded {
 		opacity: 0.4;
 	}
+	.arrow.hot line,
+	.arrow.hot path {
+		stroke-width: 4;
+	}
 	.frame {
 		fill: none;
 		stroke: var(--border);
@@ -622,21 +677,6 @@
 		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.75rem 1.5rem;
 		align-items: start;
-	}
-	.facts {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0.2rem 0.75rem;
-		margin: 0;
-		font-size: 0.9rem;
-	}
-	.facts dt {
-		color: var(--ink-2);
-	}
-	.facts dd {
-		margin: 0;
-		font-weight: 700;
-		text-align: right;
 	}
 	.bars {
 		display: grid;

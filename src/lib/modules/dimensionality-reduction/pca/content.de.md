@@ -119,14 +119,16 @@ um sie zu drehen, oder fokussiere sie und nutze die Pfeiltasten; das Drehen der 
 deine Achsen, nur deinen Blickwinkel. Im Modus **Du** baust du deine Ebene in zwei Schritten:
 
 1. Richte deine **erste Achse** mit **Drehen** (um die senkrechte Achse x₃) und **Neigen** (nach oben oder unten) aus.
-   Such die Richtung, in der die Wolke am längsten ist. Die Anzeige nennt die Varianz entlang dieser Achse.
+   Such die Richtung, in der die Wolke am längsten ist: Der erste Streifen unter den Diagrammen wird breiter.
 2. Dreh deine **zweite Achse** in der Ebene im rechten Winkel zur ersten. Dort kann sie sich nur im Kreis bewegen, also
    reicht ein Regler. Zusammen spannen die beiden Achsen deine Ebene auf, als durchscheinende Fläche gezeichnet.
 
 Die gepunkteten Linien verbinden jeden Punkt mit seinem Lotfußpunkt auf deiner Ebene: Sie sind das, was beim Abflachen
-verloren geht. Das rechte Diagramm zeigt die abgeflachten Punkte im selben Maßstab wie die Wolke. Die drei Varianzen,
-entlang Achse 1, entlang Achse 2 und im rechten Winkel zu beiden, ergeben zusammen immer die Gesamtvarianz, egal wohin
-du zielst.
+verloren geht. Das rechte Diagramm zeigt die abgeflachten Punkte im selben Maßstab wie die Wolke. Die drei Streifen darunter zeigen
+die Projektionen auf deine Achse 1, deine Achse 2 und die Richtung im rechten Winkel zu beiden, wie im 2-D-Fall. Der
+letzte ist das, was du verlierst. Egal wohin du zielst, die drei Varianzen ergeben zusammen die Gesamtvarianz; Zielen
+verschiebt nur Streuung zwischen den Streifen. Fahr mit der Maus über einen Streifen, um seine Achse in der 3-D-Ansicht
+zu sehen.
 
 <Pca3D />
 
