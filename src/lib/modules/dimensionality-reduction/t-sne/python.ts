@@ -1,8 +1,11 @@
 import { loadDigitsPython } from '#lib/python/digits.ts';
-import { HAND_CLASSES, HAND_INDICES, SWATCHES, type Example } from './setup.ts';
+import { HAND_CLASSES, HAND_INDICES, type Example } from './setup.ts';
 
 export interface HandParams {
 	example: Example;
+	/** Colours example: the 24 RGB rows shown, and the grouping that made them. */
+	colours: number[][];
+	grouping: number;
 	perplexity: number;
 	/** Your map, 24 rows of (x, y), rounded to 2 decimals. */
 	map: number[][];
@@ -21,16 +24,23 @@ const startComment = (start: HandParams['start']) =>
 		: 'from a random start (not the same random numbers as the app)';
 const startInit = (start: HandParams['start']) => (start === 'yours' ? 'your_map' : '"random"');
 
-const pythonColours = ({ perplexity, map, start }: HandParams) => `import numpy as np
+const pythonColours = ({
+	colours,
+	grouping,
+	perplexity,
+	map,
+	start
+}: HandParams) => `import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE
 from sklearn.metrics import pairwise_distances
 # private helpers of scikit-learn, used here to score any map (yours) with t-SNE's own loss
 from sklearn.manifold._t_sne import _joint_probabilities, _kl_divergence
 
-# the app's 24 colours: red, green, blue (0-255), one row per swatch
+# the app's 24 colours at grouping ${Math.round(grouping * 10) / 10}${grouping === 1 ? ' (four groups and a purple)' : grouping === 0 ? ' (evenly around the colour circle)' : ''}:
+# red, green, blue (0-255), one row per swatch
 X = np.array([
-${SWATCHES.map((s) => `    [${s.rgb.join(', ')}],`).join('\n')}
+${colours.map((c) => `    [${c.join(', ')}],`).join('\n')}
 ], dtype=float)
 
 perplexity = ${perplexity}

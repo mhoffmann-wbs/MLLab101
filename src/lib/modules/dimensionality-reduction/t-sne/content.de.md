@@ -54,6 +54,13 @@ anderen, schmal, wo die Nachbarn nah sind, und breit, wo sie weit weg sind. Die 
 dass sie ungefähr so viele Punkte abdeckt. Bei Perplexität 2 zählen nur die zwei, drei nächsten Punkte. Bei 15
 interessiert sich ein Punkt für den Großteil seiner eigenen Gruppe und ein paar andere.
 
+Der Regler **Gruppierung** verändert die Farben selbst. Bei 1 bilden sie die vier Gruppen. Bei 0 laufen die 24 Farben
+gleichmäßig um den Farbkreis, alle gleich hell und gleich gesättigt, und jede hat in RGB denselben Abstand zu ihren
+beiden Nachbarn im Farbton. Jetzt gibt es keine Gruppen mehr, nur eine geschlossene Schleife, und t-SNE zeichnet sie als
+Ring: Bei Perplexität 2 sieht jede Farbe kaum mehr als ihre beiden Nachbarn, und eine Kette ohne Enden schließt sich auf
+der Karte. Erhöh die Gruppierung ein wenig, und der Ring reißt in Bögen, dann in Gruppen. Eine höhere Perplexität hält
+die Schleife länger zusammen: Bei 15 liegen die Gruppen noch auf einem Kreis.
+
 Farben sind ein leichter Einstieg, weil du Nähe mit bloßem Auge beurteilen kannst. Stell das Beispiel auf **Ziffern** für
 den eigentlichen Einsatz von t-SNE: 24 handgeschriebene Ziffern aus 14×14 Pixeln (je acht Nullen, Einsen und Siebenen).
 Jede ist ein Punkt mit 196 Dimensionen, eine pro Pixel. Zwei Bilder, die sich ähneln, haben ähnliche Pixel, aber den
@@ -66,6 +73,9 @@ Raum siehst du nicht mehr, nur noch die Karte. Aufgabe, Bewertung und Algorithmu
 - Schalte die **Kräfte** ein und folge eine Weile den längsten Pfeilen. Ist das, was t-SNE macht?
 - Wohin gehört das Lila? Klick es an. Sind ihm in RGB Rot- oder Blautöne am nächsten? Vergleich seine drei Zahlen mit
   ihren: Welche davon teilt es?
+- Stell die **Gruppierung** auf 0 und die Perplexität auf 2. Schaffst du den Ring von Hand? Lass dann t-SNE von einem
+  zufälligen Start aus laufen.
+- Erhöh die Gruppierung in Schritten von 0,1, einmal bei Perplexität 2 und einmal bei 15. Wann bricht der Ring auf?
 - Drück im Modus **Algorithmus** ein paarmal **Zufälliger Start**. Sehen die Karten gleich aus? Unterscheiden sich ihre
   Bewertungen?
 - Stell die Perplexität auf 2 und drück mehrmals **Zufälliger Start**. Manche Läufe enden mit einer höheren KL. Wie sieht

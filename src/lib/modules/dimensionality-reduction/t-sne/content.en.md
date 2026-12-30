@@ -48,6 +48,13 @@ narrow where the neighbours are close and wide where they are far, and the perpl
 about that many points. With perplexity 2, only the two or three nearest points matter. With 15, a point cares about
 most of its own group and a few others.
 
+The **Grouping** slider changes the colours themselves. At 1 they form the four groups. At 0 the 24 colours run evenly
+around the colour circle, all equally bright and saturated, and each is the same distance in RGB from its two neighbours
+in hue. Now there are no groups, only a closed loop, and t-SNE draws it as a ring: at perplexity 2 every colour sees
+little more than its two neighbours, and a chain without ends closes on the map. Raise the grouping a little and the
+ring tears into arcs, then into groups. A higher perplexity holds the loop together longer: at 15 the groups still sit
+around a circle.
+
 Colours are an easy start because you can judge closeness by eye. Switch the example to **Digits** for the real use of
 t-SNE: 24 handwritten digits of 14×14 pixels (eight zeros, ones and sevens). Each is a point with 196 dimensions, one per
 pixel. Two images that look alike have similar pixels, but you can no longer see the space, only the map. The task, the
@@ -60,6 +67,9 @@ score and the algorithm stay the same.
 - Turn on **Forces** and follow the longest arrows for a while. Is that what t-SNE does?
 - Where does the purple belong? Click it. Are its closest colours in RGB reds or blues? Compare its three numbers with
   theirs: which of them does it share?
+- Set **Grouping** to 0 and the perplexity to 2. Can you lay out the ring by hand? Then let t-SNE run from a random
+  start.
+- Raise the grouping in steps of 0.1, once at perplexity 2 and once at 15. When does the ring break up?
 - In **Algorithm** mode, press **Random start** a few times. Do the maps look the same? Do their scores differ?
 - Set the perplexity to 2 and press **Random start** several times. Some runs end with a higher KL. What does their map
   look like?

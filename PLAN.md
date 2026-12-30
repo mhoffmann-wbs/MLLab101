@@ -767,6 +767,11 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       two nearest are in its own family (the lightest red's third is a yellow). Perplexity 5: best of 5 runs KL 0.061
       (sklearn 0.062–0.07), the start layout 2.07 (same in sklearn); t-SNE separates the families and attaches the purple
       to the reds. Python variant with the RGB rows; tests in `setup.test.ts`
+- [x] Colours: slider _Grouping_ 0–1 (added 2026-12-30), `swatchColours` in `setup.ts`. At 1 the four groups, at 0 the 24
+      colours evenly around the colour circle (hue (i − 2)·15°, S 0.8, L 0.5; every 60° on a swatch, so all RGB steps
+      are equal, 51); in between hue, S and L move linearly. Names from the hue (`hueName`). At 0 t-SNE draws a closed
+      ring at every perplexity (KL 0.483 at 2, all 5 runs; sklearn the same). Ring tears into arcs at 0.1 (perplexity
+      2), holds to about 0.2 at 5; at 15 the groups still sit on a circle up to 0.6
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
 - [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
       points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the

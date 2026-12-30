@@ -44,6 +44,92 @@ export const SWATCHES: Swatch[] = [
 /** Position of the purple in the swatch set. */
 export const PURPLE = 23;
 
+type Rgb = [number, number, number];
+
+/** HSL of an RGB colour (0–255): hue in degrees [0, 360), saturation and lightness in [0, 1]. */
+export function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
+	const [R, G, B] = [r / 255, g / 255, b / 255];
+	const max = Math.max(R, G, B);
+	const min = Math.min(R, G, B);
+	const l = (max + min) / 2;
+	const d = max - min;
+	if (d === 0) return [0, 0, l];
+	const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+	const h =
+		max === R ? (G - B) / d + (G < B ? 6 : 0) : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+	return [h * 60, s, l];
+}
+
+/** RGB (0–255, rounded) of an HSL colour, as Python's `colorsys.hls_to_rgb`. */
+export function hslToRgb(h: number, s: number, l: number): Rgb {
+	const q = l <= 0.5 ? l * (1 + s) : l + s - l * s;
+	const p = 2 * l - q;
+	const channel = (t: number) => {
+		t = (((t % 1) + 1) % 1) * 6;
+		const v = t < 1 ? p + (q - p) * t : t < 3 ? q : t < 4 ? p + (q - p) * (4 - t) : p;
+		return Math.round(v * 255);
+	};
+	const H = h / 360;
+	return [channel(H + 1 / 3), channel(H), channel(H - 1 / 3)];
+}
+
+/** Grouping 0: the swatches evenly around the colour circle, all at this saturation and lightness. */
+const CIRCLE_S = 0.8;
+const CIRCLE_L = 0.5;
+
+/**
+ * The colours of the swatches for a grouping between 0 and 1. At 1 they are `SWATCHES`: four
+ * families and the purple. At 0 swatch i has hue (i − 2)·15°, so the 24 run evenly around the
+ * colour circle in 15° steps, all with saturation 0.8 and lightness 0.5. Every 60° (red, yellow, green,
+ * cyan, blue, magenta) falls on a swatch, so each step changes one RGB channel and all steps are equal.
+ * In between, hue (the short way round), saturation and lightness move linearly from the circle to
+ * the families.
+ */
+export function swatchColours(grouping: number): Rgb[] {
+	if (grouping >= 1) return SWATCHES.map((s) => [...s.rgb]);
+	return SWATCHES.map((sw, i) => {
+		const [h, s, l] = rgbToHsl(sw.rgb);
+		const even = (i - 2) * 15;
+		const d = ((((h - even + 180) % 360) + 360) % 360) - 180;
+		return hslToRgb(
+			even + grouping * d,
+			CIRCLE_S + grouping * (s - CIRCLE_S),
+			CIRCLE_L + grouping * (l - CIRCLE_L)
+		);
+	});
+}
+
+export type HueName =
+	| 'red'
+	| 'orange'
+	| 'yellow'
+	| 'lime'
+	| 'green'
+	| 'turquoise'
+	| 'blue'
+	| 'violet'
+	| 'purple'
+	| 'pink';
+
+/** A plain name for a colour from its hue, for screen readers and the selected-swatch panel. */
+export function hueName(rgb: Rgb): HueName {
+	const h = rgbToHsl(rgb)[0];
+	const bins: [number, HueName][] = [
+		[15, 'red'],
+		[40, 'orange'],
+		[70, 'yellow'],
+		[100, 'lime'],
+		[160, 'green'],
+		[195, 'turquoise'],
+		[250, 'blue'],
+		[280, 'violet'],
+		[320, 'purple'],
+		[345, 'pink'],
+		[360, 'red']
+	];
+	return bins.find(([upper]) => h < upper)![1];
+}
+
 /**
  * The 24 digits you arrange by hand, as indices into the bundled 600: for each of 0, 1 and 7 the
  * first eight whose ten nearest neighbours (in pixels, among all 600) all show the same digit, except

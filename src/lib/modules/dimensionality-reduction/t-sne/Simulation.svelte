@@ -36,9 +36,10 @@
 		round2,
 		SIZES,
 		startLayout,
-		SWATCHES,
+		hueName,
+		swatchColours,
 		type Example,
-		type Family
+		type HueName
 	} from './setup.ts';
 
 	const TOP = 5;
@@ -59,13 +60,19 @@
 				'24 colour swatches. Each is a point in 3-D: how much red, green and blue it has (0–255).',
 			scenarioDigits:
 				'24 handwritten digits of 14×14 pixels. Each is a point in 196-D: one dimension per pixel.',
-			family: {
+			hue: {
 				red: 'red',
+				orange: 'orange',
 				yellow: 'yellow',
+				lime: 'yellow-green',
 				green: 'green',
+				turquoise: 'turquoise',
 				blue: 'blue',
-				purple: 'purple'
-			} as Record<Family, string>,
+				violet: 'violet',
+				purple: 'purple',
+				pink: 'pink'
+			} as Record<HueName, string>,
+			grouping: 'Grouping (0 = even colour circle, 1 = four groups)',
 			swatch: 'Swatch {n} of 24, {f}, RGB {r}, {g}, {b}, at {x}, {y}',
 			selectedSwatch: 'Selected: swatch {n}, {f}, RGB {r}, {g}, {b}',
 			chartColours: 'Map of 24 colour swatches, each drawn as a small square at its position.',
@@ -119,13 +126,19 @@
 				'24 Farbfelder. Jedes ist ein Punkt in 3-D: wie viel Rot, Grün und Blau es enthält (0–255).',
 			scenarioDigits:
 				'24 handgeschriebene Ziffern aus 14×14 Pixeln. Jede ist ein Punkt in 196-D: eine Dimension pro Pixel.',
-			family: {
+			hue: {
 				red: 'Rot',
+				orange: 'Orange',
 				yellow: 'Gelb',
+				lime: 'Gelbgrün',
 				green: 'Grün',
+				turquoise: 'Türkis',
 				blue: 'Blau',
-				purple: 'Lila'
-			} as Record<Family, string>,
+				violet: 'Violett',
+				purple: 'Lila',
+				pink: 'Pink'
+			} as Record<HueName, string>,
+			grouping: 'Gruppierung (0 = gleichmäßiger Farbkreis, 1 = vier Gruppen)',
 			swatch: 'Farbfeld {n} von 24, {f}, RGB {r}, {g}, {b}, bei {x}, {y}',
 			selectedSwatch: 'Gewählt: Farbfeld {n}, {f}, RGB {r}, {g}, {b}',
 			chartColours: 'Karte mit 24 Farbfeldern, jedes als kleines Quadrat an seiner Position.',
@@ -185,7 +198,10 @@
 		digits = handDigits(await loadDigits());
 	});
 	/** The points t-SNE sees: RGB values or pixels. */
-	const vectors = $derived(colours ? SWATCHES.map((s) => s.rgb) : digits.map((d) => d.pixels));
+	/** Colours example: 1 = four families and a purple, 0 = evenly around the colour circle. */
+	let grouping = $state(1);
+	const rgbs = $derived(swatchColours(grouping));
+	const vectors = $derived(colours ? rgbs : digits.map((d) => d.pixels));
 	const n = $derived(vectors.length);
 	const ids = $derived(Array.from({ length: n }, (_, i) => i));
 	/** Non-zero pixels of every digit, for drawing: column, row, darkness 0–1. */
@@ -209,7 +225,7 @@
 	const affCache: Record<string, Affinities> = {};
 	const aff = $derived.by(() => {
 		if (!n) return null;
-		return (affCache[`${example}-${perplexity}`] ??= affinities(vectors, perplexity));
+		return (affCache[`${example}-${grouping}-${perplexity}`] ??= affinities(vectors, perplexity));
 	});
 
 	const yourMap = $derived(layout.map(([x, y]) => [round2(x * size), round2(y * size)]));
@@ -220,7 +236,7 @@
 	const bestCache: Record<string, number> = {};
 	const bestKl = $derived.by(() => {
 		if (!aff) return null;
-		return (bestCache[`${example}-${perplexity}`] ??= Math.min(
+		return (bestCache[`${example}-${grouping}-${perplexity}`] ??= Math.min(
 			...Array.from({ length: RUNS }, (_, k) => {
 				const rng = createRng(k + 1);
 				return tsnePath(
@@ -346,6 +362,7 @@
 		stepper.pause();
 		layout = startLayout(24);
 		size = 20;
+		grouping = 1;
 		perplexity = 5;
 		selected = 0;
 		start = null;
@@ -378,8 +395,8 @@
 	/** Accessible name of item i: swatch with family and RGB, or digit with its label. */
 	function itemName(i: number) {
 		if (colours) {
-			const [r, g, b] = SWATCHES[i].rgb;
-			return fill(L.selectedSwatch, { n: i + 1, f: L.family[SWATCHES[i].family], r, g, b });
+			const [r, g, b] = rgbs[i];
+			return fill(L.selectedSwatch, { n: i + 1, f: L.hue[hueName(rgbs[i])], r, g, b });
 		}
 		return fill(L.selected, { n: i + 1, d: digits[i].label });
 	}
@@ -395,7 +412,7 @@
 				width="13"
 				height="13"
 				rx="2"
-				style:fill="rgb({SWATCHES[i].rgb.join(',')})"
+				style:fill="rgb({rgbs[i].join(',')})"
 			/>
 		</svg>
 	{:else}
@@ -441,6 +458,16 @@
 				<span class="label">{t(lang, 'fit.mode')}</span>
 				<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 			</div>
+			{#if colours}
+				<Slider
+					label={L.grouping}
+					bind:value={grouping}
+					min={0}
+					max={1}
+					step={0.1}
+					format={(v) => fmt(lang, v, 1)}
+				/>
+			{/if}
 			<Slider
 				label={L.perplexity}
 				bind:value={perplexity}
@@ -540,10 +567,11 @@
 								describe={(p) => {
 									const i = handles.indexOf(p);
 									if (colours) {
-										const [r, g, b] = SWATCHES[i]?.rgb ?? [0, 0, 0];
+										const rgb = rgbs[i] ?? [0, 0, 0];
+										const [r, g, b] = rgb;
 										return fill(L.swatch, {
 											n: i + 1,
-											f: L.family[SWATCHES[i]?.family ?? 'red'],
+											f: L.hue[hueName(rgb)],
 											r,
 											g,
 											b,
@@ -633,6 +661,8 @@
 <PythonPanel
 	code={python({
 		example,
+		colours: rgbs,
+		grouping,
 		perplexity,
 		map: yourMap,
 		start: mode === 'model' && source === 'random' ? 'random' : 'yours'
