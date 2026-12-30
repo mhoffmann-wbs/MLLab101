@@ -24,6 +24,8 @@ Content rules:
 - Every module ships with both `en` and `de` content.
 - Module text structure: short intuition → simulation in **You** mode (manual fit) → **Algorithm** mode (the algorithm
   fits, animated where possible) → `<TryThis>` tasks → key formula(s) → short takeaway.
+- Every `## ` section starts with a divider: a `---` line, with a blank line before and after it (without the blank line
+  before, markdown reads the text above as a heading).
 - Put a `---` line (with a blank line before it) above every `##` heading: it renders as the divider between sections.
 
 Always ship a module with **one** example first. Note further example ideas in the "Additional examples" backlog in
@@ -84,6 +86,10 @@ CI (`.github/workflows/deploy.yml`) runs check, lint, test and build. On `main` 
   - `Art.svelte`: decorative 240×120 tile SVG built from `src/lib/ui/art.css` and `art.ts`. It shows the finished
     picture at rest and a short animation on hover.
   - `regression/linear-regression` is the reference module to copy from.
+  - Simulations mount step by step: `deferSimulations` (`src/lib/ui/deferPreprocess.ts`, in the Vite config) wraps every
+    component tag on its own line in `content.*.md` (except Formula, TryThis, MnistCredit) in `<Deferred>`. After a
+    client-side navigation the text shows at once and the simulations mount one per frame; the first, prerendered page
+    load renders them directly (`defer.ts`). Keep each simulation's synchronous setup cheap anyway.
   - Simulation tags on their own line in `content.*.md` (all but Formula, TryThis, MnistCredit) are wrapped in
     `Deferred` by `lib/ui/deferPreprocess.ts`: after a client-side navigation the text shows first and the simulations
     mount one per frame. Keep their top-level computations cheap anyway (a slow one still freezes the page while it mounts).
