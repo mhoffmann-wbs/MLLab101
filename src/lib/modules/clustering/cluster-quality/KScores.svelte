@@ -1,6 +1,7 @@
 <!--
 	One small chart per score: its value for the best K-Means fit at each k. The current k is
-	ringed; the k each score prefers is filled (inertia has no best k, only a bend).
+	ringed; the k each score prefers is filled (inertia has no best k, only a bend). An optional
+	green diamond marks your own grouping at its number of groups.
 -->
 <script lang="ts" module>
 	export interface KScore {
@@ -13,6 +14,8 @@
 		/** Text under the chart, e.g. "best: k = 3" or "look for the bend". */
 		note: (bestK: number | null) => string;
 		digits: number;
+		/** The score of your grouping, drawn at `yoursK`; NaN or missing draws nothing. */
+		yours?: number;
 	}
 </script>
 
@@ -24,7 +27,11 @@
 	import AxisY from '#lib/viz/AxisY.svelte';
 	import Line from '#lib/viz/Line.svelte';
 
-	let { scores, k }: { scores: KScore[]; k: number } = $props();
+	let {
+		scores,
+		k,
+		yoursK = null
+	}: { scores: KScore[]; k: number; yoursK?: number | null } = $props();
 	const lang = $derived(currentLang());
 
 	function bestK(s: KScore): number | null {
@@ -41,7 +48,8 @@
 	{#each scores as s (s.title)}
 		{@const ok = s.values.filter((p) => Number.isFinite(p.v))}
 		{@const b = bestK(s)}
-		{@const vs = ok.map((p) => p.v)}
+		{@const mine = yoursK !== null && Number.isFinite(s.yours) ? s.yours! : null}
+		{@const vs = [...ok.map((p) => p.v), ...(mine !== null ? [mine] : [])]}
 		<figure>
 			<figcaption>{s.title}</figcaption>
 			<Chart label={s.label} height={130} margin={{ top: 8, right: 10, bottom: 26, left: 44 }}>
@@ -71,6 +79,11 @@
 							<circle class="cur" cx={x(p.k)} cy={y(p.v)} r="9" />
 						{/if}
 					{/each}
+					{#if mine !== null && yoursK !== null}
+						{@const cx = x(yoursK)}
+						{@const cy = y(mine)}
+						<path class="yours" d="M{cx},{cy - 6}L{cx + 6},{cy}L{cx},{cy + 6}L{cx - 6},{cy}Z" />
+					{/if}
 				{/snippet}
 			</Chart>
 			<p class="note" class:strong={b !== null}>{s.note(b)}</p>
@@ -106,6 +119,11 @@
 		fill: none;
 		stroke: var(--ink);
 		stroke-width: 1.5;
+	}
+	.yours {
+		fill: var(--series-3);
+		stroke: var(--ink);
+		stroke-width: 1.2;
 	}
 	.note {
 		margin: 0;

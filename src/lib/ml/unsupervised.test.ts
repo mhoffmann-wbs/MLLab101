@@ -454,6 +454,11 @@ describe('matchLabels', () => {
 		// one more cluster than the reference: the extra one gets the free number
 		expect(matchLabels([0, 0, 1, 1], [1, 1, 0, 2])).toEqual([0, 0, 1, 2]);
 	});
+	it('pairs greedily above 7 clusters', () => {
+		const ref = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9];
+		const shifted = ref.map((g) => (g + 3) % 10);
+		expect(matchLabels(ref, shifted)).toEqual(ref);
+	});
 });
 
 describe('external cluster scores', () => {

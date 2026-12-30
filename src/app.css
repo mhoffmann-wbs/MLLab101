@@ -33,6 +33,8 @@
 	--series-6: #008300; /* green */
 	--series-7: #6250d6; /* violet */
 	--series-8: #e34948; /* red */
+	--series-9: #9c6b30; /* brown */
+	--series-10: #64748b; /* slate */
 
 	--font: system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -70,6 +72,8 @@
 		--series-6: #008300;
 		--series-7: #9085e9;
 		--series-8: #e66767;
+		--series-9: #b98a52;
+		--series-10: #8b98aa;
 		--shadow: none;
 	}
 }
@@ -101,6 +105,8 @@
 	--series-6: #008300;
 	--series-7: #9085e9;
 	--series-8: #e66767;
+	--series-9: #b98a52;
+	--series-10: #8b98aa;
 	--shadow: none;
 }
 

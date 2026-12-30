@@ -20,11 +20,15 @@ sometimes disagree.
   group, 0 when it sits on the border, and negative when it is closer to another group. The silhouette score is the
   mean over all points.
 
-In the **You** mode, the colours are _your_ grouping: the groups the points were drawn from. Drag single points, or
-drag the ringed centre of a group to move the whole group at once. Click a point to see how its silhouette is made:
-the solid lines go to its own group (their mean length is a), the dashed ones to the nearest other group (b). In the
-silhouette diagram below the map, every point is one bar, sorted within its group; the dashed line is the mean. The
-scoreboards compare your grouping with K-Means for the same number of groups.
+In the **You** mode, the colours are _your_ grouping. It starts as the groups the points were drawn from, but you
+decide. With **Paint groups**, pick a colour and click points or drag across them to put them into that group. **Clusters**
+(1 to 10) sets how many colours there are; when you remove one, its points join the nearest remaining group. With
+**Move points** you change the data instead: drag single points, or drag the ringed centre of a group to move the
+whole group at once. Click a point to see how its silhouette is made: the solid lines go to its own group (their mean
+length is a), the dashed ones to the nearest other group (b). In the silhouette diagram below the map, every point is
+one bar, sorted within its group; the dashed line is the mean. The scoreboards compare your grouping with K-Means for
+the same number of clusters. The small charts at the bottom show each score for K-Means at k = 1 … 10, and your
+grouping as a green diamond at the number of groups it really uses (an empty colour does not count).
 
 Above the map you choose which **score** to show: all four, or one of them. Each one draws what it measures. Inertia
 draws a line from every point to its group centre. Silhouette draws the lines of the point you clicked.
@@ -34,19 +38,19 @@ separated from. Below the map, the selected score is taken apart into its number
 
 <Simulation />
 
-Switch to **Algorithm** to let K-Means group the points, with as many clusters as you set with k. Below the
-diagram, four small charts show each score for the best K-Means fit at k = 1 … 6, with the k each one prefers. Drag
-points and watch whether the preferred k moves.
+Switch to **Algorithm** to let K-Means group the points, with as many clusters as **Clusters** says; the same slider
+sets your colours in the You mode. The small charts mark the k each score prefers. Drag points and watch whether the preferred k moves.
 
 ## Where they agree, where they don't
 
 **Clear groups.** Three round groups far apart: your grouping is also the one K-Means finds, the silhouette is 0.75,
-and all four scores in Algorithm mode point to k = 3. Now drag one point from the north-west group into the middle of
-the southern one. Its bar turns strongly negative (−0.84): it is much closer to another group than to its own. The
-mean drops only from 0.75 to 0.68, but the inertia almost doubles, from 30 to 54 km², because one long distance
-counts squared. Click it and move it to the southern group: the bar jumps back to a high positive value.
+and all four scores in Algorithm mode point to k = 3. Now pick **Move points** and
+drag one point from the north-west group into the middle of the southern one. Its bar turns strongly negative
+(−0.84): it is much closer to another group than to its own. The mean drops only from 0.75 to 0.68, but the inertia almost doubles, from 30 to 54 km², because one long distance
+counts squared. Switch to **Paint groups** and paint it in the southern group's colour: the bar jumps back to a high
+positive value.
 
-**Close together.** Two groups touch. Drag the centre of the eastern group 2 km further east. The inertia does not
+**Close together.** Two groups touch. With **Move points**, drag the centre of the eastern group 2 km further east. The inertia does not
 change at all (27.3 km²), because no point moved closer to or further from _its own_ centre. The silhouette rises from
 0.50 to 0.72, Calinski–Harabasz triples and Davies–Bouldin falls. Inertia measures only tightness, the other three
 also measure separation.
@@ -59,7 +63,8 @@ likes that: a "cluster" of one point is often an outlier, not a group.
 
 **Groups of groups.** Four groups in two pairs. Your grouping (four groups) has a silhouette of 0.60, but K-Means with
 k = 2, one cluster per pair, scores 0.72, and Davies–Bouldin also prefers two. Calinski–Harabasz prefers four, and the
-inertia curve bends twice, at 2 and at 4. Both answers are reasonable: the data has structure at two scales, and the
+inertia curve bends twice, at 2 and at 4. Set **Clusters** to 2 and paint one colour per pair: you get the same
+grouping as K-Means with k = 2, and your green diamonds move onto its curves at k = 2. Both answers are reasonable: the data has structure at two scales, and the
 scores only disagree on which scale is the "right" one. That is your decision, not theirs.
 
 **Two moons.** The two moons are the natural grouping, but every score prefers K-Means' straight cut: silhouette 0.48
@@ -71,14 +76,36 @@ kind of clusters they were built for.
 The silhouette, Calinski–Harabasz and Davies–Bouldin are ratios of distances and do not change. Inertia can only
 compare groupings of the same data in the same units, never two datasets.
 
+## Can you beat K-Means?
+
+K-Means looks for the grouping with the lowest inertia, and for nothing else. So on inertia you can at best tie with
+it, never win. The same holds for Calinski–Harabasz: B + W is the total spread of the data, which no grouping changes,
+so for a fixed number of groups CH is high exactly when the inertia is low. The silhouette and Davies–Bouldin measure
+something else, and on them you can sometimes beat K-Means by hand.
+
+- **Clear groups, 4 groups:** K-Means cuts 4 points off the north-eastern group. Set **Clusters** to 4 and paint only
+  the top point of that group (at 10 km north) in the new colour. Your inertia is almost the same (23.7 against
+  23.6 km²), but your silhouette is 0.69 against 0.62, and your Davies–Bouldin is 0.30 against 0.61, better even than
+  the 0.33 of the three true groups.
+- **Two moons, 2 groups:** paint the 6 points east of 8 km in one colour and all others in the other. Davies–Bouldin
+  falls to 0.60, below K-Means' 0.78, although the grouping is clearly worse: silhouette 0.33 instead of 0.48, inertia
+  194 instead of 108 km².
+
+Both wins use a tiny group. K-Means' fourth cluster cuts a round group into two halves that sit close together, so
+both halves get low silhouettes; a single point costs only that point (its silhouette is 0) and leaves the rest
+intact. Davies–Bouldin rates each group by its spread σ, and a small tight group has almost none. Beating an algorithm
+on a score shows that the score and the algorithm want different things, not that your grouping is better.
+
 <TryThis>
 
-- **Clear groups:** drag a point to the empty space between two groups. Which value does its silhouette approach?
-- **Clear groups:** drag a point into another group, then use the group buttons to move it into that group. Compare the inertia before and after.
+- **Clear groups:** with **Move points**, drag a point to the empty space between two groups. Which value does its silhouette approach?
+- **Clear groups:** drag a point into another group, then paint it in that group's colour. Compare the inertia before and after.
 - **Close together:** pull the groups apart and push them into each other until they overlap. When does the mean silhouette fall below 0.3? Does the inertia change at any point?
 - **One far point:** drag the far point back to its group. How much does the inertia fall, how much does the silhouette rise?
 - **Groups of groups:** in Algorithm mode, drag the two groups of one pair apart until the silhouette chart prefers a different k.
-- **Two moons:** move a few points of one moon to the other group (click, then the group button) to imitate the K-Means cut. Do the scores improve?
+- **Two moons:** paint the moons into a straight cut like K-Means'. Do the scores improve?
+- **Clear groups:** set **Clusters** to 4 and find a grouping that beats K-Means on the silhouette. Then try the same on **One far point** with 3 groups.
+- Set **Clusters** to 1. Which scores are left, and where is your diamond?
 - In any preset, switch to Algorithm and set k one above the "true" number. Which score punishes the extra cluster most clearly?
 
 </TryThis>
@@ -261,7 +288,8 @@ score instead (see the section above). In scikit-learn, the internal scores are 
 `calinski_harabasz_score` and `davies_bouldin_score` in `sklearn.metrics`, and inertia is `KMeans(...).inertia_`.
 
 **Takeaway:** inertia measures only how tight the groups are, grows with squared distances and units, and always
-falls as k grows. The silhouette, Calinski–Harabasz and Davies–Bouldin also measure separation and do not depend on
+falls as k grows. K-Means minimises only the inertia (and with it Calinski–Harabasz), so a grouping by hand can beat it
+on the silhouette or Davies–Bouldin, often with a tiny group. The silhouette, Calinski–Harabasz and Davies–Bouldin also measure separation and do not depend on
 the unit, so they can suggest a k, but they can disagree when the data has structure at several scales, and all of
 them prefer round, compact groups. The gap statistic compares the inertia with random data and is the only one that
 can answer "no groups" (k = 1), but its rule may stop before the largest gap. Use them as hints, and always look at

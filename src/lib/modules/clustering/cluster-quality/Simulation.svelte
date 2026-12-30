@@ -28,9 +28,9 @@
 	import KScores, { type KScore } from './KScores.svelte';
 	import { python } from './python.ts';
 
-	const K_MAX = 6;
+	const K_MAX = 10;
 	const [XB, YB] = STOP_BOUNDS;
-	const color = (c: number) => `var(--series-${(c % 6) + 1})`;
+	const color = (c: number) => `var(--series-${(c % 10) + 1})`;
 	/** Same K-Means settings as the Python snippet's n_init (more starts: fewer local optima). */
 	const FIT = { seed: 0, nInit: 50 };
 
@@ -42,17 +42,17 @@
 			exNested: 'Groups of groups',
 			exMoons: 'Two moons',
 			scClear:
-				'Three round groups, far apart. Here every score agrees. Drag one point into another group and watch its bar in the silhouette diagram.',
+				'Three round groups, far apart. Here every score agrees. Paint one point into another group and watch its bar in the silhouette diagram.',
 			scClose:
-				'Two groups that touch. Drag the centre of one group (the ringed circle) to pull the whole group away: which score notices?',
+				'Two groups that touch. Pick Move points and drag the centre of one group (the ringed circle) to pull the whole group away: which score notices?',
 			scOutlier:
 				'Two groups and one point far away in the north-east, which belongs to the eastern group. Look at how much of the inertia that single point causes.',
 			scNested:
-				'Four groups that form two pairs. Your grouping has four; switch to Algorithm and compare k = 2 with k = 4 in the four score charts.',
+				'Four groups that form two pairs. Your grouping has four; set your groups to 2 and paint one colour per pair. Which scores like that better?',
 			scMoons:
-				'Two interleaving moons; your grouping is the two moons. Compare it with the straight cut K-Means makes.',
+				'Two interleaving moons; your grouping is the two moons. Compare it with the straight cut K-Means makes, or paint that cut yourself.',
 			unit: 'Unit',
-			k: 'K-Means clusters (k)',
+			k: 'Clusters',
 			xAxis: 'east',
 			yAxis: 'north',
 			chart:
@@ -60,6 +60,20 @@
 			point: 'Point {n}, group {g}, at {x} east, {y} north',
 			centre: 'Centre of group {g} at {x} east, {y} north: drag to move the whole group',
 			hintYou: 'Drag a point, or drag a ringed group centre to move the whole group.',
+			hintPaint:
+				'Pick a colour, then click points or drag across them to paint them into that group.',
+			tool: 'Tool',
+			toolPaint: 'Paint groups',
+			toolMove: 'Move points',
+			brush: 'Paint with',
+			brushBtn: 'Paint with group {g}',
+			pointPaint: 'Point {n}, group {g}: press Enter to paint it with group {b}',
+			beat: 'You beat K-Means on this score!',
+			needsTwo: '{s}: needs at least two clusters.',
+			kTitleYou:
+				'The four scores for K-Means with k = 1…10; the green diamond is your grouping at its number of groups',
+			kTitleOneYou:
+				'This score for K-Means with k = 1…10; the green diamond is your grouping at its number of groups',
 			hintAlgo: 'Drag a point: K-Means is refitted after every move.',
 			hintSil: 'Click a point to see its silhouette.',
 			hintW: 'Click a point to see its share of the inertia.',
@@ -104,15 +118,15 @@
 			moveTo: 'Move point {n} to group',
 			moveBtn: 'Move point {n} to group {g}',
 			nones: 'needs two groups',
-			kTitle: 'The four scores for K-Means with k = 1…6',
-			kTitleOne: 'This score for K-Means with k = 1…6',
+			kTitle: 'The four scores for K-Means with k = 1…10',
+			kTitleOne: 'This score for K-Means with k = 1…10',
 			kInertia: 'Inertia ↓',
 			kSil: 'Silhouette ↑',
 			kCh: 'Calinski–Harabasz ↑',
 			kDb: 'Davies–Bouldin ↓',
 			kBend: 'Always falls: look for the bend',
 			kBest: 'Prefers k = {k}',
-			kLabel: '{s} of the best K-Means fit for k from {lo} to 6; the current k is ringed.'
+			kLabel: '{s} of the best K-Means fit for k from {lo} to 10; the current k is ringed.'
 		},
 		de: {
 			exClear: 'Klare Gruppen',
@@ -121,17 +135,17 @@
 			exNested: 'Gruppen aus Gruppen',
 			exMoons: 'Zwei Monde',
 			scClear:
-				'Drei runde Gruppen, weit voneinander entfernt. Hier sind sich alle Maße einig. Zieh einen Punkt in eine andere Gruppe und beobachte seinen Balken im Silhouettendiagramm.',
+				'Drei runde Gruppen, weit voneinander entfernt. Hier sind sich alle Maße einig. Mal einen Punkt in eine andere Gruppe und beobachte seinen Balken im Silhouettendiagramm.',
 			scClose:
-				'Zwei Gruppen, die sich berühren. Zieh die Mitte einer Gruppe (den umringten Kreis), um die ganze Gruppe wegzuziehen: Welches Maß merkt es?',
+				'Zwei Gruppen, die sich berühren. Wähl Punkte verschieben und zieh die Mitte einer Gruppe (den umringten Kreis), um die ganze Gruppe wegzuziehen: Welches Maß merkt es?',
 			scOutlier:
 				'Zwei Gruppen und ein Punkt weit weg im Nordosten, der zur östlichen Gruppe gehört. Sieh dir an, wie viel der Inertia dieser eine Punkt verursacht.',
 			scNested:
-				'Vier Gruppen, die zwei Paare bilden. Deine Gruppierung hat vier; wechsle zu Algorithmus und vergleiche k = 2 mit k = 4 in den vier Diagrammen.',
+				'Vier Gruppen, die zwei Paare bilden. Deine Gruppierung hat vier; stell deine Gruppen auf 2 und mal jedes Paar in einer Farbe. Welche Maße mögen das lieber?',
 			scMoons:
-				'Zwei ineinandergreifende Monde; deine Gruppierung sind die beiden Monde. Vergleiche sie mit dem geraden Schnitt von K-Means.',
+				'Zwei ineinandergreifende Monde; deine Gruppierung sind die beiden Monde. Vergleiche sie mit dem geraden Schnitt von K-Means, oder mal diesen Schnitt selbst.',
 			unit: 'Einheit',
-			k: 'K-Means-Cluster (k)',
+			k: 'Cluster',
 			xAxis: 'Ost',
 			yAxis: 'Nord',
 			chart:
@@ -140,6 +154,20 @@
 			centre: 'Mitte von Gruppe {g} bei {x} Ost, {y} Nord: ziehen verschiebt die ganze Gruppe',
 			hintYou:
 				'Zieh einen Punkt, oder zieh eine umringte Gruppenmitte, um die ganze Gruppe zu verschieben.',
+			hintPaint:
+				'Wähl eine Farbe, dann klick Punkte an oder fahr mit gedrückter Maustaste über sie, um sie in diese Gruppe zu malen.',
+			tool: 'Werkzeug',
+			toolPaint: 'Gruppen malen',
+			toolMove: 'Punkte verschieben',
+			brush: 'Malen mit',
+			brushBtn: 'Mit Gruppe {g} malen',
+			pointPaint: 'Punkt {n}, Gruppe {g}: Enter malt ihn mit Gruppe {b}',
+			beat: 'Du schlägst K-Means bei diesem Maß!',
+			needsTwo: '{s}: braucht mindestens zwei Cluster.',
+			kTitleYou:
+				'Die vier Maße für K-Means mit k = 1…10; die grüne Raute ist deine Gruppierung bei ihrer Gruppenzahl',
+			kTitleOneYou:
+				'Dieses Maß für K-Means mit k = 1…10; die grüne Raute ist deine Gruppierung bei ihrer Gruppenzahl',
 			hintAlgo: 'Zieh einen Punkt: K-Means wird nach jeder Bewegung neu angepasst.',
 			hintSil: 'Klick einen Punkt an, um seine Silhouette zu sehen.',
 			hintW: 'Klick einen Punkt an, um seinen Anteil an der Inertia zu sehen.',
@@ -185,15 +213,15 @@
 			moveTo: 'Punkt {n} in Gruppe',
 			moveBtn: 'Punkt {n} in Gruppe {g} verschieben',
 			nones: 'braucht zwei Gruppen',
-			kTitle: 'Die vier Maße für K-Means mit k = 1…6',
-			kTitleOne: 'Dieses Maß für K-Means mit k = 1…6',
+			kTitle: 'Die vier Maße für K-Means mit k = 1…10',
+			kTitleOne: 'Dieses Maß für K-Means mit k = 1…10',
 			kInertia: 'Inertia ↓',
 			kSil: 'Silhouette ↑',
 			kCh: 'Calinski-Harabasz ↑',
 			kDb: 'Davies-Bouldin ↓',
 			kBend: 'Sinkt immer: such den Knick',
 			kBest: 'Bevorzugt k = {k}',
-			kLabel: '{s} der besten K-Means-Lösung für k von {lo} bis 6; das aktuelle k ist umringt.'
+			kLabel: '{s} der besten K-Means-Lösung für k von {lo} bis 10; das aktuelle k ist umringt.'
 		}
 	};
 
@@ -204,10 +232,12 @@
 
 	let example = $state<ScoreLayoutId>('clear');
 	const layout = $derived(scoreLayouts[example]);
-	/** Number of groups in the preset: the groups you can put a point into. */
+	/** Number of groups in the preset. */
 	const G = $derived(Math.max(...layout.groups) + 1);
 	let points = $state<Point[]>(scoreLayouts.clear.points.map((p) => ({ ...p })));
 	let groups = $state<number[]>(scoreLayouts.clear.groups.slice());
+	let tool = $state<'paint' | 'move'>('paint');
+	let brush = $state(0);
 	let mode = $state<'manual' | 'model'>('manual');
 	let k = $state(3);
 	let unit = $state<'km' | 'm'>('km');
@@ -219,6 +249,7 @@
 	function reset() {
 		points = layout.points.map((p) => ({ ...p }));
 		groups = layout.groups.slice();
+		brush = 0;
 		k = G;
 		selected = null;
 	}
@@ -232,7 +263,7 @@
 	const X = $derived(points.map((p) => [p.x * f, p.y * f]));
 	const XKm = $derived(points.map((p) => [p.x, p.y]));
 
-	/** Best K-Means fit for k = 1…6, with the four scores. */
+	/** Best K-Means fit for k = 1…10, with the four scores. */
 	const fits = $derived(
 		Array.from({ length: K_MAX }, (_, i) => {
 			const fit = fitKMeans(X, i + 1, FIT);
@@ -247,7 +278,11 @@
 			};
 		})
 	);
-	const kmK = $derived(mode === 'model' ? k : G);
+	/** Groups that hold at least one point: the k of your grouping. */
+	const yourK = $derived(clusterIds(groups).length);
+	/** One number of clusters for both: the colours you paint with and K-Means' k. */
+	const kmK = $derived(k);
+	const nGroups = $derived(k);
 	const km = $derived(fits[kmK - 1]);
 	/** K-Means labels renumbered to agree with your groups, so the colours stay put. */
 	const kmLabels = $derived.by(() => {
@@ -257,12 +292,24 @@
 		return matched.map((l) => used.indexOf(l));
 	});
 
+	/** Your groups numbered 0…k−1 without gaps (for Python). */
+	const compactGroups = $derived.by(() => {
+		const ids = clusterIds(groups).sort((a, b) => a - b);
+		return groups.map((g) => ids.indexOf(g));
+	});
 	const finite = (v: number) => (Number.isFinite(v) ? v : 0);
 	const yours = $derived({
 		inertia: withinSS(X, groups),
-		sil: silhouette(X, groups),
-		ch: calinskiHarabasz(X, groups),
-		db: daviesBouldin(X, groups)
+		sil: yourK < 2 ? NaN : silhouette(X, groups),
+		ch: yourK < 2 ? NaN : calinskiHarabasz(X, groups),
+		db: yourK < 2 ? NaN : daviesBouldin(X, groups)
+	});
+	/** Strictly better than K-Means (beyond rounding): possible for the silhouette and Davies–Bouldin. */
+	/** Silhouette, CH and DB need two clusters on both sides. */
+	const two = $derived(yourK >= 2 && k >= 2);
+	const beats = $derived({
+		sil: two && yours.sil > km.sil + 0.005,
+		db: two && yours.db < km.db - 0.005
 	});
 
 	const shown = $derived(mode === 'manual' ? groups : kmLabels);
@@ -308,10 +355,54 @@
 	}
 	function moveTo(g: number) {
 		if (selected === null) return;
-		const i = selected;
-		groups = groups.map((old, j) => (j === i ? g : old));
+		paint(selected, g);
+	}
+	function paint(i: number, g = brush) {
+		if (groups[i] !== g) groups = groups.map((old, j) => (j === i ? g : old));
+	}
+	/** Fewer clusters: the points of a removed colour join the nearest remaining group centre. */
+	function setK(n: number) {
+		if (n === k) return;
+		if (n < k) {
+			const cs = clusterMeans(XKm, groups);
+			const keep = [...cs.keys()].filter((g) => g < n);
+			groups = groups.map((g, i) => {
+				if (g < n) return g;
+				if (!keep.length) return 0;
+				const d = (c: number) => {
+					const [cx, cy] = cs.get(c)!;
+					return (XKm[i][0] - cx) ** 2 + (XKm[i][1] - cy) ** 2;
+				};
+				return keep.reduce((b, c) => (d(c) < d(b) ? c : b));
+			});
+		}
+		brush = n > k ? n - 1 : Math.min(brush, n - 1);
+		k = n;
 	}
 
+	/** Paint tool: pressing and dragging paints every point the pointer passes within a few pixels. */
+	let paintArea = $state<SVGRectElement>();
+	let painting = false;
+	type Scale = (v: number) => number;
+	function paintAt(e: PointerEvent, x: Scale, y: Scale, w: number, h: number) {
+		const box = paintArea!.getBoundingClientRect();
+		const px = ((e.clientX - box.left) / box.width) * w;
+		const py = ((e.clientY - box.top) / box.height) * h;
+		let best = -1;
+		let bestD = 12 ** 2;
+		points.forEach((p, i) => {
+			const d = (x(p.x) - px) ** 2 + (y(p.y) - py) ** 2;
+			if (d < bestD) [best, bestD] = [i, d];
+		});
+		if (best < 0) return;
+		paint(best);
+		selected = best;
+	}
+
+	const toolOptions = $derived([
+		{ value: 'paint' as const, label: L.toolPaint },
+		{ value: 'move' as const, label: L.toolMove }
+	]);
 	const modeOptions = $derived([
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
@@ -387,6 +478,7 @@
 		{
 			title: `${L.kInertia} (${unit}²)`,
 			label: fill(L.kLabel, { s: 'Inertia', lo: 1 }),
+			yours: yours.inertia,
 			values: fits.map((r) => ({ k: r.k, v: r.inertia })),
 			best: null,
 			note: () => L.kBend,
@@ -395,6 +487,7 @@
 		{
 			title: L.kSil,
 			label: fill(L.kLabel, { s: 'Silhouette', lo: 2 }),
+			yours: yours.sil,
 			values: fits.map((r) => ({ k: r.k, v: r.sil })),
 			best: 'max',
 			note: (b) => fill(L.kBest, { k: b ?? '–' }),
@@ -403,6 +496,7 @@
 		{
 			title: L.kCh,
 			label: fill(L.kLabel, { s: L.ch, lo: 2 }),
+			yours: yours.ch,
 			values: fits.map((r) => ({ k: r.k, v: r.ch })),
 			best: 'max',
 			note: (b) => fill(L.kBest, { k: b ?? '–' }),
@@ -411,6 +505,7 @@
 		{
 			title: L.kDb,
 			label: fill(L.kLabel, { s: L.db, lo: 2 }),
+			yours: yours.db,
 			values: fits.map((r) => ({ k: r.k, v: r.db })),
 			best: 'min',
 			note: (b) => fill(L.kBest, { k: b ?? '–' }),
@@ -458,7 +553,7 @@
 	const showSpokes = $derived(sel !== null && has('sil'));
 	const legendItems = $derived([
 		{ label: L.legPoints, color: 'var(--series-1)', kind: 'dot' as const },
-		...(mode === 'manual'
+		...(mode === 'manual' && tool === 'move'
 			? [{ label: L.legCentre, color: 'var(--ink)', kind: 'ring' as const }]
 			: []),
 		...(showLinks ? [{ label: L.legLink, color: 'var(--ink-2)' }] : []),
@@ -510,15 +605,41 @@
 			<span class="label">{t(lang, 'fit.mode')}</span>
 			<SegmentedControl label={t(lang, 'fit.mode')} options={modeOptions} bind:value={mode} />
 		</div>
-		{#if mode === 'model'}
-			<Slider label={L.k} bind:value={k} min={2} max={K_MAX} step={1} format={(v) => String(v)} />
-		{/if}
+		<Slider
+			label={L.k}
+			bind:value={() => k, setK}
+			min={1}
+			max={K_MAX}
+			step={1}
+			format={(v) => String(v)}
+		/>
 		<div class="field">
 			<span class="label">{L.unit}</span>
 			<SegmentedControl label={L.unit} options={unitOptions} bind:value={unit} />
 		</div>
 	</div>
 	<div class="buttons">
+		{#if mode === 'manual'}
+			<div class="field inline">
+				<span class="label">{L.tool}</span>
+				<SegmentedControl label={L.tool} options={toolOptions} bind:value={tool} />
+			</div>
+		{/if}
+		{#if mode === 'manual' && tool === 'paint'}
+			<div class="move" role="group" aria-label={L.brush}>
+				<span class="label">{L.brush}</span>
+				{#each Array.from({ length: nGroups }, (_, g) => g) as g (g)}
+					<button
+						type="button"
+						class="swatch"
+						aria-pressed={brush === g}
+						aria-label={fill(L.brushBtn, { g: g + 1 })}
+						style="--c: {color(g)}"
+						onclick={() => (brush = g)}>{g + 1}</button
+					>
+				{/each}
+			</div>
+		{/if}
 		<Button onclick={reset}>{t(lang, 'controls.reset')}</Button>
 	</div>
 
@@ -601,7 +722,9 @@
 						{#if sel !== null}
 							<circle class="selring" cx={x(points[sel].x)} cy={y(points[sel].y)} r="10" />
 						{/if}
-						{#if mode === 'manual'}
+						{#if mode === 'manual' && tool === 'paint'}
+							<!-- no centres while painting: the group centres move as you paint -->
+						{:else if mode === 'manual'}
 							{#each handles as h, j (handleIds[j])}
 								<circle
 									class="centre"
@@ -620,30 +743,78 @@
 								/>
 							{/each}
 						{/if}
-						<g class="hits">
-							<DraggablePoints
-								bind:points={() => points, setPoints}
-								xScale={x}
-								yScale={y}
-								{innerWidth}
-								{innerHeight}
-								stepX={0.05}
-								stepY={0.05}
-								radius={7}
-								color="transparent"
-								onactivate={(i) => (selected = i)}
-								describe={(p) => {
-									const i = points.indexOf(p);
-									return fill(L.point, {
-										n: i + 1,
-										g: shown[i] + 1,
-										x: fmt(lang, p.x * f, dd),
-										y: fmt(lang, p.y * f, dd)
-									});
+						{#if mode === 'manual' && tool === 'paint'}
+							<g class="hits">
+								{#each points as p, i (i)}
+									<circle
+										cx={x(p.x)}
+										cy={y(p.y)}
+										r="7"
+										fill="transparent"
+										tabindex="0"
+										role="button"
+										aria-label={fill(L.pointPaint, {
+											n: i + 1,
+											g: groups[i] + 1,
+											b: brush + 1
+										})}
+										onfocus={() => (selected = i)}
+										onkeydown={(e) => {
+											if (e.key !== 'Enter' && e.key !== ' ') return;
+											e.preventDefault();
+											paint(i);
+										}}
+									/>
+								{/each}
+							</g>
+							<rect
+								bind:this={paintArea}
+								class="brush"
+								width={innerWidth}
+								height={innerHeight}
+								fill="transparent"
+								role="presentation"
+								onpointerdown={(e) => {
+									try {
+										paintArea?.setPointerCapture(e.pointerId);
+									} catch {
+										// Synthetic pointers can't be captured; painting still works.
+									}
+									painting = true;
+									paintAt(e, x, y, innerWidth, innerHeight);
 								}}
+								onpointermove={(e) => {
+									if (painting) paintAt(e, x, y, innerWidth, innerHeight);
+								}}
+								onpointerup={() => (painting = false)}
+								onpointercancel={() => (painting = false)}
 							/>
-						</g>
-						{#if mode === 'manual'}
+						{:else}
+							<g class="hits">
+								<DraggablePoints
+									bind:points={() => points, setPoints}
+									xScale={x}
+									yScale={y}
+									{innerWidth}
+									{innerHeight}
+									stepX={0.05}
+									stepY={0.05}
+									radius={7}
+									color="transparent"
+									onactivate={(i) => (selected = i)}
+									describe={(p) => {
+										const i = points.indexOf(p);
+										return fill(L.point, {
+											n: i + 1,
+											g: shown[i] + 1,
+											x: fmt(lang, p.x * f, dd),
+											y: fmt(lang, p.y * f, dd)
+										});
+									}}
+								/>
+							</g>
+						{/if}
+						{#if mode === 'manual' && tool === 'move'}
 							<DraggablePoints
 								bind:points={() => handles, setHandles}
 								xScale={x}
@@ -664,7 +835,7 @@
 				</Chart>
 			</div>
 			<p class="hint">
-				{mode === 'manual' ? L.hintYou : L.hintAlgo}
+				{mode === 'model' ? L.hintAlgo : tool === 'paint' ? L.hintPaint : L.hintYou}
 				{has('sil') ? L.hintSil : score === 'inertia' ? L.hintW : ''}
 			</p>
 			<Legend items={legendItems} />
@@ -683,7 +854,17 @@
 					format={fmtW}
 				/>
 			{/if}
-			{#if has('sil')}
+			{#if !two && score !== 'inertia'}
+				<p class="note">
+					{fill(L.needsTwo, {
+						s:
+							score === 'all'
+								? `Silhouette, ${L.ch}, ${L.db}`
+								: scoreOptions.find((o) => o.value === score)!.label
+					})}
+				</p>
+			{/if}
+			{#if has('sil') && two}
 				<Scoreboard
 					metric={L.silhouette}
 					yoursLabel={L.yours}
@@ -691,12 +872,12 @@
 					best={finite(km.sil)}
 					bestLabel={kmLabel}
 					higherIsBetter
-					matchedText=""
+					matchedText={beats.sil ? L.beat : ''}
 					showGap={false}
 					format={(v) => fmt(lang, v, 2)}
 				/>
 			{/if}
-			{#if has('ch')}
+			{#if has('ch') && two}
 				<Scoreboard
 					metric={L.chBoard}
 					yoursLabel={L.yours}
@@ -709,14 +890,14 @@
 					format={(v) => fmt(lang, v, 1)}
 				/>
 			{/if}
-			{#if has('db')}
+			{#if has('db') && two}
 				<Scoreboard
 					metric={L.dbBoard}
 					yoursLabel={L.yours}
 					yours={finite(yours.db)}
 					best={finite(km.db)}
 					bestLabel={kmLabel}
-					matchedText=""
+					matchedText={beats.db ? L.beat : ''}
 					showGap={false}
 					format={(v) => fmt(lang, v, 2)}
 				/>
@@ -779,7 +960,7 @@
 			{#if mode === 'manual' && sel !== null}
 				<div class="move" role="group" aria-label={fill(L.moveTo, { n: sel + 1 })}>
 					<span class="label">{fill(L.moveTo, { n: sel + 1 })}</span>
-					{#each Array.from({ length: G }, (_, g) => g) as g (g)}
+					{#each Array.from({ length: nGroups }, (_, g) => g) as g (g)}
 						<button
 							type="button"
 							class="swatch"
@@ -794,15 +975,21 @@
 		</div>
 	</div>
 
-	{#if mode === 'model'}
-		<div class="kscores">
-			<p class="sub">{score === 'all' ? L.kTitle : L.kTitleOne}</p>
-			<KScores scores={kScores} {k} />
-		</div>
-	{/if}
+	<div class="kscores">
+		<p class="sub">
+			{mode === 'manual'
+				? score === 'all'
+					? L.kTitleYou
+					: L.kTitleOneYou
+				: score === 'all'
+					? L.kTitle
+					: L.kTitleOne}
+		</p>
+		<KScores scores={kScores} k={kmK} yoursK={mode === 'manual' ? yourK : null} />
+	</div>
 </div>
 
-<PythonPanel code={python({ points, groups, k: kmK, unit })} />
+<PythonPanel code={python({ points, groups: compactGroups, k: kmK, unit })} />
 
 <style>
 	.sim {
@@ -835,10 +1022,16 @@
 		font-size: 0.9rem;
 		color: var(--ink-2);
 	}
+	.field.inline {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		align-items: center;
+		gap: 0.4rem 1.25rem;
 	}
 	.main {
 		display: grid;
@@ -885,6 +1078,10 @@
 	}
 	.hits :global(circle:is(:hover, :focus-visible, .dragging)) {
 		stroke: var(--ink);
+	}
+	.brush {
+		cursor: crosshair;
+		touch-action: none;
 	}
 	.selring {
 		fill: none;

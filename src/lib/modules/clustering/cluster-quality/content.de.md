@@ -20,12 +20,17 @@ Dinge, aber jedes auf seine Weise, und deshalb sind sie sich manchmal uneinig.
   in seiner Gruppe sitzt, bei 0, wenn er auf der Grenze liegt, und unter 0, wenn er näher an einer anderen Gruppe
   ist. Der Silhouettenkoeffizient ist der Mittelwert über alle Punkte.
 
-Im Modus **Du** sind die Farben _deine_ Gruppierung: die Gruppen, aus denen die Punkte gezogen wurden. Zieh einzelne
-Punkte, oder zieh die umringte Mitte einer Gruppe, um die ganze Gruppe auf einmal zu verschieben. Klick einen Punkt
-an, um zu sehen, wie seine Silhouette entsteht: Die durchgezogenen Linien gehen zu seiner eigenen Gruppe (ihre
-mittlere Länge ist a), die gestrichelten zur nächsten anderen Gruppe (b). Im Silhouettendiagramm unter der Karte ist
-jeder Punkt ein Balken, innerhalb seiner Gruppe sortiert; die gestrichelte Linie ist der Mittelwert. Die Anzeigen
-vergleichen deine Gruppierung mit K-Means bei gleich vielen Gruppen.
+Im Modus **Du** sind die Farben _deine_ Gruppierung. Sie beginnt mit den Gruppen, aus denen die Punkte gezogen
+wurden, aber du entscheidest. Mit **Gruppen malen** wählst du eine Farbe und klickst Punkte an oder fährst mit
+gedrückter Maustaste über sie, um sie in diese Gruppe zu stecken. **Cluster** (1 bis 10) legt fest, wie viele Farben es
+gibt; nimmst du eine weg, gehen ihre Punkte zur nächsten verbleibenden Gruppe. Mit **Punkte verschieben** änderst du
+stattdessen die Daten: Zieh einzelne Punkte, oder zieh die umringte Mitte einer Gruppe, um die ganze Gruppe auf
+einmal zu verschieben. Klick einen Punkt an, um zu sehen, wie seine Silhouette entsteht: Die durchgezogenen Linien
+gehen zu seiner eigenen Gruppe (ihre mittlere Länge ist a), die gestrichelten zur nächsten anderen Gruppe (b). Im
+Silhouettendiagramm unter der Karte ist jeder Punkt ein Balken, innerhalb seiner Gruppe sortiert; die gestrichelte
+Linie ist der Mittelwert. Die Anzeigen vergleichen deine Gruppierung mit K-Means bei gleich vielen Clustern. Die
+kleinen Diagramme ganz unten zeigen jedes Maß für K-Means bei k = 1 … 10 und deine Gruppierung als grüne Raute bei der
+Zahl der Gruppen, die sie wirklich nutzt (eine leere Farbe zählt nicht).
 
 Über der Karte wählst du, welches **Maß** du sehen willst: alle vier oder eines davon. Jedes zeichnet, was es misst.
 Die Inertia zieht eine Linie von jedem Punkt zu seiner Gruppenmitte. Die Silhouette zeigt die Linien des Punkts, den
@@ -36,20 +41,21 @@ Karte wird das gewählte Maß in seine Zahlen zerlegt.
 
 <Simulation />
 
-Wechsle zu **Algorithmus**, damit K-Means die Punkte gruppiert, mit so vielen Clustern, wie du mit k einstellst.
-Unter dem Diagramm zeigen vier kleine Diagramme jedes Maß für die beste K-Means-Lösung bei k = 1 … 6, mit dem k, das
-es bevorzugt. Zieh Punkte und beobachte, ob sich das bevorzugte k verschiebt.
+Wechsle zu **Algorithmus**, damit K-Means die Punkte gruppiert, mit so vielen Clustern, wie **Cluster** angibt;
+derselbe Regler legt im Modus Du deine Farben fest. Die kleinen Diagramme markieren das k, das jedes Maß bevorzugt. Zieh Punkte
+und beobachte, ob sich das bevorzugte k verschiebt.
 
 ## Wo sie sich einig sind und wo nicht
 
 **Klare Gruppen.** Drei runde Gruppen, weit voneinander entfernt: Deine Gruppierung ist auch die, die K-Means findet,
-die Silhouette ist 0,75, und alle vier Maße im Modus Algorithmus zeigen auf k = 3. Zieh jetzt einen Punkt aus der
-nordwestlichen Gruppe mitten in die südliche. Sein Balken wird stark negativ (−0,84): Er ist viel näher an einer
+die Silhouette ist 0,75, und alle vier Maße im Modus Algorithmus zeigen auf k = 3. Wähl jetzt **Punkte verschieben** und
+zieh einen Punkt aus der nordwestlichen Gruppe mitten in die südliche. Sein Balken wird stark negativ (−0,84): Er ist viel näher an einer
 anderen Gruppe als an seiner eigenen. Der Mittelwert sinkt nur von 0,75 auf 0,68, die Inertia verdoppelt sich aber
-fast, von 30 auf 54 km², weil ein langer Abstand quadriert zählt. Klick ihn an und steck ihn in die südliche Gruppe:
-Der Balken springt zurück auf einen hohen positiven Wert.
+fast, von 30 auf 54 km², weil ein langer Abstand quadriert zählt. Wechsle zu **Gruppen malen** und mal ihn in der
+Farbe der südlichen Gruppe: Der Balken springt zurück auf einen hohen positiven Wert.
 
-**Dicht beieinander.** Zwei Gruppen berühren sich. Zieh die Mitte der östlichen Gruppe 2 km weiter nach Osten. Die
+**Dicht beieinander.** Zwei Gruppen berühren sich. Zieh mit **Punkte verschieben** die Mitte der östlichen Gruppe 2 km
+weiter nach Osten. Die
 Inertia ändert sich überhaupt nicht (27,3 km²), weil kein Punkt näher an _seine eigene_ Mitte oder weiter weg
 gerückt ist. Die Silhouette steigt von 0,50 auf 0,72, Calinski-Harabasz verdreifacht sich und Davies-Bouldin sinkt.
 Die Inertia misst nur die Enge, die anderen drei messen auch die Trennung.
@@ -62,7 +68,8 @@ findet das gut: Ein „Cluster“ aus einem Punkt ist oft ein Ausreißer, keine 
 
 **Gruppen aus Gruppen.** Vier Gruppen in zwei Paaren. Deine Gruppierung (vier Gruppen) hat eine Silhouette von 0,60,
 K-Means mit k = 2, ein Cluster pro Paar, kommt aber auf 0,72, und auch Davies-Bouldin bevorzugt zwei.
-Calinski-Harabasz bevorzugt vier, und die Inertia-Kurve knickt zweimal ab, bei 2 und bei 4. Beide Antworten sind
+Calinski-Harabasz bevorzugt vier, und die Inertia-Kurve knickt zweimal ab, bei 2 und bei 4. Stell **Cluster** auf 2 und mal jedes Paar in einer Farbe:
+Du bekommst dieselbe Gruppierung wie K-Means mit k = 2, und deine grünen Rauten landen bei k = 2 auf seinen Kurven. Beide Antworten sind
 vernünftig: Die Daten haben Struktur auf zwei Ebenen, und die Maße sind sich nur uneinig, welche Ebene die „richtige“
 ist. Das entscheidest du, nicht sie.
 
@@ -75,14 +82,37 @@ sie die falsche Antwort; sie taugen also nur für die Art von Clustern, für die
 Million. Silhouette, Calinski-Harabasz und Davies-Bouldin sind Verhältnisse von Abständen und ändern sich nicht. Die
 Inertia kann nur Gruppierungen derselben Daten in derselben Einheit vergleichen, nie zwei Datensätze.
 
+## Kannst du K-Means schlagen?
+
+K-Means sucht die Gruppierung mit der kleinsten Inertia, und sonst nichts. Bei der Inertia kannst du also höchstens
+gleichziehen, nie gewinnen. Dasselbe gilt für Calinski-Harabasz: B + W ist die gesamte Streuung der Daten, die keine
+Gruppierung ändert, und so ist CH bei fester Gruppenzahl genau dann hoch, wenn die Inertia niedrig ist. Silhouette und
+Davies-Bouldin messen etwas anderes, und bei ihnen kannst du K-Means manchmal von Hand schlagen.
+
+- **Klare Gruppen, 4 Gruppen:** K-Means schneidet 4 Punkte von der nordöstlichen Gruppe ab. Stell **Cluster** auf 4
+  und mal nur den obersten Punkt dieser Gruppe (bei 10 km Nord) in der neuen Farbe. Deine Inertia ist fast gleich
+  (23,7 gegen 23,6 km²), aber deine Silhouette ist 0,69 gegen 0,62, und dein Davies-Bouldin ist 0,30 gegen 0,61,
+  sogar besser als die 0,33 der drei wahren Gruppen.
+- **Zwei Monde, 2 Gruppen:** Mal die 6 Punkte östlich von 8 km in einer Farbe und alle anderen in der anderen.
+  Davies-Bouldin sinkt auf 0,60, unter die 0,78 von K-Means, obwohl die Gruppierung klar schlechter ist: Silhouette
+  0,33 statt 0,48, Inertia 194 statt 108 km².
+
+Beide Siege nutzen eine winzige Gruppe. Der vierte Cluster von K-Means schneidet eine runde Gruppe in zwei Hälften,
+die dicht beieinander liegen, also bekommen beide Hälften niedrige Silhouetten; ein einzelner Punkt kostet nur diesen
+Punkt (seine Silhouette ist 0) und lässt den Rest heil. Davies-Bouldin bewertet jede Gruppe nach ihrer Streuung σ,
+und eine kleine, enge Gruppe hat fast keine. Wer einen Algorithmus bei einem Maß schlägt, zeigt, dass Maß und
+Algorithmus Verschiedenes wollen, nicht, dass die eigene Gruppierung besser ist.
+
 <TryThis>
 
-- **Klare Gruppen:** Zieh einen Punkt in die leere Fläche zwischen zwei Gruppen. Welchem Wert nähert sich seine Silhouette?
-- **Klare Gruppen:** Zieh einen Punkt in eine andere Gruppe und steck ihn dann mit den Gruppenknöpfen in diese Gruppe. Vergleiche die Inertia vorher und nachher.
+- **Klare Gruppen:** Zieh mit **Punkte verschieben** einen Punkt in die leere Fläche zwischen zwei Gruppen. Welchem Wert nähert sich seine Silhouette?
+- **Klare Gruppen:** Zieh einen Punkt in eine andere Gruppe und mal ihn dann in der Farbe dieser Gruppe. Vergleiche die Inertia vorher und nachher.
 - **Dicht beieinander:** Zieh die Gruppen auseinander und schieb sie ineinander, bis sie sich überlappen. Wann fällt die mittlere Silhouette unter 0,3? Ändert sich die Inertia dabei irgendwann?
 - **Ein ferner Punkt:** Zieh den fernen Punkt zurück zu seiner Gruppe. Wie stark sinkt die Inertia, wie stark steigt die Silhouette?
 - **Gruppen aus Gruppen:** Zieh im Modus Algorithmus die beiden Gruppen eines Paars auseinander, bis das Silhouetten-Diagramm ein anderes k bevorzugt.
-- **Zwei Monde:** Steck ein paar Punkte eines Mondes in die andere Gruppe (anklicken, dann Gruppenknopf), um den Schnitt von K-Means nachzuahmen. Werden die Maße besser?
+- **Zwei Monde:** Mal die Monde zu einem geraden Schnitt wie dem von K-Means um. Werden die Maße besser?
+- **Klare Gruppen:** Stell **Cluster** auf 4 und finde eine Gruppierung, die K-Means bei der Silhouette schlägt. Versuch dasselbe dann bei **Ein ferner Punkt** mit 3 Gruppen.
+- Stell **Cluster** auf 1. Welche Maße bleiben übrig, und wo ist deine Raute?
 - Wechsle in irgendeinem Beispiel zu Algorithmus und stell k eins über die „wahre“ Anzahl. Welches Maß bestraft den zusätzlichen Cluster am deutlichsten?
 
 </TryThis>
@@ -276,7 +306,8 @@ ein **externes** Maß (siehe den Abschnitt oben). In scikit-learn heißen die in
 `KMeans(...).inertia_`.
 
 **Fazit:** Die Inertia misst nur, wie eng die Gruppen sind, wächst mit quadrierten Abständen und der Einheit und sinkt
-immer, wenn k wächst. Silhouette, Calinski-Harabasz und Davies-Bouldin messen auch die Trennung und hängen nicht von
+immer, wenn k wächst. K-Means minimiert nur die Inertia (und damit Calinski-Harabasz), also kann eine Gruppierung von
+Hand es bei der Silhouette oder Davies-Bouldin schlagen, oft mit einer winzigen Gruppe. Silhouette, Calinski-Harabasz und Davies-Bouldin messen auch die Trennung und hängen nicht von
 der Einheit ab, sie können also ein k vorschlagen. Sie können sich aber uneinig sein, wenn die Daten Struktur auf
 mehreren Ebenen haben, und alle bevorzugen runde, kompakte Gruppen. Die Gap-Statistik vergleicht die Inertia mit
 zufälligen Daten und kann als einzige „keine Gruppen“ (k = 1) antworten, aber ihre Regel stoppt womöglich vor der

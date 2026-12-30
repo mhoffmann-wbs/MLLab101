@@ -33,9 +33,12 @@ def inertia(X, labels):
 
 
 def scores(name, labels):
-    print(f"{name:<16} inertia {inertia(X, labels):12.2f}   silhouette {silhouette_score(X, labels):5.2f}"
-          f"   Calinski-Harabasz {calinski_harabasz_score(X, labels):7.1f}"
-          f"   Davies-Bouldin {davies_bouldin_score(X, labels):5.2f}")
+    line = f"{name:<16} inertia {inertia(X, labels):12.2f}"
+    if len(np.unique(labels)) > 1:  # the other three need at least two groups
+        line += (f"   silhouette {silhouette_score(X, labels):5.2f}"
+                 f"   Calinski-Harabasz {calinski_harabasz_score(X, labels):7.1f}"
+                 f"   Davies-Bouldin {davies_bouldin_score(X, labels):5.2f}")
+    print(line)
 
 
 km = KMeans(n_clusters=${k}, n_init=50, random_state=0).fit(X)
@@ -44,11 +47,13 @@ scores(f"K-Means, k={km.n_clusters}", km.labels_)  # inertia here equals km.iner
 
 # The same four scores for the best K-Means fit at each k
 print()
-for k in range(2, 7):
+for k in range(2, 11):
     labels = KMeans(n_clusters=k, n_init=50, random_state=0).fit(X).labels_
     scores(f"K-Means, k={k}", labels)
 
-# Silhouette diagram of your grouping: one bar per point, sorted within each group
+${
+	new Set(groups).size > 1
+		? `# Silhouette diagram of your grouping: one bar per point, sorted within each group
 s = silhouette_samples(X, yours)
 fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4))
 left.scatter(X[:, 0], X[:, 1], color=plt.cm.tab10(yours))
@@ -65,7 +70,9 @@ right.set_yticks([])
 right.legend()
 plt.tight_layout()
 plt.show()
-`;
+`
+		: `# (one group: no silhouette diagram)\n`
+}`;
 
 interface ExternalParams {
 	points: { x: number; y: number }[];

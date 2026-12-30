@@ -70,8 +70,9 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 ### 5 Clustering (`clustering`)
 
 1. **K-Means.** _You:_ place the centroids and assign points; then step Assign/Update; inertia scoreboard; elbow.
-2. **Judging clusters.** _You:_ drag points and whole groups (or regroup a point) and watch inertia, silhouette,
-   Calinski–Harabasz and Davies–Bouldin; _Algorithm:_ K-Means at k = 2…6 and the k each score prefers.
+2. **Judging clusters.** _You:_ paint your own grouping (1–10 clusters), drag points and whole groups, and watch
+   inertia, silhouette, Calinski–Harabasz and Davies–Bouldin; try to beat K-Means (possible on silhouette and DB only);
+   _Algorithm:_ K-Means at the same k (1–10) and the k each score prefers.
 3. **DBSCAN.** _You:_ resize the ε circle and set min-samples; core/border/noise colouring; k-distance plot.
 4. **Hierarchical clustering.** _You:_ merge the two closest clusters by clicking; then drag the dendrogram cut.
 5. **Gaussian mixtures.** _You:_ drag and stretch ellipses; then EM steps; log-likelihood scoreboard.
@@ -710,6 +711,10 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
 - [x] `DraggablePoints`: `onactivate` callback; its background rect only takes pointer events with `addOnClick`
       (layers below, e.g. the perceptron's hover targets, now get them)
 - [x] Glossary (Calinski–Harabasz, Davies–Bouldin), learning path, link from K-Means
+- [x] Rework of You mode (2026-12-30): one **Clusters** slider (1–10) for both modes; Paint groups / Move points
+      tool (brush colours, click or drag across points, Enter on a focused point); K-Means compared at the same k;
+      "you beat K-Means" note (silhouette, DB); k charts in both modes with your grouping as a green diamond; section
+      "Can you beat K-Means?"; `--series-9/10` tokens; `matchLabels` pairs greedily above 7 clusters
 - [x] Section _Scoring against known groups_ (added 2026-12-29): `ExternalScores.svelte` on `knownGroups` (36 points,
       three groups, A and B touching; shape = true group, colour = cluster). You: click points to cycle their cluster,
       presets true / merge A+B / split C / random; Algorithm: K-Means k = 2…5. Contingency table, Rand index, ARI, NMI,

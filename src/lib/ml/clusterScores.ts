@@ -196,13 +196,27 @@ export function daviesBouldin(X: Matrix, labels: ArrayLike<number>): number {
 /**
  * Renumber `labels` (ids 0…k−1) so that they agree with `reference` on as many points as
  * possible; ids without a partner get the remaining numbers. Keeps cluster colours stable when a
- * clustering is refitted. Tries every assignment, so k should stay small (≤ 7).
+ * clustering is refitted. Tries every assignment up to 7 ids; above that it pairs greedily,
+ * largest overlap first (good enough for colours).
  */
 export function matchLabels(reference: ArrayLike<number>, labels: ArrayLike<number>): number[] {
 	const k = Math.max(...Array.from(labels)) + 1;
 	const m = Math.max(k, Math.max(...Array.from(reference)) + 1);
 	const overlap = Array.from({ length: k }, () => new Array<number>(m).fill(0));
 	for (let i = 0; i < labels.length; i++) if (reference[i] >= 0) overlap[labels[i]][reference[i]]++;
+	if (m > 7) {
+		const pairs = overlap
+			.flatMap((row, j) => row.map((n, c) => ({ j, c, n })))
+			.sort((a, b) => b.n - a.n || a.j - b.j || a.c - b.c);
+		const map = new Array<number>(k).fill(-1);
+		const taken = new Array<boolean>(m).fill(false);
+		for (const { j, c } of pairs) {
+			if (map[j] >= 0 || taken[c]) continue;
+			map[j] = c;
+			taken[c] = true;
+		}
+		return Array.from(labels, (l) => map[l]);
+	}
 	let best = { score: -1, map: [] as number[] };
 	const used = new Array<boolean>(m).fill(false);
 	const map: number[] = [];
