@@ -350,9 +350,9 @@ export const terms: GlossaryTerm[] = [
 		modules: [
 			'regression/linear-regression',
 			'regression/multiple-regression',
-			'regression/polynomial-regression'
+			'evaluation/baselines'
 		],
-		see: ['mse', 'residual']
+		see: ['mse', 'residual', 'baseline']
 	},
 	{
 		id: 'residual',
@@ -731,8 +731,28 @@ export const terms: GlossaryTerm[] = [
 			en: 'The share of all predictions that are correct. It misleads when one class is rare: always saying “no” can score 99%.',
 			de: 'Der Anteil aller Vorhersagen, die richtig sind. Sie täuscht, wenn eine Klasse selten ist: Immer „nein“ zu sagen kann 99 % erreichen.'
 		},
-		modules: ['evaluation/threshold', 'neural-networks/mlp-digits'],
-		see: ['confusion-matrix', 'precision', 'recall']
+		modules: ['evaluation/threshold', 'evaluation/baselines', 'neural-networks/mlp-digits'],
+		see: ['confusion-matrix', 'precision', 'recall', 'balanced-accuracy', 'baseline']
+	},
+	{
+		id: 'balanced-accuracy',
+		term: { en: 'Balanced accuracy', de: 'Balancierte Genauigkeit' },
+		definition: {
+			en: 'The mean of the recall of each class; for two classes, (recall + specificity) / 2. Every rule that ignores the features scores 0.5, however rare one class is, so it does not reward always predicting the majority.',
+			de: 'Der Mittelwert des Recalls jeder Klasse, bei zwei Klassen (Recall + Spezifität) / 2. Jede Regel, die die Features ignoriert, erreicht 0,5, egal wie selten eine Klasse ist. Immer die Mehrheit vorherzusagen wird also nicht belohnt.'
+		},
+		modules: ['evaluation/baselines'],
+		see: ['accuracy', 'recall', 'baseline']
+	},
+	{
+		id: 'baseline',
+		term: { en: 'Baseline (dummy model)', de: 'Baseline (Dummy-Modell)' },
+		definition: {
+			en: 'A model that ignores the features: it predicts the mean, the median or the majority class, or guesses with the class shares (scikit-learn’s DummyRegressor and DummyClassifier). A real model is only as good as its margin over the baseline.',
+			de: 'Ein Modell, das die Features ignoriert: Es sagt den Mittelwert, den Median oder die häufigste Klasse voraus oder rät mit den Klassenanteilen (DummyRegressor und DummyClassifier in scikit-learn). Ein echtes Modell ist nur so gut wie sein Vorsprung vor der Baseline.'
+		},
+		modules: ['evaluation/baselines', 'time-series/baselines'],
+		see: ['r-squared', 'accuracy', 'balanced-accuracy', 'naive-forecast']
 	},
 	{
 		id: 'precision',

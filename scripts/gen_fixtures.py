@@ -1734,5 +1734,54 @@ for _set, _X in enumerate(_birch_sets):
         })
 fixtures["birch"] = {"sets": [X.tolist() for X in _birch_sets[:2]], "cases": _birch}
 
+# --- Baselines (DummyRegressor / DummyClassifier) --------------------------------
+from scipy.stats import binom as _binom
+from sklearn.dummy import DummyClassifier, DummyRegressor
+from sklearn.metrics import accuracy_score as _acc, balanced_accuracy_score as _bacc, f1_score as _f1, mean_absolute_error as _mae
+
+_brng = np.random.default_rng(3011)
+_breg = []
+for _n in (30, 17):
+    _x = np.round(_brng.uniform(20, 130, _n), 0)
+    _y = np.round(150 + 12 * _x + _brng.normal(0, 150, _n) + (_brng.exponential(300, _n) if _n == 17 else 0), 0)
+    _X = _x.reshape(-1, 1)
+    _mean = DummyRegressor(strategy="mean").fit(_X, _y)
+    _med = DummyRegressor(strategy="median").fit(_X, _y)
+    _lin = LinearRegression().fit(_X, _y)
+    _c = 1000.0
+    _breg.append({
+        "x": _x.tolist(), "y": _y.tolist(),
+        "mean": float(_mean.constant_[0][0]), "median": float(_med.constant_[0][0]),
+        "c": _c, "mseC": float(mean_squared_error(_y, np.full(_n, _c))), "maeC": float(_mae(_y, np.full(_n, _c))),
+        "r2C": float(r2_score(_y, np.full(_n, _c))),
+        "mseMean": float(mean_squared_error(_y, _mean.predict(_X))), "maeMedian": float(_mae(_y, _med.predict(_X))),
+        "r2Mean": float(r2_score(_y, _mean.predict(_X))), "r2Linear": float(r2_score(_y, _lin.predict(_X))),
+        "linPred": _lin.predict(_X).tolist(),
+    })
+
+_bclf = []
+for _npos, _nneg in [(20, 80), (7, 13), (12, 8)]:
+    _y = np.r_[np.ones(_npos, int), np.zeros(_nneg, int)]
+    _Xc = np.zeros((len(_y), 1))
+    _case = {"nPos": _npos, "nNeg": _nneg, "fixed": {}, "expected": {}}
+    for _name, _m in [("most_frequent", DummyClassifier(strategy="most_frequent")),
+                      ("constant", DummyClassifier(strategy="constant", constant=1))]:
+        _pred = _m.fit(_Xc, _y).predict(_Xc)
+        _case["fixed"][_name] = {"accuracy": float(_acc(_y, _pred)), "balancedAccuracy": float(_bacc(_y, _pred)),
+                                 "f1": float(_f1(_y, _pred, zero_division=0))}
+    for _p in (0.5, _npos / (_npos + _nneg), 0.3):
+        _tp = np.arange(_npos + 1)[:, None]
+        _fp = np.arange(_nneg + 1)[None, :]
+        _w = _binom.pmf(_tp, _npos, _p) * _binom.pmf(_fp, _nneg, _p)
+        _case["expected"][str(_p)] = {"p": _p, "accuracy": float((_npos * _p + _nneg * (1 - _p)) / (_npos + _nneg)),
+                                      "f1": float(np.sum(_w * 2 * _tp / (_tp + _fp + _npos)))}
+    _bclf.append(_case)
+# a random draw: sklearn's balanced accuracy on arbitrary predictions
+_yb = _brng.integers(0, 2, 40)
+_pb = _brng.integers(0, 2, 40)
+fixtures["dummy"] = {"regression": _breg, "classification": _bclf,
+                         "draw": {"y": _yb.tolist(), "pred": _pb.tolist(), "balancedAccuracy": float(_bacc(_yb, _pb)),
+                                  "f1": float(_f1(_yb, _pb)), "accuracy": float(_acc(_yb, _pb))}}
+
 OUT.write_text(json.dumps(fixtures, indent=1) + "\n")
 print(f"wrote {OUT}")

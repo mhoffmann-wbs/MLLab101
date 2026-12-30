@@ -62,6 +62,7 @@ split into `clustering` and `dimensionality-reduction` (PCA, t-SNE), with new UR
 
 ### 4 Model evaluation (`evaluation`)
 
+0. **Baselines ★** (Phase 20). _You:_ one constant rent for every apartment (MSE/MAE), then one blind rule for every part (always good / always defective / coin / by share); _Algorithm:_ `DummyRegressor` averages the rents one by one, `DummyClassifier` counts the classes and picks the best rule per score; R² as the comparison with the mean, the quality model against the best rule.
 1. **Confusion matrix & threshold ★.** _You:_ drag the threshold; the confusion matrix, precision/recall and the point on the ROC curve update.
 2. **Train/test split & cross-validation.** _You:_ assign folds and step through them.
 3. **Bias–variance ★.** _You:_ choose model complexity and resample the training data; learning curves.
@@ -962,6 +963,27 @@ between hierarchical clustering and Gaussian mixtures).
       ~6 s), then Ward on the centres. Same partitions and subcluster counts as sklearn on five shapes; two moons at
       T = 0.5: Ward 0.18, best painting 1.00 (T = 2: 0.20)
 
+### Phase 20 – Baselines ✅ (2026-12-30)
+
+Asked for on 2026-12-30. Its own module `evaluation/baselines` (order 5, first in the chapter), two sections
+shipped together.
+
+- [x] Engine (`lib/ml/baseline.ts`): constant losses (`constantMse`, `constantMae`, `medianOf` as numpy), `r2Of`,
+      `bestConstant`, `runningConstant`, `meanBaseline` (ModelSpec), the four `DummyClassifier` strategies
+      (`flagProbability`, `drawPredictions`), `balancedAccuracy`, `countsOf`, `expectedScores` (exact expected F1 over
+      Bin(nPos, p) × Bin(nNeg, p)), `bestStrategy`. Fixtures `dummy` (DummyRegressor/DummyClassifier, scipy binomial
+      expectations, balanced accuracy of a random draw)
+- [x] Story numbers: mean 1,160.8 € (MSE 122,151, √MSE ≈ 350 €), median 1,150.5 € (MAE 294.0, flat between 1,147
+      and 1,154), start 900 € (R² −0.557), linear model 1 − 22,418 / 122,151 = 0.816. Parts: always good 0.800 / 0.5 /
+      0, always defective 0.200 / 0.5 / 0.333, coin 0.500 / 0.5 / 0.285, by share 0.680 / 0.5 / 0.198; quality model
+      (score ≥ 0.50) 0.940 / 0.944 / 0.864
+- [x] `Simulation.svelte` (flat line with one handle, squares or sticks, score-per-constant curve, running mean/median
+      Stepper, linear model on/off with R²), `Classification.svelte` (10×10 grid of parts, rule and score, Draw again,
+      confusion matrix, expected scores; Algorithm counts the classes 5 per step, then best rule vs. quality model and
+      the full table); two PythonPanels (checked in `.venv`)
+- [x] Content EN/DE, key formulas (best constant, R², expected accuracy, balanced accuracy = ½), glossary _Baseline_,
+      _Balanced accuracy_; learning path "Your first model" (before the threshold module)
+
 ## Additional examples (backlog)
 
 - _Polynomial & interaction features:_ two continuous inputs with an interaction shown as a tilted, twisted surface (contour lines); fewer training rows, where high degrees overfit clearly.
@@ -976,6 +998,7 @@ between hierarchical clustering and Gaussian mixtures).
 - _K-nearest neighbours:_ distance-weighted votes.
 - _Decision tree:_ a regression tree on 1-D data.
 
+- _Baselines:_ a skewed target (delivery times) where mean and median part ways; baselines fitted on a training split and scored on a test split (R² below 0 on new data).
 - _Cross-validation:_ grouped or time-ordered data where random folds leak.
 - _Hyperparameter search:_ nested CV for an honest score of the search itself.
 

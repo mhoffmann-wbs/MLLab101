@@ -22,6 +22,7 @@ export const learningPaths: LearningPath[] = [
 			'regression/linear-regression',
 			'regression/loss-surface',
 			'classification/logistic-regression',
+			'evaluation/baselines',
 			'evaluation/threshold',
 			'evaluation/cross-validation'
 		]
