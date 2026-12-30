@@ -44,7 +44,8 @@
 	} from './setup.ts';
 
 	const TOP = 5;
-	const EVERY = 5;
+	/** Iteration limits on offer; 1000 is scikit-learn's default `max_iter`. */
+	const MAX_ITERS = [1000, 2000, 5000];
 	const RUNS = 5;
 	const THUMB = 24;
 	const CLASS_COLOR: Record<number, string> = {
@@ -112,6 +113,7 @@
 			sharedNote: 'Outlined: in both lists.',
 			metric: 'KL(P ‖ Q)',
 			bestLabel: 't-SNE, best of 5 runs',
+			bestSoFar: 't-SNE, best run so far',
 			fromYours: 'Start from your map',
 			random: 'Random start',
 			iterStart: 'Start: {what}. Press play or step through the iterations.',
@@ -120,12 +122,16 @@
 			iterEarly:
 				'Iteration {i} of {n}: early exaggeration. Every pull is 12 times stronger, so groups form first.',
 			iterLate: 'Iteration {i} of {n}: fine-tuning with the true neighbourhoods.',
-			iterDone: 'Done after {i} iterations.',
+			maxIter: 'Max. iterations',
+			iterLimitFalling:
+				'Reached the limit of {i} iterations without converging: the KL was still falling ({d} % over the last 100 iterations). Allow more iterations.',
+			iterLimitFlat:
+				'Reached the limit of {i} iterations without converging. The KL barely changed over the last 100, but the run never met scikit-learn’s stopping rule, so it may still find a better map: allow more iterations.',
 			iterStalled:
 				'Stopped after {i} iterations: the KL has not beaten its best for 300 iterations, so scikit-learn stops here.',
 			iterBlewUp:
 				'Stopped after {i} iterations without converging. This run was best at iteration {b} (KL {k}); after that its steps grew too large and the map came apart. scikit-learn does the same at low perplexity: try another random start.',
-			iterFlat: 'Stopped after {i} iterations: the forces are almost zero.',
+			iterFlat: 'Converged after {i} iterations: the forces are almost zero.',
 			yoursNote: 'Your map: KL = {k}.',
 			klChart:
 				'Line chart of the KL divergence over the iterations so far, with the end of early exaggeration marked at iteration 250.',
@@ -192,6 +198,7 @@
 			sharedNote: 'Umrandet: in beiden Listen.',
 			metric: 'KL(P ‖ Q)',
 			bestLabel: 't-SNE, bester von 5 Läufen',
+			bestSoFar: 't-SNE, bester Lauf bisher',
 			fromYours: 'Von deiner Karte starten',
 			random: 'Zufälliger Start',
 			iterStart: 'Start: {what}. Drück Play oder geh die Iterationen einzeln durch.',
@@ -200,12 +207,16 @@
 			iterEarly:
 				'Iteration {i} von {n}: Early Exaggeration. Jeder Zug ist 12-mal stärker, damit sich zuerst Gruppen bilden.',
 			iterLate: 'Iteration {i} von {n}: Feinschliff mit den echten Nachbarschaften.',
-			iterDone: 'Fertig nach {i} Iterationen.',
+			maxIter: 'Max. Iterationen',
+			iterLimitFalling:
+				'Grenze von {i} Iterationen erreicht, ohne zu konvergieren: Die KL fiel noch ({d} % in den letzten 100 Iterationen). Erlaub mehr Iterationen.',
+			iterLimitFlat:
+				'Grenze von {i} Iterationen erreicht, ohne zu konvergieren. Die KL hat sich in den letzten 100 kaum verändert, aber der Lauf hat die Abbruchregel von scikit-learn nie erfüllt, kann also noch eine bessere Karte finden: Erlaub mehr Iterationen.',
 			iterStalled:
 				'Abgebrochen nach {i} Iterationen: Die KL hat ihren besten Wert seit 300 Iterationen nicht unterboten, also hört scikit-learn hier auf.',
 			iterBlewUp:
 				'Abgebrochen nach {i} Iterationen, ohne zu konvergieren. Am besten war dieser Lauf bei Iteration {b} (KL {k}); danach wurden seine Schritte zu groß, und die Karte ist auseinandergeflogen. scikit-learn macht bei kleiner Perplexität dasselbe: Versuch einen anderen zufälligen Start.',
-			iterFlat: 'Abgebrochen nach {i} Iterationen: Die Kräfte sind fast null.',
+			iterFlat: 'Konvergiert nach {i} Iterationen: Die Kräfte sind fast null.',
 			yoursNote: 'Deine Karte: KL = {k}.',
 			klChart:
 				'Liniendiagramm der KL-Divergenz über die bisherigen Iterationen, das Ende der Early Exaggeration ist bei Iteration 250 markiert.',
@@ -217,6 +228,7 @@
 	};
 	const lang = $derived(currentLang());
 	const L = $derived(text[lang]);
+	const fmtKl = (v: number) => fmt(lang, v, 3);
 	const fill = (s: string, vars: Record<string, string | number>) =>
 		s.replace(/\{(\w+)\}/g, (_, key) => String(vars[key]));
 
@@ -258,6 +270,9 @@
 	let perplexity = $state(5);
 	let size = $state(20);
 	let showForces = $state<'on' | 'off'>('off');
+	let maxIter = $state(1000);
+	/** Keep about 200 frames per run, whatever the limit. */
+	const every = $derived(maxIter / 200);
 	let selected = $state(0);
 	/** Your layout as fractions of the half-width; the map is layout × size. */
 	let layout = $state.raw<[number, number][]>(startLayout(24));
@@ -278,7 +293,7 @@
 	const bestCache: Record<string, number> = {};
 	const bestKl = $derived.by(() => {
 		if (!aff) return null;
-		const key = colours && custom ? null : `${example}-${grouping}-${perplexity}`;
+		const key = colours && custom ? null : `${example}-${grouping}-${perplexity}-${maxIter}`;
 		const cached = key === null ? undefined : bestCache[key];
 		if (cached !== undefined) return cached;
 		const best = Math.min(
@@ -287,7 +302,7 @@
 				return tsnePath(
 					aff,
 					randomStart(n, () => rng.normal()),
-					{ every: 1000 }
+					{ every: maxIter, maxIter }
 				).at(-1)!.kl;
 			})
 		);
@@ -300,7 +315,7 @@
 	let start = $state.raw<Float64Array | null>(null);
 	let seed = 100;
 	const stepper = new Stepper({ interval: 60 });
-	const path = $derived(aff && start ? tsnePath(aff, start, { every: EVERY }) : []);
+	const path = $derived(aff && start ? tsnePath(aff, start, { every, maxIter }) : []);
 	/** Set by the start buttons: the new run plays as soon as it is computed. */
 	let autoplay = false;
 	$effect(() => {
@@ -373,11 +388,39 @@
 	const maxForce = $derived(Math.max(...netForces.map(([x, y]) => Math.hypot(x, y)), 1e-12));
 
 	const finished = $derived(step !== null && index >= path.length - 1);
+
+	/**
+	 * Your finished Algorithm runs count too: the t-SNE bar shows the lowest final KL of the five
+	 * reference runs and of every run you finished with the same data, perplexity and limit.
+	 */
+	const settingsKey = $derived(`${colours ? rgbs.join(';') : 'digits'}|${perplexity}|${maxIter}`);
+	let ownBest = $state.raw<Record<string, number>>({});
+	$effect(() => {
+		if (!finished || !step) return;
+		const kl = step.kl;
+		const key = settingsKey;
+		untrack(() => {
+			if (!(ownBest[key] <= kl)) ownBest = { ...ownBest, [key]: kl };
+		});
+	});
+	const shownBest = $derived(
+		bestKl === null ? null : Math.min(bestKl, ownBest[settingsKey] ?? Infinity)
+	);
+	/** Only relabel when the improvement shows at the scoreboard's three decimals. */
+	const ownBeatsFive = $derived(
+		bestKl !== null && shownBest !== null && fmtKl(shownBest) !== fmtKl(bestKl)
+	);
 	const phaseText = $derived.by(() => {
 		if (!step) return '';
 		if (finished) {
 			if (step.stopped === 'small-gradient') return fill(L.iterFlat, { i: step.iter });
-			if (step.stopped !== 'no-progress') return fill(L.iterDone, { i: step.iter });
+			if (step.stopped === 'max-iter') {
+				const before = path.find((st) => st.iter === step.iter - 100);
+				const drop = before ? (before.kl - step.kl) / before.kl : 0;
+				return drop > 0.005
+					? fill(L.iterLimitFalling, { i: step.iter, d: fmt(lang, drop * 100, 1) })
+					: fill(L.iterLimitFlat, { i: step.iter });
+			}
 			// The best map after the exaggeration: much better than the end means the run came apart
 			const best = path
 				.filter((st) => !st.exaggerated)
@@ -388,7 +431,7 @@
 		}
 		if (step.iter === 0)
 			return fill(L.iterStart, { what: source === 'yours' ? L.yourMap : L.randomMap });
-		return fill(step.exaggerated ? L.iterEarly : L.iterLate, { i: step.iter, n: 1000 });
+		return fill(step.exaggerated ? L.iterEarly : L.iterLate, { i: step.iter, n: maxIter });
 	});
 	const klSoFar = $derived(path.slice(0, index + 1).map((s) => ({ x: s.iter, y: s.kl })));
 	const klMax = $derived(Math.max(...path.map((s) => s.kl), 0.1));
@@ -418,6 +461,7 @@
 	function reset() {
 		stepper.pause();
 		layout = startLayout(24);
+		maxIter = 1000;
 		size = 20;
 		grouping = 1;
 		custom = null;
@@ -438,6 +482,7 @@
 		{ value: 'manual' as const, label: t(lang, 'fit.manual') },
 		{ value: 'model' as const, label: t(lang, 'fit.model') }
 	]);
+	const maxIterOptions = MAX_ITERS.map((v) => ({ value: v, label: v.toLocaleString(lang) }));
 	const forceOptions = $derived([
 		{ value: 'off' as const, label: L.off },
 		{ value: 'on' as const, label: L.on }
@@ -447,7 +492,6 @@
 		...(showForces === 'on' ? [{ label: L.legForce, color: 'var(--series-2)' }] : [])
 	]);
 	const tick = (v: number) => v.toLocaleString(lang, { maximumSignificantDigits: 3 });
-	const fmtKl = (v: number) => fmt(lang, v, 3);
 	const pct = (v: number) => `${fmt(lang, v * 100, v < 0.1 ? 1 : 0)} %`;
 	const algo = $derived(mode === 'model' && step !== null);
 	/** Accessible name of item i: swatch with family and RGB, or digit with its label. */
@@ -547,6 +591,10 @@
 			<div class="field">
 				<span class="label">{L.forces}</span>
 				<SegmentedControl label={L.forces} options={forceOptions} bind:value={showForces} />
+			</div>
+			<div class="field">
+				<span class="label">{L.maxIter}</span>
+				<SegmentedControl label={L.maxIter} options={maxIterOptions} bind:value={maxIter} />
 			</div>
 		</div>
 
@@ -682,8 +730,8 @@
 					yoursLabel={algo ? t(lang, 'fit.current') : undefined}
 					yoursColor={algo ? 'var(--series-2)' : undefined}
 					yours={algo ? step!.kl : yourKl}
-					best={bestKl}
-					bestLabel={L.bestLabel}
+					best={shownBest}
+					bestLabel={ownBeatsFive ? L.bestSoFar : L.bestLabel}
 					matchedText={algo ? '' : undefined}
 					format={fmtKl}
 				/>
@@ -695,7 +743,7 @@
 						margin={{ top: 10, right: 12, bottom: 32, left: 46 }}
 					>
 						{#snippet children({ innerWidth, innerHeight })}
-							{@const sx = scaleLinear().domain([0, 1000]).range([0, innerWidth])}
+							{@const sx = scaleLinear().domain([0, maxIter]).range([0, innerWidth])}
 							{@const sy = scaleLinear().domain([0, klMax]).nice().range([innerHeight, 0])}
 							<AxisY scale={sy} {innerWidth} ticks={3} grid format={(v) => fmt(lang, v, 1)} />
 							<AxisX scale={sx} {innerHeight} ticks={4} label={L.klAxis} format={tick} />
@@ -738,6 +786,7 @@
 		colours: rgbs,
 		grouping: custom ? null : grouping,
 		perplexity,
+		maxIter,
 		map: yourMap,
 		start: mode === 'model' && source === 'random' ? 'random' : 'yours'
 	})}

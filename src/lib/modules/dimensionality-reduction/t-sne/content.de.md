@@ -52,6 +52,12 @@ Schrittweiten wachsen immer weiter, die Punkte schießen übers Ziel hinaus, die
 scikit-learn bricht früh mit einer viel schlechteren Bewertung ab. Seine eigenen Läufe auf diesen Farben tun das auch,
 etwa 2 von 5 bei Perplexität 2.
 
+Ein Lauf endet auch, wenn er seine Grenze an Iterationen erreicht, `max_iter`, in scikit-learn 1000. Das ist keine
+Konvergenz: Manche Läufe werden noch besser, andere verharren Hunderte Iterationen auf einem Plateau und finden dann eine
+viel bessere Karte. Bei Perplexität 15 zum Beispiel stehen viele Läufe nach 1000 Iterationen bei einer KL von etwa 0,15
+und fallen später auf 0,03. **Max. Iterationen** lässt einen Lauf bis 2000 oder 5000 weiterlaufen, und die fünf Läufe der
+Anzeige nutzen dieselbe Grenze.
+
 Die **Perplexität** legt fest, wie viele Nachbarn für jeden Punkt zählen. Jeder Punkt legt eine Glockenkurve über die
 anderen, schmal, wo die Nachbarn nah sind, und breit, wo sie weit weg sind. Die Perplexität stellt ihre Breite so ein,
 dass sie ungefähr so viele Punkte abdeckt. Bei Perplexität 2 zählen nur die zwei, drei nächsten Punkte. Bei 15

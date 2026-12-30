@@ -8,6 +8,8 @@ export interface HandParams {
 	/** null: your own colours from the wheel. */
 	grouping: number | null;
 	perplexity: number;
+	/** sklearn's `max_iter` (default 1000). */
+	maxIter: number;
 	/** Your map, 24 rows of (x, y), rounded to 2 decimals. */
 	map: number[][];
 	/** Where the algorithm starts: your map or sklearn's random start. */
@@ -28,6 +30,7 @@ const startInit = (start: HandParams['start']) => (start === 'yours' ? 'your_map
 const pythonColours = ({
 	colours,
 	grouping,
+	maxIter,
 	perplexity,
 	map,
 	start
@@ -55,7 +58,8 @@ kl_yours = _kl_divergence(your_map.ravel(), P, 1, len(X), 2)[0]
 print(f"your map:  KL = {kl_yours:.3f}")
 
 # exact t-SNE (like the app), ${startComment(start)}
-tsne = TSNE(perplexity=perplexity, method="exact", init=${startInit(start)}, learning_rate="auto", random_state=0)
+tsne = TSNE(perplexity=perplexity, method="exact", init=${startInit(start)}, learning_rate="auto",
+            max_iter=${maxIter}, random_state=0)
 Y = tsne.fit_transform(X)
 print(f"t-SNE map: KL = {tsne.kl_divergence_:.3f} after {tsne.n_iter_ + 1} iterations")
 
@@ -67,7 +71,7 @@ for ax, M, title in [(axes[0], your_map, "your map"), (axes[1], Y, "t-SNE")]:
 plt.show()
 `;
 
-const pythonDigits = ({ perplexity, map, start }: HandParams) => `import io
+const pythonDigits = ({ perplexity, maxIter, map, start }: HandParams) => `import io
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE
@@ -93,7 +97,8 @@ kl_yours = _kl_divergence(your_map.ravel(), P, 1, len(X), 2)[0]
 print(f"your map:  KL = {kl_yours:.3f}")
 
 # exact t-SNE (like the app), ${startComment(start)}
-tsne = TSNE(perplexity=perplexity, method="exact", init=${startInit(start)}, learning_rate="auto", random_state=0)
+tsne = TSNE(perplexity=perplexity, method="exact", init=${startInit(start)}, learning_rate="auto",
+            max_iter=${maxIter}, random_state=0)
 Y = tsne.fit_transform(X)
 print(f"t-SNE map: KL = {tsne.kl_divergence_:.3f} after {tsne.n_iter_ + 1} iterations")
 

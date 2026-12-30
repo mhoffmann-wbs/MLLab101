@@ -784,6 +784,12 @@ Replaces the separate DLLab101 idea from `../ProjectX/ideas.md` (§2.3).
       about 8 of 20 runs (KL jumps by ~3, stops after 700–950 iterations at KL 0.36–2.2); the app does the same. The
       phase text now says "stopped without converging, best at iteration b (KL k)" when the final KL is above
       best / 0.85, otherwise "no progress for 300 iterations", instead of "Done"
+- [x] Iteration limit 1000 / 2000 / 5000 (`max_iter`, also in the snippet and the five reference runs; ~200 frames per
+      run). At the limit the phase text says the run did not converge (KL still falling over the last 100 iterations,
+      or flat but the stopping rule never met: at perplexity 15 many runs sit at KL ≈ 0.15 at 1000 and drop to 0.03
+      later). A tiny gradient now reads "Converged". The t-SNE bar takes the lowest final KL of the five reference runs
+      and your finished runs with the same data, perplexity and limit; label "best run so far" once yours is lower at
+      three decimals
 - [x] `LatentMap` moved from the autoencoder to `lib/viz/LabelMap.svelte` (shared, in the gallery)
 - [x] Section _What the map hides_ (added 2026-12-29): `MapHides.svelte` with three 2-D inputs (`tsneShapes`, 120
       points each) next to their exact t-SNE maps, perplexity 5/30/100, animated. Group sizes (spread ratio 8.0 in the

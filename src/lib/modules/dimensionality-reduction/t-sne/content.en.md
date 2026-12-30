@@ -45,6 +45,11 @@ That is why the scoreboard keeps the best of five runs. At a very low perplexity
 exaggeration: the step sizes keep growing, the points overshoot, the map flies apart, and scikit-learn stops early with a
 much worse score. Its own runs on these colours do this too, about 2 in 5 at perplexity 2.
 
+A run also ends when it reaches its limit of iterations, `max_iter`, which is 1000 in scikit-learn. That is not
+convergence: some runs are still improving, others sit on a plateau for hundreds of iterations and then find a much
+better map. At perplexity 15, for example, many runs stand at a KL of about 0.15 after 1000 iterations and drop to 0.03
+later. **Max. iterations** lets a run go on to 2000 or 5000, and the scoreboard's five runs use the same limit.
+
 The **perplexity** sets how many neighbours count for each point. Each point spreads a bell curve over the others,
 narrow where the neighbours are close and wide where they are far, and the perplexity fixes its width so that it covers
 about that many points. With perplexity 2, only the two or three nearest points matter. With 15, a point cares about
